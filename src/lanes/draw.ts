@@ -39,9 +39,9 @@ import { drawContentMask, type ResolvedMaskMode } from '../scaffold';
 import { REST_CARD, type LaneItem, type Lanes } from '../teach/lanes';
 import { drawNoteBadge } from '../teach/note-badge';
 import {
-    CARD, ICON_FRAME, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, barLinesIn, boxRectOf, cardRectOf, columnOf, labelWidth, lanesGeometry, lineSpan,
-    nameRectOf, pageOf, pictureCorner,
-    type Label, type LaneArea, type LaneName, type LanesGeometry, type LanesStyle, type Rect,
+    CARD, ICON_FRAME, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, barLinesIn, boundaryOf, boxRectOf, cardRectOf, columnOf, labelWidth, lanesGeometry,
+    lineSpan, nameRectOf, pageOf, partsGeometry, pictureCorner,
+    type Label, type LaneName, type LanePlace, type LanesGrid, type LanesStyle, type PartsFit, type PartsGeometry, type PartsShape, type Rect,
 } from './layout';
 
 export const INK = '#1b1740';
@@ -91,6 +91,28 @@ export interface LanesFrame {
     readonly stage?: LanesStage;
     /** The grid's fourth square: the tune's title, and under it its time and its key, or the key alone for a board, which has no time (''). */
     readonly about: { readonly title: string; readonly time: string; readonly key: string };
+}
+
+/**
+ * What a lane's drawing takes from its frame. A tune's three lanes all take the same (drawLanes); the lanes of a piece of
+ * several parts each take their own (drawParts): a part that has finished is not lit, and reaches only as far as it went.
+ */
+export interface LaneLook {
+    /** The beat lit in this lane (its column, or its box on the stave), or -1 for none. */
+    readonly lit: number;
+    /** The beat its cards are sung, sounding or to come by; -1 before the first. */
+    readonly now: number;
+    /** How far the lane's music reaches, in beats. */
+    readonly beats: number;
+    /** Whether the stave's notes have the scale's colours: the lit box is then drawn as the sheet draws it over colours. */
+    readonly colours: boolean;
+    readonly stage?: LanesStage;
+    readonly card: (id: string) => Picture | undefined;
+    /**
+     * On the stave of a part of a piece: the beat the part comes in on. The stave fills a box with no note in it with a
+     * rest; before a part has come in there is no rest to write, since waiting is not resting, so none is drawn there.
+     */
+    readonly quietBefore?: number;
 }
 
 /** A colour as red, green and blue, from #rgb or #rrggbb; white for anything else. */
@@ -191,13 +213,17 @@ export function stagedItems(items: readonly LaneItem[], look: (beat: number) => 
 }
 
 /** The page a frame shows: the first before the first beat, the last after the music ends. */
-export const shownPage = (g: LanesGeometry, beat: number, beats: number): number => pageOf(g.layout, Math.min(Math.max(beat, 0), Math.max(beats - 1, 0)));
+export const shownPage = (g: LanesGrid, beat: number, beats: number): number => pageOf(g.layout, Math.min(Math.max(beat, 0), Math.max(beats - 1, 0)));
 
 /** Draw a lanes frame `w` by `h` pixels. */
 export function drawLanes(ctx: CanvasRenderingContext2D, w: number, h: number, f: LanesFrame): void {
     const g = lanesGeometry(f.style, w, h, f.tune.time, keyOfTune(f.tune));
     const k = g.k;
     const page = shownPage(g, f.beat, f.lanes.beats);
+    // One tune three ways: every lane is lit on the same beat, and reaches as far as the tune does. After the tune's last
+    // beat, that beat stays lit.
+    const now = f.beat >= 0 ? Math.min(f.beat, f.lanes.beats - 1) : -1;
+    const look: LaneLook = { lit: now, now, beats: f.lanes.beats, colours: f.tune.colours, stage: f.stage, card: f.card };
     ctx.save();
     ctx.fillStyle = f.background;
     ctx.fillRect(0, 0, w, h);
@@ -206,8 +232,9 @@ export function drawLanes(ctx: CanvasRenderingContext2D, w: number, h: number, f
         clipTo(ctx, area.rect);
         ctx.fillStyle = washOf(f.background, LANE_HUES[area.lane]);
         ctx.fillRect(area.rect.x, area.rect.y, area.rect.width, area.rect.height);
-        if (area.lane === 'notation') drawStave(ctx, g, area, f, page);
-        else drawCards(ctx, g, area, area.lane === 'rhythm' ? f.lanes.rhythm : f.lanes.bells, f, page);
+        if (area.lane === 'notation') drawStave(ctx, g, area, f.tune, look, page);
+        // A bell says how long its note is, and is cut where the stave cuts its note; a rhythm's card is not.
+        else drawCards(ctx, g, area, area.lane === 'rhythm' ? f.lanes.rhythm : f.lanes.bells, look, page, area.lane === 'pitch');
         drawLabel(ctx, area.label, LANE_NAMES[area.lane], f.icon(area.lane), k);
         ctx.restore();
     }
@@ -288,19 +315,22 @@ export function stateOf(p: Placed, beat: number, items: readonly LaneItem[]): 'p
 
 // ---- Cards ----
 
-/** A lane of cards: the lit column, the bar lines, each card with its length, and the ties between cards. */
-function drawCards(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneArea, items: readonly LaneItem[], f: LanesFrame, page: number) {
+/**
+ * A lane of cards: the lit column, the bar lines, each card with its length, and the ties between cards. `lengths`: each
+ * card is a note that says how long it is, as a bell does, and is cut where the stave cuts its note.
+ */
+function drawCards(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace, items: readonly LaneItem[], lane: LaneLook, page: number, lengths: boolean) {
     if (!area.cards || items.length === 0) return;
     const k = g.k;
     const { perLine, perPage, time } = g.layout;
-    const look = (b: number): Hides => lookAt(f.stage, b);
+    const look = (b: number): Hides => lookAt(lane.stage, b);
     // The lane's cards, or at a stage what the stage shows of them: from here on a cover is a card like any other.
     // A bell is cut where the stave cuts its note: at a bar line, or at a line's end in a tune with no bars.
-    const cards: readonly StagedItem[] = f.stage ? stagedItems(items, look, cutOf(time, perLine), area.lane === 'pitch') : items.map((it) => ({ ...it, hides: null }));
+    const cards: readonly StagedItem[] = lane.stage ? stagedItems(items, look, cutOf(time, perLine), lengths) : items.map((it) => ({ ...it, hides: null }));
     // The beat now is lit in its column, as its box on the stave is, before the cards are drawn over it.
-    const beat = f.beat >= 0 ? Math.min(f.beat, f.lanes.beats - 1) : -1;
-    if (beat >= 0 && pageOf(g.layout, beat) === page) {
-        const r = cardRectOf(g, area, beat), c = columnOf(g, area, beat);
+    const beat = lane.now;
+    if (lane.lit >= 0 && pageOf(g.layout, lane.lit) === page) {
+        const r = cardRectOf(g, area, lane.lit), c = columnOf(g, area, lane.lit);
         const pad = LIT_PAD * k;
         const lit: Rect = { x: c.x, y: r.y - pad, width: c.width, height: r.height + 2 * pad };
         // As the stave's lit box is drawn, at the stave's size and on white as the stave's paper is, so the two read as one
@@ -311,9 +341,9 @@ function drawCards(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
         ctx.roundRect(lit.x, lit.y, lit.width, lit.height, STAVE_PAGE.box.radius * S * g.scale);
         ctx.fill();
         ctx.restore();
-        paintLitBox(ctx, lit, f.tune.colours, g.scale);
+        paintLitBox(ctx, lit, lane.colours, g.scale);
     }
-    drawBarLines(ctx, g, area, page, f.lanes.beats);
+    drawBarLines(ctx, g, area, page, lane.beats);
     // A cover is one colour in a lane, whatever it hides: the colour of the lane's first note's card. Covered in its own
     // card's colour, a hidden rest would be told from a hidden bell by its cover. A word covered alone is covered in
     // its own card's colour, as the sheet covers it: its picture is in sight beside it.
@@ -330,10 +360,10 @@ function drawCards(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
     for (const { p, state, opacity, rect, hides, cover } of shown) {
         // A cover says nothing of what is under it: no bar along its beats, and no length.
         if (p.beats > 1 && !cover) drawHold(ctx, g, area, p, rect, opacity);
-        drawCard(ctx, rect, p.item.card, f, {
+        drawCard(ctx, rect, p.item.card, lane, {
             now: state === 'now', opacity, hides, maskAs: cover ? coverAs : p.item.card, tied: goesOn(p),
             // A bell says how long its note is, once, where it is struck; a rest's card is the Shh, with no length to show.
-            badge: area.lane === 'pitch' && p.head && !cover && p.item.card !== REST_CARD ? p.item.says ?? p.item.beats : 0,
+            badge: lengths && p.head && !cover && p.item.card !== REST_CARD ? p.item.says ?? p.item.beats : 0,
         }, k);
     }
     // A tie under a card that goes on sounding the note before it: whole where both are on one line, and in two halves
@@ -350,7 +380,7 @@ function drawCards(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
 }
 
 /** The bar lines between the bars of each line of cards, faint, so the lanes' bars are the stave's. */
-function drawBarLines(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneArea, page: number, beats: number) {
+function drawBarLines(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace, page: number, beats: number) {
     const { perLine, perPage, time } = g.layout;
     // A tune with no bars has no bar lines, in any lane.
     if (!area.cards || time === FREE) return;
@@ -374,7 +404,7 @@ function drawBarLines(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: Lan
 }
 
 /** A held card's length: a soft bar from the card along the beats it is held through, as the stave draws a held note's. */
-function drawHold(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneArea, p: Placed, card: Rect, opacity: number) {
+function drawHold(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace, p: Placed, card: Rect, opacity: number) {
     const k = g.k;
     const last = columnOf(g, area, p.from + p.beats - 1);
     const height = 9 * k;
@@ -404,7 +434,7 @@ interface CardLook {
     readonly badge: number;
 }
 
-function drawCard(ctx: CanvasRenderingContext2D, r: Rect, card: string, f: LanesFrame, look: CardLook, k: number) {
+function drawCard(ctx: CanvasRenderingContext2D, r: Rect, card: string, f: Pick<LaneLook, 'card' | 'stage'>, look: CardLook, k: number) {
     const { now, opacity, tied } = look;
     const corner = CARD.corner * k;
     ctx.save();
@@ -513,7 +543,7 @@ function tie(ctx: CanvasRenderingContext2D, a: Rect | null, b: Rect | null, opac
  * What page `page` of the lanes shows of the tune's stave: its lines as Notation draws them at the lanes' spacing, up to
  * the end of the tune's last bar (a line after it is not drawn, and the last line stops at the bar's end).
  */
-export function laneScene(tune: DrawnTune, g: LanesGeometry, page: number, beats: number): Scene {
+export function laneScene(tune: DrawnTune, g: LanesGrid, page: number, beats: number): Scene {
     return sceneUpTo(staveScene(tune, page, {}, g.layout), beats);
 }
 
@@ -548,12 +578,14 @@ export function stagedScene(scene: Scene, look: (beat: number) => Hides, cut: re
  * The stave: the page's lines on white paper, what a stage hides covered (a beat's box, and the pitch under it), and
  * the beat now's box lit.
  */
-function drawStave(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneArea, f: LanesFrame, page: number) {
+function drawStave(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace, tune: DrawnTune, lane: LaneLook, page: number) {
     if (!area.paper) return;
     const k = g.k, sc = g.scale;
-    const look = (b: number): Hides => lookAt(f.stage, b);
-    const whole = laneScene(f.tune, g, page, f.lanes.beats);
-    const scene = f.stage ? stagedScene(whole, look, cutBeats(f.tune, f.lanes.beats, look)) : whole;
+    const look = (b: number): Hides => lookAt(lane.stage, b);
+    const all = laneScene(tune, g, page, lane.beats);
+    const from = lane.quietBefore ?? 0;
+    const whole = from > 0 ? { ...all, rests: all.rests.filter((r) => r.at >= from) } : all;
+    const scene = lane.stage ? stagedScene(whole, look, cutBeats(tune, lane.beats, look)) : whole;
     if (scene.staves.length === 0) return;
     // The paper as long and as deep as the lines drawn on it.
     const side = STAVE_PAGE.band.side * S;
@@ -579,8 +611,9 @@ function drawStave(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
     paintScene(ctx, scene);
     ctx.restore();
     const first = page * g.layout.perPage;
-    const last = Math.min(first + g.layout.perPage, f.lanes.beats);
-    if (f.stage) {
+    const last = Math.min(first + g.layout.perPage, lane.beats);
+    const stage = lane.stage;
+    if (stage) {
         // On the stave a beat's picture is its box and its word is the pitch under its note, which is outside the box: each
         // is covered whole where the beat's look covers it, in the box's colour.
         const named = new Set(whole.names.map((n) => n.at));
@@ -588,29 +621,421 @@ function drawStave(ctx: CanvasRenderingContext2D, g: LanesGeometry, area: LaneAr
             const hides = look(b);
             if (coversPicture(hides)) {
                 const r = boxRectOf(g, area, b);
-                drawContentMask(ctx, f.stage.boxColour(b), r.x, r.y, r.width, r.height, 'blank', f.stage.wordBand, k);
+                drawContentMask(ctx, stage.boxColour(b), r.x, r.y, r.width, r.height, 'blank', stage.wordBand, k);
             }
             if (coversWord(hides) && named.has(b)) {
                 const r = nameRectOf(g, area, b);
-                drawContentMask(ctx, f.stage.boxColour(b), r.x, r.y, r.width, r.height, 'blank', f.stage.wordBand, k);
+                drawContentMask(ctx, stage.boxColour(b), r.x, r.y, r.width, r.height, 'blank', stage.wordBand, k);
             }
         }
     }
-    const beat = Math.min(f.beat, f.lanes.beats - 1);
-    if (f.beat >= 0 && beat >= first && beat < last) paintLitBox(ctx, boxRectOf(g, area, beat), f.tune.colours, sc);
+    if (lane.lit >= first && lane.lit < last) paintLitBox(ctx, boxRectOf(g, area, lane.lit), lane.colours, sc);
+}
+
+// ---- One piece, several parts ----
+
+/** A lane of a piece of several parts: one part, under its own name. */
+export interface PartsLane {
+    /** The part's name, on its label. */
+    readonly name: string;
+    /** The lane's colour, mixed a little into the background as a tune's lanes' are. */
+    readonly hue: string;
+    /** The picture on its label; undefined for none, and while it loads. */
+    readonly icon: Picture | undefined;
+    /**
+     * What it shows. Cards, each on its beat of the piece: `lengths` where each is a note that says how long it is, as a
+     * bell does; `ties` where they are tied to each other, as a rhythm's are, and room is kept under them for the tie.
+     * Or its tune on the stave. Or null, for a part that cannot be shown so: its lane has its name and nothing else.
+     */
+    readonly content:
+        | { readonly as: 'cards'; readonly items: readonly LaneItem[]; readonly lengths: boolean; readonly ties: boolean }
+        | { readonly as: 'stave'; readonly tune: DrawnTune }
+        | null;
+    /** How far its music reaches, in beats of the piece. */
+    readonly beats: number;
+    /**
+     * Where the part lies in the piece (placementOf, src/music/arrangement.ts): the beat it comes in on, the beat after the
+     * last it plays or rests through, and each beat it starts again on. Before `from` it is waiting, and from `to` on it
+     * has finished: neither is a rest, and each is drawn as what it is.
+     */
+    readonly from: number;
+    readonly to: number;
+    readonly repeats: readonly number[];
+}
+
+export interface PartsFrame {
+    /** Beats in a bar, or null for a piece with no bars. */
+    readonly time: number | null;
+    /** How many beats the piece lasts. */
+    readonly beats: number;
+    /** The beat sounding, or -1 before the first. */
+    readonly beat: number;
+    /** The lanes, the first at the top. */
+    readonly lanes: readonly PartsLane[];
+    readonly background: string;
+    /** A card's picture, or undefined while it loads (its white card is drawn empty). */
+    readonly card: (id: string) => Picture | undefined;
+    /** How the lanes are fitted into the frame (PartsFit): a page of a video where left out, or a timeline of the whole piece. */
+    readonly fit?: PartsFit;
+}
+
+/**
+ * A part's lane's colour, by its place among the lanes: the first four are a tune's three lanes' and the about square's,
+ * so cards over a stave over cards are coloured as a tune's lanes are; a fifth lane starts them again.
+ */
+export const PART_HUES: readonly string[] = [LANE_HUES.rhythm, LANE_HUES.notation, LANE_HUES.pitch, LANE_HUES.about];
+export const partHue = (index: number): string => PART_HUES[index % PART_HUES.length];
+
+/** The smallest a part's name is written on its label, as a share of the label's font: longer names are cut short. */
+export const PART_NAME_LEAST = 0.75;
+
+/**
+ * How the states of a part that are not its music are drawn (the owner, 28 December 2026: waiting, a rest and having
+ * finished are different, and "must not modify the source phrase"):
+ *   - waiting to come in: a muted ground with fine lines across it, a count of the beats left on the last of them, and
+ *     a mark on the beat it comes in on;
+ *   - finished: a dimmed, empty ground;
+ *   - starting again: a line across the lane where each further time through begins, with which time it is.
+ * A rest written in its music is a rest's card or a rest on the stave, as it always was.
+ */
+export const STATES = {
+    /** The colour mixed into the ground of a lane that is waiting, and of one that has finished, and how much of it. */
+    grey: '#6b6790', waiting: 0.16, finished: 0.07,
+    /** The fine lines across a waiting lane: how far apart, how wide, and how strong, at k = 1. */
+    hatch: { step: 9, width: 1.2, alpha: 0.1 },
+    /** The veil over a stave's paper where its part is waiting. */
+    veil: 0.6,
+    /** The count before a part comes in: how many beats are counted where the piece has no bars (a bar's beats where it has), its size, and how strong on the beat now and on the others. */
+    count: { free: 4, size: 26, now: 0.9, other: 0.3 },
+    /** The mark on the beat a part comes in on: its line's width and its flag's size, at k = 1. */
+    entry: { width: 2.5, flag: 12 },
+    /** Where a part starts again: a thick line and a thin one, their gap, how strong, and the size of the words beside them. */
+    repeat: { thick: 3, thin: 1.2, gap: 3, alpha: 0.6, font: 9 },
+} as const;
+
+/** The ruler over a timeline's lanes, and the lines and the playhead that run from it down every lane. */
+export const RULER = {
+    ground: '#f1eefb',
+    /** The beats' numbers and the bars' names: their sizes at k = 1. */
+    beat: 12, bar: 10,
+    /** A bar line through the lanes, and the double line where the piece ends: widths at k = 1, and how strong. */
+    line: 1.5, lineAlpha: 0.3, end: { thin: 1.5, thick: 4, gap: 3, alpha: 0.55 },
+    /** A timeline's fainter line between two beats of one bar: its width at k = 1, and how strong. */
+    beatLine: 1, beatLineAlpha: 0.09,
+    /** The playhead: the beat now, down every lane, and its number on the ruler. */
+    playhead: 'rgba(255, 214, 51, 0.4)', head: '#ffd633',
+} as const;
+
+/** How many beats are counted down before a part comes in: a bar's, or STATES.count.free where the piece has no bars. */
+export const countedBefore = (time: number | null): number => time ?? STATES.count.free;
+
+/** "2nd", "3rd", "4th": which time through a part's music starts at a line across its lane. */
+export function ordinal(n: number): string {
+    const tens = n % 100, ones = n % 10;
+    if (tens >= 11 && tens <= 13) return `${n}th`;
+    return `${n}${ones === 1 ? 'st' : ones === 2 ? 'nd' : ones === 3 ? 'rd' : 'th'}`;
+}
+
+/** The lanes' shapes, for their places in a frame (partsGeometry). */
+export const partsShapeOf = (f: Pick<PartsFrame, 'time' | 'lanes'>): PartsShape => ({
+    time: f.time,
+    lanes: f.lanes.map((l) => (l.content?.as === 'stave'
+        ? { as: 'stave', key: keyOfTune(l.content.tune) }
+        : { as: 'cards', ties: l.content?.as === 'cards' && l.content.ties })),
+});
+
+/** The frame's lanes laid out (partsGeometry), for a caller that needs to know where a beat or a lane is in what drawParts draws. */
+export const partsGeometryOf = (w: number, h: number, f: Pick<PartsFrame, 'time' | 'lanes' | 'fit'>): PartsGeometry => partsGeometry(w, h, partsShapeOf(f), f.fit);
+
+/**
+ * Draw a frame `w` by `h` pixels of a piece of several parts: a lane for each part, every beat of the piece a column
+ * down them all. Each lane is drawn as a tune's lanes are (the same cards, stave, ties and faded past) and shows its
+ * own music; what is not its music is drawn as what it is (STATES): the wait before it comes in, the empty lane after
+ * it has finished, and where it starts again.
+ *
+ * The beat now is one playhead down every lane, and bar lines run through them all, so what sounds together is seen
+ * together. With a ruler (a timeline, `fit`), the beats are numbered over the lanes and the bars named.
+ */
+export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f: PartsFrame): void {
+    const g = partsGeometryOf(w, h, f);
+    const k = g.k;
+    const page = shownPage(g, f.beat, f.beats);
+    // The beats this frame shows: from `first`, a line of them, the piece ending at `end` on it or after it.
+    const first = page * g.layout.perPage;
+    const view: View = { first, end: f.beats, w };
+    // After the piece's last beat, that beat stays lit, as a tune's does.
+    const now = f.beat >= 0 ? Math.min(f.beat, f.beats - 1) : -1;
+    // The lit box is one look down the frame: the sheet's over colours where any stave among the lanes has them.
+    const colours = f.lanes.some((l) => l.content?.as === 'stave' && l.content.tune.colours);
+    ctx.save();
+    ctx.fillStyle = f.background;
+    ctx.fillRect(0, 0, w, h);
+    f.lanes.forEach((lane, i) => drawGround(ctx, g, g.areas[i], lane, f.background, view));
+    if (g.areas.length > 0) {
+        if (g.ruler > 0) drawRuler(ctx, g, view, now);
+        drawThrough(ctx, g, view, now);
+    }
+    f.lanes.forEach((lane, i) => {
+        const area = g.areas[i];
+        const waiting = now < lane.from, ended = now >= lane.to;
+        ctx.save();
+        clipTo(ctx, area.rect);
+        // The playhead lights every lane's column; a stave also lights its own box, while its part is playing or resting.
+        // (A part that has finished needs nothing more: every card of it ended at or before the beat now.)
+        const look: LaneLook = {
+            lit: lane.content?.as === 'stave' && !waiting && !ended ? now : -1,
+            now, beats: lane.beats, colours, card: f.card, quietBefore: lane.from,
+        };
+        if (lane.content?.as === 'stave') drawStave(ctx, g, area, lane.content.tune, look, page);
+        else if (lane.content?.as === 'cards') drawCards(ctx, g, area, lane.content.items, look, page, lane.content.lengths);
+        drawMarks(ctx, g, area, lane, f.background, view, now);
+        if (f.fit?.labels !== false) drawLabel(ctx, area.label, lane.name, lane.icon, k, PART_NAME_LEAST);
+        ctx.restore();
+    });
+    for (const d of g.dividers) divider(ctx, d.x0, d.y0, d.x1, d.y1, k);
+    ctx.restore();
+}
+
+/** The beats a frame shows of a piece: its line starts on beat `first`, the piece ends on beat `end`, and the frame is `w` wide. */
+interface View { readonly first: number; readonly end: number; readonly w: number }
+
+/**
+ * Where beat `beat` of the piece begins across the frame: the frame's left edge for a beat at or before the line's
+ * first, its right edge for one after the line's last, and otherwise the middle of the gap before the beat's column.
+ */
+function edgeOf(g: LanesGrid, area: LanePlace, view: View, beat: number): number {
+    const local = beat - view.first;
+    if (local <= 0) return 0;
+    if (local >= g.layout.perLine) return view.w;
+    return boundaryOf(g, area, local);
+}
+
+/** A lane's ground: its colour where its part plays or rests, muted with fine lines where it waits, dimmed where it has finished. */
+function drawGround(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace, lane: PartsLane, background: string, view: View) {
+    const { y, height } = area.rect;
+    const k = g.k;
+    const from = edgeOf(g, area, view, lane.from), to = edgeOf(g, area, view, lane.to);
+    // The piece ends where its last beat does; a line with room after it (the last page of a video) is the background there.
+    const end = view.end - view.first >= g.layout.perLine ? view.w : edgeOf(g, area, view, view.end);
+    const active = washOf(background, lane.hue);
+    ctx.save();
+    clipTo(ctx, area.rect);
+    if (from > 0) {
+        ctx.fillStyle = washOf(background, STATES.grey, STATES.waiting);
+        ctx.fillRect(0, y, from, height);
+        // Fine lines across it, down to the right: a ground that is plainly not music.
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, y, from, height);
+        ctx.clip();
+        ctx.strokeStyle = INK;
+        ctx.globalAlpha = STATES.hatch.alpha;
+        ctx.lineWidth = STATES.hatch.width * k;
+        const step = STATES.hatch.step * k;
+        ctx.beginPath();
+        for (let x = -height; x < from; x += step) { ctx.moveTo(x, y); ctx.lineTo(x + height, y + height); }
+        ctx.stroke();
+        ctx.restore();
+    }
+    if (to > from) { ctx.fillStyle = active; ctx.fillRect(from, y, to - from, height); }
+    if (end > to) { ctx.fillStyle = washOf(background, STATES.grey, STATES.finished); ctx.fillRect(to, y, end - to, height); }
+    ctx.restore();
+}
+
+/** The ruler: each beat's number over its column, each bar named over its first beat, and the beat now picked out. */
+function drawRuler(ctx: CanvasRenderingContext2D, g: PartsGeometry, view: View, now: number) {
+    const k = g.k, area = g.areas[0];
+    const { perLine } = g.layout;
+    const shown = Math.min(perLine, view.end - view.first);
+    ctx.save();
+    ctx.fillStyle = RULER.ground;
+    ctx.fillRect(0, 0, view.w, g.ruler);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const time = g.time;
+    // Bars are named on the upper half and beats numbered on the lower; with no bars the beats have the middle.
+    const beatY = time === null ? g.ruler / 2 : g.ruler * 0.7;
+    for (let i = 0; i < shown; i++) {
+        const beat = view.first + i;
+        const c = columnOf(g, area, i);
+        const mid = c.x + c.width / 2;
+        if (beat === now) {
+            const half = Math.min(c.width / 2, 11 * k);
+            ctx.fillStyle = RULER.head;
+            ctx.beginPath();
+            ctx.roundRect(mid - half, beatY - 8 * k, 2 * half, 16 * k, 5 * k);
+            ctx.fill();
+        }
+        ctx.fillStyle = INK;
+        ctx.globalAlpha = beat === now ? 1 : 0.72;
+        ctx.font = `700 ${RULER.beat * k}px ${FONT}`;
+        ctx.fillText(String(beat + 1), mid, beatY);
+        if (time !== null && beat % time === 0) {
+            ctx.globalAlpha = 0.72;
+            ctx.textAlign = 'left';
+            ctx.font = `700 ${RULER.bar * k}px ${FONT}`;
+            ctx.fillText(`Bar ${beat / time + 1}`, c.x, g.ruler * 0.27);
+            ctx.textAlign = 'center';
+        }
+        ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+}
+
+/**
+ * What runs down every lane: the playhead on the beat now, a line at each bar line, and a double line where the piece
+ * ends. They are under the lanes' music, and a stave's paper lies over them: its own bar lines stand where these do.
+ */
+function drawThrough(ctx: CanvasRenderingContext2D, g: PartsGeometry, view: View, now: number) {
+    const k = g.k, area = g.areas[0];
+    const { perLine } = g.layout;
+    const top = g.ruler, bottom = g.span.bottom;
+    const shown = Math.min(perLine, view.end - view.first);
+    ctx.save();
+    if (now >= view.first && now < view.first + shown) {
+        const x0 = boundaryOf(g, area, now - view.first), x1 = boundaryOf(g, area, now - view.first + 1);
+        ctx.fillStyle = RULER.playhead;
+        ctx.fillRect(x0, top, x1 - x0, bottom - top);
+    }
+    ctx.strokeStyle = INK;
+    const lineAt = (i: number) => {
+        const x = boundaryOf(g, area, i);
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, bottom);
+        ctx.stroke();
+    };
+    // Under a ruler, a faint line between every two beats, so a beat is one column from its number down to the last lane.
+    if (g.ruler > 0) {
+        ctx.globalAlpha = RULER.beatLineAlpha;
+        ctx.lineWidth = RULER.beatLine * k;
+        for (let i = 1; i < shown; i++) if (g.time === null || (view.first + i) % g.time !== 0) lineAt(i);
+    }
+    // A stronger line at each bar line.
+    if (g.time !== null) {
+        ctx.globalAlpha = RULER.lineAlpha;
+        ctx.lineWidth = RULER.line * k;
+        for (let i = g.time; i < shown; i += g.time) lineAt(i);
+    }
+    // Where the piece ends, where that is on this line.
+    if (view.end - view.first <= perLine) {
+        const x = boundaryOf(g, area, view.end - view.first);
+        ctx.globalAlpha = RULER.end.alpha;
+        ctx.lineWidth = RULER.end.thin * k;
+        ctx.beginPath();
+        ctx.moveTo(x, g.span.top);
+        ctx.lineTo(x, bottom);
+        ctx.stroke();
+        ctx.lineWidth = RULER.end.thick * k;
+        const thick = x + (RULER.end.gap + RULER.end.thick / 2) * k;
+        ctx.beginPath();
+        ctx.moveTo(thick, g.span.top);
+        ctx.lineTo(thick, bottom);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+/**
+ * The marks of a lane's states, over its music: a veil over a stave's paper where its part is waiting, the count of the
+ * beats before it comes in, the mark on the beat it comes in on, and a line where each further time through begins.
+ */
+function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePlace, lane: PartsLane, background: string, view: View, now: number) {
+    const k = g.k;
+    const { perLine } = g.layout;
+    const { y, height } = area.rect;
+    const last = view.first + perLine;
+    // A mark stands on a beat of this line, in the gap before the beat's column. On the line's first beat that is the
+    // first column's own edge, not the frame's: a part that comes in, or starts again, where a video turns its page is
+    // marked on the page it does so on.
+    const onLine = (beat: number) => beat >= view.first && beat < last;
+    const markAt = (beat: number) => (beat === view.first ? boundaryOf(g, area, 0) : edgeOf(g, area, view, beat));
+    ctx.save();
+    if (lane.from > view.first) {
+        const x = edgeOf(g, area, view, lane.from);
+        // A stave's paper is white under its notes: where its part is waiting, it is veiled as its ground is.
+        if (area.paper) {
+            ctx.fillStyle = washOf(background, STATES.grey, STATES.waiting);
+            ctx.globalAlpha = STATES.veil;
+            ctx.fillRect(area.paper.x, area.paper.y, Math.max(0, Math.min(x, area.paper.x + area.paper.width) - area.paper.x), area.paper.height);
+            ctx.globalAlpha = 1;
+        }
+        // The beats left before it comes in, counted down on the last of them: a bar's, or four where the piece has no bars.
+        const most = lane.from - Math.max(view.first, lane.from - countedBefore(g.time));
+        ctx.fillStyle = INK;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${STATES.count.size * k}px ${FONT}`;
+        for (let left = 1; left <= most; left++) {
+            const beat = lane.from - left;
+            if (beat >= last) continue;
+            const c = columnOf(g, area, beat - view.first);
+            ctx.globalAlpha = beat === now ? STATES.count.now : STATES.count.other;
+            ctx.fillText(String(left), c.x + c.width / 2, y + height / 2);
+        }
+        ctx.globalAlpha = 1;
+    }
+    // The beat it comes in on: a line down the lane with a flag at its head, in the lane's own colour made strong.
+    if (lane.from > 0 && onLine(lane.from)) {
+        const x = markAt(lane.from);
+        const flag = STATES.entry.flag * k;
+        ctx.fillStyle = washOf(INK, lane.hue, 0.55);
+        ctx.fillRect(x - (STATES.entry.width * k) / 2, y + 4 * k, STATES.entry.width * k, height - 8 * k);
+        ctx.beginPath();
+        ctx.moveTo(x, y + 4 * k);
+        ctx.lineTo(x + flag, y + 4 * k + flag / 2);
+        ctx.lineTo(x, y + 4 * k + flag);
+        ctx.closePath();
+        ctx.fill();
+    }
+    // Where it starts again: a thick line and a thin one, as a repeat is marked, and which time through begins there.
+    lane.repeats.forEach((beat, i) => {
+        if (!onLine(beat)) return;
+        const x = markAt(beat);
+        const R = STATES.repeat;
+        ctx.fillStyle = INK;
+        ctx.globalAlpha = R.alpha;
+        ctx.fillRect(x - (R.thick * k) / 2, y + 6 * k, R.thick * k, height - 12 * k);
+        ctx.fillRect(x + (R.thick / 2 + R.gap) * k, y + 6 * k, R.thin * k, height - 12 * k);
+        ctx.globalAlpha = 1;
+        const words = ordinal(i + 2);
+        ctx.font = `700 ${R.font * k}px ${FONT}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const wide = ctx.measureText(words).width + 8 * k, tall = 13 * k;
+        const px = x + (R.thick / 2 + R.gap + R.thin + 3) * k, py = y + 5 * k;
+        ctx.beginPath();
+        ctx.roundRect(px, py, wide, tall, tall / 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(words, px + 4 * k, py + tall / 2);
+    });
+    ctx.restore();
 }
 
 // ---- Labels, lines between, the about square ----
 
-function drawLabel(ctx: CanvasRenderingContext2D, l: Label, name: string, icon: Picture | undefined, k: number) {
+/**
+ * A lane's label. `least`: the smallest its name is written, as a share of the label's font; a name too long for the
+ * label's room at that size is cut short with an ellipsis. A section's name is short and is given no least: it is
+ * written as small as fits it whole. A part's name is whatever a teacher typed.
+ */
+function drawLabel(ctx: CanvasRenderingContext2D, l: Label, said: string, icon: Picture | undefined, k: number, least = 0) {
     ctx.save();
     // The name at its font, smaller where it would not fit the room the label has.
     let font = l.font;
+    let name = said;
     ctx.font = `700 ${font}px ${FONT}`;
     const wide = ctx.measureText(name).width;
     if (wide > l.text.width) {
-        font *= l.text.width / wide;
+        const fits = l.text.width / wide;
+        font *= Math.max(least, fits);
         ctx.font = `700 ${font}px ${FONT}`;
+        if (fits < least) {
+            // Too long even at its smallest: cut after the last letters that fit with the ellipsis; one letter is always kept.
+            while (name.length > 1 && ctx.measureText(`${name.trimEnd()}…`).width > l.text.width) name = name.slice(0, -1);
+            name = `${name.trimEnd()}…`;
+        }
     }
     // Measured from the line the letters stand on, for the name's height as well as its width.
     ctx.textBaseline = 'alphabetic';

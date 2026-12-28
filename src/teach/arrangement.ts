@@ -27,12 +27,12 @@ import { LEVELS } from '../audio/levels';
 import { SAMPLE_RATE, addHits, peakOf, type Hit, type Voice } from '../audio/synth';
 import { beatsPerLine, type LanesStyle } from '../lanes/layout';
 import {
-    ARRANGEMENT_VERSION, lengthOf, levelsOf, ownBeats, placedEvents, scheduleOf, timedEvents, validateArrangement,
-    type Arrangement, type Hear, type Part, type PartMusic, type Representation, type Tonal,
+    ARRANGEMENT_VERSION, lengthOf, levelsOf, ownBeats, placedEvents, placementOf, scheduleOf, stateAt, timedEvents, validateArrangement,
+    type Arrangement, type Hear, type Part, type PartMusic, type PartState, type Placement, type Representation, type Tonal,
 } from '../music/arrangement';
 import { frequencyOf, midiOf, type PitchDefinition } from '../music/pitch';
 import { shapeOf, type RhythmDefinition } from '../music/rhythm';
-import { FREE, isBeatsPerBar, staveKeyOf, tuneOf, type DrawnTune, type TuneNote } from '../notation/stave-board';
+import { FREE, isBeatsPerBar, keyOfTune, pitchNameOf, staveKeyOf, tuneOf, type DrawnTune, type TuneNote } from '../notation/stave-board';
 import type { BoardResource } from '../project/resources';
 import { boardOnStave } from './board-stave';
 import { FRUIT_CARDS } from './cards';
@@ -41,7 +41,8 @@ import { instrumentFor } from './instruments';
 import { REST_CARD, bellOf, saidCards, type LaneItem, type Lanes } from './lanes';
 import { BELL_CARDS, noteKey } from './pitch-cards';
 import { pitchSoundFor } from './pitch-sounds';
-import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, SYLLABLE_RESOURCES, resourceSetFor } from './resource-sets';
+import { SECTION_OF, type Section } from './place';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, SYLLABLE_RESOURCES, resourceSetFor } from './resource-sets';
 
 /** Something about a part that cannot be done, in words a teacher can act on. */
 export class PartError extends Error {
@@ -314,6 +315,110 @@ export function asThreeLanes(arr: Arrangement, style: LanesStyle = 'lanes'): { r
 
 /** Whether a part is shown as cards that are each a note of some length (bells, hand signs, note cards), and not as cards tied together when held. */
 const heldCards = (part: Part): boolean => part.shown.as === 'cards' && resourceSetFor(part.shown.set)?.timing === 'held';
+
+// ---- The lanes of a piece, for any parts in any order ----
+
+/** A part's lane, as the lanes of a piece draw it (src/lanes/draw.ts, drawParts). */
+export interface PartLane {
+    /** The part's id and name. */
+    readonly id: string;
+    readonly name: string;
+    /** The section its lane is of, for its label's picture: its cards' own, and Notation's for the stave. Null for cards this version does not know. */
+    readonly section: Section | null;
+    /**
+     * What it shows. Cards on their beats: `lengths` where each is a note that says how long it is (bells, hand signs and
+     * note cards, which are held), `ties` where a held sound is cards tied together (a rhythm's, and a tune's syllables).
+     * Or its tune as the stave draws it. Or null, where it cannot be shown so, and `why`.
+     */
+    readonly content:
+        | { readonly as: 'cards'; readonly items: readonly PartItem[]; readonly lengths: boolean; readonly ties: boolean }
+        | { readonly as: 'stave'; readonly tune: DrawnTune }
+        | null;
+    readonly why?: string;
+    /**
+     * How far its lane reaches, in beats of the piece: to the end of what it shows. A stave written in bars is drawn to
+     * the end of its last bar, the rests that fill it included, as written music is.
+     */
+    readonly beats: number;
+    /** Where the part lies in the piece: the beat it comes in on, the beat after its last, and each beat it starts again on. */
+    readonly placement: Placement;
+}
+
+/** The lanes of a piece: one for each part, in the parts' order, on the piece's own beats. */
+export interface PieceLanes {
+    /** Beats in a bar, or null for a piece with no bars. */
+    readonly time: number | null;
+    /** How many beats the piece lasts. */
+    readonly beats: number;
+    readonly lanes: readonly PartLane[];
+}
+
+/** The section a part's lane is of: its cards' own; Notation's for the stave. */
+function sectionOf(shown: Representation): Section | null {
+    if (shown.as === 'stave') return 'notation';
+    const set = resourceSetFor(shown.set);
+    return set ? SECTION_OF[set.id] : null;
+}
+
+/**
+ * The lanes of a piece, for any parts in any order: what each part's lane shows (laneOf), with what the drawing needs to
+ * know of it. A part that cannot be shown as it is set keeps its lane, empty, and says why. Nothing here is a tune's
+ * three lanes, and nothing here has three of anything.
+ */
+export function lanesOfPiece(arr: Arrangement, style: LanesStyle = 'lanes'): PieceLanes {
+    const end = lengthOf(arr);
+    const lanes = arr.parts.map((part): PartLane => {
+        const base = { id: part.id, name: part.name, section: sectionOf(part.shown), placement: placementOf(arr, part) };
+        const lane = laneOf(arr, part, style);
+        if (lane.ok === false) return { ...base, content: null, why: lane.why, beats: 0 };
+        if (lane.as === 'cards') {
+            const last = lane.items[lane.items.length - 1];
+            const held = part.shown.as === 'cards' && resourceSetFor(part.shown.set)?.timing === 'held';
+            return { ...base, content: { as: 'cards', items: lane.items, lengths: held, ties: !held }, beats: last ? last.at + last.beats : 0 };
+        }
+        // The stave goes on to the end of the piece where the part does (an ostinato, or one that rests to the end), and
+        // to the end of the part's own music where it plays once; in bars, to the end of that bar.
+        const upTo = part.entry.whenShorter === 'once' ? Math.min(end, part.entry.at + ownBeats(part)) : end;
+        const time = lane.tune.time;
+        return { ...base, content: { as: 'stave', tune: lane.tune }, beats: time === FREE ? upTo : Math.ceil(upTo / time) * time };
+    });
+    return { time: arr.time, beats: end, lanes };
+}
+
+/** What a part is doing on a beat as a frame shows it: after the piece's last beat, that beat is still the one shown. */
+export const stateShown = (arr: Arrangement, part: Part, beat: number): PartState => stateAt(arr, part, Math.min(beat, lengthOf(arr) - 1));
+
+/** The name of every card there is, by its id, as its set names it; the rest is "Shh" in every set. */
+const CARD_NAMES: ReadonlyMap<string, string> = new Map([
+    ...RESOURCE_SETS.flatMap((set) => set.cards.map((c): [string, string] => [c.id, c.name])),
+    [REST_CARD, BELL_CARDS.cards.rest.name],
+]);
+
+/**
+ * What a part is doing on a beat of the piece, in words, as its lane shows it: the card or the note on that beat (and
+ * how long it is held, where it is held), or that it waits, rests or has finished. For a list beside the lanes, and for
+ * anyone who cannot see them.
+ */
+export function partAt(arr: Arrangement, part: Part, beat: number, style: LanesStyle = 'lanes'): { readonly state: PartState; readonly words: string } {
+    const state = stateShown(arr, part, beat);
+    if (beat < 0) return { state, words: part.entry.at === 0 ? 'starts on beat 1' : `comes in on beat ${part.entry.at + 1}` };
+    if (state === 'waiting') return { state, words: `waits to come in on beat ${part.entry.at + 1}` };
+    if (state === 'ended') return { state, words: 'has finished' };
+    if (state === 'resting') return { state, words: 'rests to the end' };
+    const lane = laneOf(arr, part, style);
+    if (lane.ok === false) return { state, words: 'is playing' };
+    const at = Math.min(beat, lengthOf(arr) - 1);
+    const held = (from: number, beats: number): string => (beats > 1 ? `, held ${beats} beats (beat ${at - from + 1} of ${beats})` : '');
+    if (lane.as === 'cards') {
+        const item = lane.items.find((i) => i.at <= at && at < i.at + i.beats);
+        if (!item) return { state, words: 'is playing' };
+        if (item.card === REST_CARD) return { state, words: 'a rest' };
+        return { state, words: `${CARD_NAMES.get(item.card) ?? item.card}${item.tied ? ' (tied on)' : ''}${held(item.at, item.beats)}` };
+    }
+    const note = lane.tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
+    if (!note || note.step === null) return { state, words: 'a rest' };
+    return { state, words: `${pitchNameOf(note.step, keyOfTune(lane.tune))}${held(note.at, note.beats)}` };
+}
 
 // ---- What is heard ----
 

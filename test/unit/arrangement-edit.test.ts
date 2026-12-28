@@ -1,0 +1,548 @@
+// Changing an arrangement one step at a time (src/teach/arrangement-edit.ts), as the Ensemble page does: bringing a
+// saved board in as a part, taking a part out, copying it, moving its lane, naming it, saying when it comes in and what
+// it does when its music ends, how it is shown, and the piece's name, tempo and time.
+//
+// Each step gives a new arrangement the model takes (validateArrangement), or says why not and changes nothing. No step
+// changes the music a part was brought in with: "Waiting, finishing and resting must not modify the source phrase"
+// (the owner, 28 December 2026). The boards are made as Create makes them (test/e2e/support/boards.ts).
+import { describe, expect, it } from 'vitest';
+import { ARRANGEMENT_LIMITS, lengthOf, placementOf, validateArrangement, type Arrangement, type Part } from '../../src/music/arrangement';
+import type { BoardResource } from '../../src/project/resources';
+import { laneOf, soundOf } from '../../src/teach/arrangement';
+import { demoArrangement } from '../../src/teach/arrangement-demo';
+import {
+    NAME_MOST, PIECE_TITLE, TIMES, TITLE_MOST, WHEN_WORDS, addPart, duplicatePart, freeId, freeName, fromWords, kindWords, movePart, nameFor, removePart, renamePart,
+    sameLane, setEntry, setShown, setTempo, setTime, setTitle, setWhenShorter, shownChoices, timeFixedBy, type Edit,
+} from '../../src/teach/arrangement-edit';
+import { RELEASE_TUNE, cardBoard, staveBoard, tuneOfSteps } from '../e2e/support/boards';
+
+// ---- Boards, as a teacher has them saved ----
+
+/** Syllables: ta, ta-di, ta-a. Four beats, at 72, on a drum. */
+const DRUM = cardBoard('drum.json', 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'My Syllable board', tempo: 72, instrument: 'drum', countIn: 2 }).music;
+/** Fruit: beet, cherry, a Shh, avocado. Four beats. */
+const FRUIT = cardBoard('fruit.json', 'rhythm', [['beet'], ['cherry'], ['shh'], ['avocado']], { title: 'My Rhythm board' }).music;
+/** Bells: do and sol, two beats each, do on C. */
+const BELLS = cardBoard('bells.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board' }).music;
+const HANDS = cardBoard('hands.json', 'handsigns', [['hand-do', 1], ['hand-mi', 1], ['hand-do-high', 2]], { title: 'My Hand sign board' }).music;
+/** Written note cards: C, E, G. */
+const NOTES = cardBoard('notes.json', 'pitches', [['pitch-c4', 1], ['pitch-e4', 1], ['pitch-g4', 2]], { title: 'My Pitch card board' }).music;
+/** The release fixture, written on the stave: two bars of 4/4 in G. */
+const TUNE = staveBoard('My Notation board.json', RELEASE_TUNE).music;
+/** A bar of 4/4 in C on the stave: C, D, E, high C. */
+const SCALE = staveBoard('scale.json', tuneOfSteps([[-2, 1], [-1, 1], [0, 1], [5, 1]])).music;
+/** A bar of 3/4 in C on the stave. */
+const WALTZ = staveBoard('waltz.json', tuneOfSteps([[-2, 1], [0, 1], [2, 1]], { time: 3 })).music;
+
+const done = (edit: Edit | null): Arrangement => {
+    if (edit === null) throw new Error('the piece has no parts left');
+    if (edit.ok === false) throw new Error(edit.why);
+    return edit.arr;
+};
+const whyNot = (edit: Edit | null): string => {
+    if (edit === null || edit.ok !== false) throw new Error('the step was done');
+    return edit.why;
+};
+/** A piece of these boards, each brought in from a file of its own name. */
+const pieceOf = (...boards: readonly (readonly [BoardResource, string])[]): Arrangement => boards.reduce<Arrangement | null>((arr, [board, file]) => done(addPart(arr, board, { file })), null)!;
+const part = (arr: Arrangement, id: string): Part => arr.parts.find((p) => p.id === id)!;
+
+/** Frozen all the way down: a step that changed what it was given would throw. */
+function frozen<T>(value: T): T {
+    if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+        Object.freeze(value);
+        for (const v of Object.values(value)) frozen(v);
+    }
+    return value;
+}
+
+const BAND = frozen(pieceOf([DRUM, 'drum.json'], [TUNE, 'My Notation board.json'], [BELLS, 'bells.json'], [FRUIT, 'fruit.json']));
+
+describe('bringing a board in', () => {
+    it('the first board starts the piece: its tempo, count-in and beat are the piece\'s, and it has no bars of its own', () => {
+        const arr = done(addPart(null, DRUM, { file: 'drum.json', on: '2026-12-28T10:00:00.000Z', pieceId: 'piece-abc' }));
+        expect(arr).toMatchObject({ id: 'piece-abc', title: PIECE_TITLE, tempo: 72, countIn: 2, time: null, beat: true });
+        expect(arr.parts).toHaveLength(1);
+        expect(arr.parts[0]).toMatchObject({
+            id: 'part-1', name: 'drum', entry: { at: 0, whenShorter: 'once' }, shown: { as: 'cards', set: 'syllables' },
+            sound: { voice: 'drum', volume: 100, muted: false, solo: false },
+            from: { set: 'syllables', file: 'drum.json', on: '2026-12-28T10:00:00.000Z' },
+        });
+        expect(validateArrangement(arr)).toEqual([]);
+        // With nothing said of the piece or the file, it is still a piece.
+        const plain = done(addPart(null, DRUM));
+        expect(plain.id).toBe('my-piece');
+        expect(plain.parts[0].name).toBe('Syllables');
+        expect(plain.parts[0].from).not.toHaveProperty('file');
+        expect(plain.parts[0].from).not.toHaveProperty('on');
+    });
+
+    it('a piece begun with a tune written in bars has the tune\'s time', () => {
+        expect(done(addPart(null, TUNE)).time).toBe(4);
+        expect(done(addPart(null, WALTZ)).time).toBe(3);
+        expect(done(addPart(null, BELLS)).time).toBe(null);
+    });
+
+    it('a part is a copy of the board\'s music, whole: the board is not touched, and a change to the part is no change to it', () => {
+        const before = JSON.stringify(DRUM);
+        const arr = done(addPart(null, frozen(structuredClone(DRUM))));
+        expect(arr.parts[0].music.definition).toEqual(DRUM.definition);
+        expect(arr.parts[0].music.definition).not.toBe(DRUM.definition);
+        expect(JSON.stringify(DRUM)).toBe(before);
+    });
+
+    it('each board after the first is the last lane, comes in on the first beat and plays once; the piece\'s tempo stays the first board\'s', () => {
+        expect(BAND.parts.map((p) => [p.id, p.name])).toEqual([['part-1', 'drum'], ['part-2', 'Tune'], ['part-3', 'bells'], ['part-4', 'fruit']]);
+        expect(BAND.parts.every((p) => p.entry.at === 0 && p.entry.whenShorter === 'once')).toBe(true);
+        expect(BAND.tempo).toBe(72);
+        expect(BAND.countIn).toBe(2);
+        // Each part keeps its own music's tempo as it was written: the piece plays it at the piece's.
+        expect(part(BAND, 'part-2').music.definition.tempo).toBe(80);
+        expect(validateArrangement(BAND)).toEqual([]);
+    });
+
+    it('a tune written in bars gives its time to a piece that had none, and says so; boards of cards join in any time', () => {
+        const cards = pieceOf([DRUM, 'drum.json'], [BELLS, 'bells.json']);
+        expect(cards.time).toBe(null);
+        const edit = addPart(cards, TUNE, { file: 'My Notation board.json' });
+        expect(edit).toMatchObject({ ok: true, note: 'The piece is now in 4 beats in a bar, as "Tune" is written.' });
+        expect(done(edit).time).toBe(4);
+        // A second tune in the same time, and more cards, join with nothing to say.
+        const more = addPart(done(edit), SCALE, { file: 'scale.json' });
+        expect(more.ok && more.note).toBe(undefined);
+        const fruit = addPart(done(more), FRUIT, { file: 'fruit.json' });
+        expect(fruit.ok && fruit.note).toBe(undefined);
+        expect(done(fruit).time).toBe(4);
+    });
+
+    it('a tune in another time than a tune already in the piece is refused, in both tunes\' names, and nothing is changed', () => {
+        const arr = frozen(pieceOf([TUNE, 'My Notation board.json'], [DRUM, 'drum.json']));
+        expect(whyNot(addPart(arr, WALTZ, { file: 'waltz.json' }))).toBe(
+            'This tune is written in 3 beats in a bar, and "Tune" in 4 beats in a bar. The parts of a piece share its time, so the two cannot be in one piece. Neither has been changed.',
+        );
+        expect(arr.parts).toHaveLength(2);
+        expect(arr.time).toBe(4);
+    });
+
+    it('a time a teacher chose for a piece of cards gives way to a tune\'s own, and the piece says so', () => {
+        const chosen = done(setTime(pieceOf([DRUM, 'drum.json']), 3));
+        const edit = addPart(chosen, TUNE, { file: 'My Notation board.json' });
+        expect(edit).toMatchObject({ ok: true, note: 'The piece is now in 4 beats in a bar, as "Tune" is written.' });
+        expect(done(edit).time).toBe(4);
+    });
+
+    it('a piece holds so many parts and no more', () => {
+        let arr = pieceOf([DRUM, 'drum.json']);
+        for (let n = 1; n < ARRANGEMENT_LIMITS.parts.max; n++) arr = done(addPart(arr, BELLS, { file: 'bells.json' }));
+        expect(arr.parts).toHaveLength(ARRANGEMENT_LIMITS.parts.max);
+        expect(whyNot(addPart(arr, BELLS))).toBe(`A piece holds up to ${ARRANGEMENT_LIMITS.parts.max} parts, and this one has them.`);
+        expect(whyNot(duplicatePart(arr, 'part-1'))).toBe(`A piece holds up to ${ARRANGEMENT_LIMITS.parts.max} parts, and this one has them.`);
+        // Every one has an id and a name of its own.
+        expect(new Set(arr.parts.map((p) => p.id)).size).toBe(arr.parts.length);
+        expect(new Set(arr.parts.map((p) => p.name.toLowerCase())).size).toBe(arr.parts.length);
+    });
+
+    it('a board whose music a piece cannot hold is refused in words, not thrown', () => {
+        const odd: BoardResource = { ...DRUM, definition: { ...DRUM.definition, events: [{ id: 'card-1', beats: 5, onsets: [[0, 1]] }] } } as BoardResource;
+        expect(whyNot(addPart(null, odd))).toMatch(/^This board cannot be a part of a piece as it is: /);
+        const unknown: BoardResource = { ...BELLS, set: 'kazoos' };
+        expect(whyNot(addPart(BAND, unknown))).toBe('This tune was made from cards this version does not know ("kazoos"), so what its notes are cannot be said.');
+    });
+});
+
+describe('what a part is called', () => {
+    it('the name its file was given, where that is a name of its own', () => {
+        expect(nameFor(DRUM, 'drum.json')).toBe('drum');
+        expect(nameFor(DRUM, '  Year 3   claves .json')).toBe('Year 3 claves');
+        expect(nameFor(DRUM, 'Claves.SeeSong')).toBe('Claves');
+        expect(nameFor(DRUM, 'claves.backup.json')).toBe('claves.backup');
+        expect(nameFor(TUNE, 'Hot cross buns.json')).toBe('Hot cross buns');
+    });
+
+    it('what it is, where its file has only the name every board of its kind is saved under, or none', () => {
+        const kinds: readonly (readonly [BoardResource, string, string])[] = [
+            [DRUM, 'My Syllable board', 'Syllables'], [FRUIT, 'My Rhythm board', 'Fruit'], [BELLS, 'My Pitch board', 'Bells'], [HANDS, 'My Hand sign board', 'Hand signs'],
+            [NOTES, 'My Pitch card board', 'Note cards'], [TUNE, 'My Notation board', 'Tune'],
+        ];
+        for (const [board, title, kind] of kinds) {
+            expect(nameFor(board), kind).toBe(kind);
+            for (const file of [`${title}.json`, `${title} (2).json`, `${title.toLowerCase().replace(/ /g, '-')}.seesong`, `${title.toUpperCase()}.json`, '.json', '   .json']) {
+                expect(nameFor(board, file), `${kind} from ${file}`).toBe(kind);
+            }
+        }
+        // Stave cards laid on a board are not a tune written on the stave.
+        expect(nameFor(cardBoard('x.json', 'notation', [['staff-c4', 1]], { title: 'My Notation board' }).music)).toBe('Stave cards');
+        expect(nameFor({ ...BELLS, set: 'kazoos' })).toBe('Part');
+        expect(nameFor({ ...BELLS, set: 'toString' })).toBe('Part');
+    });
+
+    it('a name is cut to the longest a part\'s name may be', () => {
+        const long = `${'A very long name for a board '.repeat(4)}.json`;
+        const name = nameFor(DRUM, long);
+        expect(name.length).toBeLessThanOrEqual(NAME_MOST);
+        expect(name).toBe('A very long name for a board '.repeat(4).slice(0, NAME_MOST).trim());
+    });
+
+    it('the longest names here are the longest the model takes', () => {
+        const named = (name: string): Arrangement => ({ ...BAND, parts: BAND.parts.map((p, i) => (i === 0 ? { ...p, name } : p)) });
+        expect(validateArrangement(named('x'.repeat(NAME_MOST)))).toEqual([]);
+        expect(validateArrangement(named('x'.repeat(NAME_MOST + 1)))).not.toEqual([]);
+        expect(validateArrangement({ ...BAND, title: 'x'.repeat(TITLE_MOST) })).toEqual([]);
+        expect(validateArrangement({ ...BAND, title: 'x'.repeat(TITLE_MOST + 1) })).not.toEqual([]);
+    });
+
+    it('a name already taken is given the first number from 2 that is free, whatever its capitals', () => {
+        const named = (...names: string[]) => names.map((name) => ({ name }));
+        expect(freeName([], 'Drum')).toBe('Drum');
+        expect(freeName(named('Drum'), 'drum')).toBe('drum 2');
+        expect(freeName(named('Drum', 'DRUM 2', 'Drum 4'), 'Drum')).toBe('Drum 3');
+        const full = 'x'.repeat(NAME_MOST);
+        const next = freeName(named(full), full);
+        expect(next).toBe(`${'x'.repeat(NAME_MOST - 2)} 2`);
+        expect(next.length).toBe(NAME_MOST);
+        // The same board twice is two parts: a round is one board against itself.
+        expect(pieceOf([BELLS, 'bells.json'], [BELLS, 'bells.json'], [BELLS, 'bells.json']).parts.map((p) => p.name)).toEqual(['bells', 'bells 2', 'bells 3']);
+    });
+
+    it('a new part\'s id is one more than the largest in use, so no two parts of a piece share one', () => {
+        const ids = (...all: string[]) => all.map((id) => ({ id }));
+        expect(freeId([])).toBe('part-1');
+        expect(freeId(ids('part-1', 'part-2'))).toBe('part-3');
+        expect(freeId(ids('part-7', 'part-2'))).toBe('part-8');
+        expect(freeId(ids('lead', 'part-x', 'part-03'))).toBe('part-4');
+        const without = done(removePart(BAND, 'part-2'));
+        expect(done(addPart(without, SCALE)).parts.map((p) => p.id)).toEqual(['part-1', 'part-3', 'part-4', 'part-5']);
+    });
+});
+
+describe('taking a part out, copying it, and moving its lane', () => {
+    it('taking one out changes nothing else: the others, their order and the piece\'s time stay', () => {
+        const without = done(removePart(BAND, 'part-2'));
+        expect(without.parts.map((p) => p.id)).toEqual(['part-1', 'part-3', 'part-4']);
+        for (const p of without.parts) expect(p).toBe(part(BAND, p.id));
+        // The tune gave the piece its time. With the tune gone the time stays, and is now the teacher's to choose.
+        expect(without.time).toBe(4);
+        expect(timeFixedBy(BAND)).toBe(part(BAND, 'part-2'));
+        expect(timeFixedBy(without)).toBe(null);
+        expect(done(setTime(without, null)).time).toBe(null);
+        expect(removePart(BAND, 'no-such-part')).toMatchObject({ ok: true, arr: { parts: BAND.parts } });
+        // A part that repeats goes on repeating while another part still says where the piece ends, and nothing is said.
+        const example = demoArrangement();
+        for (const id of ['part-3', 'part-4']) {
+            const edit = removePart(example, id);
+            expect(edit).toEqual({ ok: true, arr: { ...example, parts: example.parts.filter((p) => p.id !== id) } });
+            expect(done(edit).parts[0].entry.whenShorter).toBe('ostinato');
+        }
+    });
+
+    it('the last part cannot be taken out as a step: there is no piece without one', () => {
+        expect(removePart(pieceOf([DRUM, 'drum.json']), 'part-1')).toBe(null);
+    });
+
+    it('a piece needs a part that does not repeat: taking out the only one makes the first of the others play once, and says so', () => {
+        const repeating = done(setWhenShorter(done(setWhenShorter(BAND, 'part-1', 'ostinato')), 'part-3', 'ostinato'));
+        const two = done(removePart(done(removePart(repeating, 'part-4')), 'part-2'));
+        expect(two.parts.map((p) => [p.id, p.entry.whenShorter])).toEqual([['part-1', 'once'], ['part-3', 'ostinato']]);
+        const edit = removePart(done(removePart(repeating, 'part-4')), 'part-2');
+        expect(edit).toMatchObject({ ok: true, note: '"drum" now plays once: a piece needs a part that does not repeat, to say where it ends.' });
+        expect(validateArrangement(two)).toEqual([]);
+    });
+
+    it('a copy is in the lane under its original, the same in everything but its id and its name', () => {
+        const arr = done(duplicatePart(done(setEntry(BAND, 'part-3', 4)), 'part-3'));
+        expect(arr.parts.map((p) => p.id)).toEqual(['part-1', 'part-2', 'part-3', 'part-5', 'part-4']);
+        const from = part(arr, 'part-3'), copy = part(arr, 'part-5');
+        expect(copy.name).toBe('bells 2');
+        expect(copy.music).toBe(from.music);
+        expect({ ...copy, id: '', name: '' }).toEqual({ ...from, id: '', name: '' });
+        expect(copy.entry.at).toBe(4);
+        expect(validateArrangement(arr)).toEqual([]);
+        expect(whyNot(duplicatePart(BAND, 'no-such-part'))).toBe('That part is not in the piece any more.');
+    });
+
+    it('moving a lane changes the order the parts are shown in and nothing that is heard', () => {
+        const placed = done(setWhenShorter(done(setEntry(BAND, 'part-3', 4)), 'part-1', 'ostinato'));
+        const up = movePart(placed, 'part-3', -1);
+        expect(up.parts.map((p) => p.id)).toEqual(['part-1', 'part-3', 'part-2', 'part-4']);
+        const down = movePart(up, 'part-1', 1);
+        expect(down.parts.map((p) => p.id)).toEqual(['part-3', 'part-1', 'part-2', 'part-4']);
+        for (const moved of [up, down]) {
+            expect(lengthOf(moved)).toBe(lengthOf(placed));
+            expect(moved.time).toBe(placed.time);
+            for (const p of moved.parts) {
+                // The part itself, where it lies, and every sound it makes: all as they were.
+                expect(p).toBe(part(placed, p.id));
+                expect(placementOf(moved, p)).toEqual(placementOf(placed, p));
+                expect(soundOf(moved, { only: p.id }).sounds.map((h) => [h.at, h.gain])).toEqual(soundOf(placed, { only: p.id }).sounds.map((h) => [h.at, h.gain]));
+            }
+            expect(soundOf(moved).seconds).toBe(soundOf(placed).seconds);
+            expect(soundOf(moved).clicks).toEqual(soundOf(placed).clicks);
+        }
+        // At either end a part stays where it is: the same piece is handed back.
+        expect(movePart(placed, 'part-1', -1)).toBe(placed);
+        expect(movePart(placed, 'part-4', 1)).toBe(placed);
+        expect(movePart(placed, 'no-such-part', 1)).toBe(placed);
+    });
+});
+
+describe('a part\'s name', () => {
+    it('is tidied, and must be its own', () => {
+        expect(part(done(renamePart(BAND, 'part-1', '  Year 3\t claves  ')), 'part-1').name).toBe('Year 3 claves');
+        expect(whyNot(renamePart(BAND, 'part-1', '   '))).toBe('A part needs a name: it is written on its lane.');
+        expect(whyNot(renamePart(BAND, 'part-1', 'x'.repeat(NAME_MOST + 1)))).toBe(`A part's name can be up to ${NAME_MOST} letters long.`);
+        expect(part(done(renamePart(BAND, 'part-1', 'x'.repeat(NAME_MOST))), 'part-1').name).toHaveLength(NAME_MOST);
+        expect(whyNot(renamePart(BAND, 'part-1', 'TUNE'))).toBe('Another part is called "TUNE". Each part needs a name of its own.');
+        // Its own name in other capitals is its own.
+        expect(part(done(renamePart(BAND, 'part-1', 'DRUM')), 'part-1').name).toBe('DRUM');
+        expect(whyNot(renamePart(BAND, 'gone', 'x'))).toBe('That part is not in the piece any more.');
+    });
+});
+
+describe('when a part comes in', () => {
+    it('a board of cards comes in on any whole beat', () => {
+        for (const at of [0, 1, 2, 5, 7]) expect(part(done(setEntry(BAND, 'part-3', at)), 'part-3').entry.at).toBe(at);
+        for (const at of [-1, 1.5, NaN, Infinity]) expect(whyNot(setEntry(BAND, 'part-3', at))).toBe('A part comes in on a whole beat, from beat 1.');
+        expect(whyNot(setEntry(BAND, 'part-3', ARRANGEMENT_LIMITS.beats.max + 1))).toBe('That is later than any piece lasts.');
+        expect(whyNot(setEntry(BAND, 'gone', 0))).toBe('That part is not in the piece any more.');
+    });
+
+    it('a tune written in bars comes in on the first beat of a bar, said as a teacher counts', () => {
+        expect(part(done(setEntry(BAND, 'part-2', 4)), 'part-2').entry.at).toBe(4);
+        expect(part(done(setEntry(BAND, 'part-2', 8)), 'part-2').entry.at).toBe(8);
+        for (const at of [1, 2, 3, 5]) expect(whyNot(setEntry(BAND, 'part-2', at))).toBe('"Tune" is written in bars, so it comes in on the first beat of a bar: beat 1, 5, 9 and so on.');
+        const waltz = pieceOf([WALTZ, 'waltz.json']);
+        expect(whyNot(setEntry(waltz, 'part-1', 4))).toBe('"waltz" is written in bars, so it comes in on the first beat of a bar: beat 1, 4, 7 and so on.');
+        expect(done(setEntry(waltz, 'part-1', 3)).parts[0].entry.at).toBe(3);
+    });
+
+    it('coming in later makes the piece as much longer as its music needs, and no part\'s music is changed', () => {
+        expect(lengthOf(BAND)).toBe(8);
+        const later = done(setEntry(BAND, 'part-3', 6));
+        expect(lengthOf(later)).toBe(12);
+        for (const p of later.parts) expect(p.music).toBe(part(BAND, p.id).music);
+    });
+
+    it('a part that repeats cannot come in after the piece has ended', () => {
+        const repeating = done(setWhenShorter(BAND, 'part-1', 'ostinato'));
+        expect(whyNot(setEntry(repeating, 'part-1', 20))).toBe('A part that repeats cannot come in after the piece has ended. Bring it in earlier, or let it play once.');
+        expect(part(done(setEntry(repeating, 'part-1', 6)), 'part-1').entry.at).toBe(6);
+    });
+
+    it('a piece cannot be made longer than it may be played', () => {
+        const most = ARRANGEMENT_LIMITS.seconds;
+        const slow = done(setTempo(BAND, ARRANGEMENT_LIMITS.tempo.min));
+        const beats = Math.ceil((most / 60) * slow.tempo) + 8;
+        expect(whyNot(setEntry(slow, 'part-3', beats))).toBe(`That would make the piece longer than ${most / 60} minutes at this tempo, which is the longest a piece may be.`);
+    });
+});
+
+describe('what a part does when its music ends before the piece does', () => {
+    it('the three choices are the owner\'s words, in the owner\'s order', () => {
+        expect(WHEN_WORDS).toEqual([
+            { value: 'once', label: 'Play once' }, { value: 'ostinato', label: 'Repeat' }, { value: 'silent', label: 'Play once, then show rests' },
+        ]);
+    });
+
+    it('play once, repeat, or play once and then rest: where the part lies in the piece follows', () => {
+        const drum = (arr: Arrangement) => placementOf(arr, part(arr, 'part-1'));
+        expect(drum(BAND)).toEqual({ from: 0, to: 4, repeats: [] });
+        expect(drum(done(setWhenShorter(BAND, 'part-1', 'ostinato')))).toEqual({ from: 0, to: 8, repeats: [4] });
+        expect(drum(done(setWhenShorter(BAND, 'part-1', 'silent')))).toEqual({ from: 0, to: 8, repeats: [] });
+        expect(whyNot(setWhenShorter(BAND, 'gone', 'once'))).toBe('That part is not in the piece any more.');
+    });
+
+    it('nothing repeats unless a teacher says so, and a repeat does not change how long the piece is', () => {
+        expect(BAND.parts.map((p) => p.entry.whenShorter)).toEqual(['once', 'once', 'once', 'once']);
+        expect(lengthOf(done(setWhenShorter(BAND, 'part-1', 'ostinato')))).toBe(lengthOf(BAND));
+    });
+
+    it('a piece needs a part that does not repeat, to say where it ends', () => {
+        const one = pieceOf([DRUM, 'drum.json']);
+        expect(whyNot(setWhenShorter(one, 'part-1', 'ostinato'))).toBe('A piece needs a part that does not repeat, to say where it ends, and this is its only part.');
+        const two = done(setWhenShorter(pieceOf([DRUM, 'drum.json'], [BELLS, 'bells.json']), 'part-1', 'ostinato'));
+        expect(whyNot(setWhenShorter(two, 'part-2', 'ostinato'))).toBe('A piece needs a part that does not repeat, to say where it ends. Every other part repeats already.');
+        // The part that repeats may be set to repeat again, and either may rest.
+        expect(setWhenShorter(two, 'part-1', 'ostinato').ok).toBe(true);
+        expect(setWhenShorter(two, 'part-2', 'silent').ok).toBe(true);
+    });
+
+    it('a part that would never be heard if it repeated is refused in the piece\'s own beats', () => {
+        // The example with its tune repeating too: the bells, from beat five, and the fruit say where it ends.
+        const ex = done(setWhenShorter(demoArrangement(), 'part-2', 'ostinato'));
+        expect(lengthOf(ex)).toBe(8);
+        // Were the bells to repeat, only the fruit's four beats would say where the piece ends: before the bells come in.
+        expect(whyNot(setWhenShorter(ex, 'part-3', 'ostinato'))).toBe(
+            '"Bells" comes in on beat 5. If it repeated, the piece would end after beat 4, where the parts that do not repeat end, and "Bells" would never be heard. Bring it in earlier, or leave it to play once.',
+        );
+        // Brought in a beat earlier it can repeat: the piece is then the fruit's four beats long.
+        const earlier = done(setWhenShorter(done(setEntry(ex, 'part-3', 3)), 'part-3', 'ostinato'));
+        expect(lengthOf(earlier)).toBe(4);
+        expect(validateArrangement(earlier)).toEqual([]);
+    });
+});
+
+describe('how a part is shown', () => {
+    const choices = (arr: Arrangement, id: string) => shownChoices(arr, part(arr, id)).map((c) => c.label);
+    const ALL = pieceOf([DRUM, 'drum.json'], [FRUIT, 'fruit.json'], [BELLS, 'bells.json'], [HANDS, 'hands.json'], [NOTES, 'notes.json'], [TUNE, 'My Notation board.json'], [SCALE, 'scale.json']);
+
+    it('each part is offered the ways its own music has the cards or the notes for, and the way it is shown now is among them', () => {
+        // A rhythm with a held sound has syllables for it and no fruit; one of fruit's own shapes has both.
+        expect(choices(ALL, 'part-1')).toEqual(['Syllables']);
+        expect(choices(ALL, 'part-2')).toEqual(['Syllables', 'Fruit characters']);
+        // Scale points with do on C are also the pitches C to high C.
+        expect(choices(ALL, 'part-3')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Written note cards', 'Stave cards']);
+        expect(choices(ALL, 'part-4')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Written note cards', 'Stave cards']);
+        // Written pitches have no do: no bells and no hand signs.
+        expect(choices(ALL, 'part-5')).toEqual(['The stave', 'Syllables', 'Written note cards', 'Stave cards']);
+        // The tune in G: each note is the bell of its scale point, as the three lanes of a tune show it (the F sharp under
+        // do is ti). It has an F sharp, which no card of written pitches has.
+        expect(choices(ALL, 'part-6')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs']);
+        // The tune in C from C to high C has a card of every kind for every note.
+        expect(choices(ALL, 'part-7')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Written note cards', 'Stave cards']);
+        for (const p of ALL.parts) expect(shownChoices(ALL, p).some((c) => sameLane(c.shown, p.shown)), p.name).toBe(true);
+    });
+
+    it('every way offered can be drawn, and choosing it changes only how the part is shown', () => {
+        for (const p of ALL.parts) {
+            for (const choice of shownChoices(ALL, p)) {
+                const arr = done(setShown(ALL, p.id, choice.shown));
+                const now = part(arr, p.id);
+                expect(now.shown).toEqual(choice.shown);
+                expect(laneOf(arr, now).ok, `${p.name} as ${choice.label}`).toBe(true);
+                expect({ ...now, shown: null }).toEqual({ ...p, shown: null });
+                expect(now.music).toBe(p.music);
+                expect(soundOf(arr, { only: p.id }).sounds.map((h) => [h.at, h.gain])).toEqual(soundOf(ALL, { only: p.id }).sounds.map((h) => [h.at, h.gain]));
+            }
+        }
+    });
+
+    it('a way its music has no cards for is refused, with why', () => {
+        expect(whyNot(setShown(ALL, 'part-1', { as: 'stave', colours: false, names: true }))).toBe('"drum" is a rhythm: it has no pitches to write on the stave.');
+        expect(whyNot(setShown(ALL, 'part-1', { as: 'cards', set: 'pitch' }))).toBe('"drum" is a rhythm, and these cards are not rhythm cards.');
+        expect(whyNot(setShown(ALL, 'part-1', { as: 'cards', set: 'rhythm' }))).toBe('"drum" has a rhythm these cards have no card for (2 beats with one sound).');
+        expect(whyNot(setShown(ALL, 'part-5', { as: 'cards', set: 'pitch' }))).toBe('"notes" is written pitches, which have no do, so it has no bells.');
+        expect(whyNot(setShown(ALL, 'part-6', { as: 'cards', set: 'pitches' }))).toBe('A note of "Tune" has no card among these: they are the pitches from middle C up to the C above, with no sharps or flats.');
+        // Scale points laid on a board are the bells they were: one above the high do has no bell.
+        const high: Arrangement = { ...ALL, parts: ALL.parts.map((p) => (p.id === 'part-3' && p.music.kind === 'pitch'
+            ? { ...p, music: { ...p.music, definition: { ...p.music.definition, events: [{ id: 'card-1', degree: 2, octave: 1, beats: 4 }] } } } : p)) };
+        expect(whyNot(setShown(high, 'part-3', { as: 'cards', set: 'handsigns' }))).toBe('A note of "bells" has no hand sign: they go from do up to the high do.');
+        expect(whyNot(setShown(ALL, 'gone', { as: 'cards', set: 'pitch' }))).toBe('That part is not in the piece any more.');
+    });
+
+    it('a tune put on the stave for the first time has its pitches named and no colours; one that was on it keeps what it had', () => {
+        const bells = shownChoices(ALL, part(ALL, 'part-3'))[0];
+        expect(bells.shown).toEqual({ as: 'stave', colours: false, names: true });
+        const coloured: Arrangement = { ...ALL, parts: ALL.parts.map((p) => (p.id === 'part-6' ? { ...p, shown: { as: 'stave', colours: true, names: false } } : p)) };
+        expect(shownChoices(coloured, part(coloured, 'part-6'))[0].shown).toEqual({ as: 'stave', colours: true, names: false });
+    });
+
+    it('two ways are the same lane where they are the same cards, or both the stave whatever its look', () => {
+        expect(sameLane({ as: 'stave', colours: true, names: false }, { as: 'stave', colours: false, names: true })).toBe(true);
+        expect(sameLane({ as: 'cards', set: 'pitch' }, { as: 'cards', set: 'pitch' })).toBe(true);
+        expect(sameLane({ as: 'cards', set: 'pitch' }, { as: 'cards', set: 'handsigns' })).toBe(false);
+        expect(sameLane({ as: 'stave', colours: false, names: true }, { as: 'cards', set: 'notation' })).toBe(false);
+        expect(sameLane({ as: 'cards', set: 'notation' }, { as: 'stave', colours: false, names: true })).toBe(false);
+    });
+});
+
+describe('the piece\'s name, tempo and time', () => {
+    it('its name is tidied, and it has one', () => {
+        expect(done(setTitle(BAND, '  Spring \n concert ')).title).toBe('Spring concert');
+        expect(whyNot(setTitle(BAND, ' '))).toBe('The piece needs a name.');
+        expect(whyNot(setTitle(BAND, 'x'.repeat(TITLE_MOST + 1)))).toBe(`The piece's name can be up to ${TITLE_MOST} letters long.`);
+        expect(done(setTitle(BAND, 'x'.repeat(TITLE_MOST))).title).toHaveLength(TITLE_MOST);
+    });
+
+    it('its tempo is the one tempo every part is played at: a whole number within the model\'s limits', () => {
+        const { min, max } = ARRANGEMENT_LIMITS.tempo;
+        const fast = done(setTempo(BAND, 132));
+        expect(fast.tempo).toBe(132);
+        for (const p of fast.parts) expect(p).toBe(part(BAND, p.id));
+        expect(done(setTempo(BAND, min)).tempo).toBe(min);
+        expect(done(setTempo(BAND, max)).tempo).toBe(max);
+        for (const bad of [min - 1, max + 1, 90.5, NaN, Infinity]) expect(whyNot(setTempo(BAND, bad))).toBe(`The tempo is a whole number of beats a minute, from ${min} to ${max}.`);
+        // The beats fall where the tempo puts them: at twice the tempo, in half the time.
+        const at = (arr: Arrangement) => soundOf(arr, { only: 'part-3' }).sounds.map((h) => h.at);
+        const slow = done(setTempo(BAND, 60)), quick = done(setTempo(BAND, 120));
+        const gap = (times: number[]) => times[1] - times[0];
+        expect(gap(at(slow))).toBeCloseTo(2 * gap(at(quick)), 9);
+    });
+
+    it('a piece of boards of cards alone can be given 2, 3 or 4 beats in a bar, or none, and its parts are not changed', () => {
+        const cards = frozen(pieceOf([DRUM, 'drum.json'], [BELLS, 'bells.json']));
+        expect(TIMES).toEqual([null, 2, 3, 4]);
+        for (const time of [2, 3, 4]) {
+            const arr = done(setTime(cards, time));
+            expect(arr.time).toBe(time);
+            expect(arr.parts).toBe(cards.parts);
+            expect(validateArrangement(arr)).toEqual([]);
+            // The piece goes on to the end of its bar.
+            expect(lengthOf(arr)).toBe(Math.ceil(4 / time) * time);
+        }
+        expect(done(setTime(done(setTime(cards, 3)), null)).time).toBe(null);
+        for (const bad of [0, 1, 5, 6, 2.5, -4]) expect(whyNot(setTime(cards, bad))).toBe('A piece has 2, 3 or 4 beats in a bar, or no bars.');
+        // The time it has already is no change.
+        expect(setTime(cards, null)).toEqual({ ok: true, arr: cards });
+    });
+
+    it('while a part is written in bars the time is that part\'s, and not to be chosen', () => {
+        for (const time of [null, 2, 3]) expect(whyNot(setTime(BAND, time))).toBe('"Tune" is written in 4 beats in a bar, so the piece is too. A piece of boards of cards alone can be given any time, or none.');
+        expect(setTime(BAND, 4)).toEqual({ ok: true, arr: BAND });
+        expect(timeFixedBy(pieceOf([DRUM, 'drum.json'], [SCALE, 'scale.json'], [TUNE, 'My Notation board.json']))?.name).toBe('scale');
+    });
+});
+
+describe('what is said of a part', () => {
+    it('what it was made as, and how long its own music is', () => {
+        expect(BAND.parts.map(kindWords)).toEqual(['Syllables, 4 beats', 'Tune on the stave, 8 beats', 'Bells, 4 beats', 'Fruit characters, 4 beats']);
+        expect(kindWords(pieceOf([HANDS, 'h.json']).parts[0])).toBe('Hand signs, 4 beats');
+        expect(kindWords(pieceOf([NOTES, 'n.json']).parts[0])).toBe('Note cards, 4 beats');
+        const one = cardBoard('one.json', 'syllables', [['ta']], { title: 'My Syllable board' }).music;
+        expect(kindWords(pieceOf([one, 'one.json']).parts[0])).toBe('Syllables, 1 beat');
+        // A part made from cards this version does not know is still a rhythm or a tune.
+        const from = (p: Part, set: string): Part => ({ ...p, from: { ...p.from, set } });
+        expect(kindWords(from(BAND.parts[0], 'spoons'))).toBe('Rhythm, 4 beats');
+        expect(kindWords(from(BAND.parts[2], 'kazoos'))).toBe('Tune, 4 beats');
+        expect(kindWords(from(BAND.parts[2], 'constructor'))).toBe('Tune, 4 beats');
+    });
+
+    it('the file it was brought from, where that is known', () => {
+        expect(fromWords(BAND.parts[0])).toBe('From the file "drum.json".');
+        expect(fromWords(done(addPart(null, DRUM)).parts[0])).toBe('');
+        expect(demoArrangement().parts.map(fromWords)).toEqual(['', '', '', '']);
+    });
+});
+
+describe('every step leaves what it was given as it was, and the music each part was brought in with', () => {
+    const steps: readonly (readonly [string, (arr: Arrangement) => Edit | Arrangement | null])[] = [
+        ['a board added', (arr) => addPart(arr, SCALE, { file: 'scale.json' })],
+        ['a part taken out', (arr) => removePart(arr, 'part-4')],
+        ['a part copied', (arr) => duplicatePart(arr, 'part-1')],
+        ['a lane moved', (arr) => movePart(arr, 'part-2', 1)],
+        ['a part named', (arr) => renamePart(arr, 'part-1', 'Claves')],
+        ['a part brought in later', (arr) => setEntry(arr, 'part-3', 4)],
+        ['a tune brought in a bar later', (arr) => setEntry(arr, 'part-2', 4)],
+        ['a part made to repeat', (arr) => setWhenShorter(arr, 'part-1', 'ostinato')],
+        ['a part made to rest to the end', (arr) => setWhenShorter(arr, 'part-4', 'silent')],
+        ['a part shown another way', (arr) => setShown(arr, 'part-3', { as: 'cards', set: 'handsigns' })],
+        ['the piece named', (arr) => setTitle(arr, 'Spring')],
+        ['the tempo changed', (arr) => setTempo(arr, 100)],
+        ['a step refused', (arr) => setEntry(arr, 'part-2', 3)],
+    ];
+
+    it.each(steps)('%s', (_, step) => {
+        const before = JSON.stringify(BAND);
+        const result = step(BAND);
+        // BAND is frozen all the way down: a step that wrote to it would have thrown. It reads the same, too.
+        expect(JSON.stringify(BAND)).toBe(before);
+        const arr = result === null ? null : 'ok' in result ? (result.ok ? result.arr : null) : result;
+        if (!arr) return;
+        expect(validateArrangement(arr)).toEqual([]);
+        for (const p of arr.parts) {
+            const was = BAND.parts.find((q) => q.id === p.id);
+            // The very same music as it was brought in with; a copy of a part has its original's.
+            if (was) expect(p.music, p.name).toBe(was.music);
+            else if (p.name.startsWith('drum')) expect(p.music).toBe(BAND.parts[0].music);
+        }
+    });
+});
