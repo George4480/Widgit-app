@@ -2297,6 +2297,109 @@ hook, because a test machine cannot keep real taps steady:
 - long notes and the rest in the listening activities;
 - every tapping screen, the settings and the check fitting without scrolling at three sizes.
 
+## The Ensemble page
+
+One piece of several parts on a page of its own (`ensemble/`, `src/ensemble/`; `docs/cohesion.md`, "Ensemble, stage
+1"). This stage is the layout and the timeline: nothing is heard, saved or made into a video yet, so nothing here
+tests those. What is worth trusting is tested with no page: where things are drawn, on a context that records; every
+change to a piece, as a step; the example piece, beat by beat. The browser tests then check that the page shows it,
+says it, and keeps every lane's beats under the same numbers.
+
+The piece most of these run on is the example an empty page offers (`src/teach/arrangement-demo.ts`), which is the
+fixture the owner set (28 December 2026): eight beats in two bars of four; a drum's four beats repeat exactly once;
+fruit finish after beat four; bells wait until beat five; a tune's note struck on beat four is held over the bar line.
+
+`test/unit/lanes-parts.test.ts` (111 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
+draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
+lanes' own tests):
+
+| What | How it is checked |
+|---|---|
+| Cards over a stave over cards are placed as a tune's three lanes are | Every measure of the two layouts compared, for each of four times and five keys at three frame sizes: the scale, the line, each lane's place, each label, each card's row |
+| What differs follows from what the lanes are | No stave: no room for a clef, and wider columns. Staves in two keys: the same boxes, after the wider key signature. Three lanes or fewer: a third of the frame each, in its middle; more: lower, with smaller cards. A page holds whole bars |
+| A card is never larger than its lane leaves it | Columns wider than a lane is high, at three lane heights: the card's ring, and a tie under tied cards, stay inside the lane |
+| A timeline gives back the column it was sized for | Six shapes of piece, columns 36 to 160 wide, lanes 96 to 150 high, 1 to 33 beats: the frame sized for a column has that column in every lane, and its height is the ruler and the lanes |
+| A place across the frame is the beat whose column it is in | Each column's own middle, each gap's two sides, before the first column and after the last |
+| The ruler | Each beat's number over its own column's middle and each bar named over its first beat, at eight beats shown from before the first to after the last; the beat now picked out; with no bars, numbers in the middle and no bar named. A line longer than the piece numbers the piece's beats and no more |
+| One playhead | One rectangle, from one beat's boundary to the next, from under the ruler to the foot of the last lane; none before the first beat; the stave's own box lit on that beat and no card lane's |
+| The lines through the lanes | A line at the bar line where the stave's own is; fainter lines between the other beats; a double line where the piece ends. All under the music |
+| Each state as what it is | Waiting: the muted ground to the beat it comes in on, fine lines right across it and nowhere else, the count on each of a bar's beats with the beat now the strong one, a line and a flag on the entry beat, and no card and no rest. Finished: the dimmed ground, and nothing drawn. Repeating: the double line and "2nd", "3rd", "4th". A rest of its own music: its rest card |
+| A stave whose part waits or has finished | Its paper veiled to the entry beat, no rest written there, no box lit. Finished: the stave stops at its music's end and no box is lit, also where its bar is filled out with a rest after its music has ended |
+| Zoom and size | The same twelve cards under the same numbers at four sizes, each inside the lines either side of its beat, and the stave's boxes under the same numbers |
+| A page of a video | The same lanes with their names and pictures and no ruler; a longer piece paged in whole bars, with the piece's end where it falls. A part that comes in or starts again on a page's first beat is marked on that page, at its first column's edge |
+| Colours | The four lane colours start again at the fifth lane; the lit box is the sheet's over colours where a stave has its notes in colours |
+
+`test/unit/arrangement-edit.test.ts` (55) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
+Create makes them:
+
+| What | How it is checked |
+|---|---|
+| Bringing a board in | The first starts the piece at its tempo, count-in and beat; a tune written in bars gives its time, and says so; a tune in another time is refused in both names; sixteen parts and no more; a board the model cannot hold is refused in words |
+| The board is not touched | Frozen before use, so a write would throw; the part's music equals the board's and is no part of it |
+| What a part is called | Its file's name where that is its own; what it is where the file has the name every board of its kind is saved under; cut to 60 letters; numbered from 2 where taken, whatever its capitals |
+| Taking out, copying, moving | Taking one out changes nothing else, and a part that repeats goes on repeating; the last part is no step; the only part that does not repeat, taken out, makes the first of the others play once and says so. A copy is under its original. Moving changes the order and nothing heard: the sound is compared |
+| When a part comes in | Cards on any whole beat; a tune in bars on a bar's first beat, said as a teacher counts; the piece as much longer as the music needs; five minutes and no longer |
+| What it does when its music ends | The three choices in the owner's words and order; where the part lies follows; a piece needs a part that does not repeat; a part that would never be heard if it repeated is refused in the piece's own beats |
+| How it is shown | Each of seven parts is offered exactly the ways its music has cards or notes for (written pitches have no do: no bells and no hand signs); every way offered can be drawn; a way with no cards is refused with why |
+| The piece | Its name; its tempo, a whole number from 40 to 160; its time, 2, 3, 4 or none, the teacher's where no part is written in bars and that part's where one is |
+| Every step leaves what it was given as it was | Each step run on a frozen piece, and each part's music compared with what it was brought in with |
+
+`test/unit/arrangement-demo.test.ts` (21) is the fixture: the model takes the example; its boards are the boards
+Create makes from the same cards, and its tune the release fixture; where each part lies; what each is doing on each
+of eight beats in state, in words and in sound (the drum's pattern twice and not a third time; the tied note struck
+once, on beat four, and nothing of the tune on beat five; the bells silent for four beats; the fruit silent from beat
+five; twelve clicks, the first of each bar accented); and what its lanes hold.
+
+`test/unit/read-board.test.ts` (12): a board saved as a JSON file and as a package give the same music; the
+file's bytes are as they were; and seven kinds of file that are not a board are each refused in words.
+
+`test/e2e/ensemble.spec.ts` (19 browser tests; four also run in Firefox and WebKit) and one test in
+`build.spec.ts`:
+
+| What | How it is checked |
+|---|---|
+| The empty page | What it says and offers; the links to where boards are made; no lanes and no toolbar for a piece |
+| The example | What has opened is said; four heads with their names, pictures and what a press does; the toolbar, and which of its buttons have nothing to do before the first beat; the list of what each part does, for whoever cannot see the lanes; what is told of the piece. The cards are drawn with their pictures: red is counted in the do bell's card, and none in the Shh's |
+| Beat five and beat six | As the page says them, word for word; the ends of the piece, where a button has nothing more to do |
+| One set of columns | Every lane's every beat at the same place across the page; each head level with its lane; the playhead's colour read off the drawing in the beat's column and not in its neighbours. Fitted; zoomed in twice; scrolled to the end; stepped on; zoomed out to the least; fitted again; in a smaller window; after lanes are moved; with eight lanes; with a lane that cannot be shown; on a phone, and as the window goes from narrow to wide and back. A beat off either side of the window is brought into it as it is gone to. With no stave, the first column starts at the lanes' own edge: the names are beside the lanes, not in them |
+| Choosing a part | Its head, or its lane in the drawing, opens its settings and no other's; the ring is round its lane and is not in the way of a press on it; Close, the head again, the lane again and Escape put them away, and the focus goes back to the head. A press on the ruler shows that beat, also where the lanes are scrolled. With more lanes than the window is high, the settings are still in the window |
+| Changing a part | The beat it comes in on, what it does when its music ends, how it is shown, its name: each changes the piece and is said. A refusal is told in the part's settings, beside the control, marked as one, and the control is put back. Undo and Redo, by button and by key; a new step after an Undo forgets what was undone; a name typed again as it was is no step; Ctrl+Z in a box being typed in is the box's own. Something else that changed with a step (a part that now plays once) is told, and not as a refusal. A piece made shorter under the beat shown shows its last beat |
+| A part that cannot be shown as it is set | Put on the page by a test's own hook, since no step makes one: its lane is empty, the others are where they were, its settings say why, and a way it can be shown mends it |
+| The menu | Its four choices; each arrow, one press at a time, and round; Escape; Move up and down; Alt and an arrow on the head, and an arrow without Alt moving nothing; the top lane and the bottom one; a copy, and none at eight parts; removing. A press elsewhere puts it away and still does what it was for: a press on another head chooses that lane, and Close closes |
+| Bringing boards in | The first starts the piece; several at once; the same board twice; a tune that brings its bars; a tune in another time and a file that is no board refused in words; eight parts and no more; undone to nothing and done again; a board brought in after an Undo; the part chosen undone away, leaving nothing chosen |
+| A narrow window | The lanes over the controls; nothing off the side; the inspector a sheet at the foot, its lane clear of it, its settings in the window; what the sheet covers scrolled clear of it; a change and a refusal made from the sheet |
+| Size and names | On a computer and a phone, on the empty page, the example and with a menu open: every control at least 44 pixels each way, and named |
+| The production build | The page is in it; loads none of the app's script, a PDF reader or the board maker; has no test hook; opens its example |
+
+Deliberate faults, one at a time.
+
+- **The pure code** (the drawing and its geometry, the steps, the bridge's new half, the example, the frame, the
+  reader), each against the unit tests: 134. 118 failed a test at once. Fourteen did not, and each showed a check
+  that was missing: a card's size where its column is wider than its lane is high; which lanes keep room for a tie,
+  taken from a frame; the fine lines right across a wait; a line longer than its piece; a count that would start
+  before the first beat; a mark on the first beat of a video's page (which was not drawn at all: mended); the fifth
+  lane's colour; the lit box over colours; a finished stave's box; a part that repeats when another is taken out; a
+  stave drawn to its bar's end; tied cards or lengths by how a part is shown; the pictures a piece needs; the
+  project reader's own errors. Each was added, and the fourteen were tried again: all caught. Two more did not fail
+  because the line they broke did nothing, and those lines are gone.
+- **The page and its styles**, each against the page's browser tests: 97. 71 failed a test at once. Twenty-four did
+  not, and each showed a missing check, which the table above now has. Each was added and tried again: all caught.
+  Writing one of them found a fault of the page (below). One more did not fail because its line did nothing (a dialog that closes gives the focus back by
+  itself), and the line is gone; one changes nothing (the timeline's second column is sized the same either way).
+- **A control** each time, a fault that must fail (the button the tests press, renamed): it failed. The first
+  control, a button made unpressable, did not, because the page makes it pressable again: the control was badly
+  made, and is not counted.
+- Every fault counted as caught failed on an expectation, or on a step a test needs done being refused; three in
+  the pure code by the fault's own crash on a path a test runs. None failed by running out of time.
+
+**What the new checks found in the page itself:** with a part's menu open, a press on another lane's head, or on
+Close, only put the menu away. The page was made again under the press, so the button pressed was gone before the
+press was over. The menu is now taken off the page where it stands.
+
+**Not tested here:** sound, saving and video, which the page has not got. Firefox and WebKit run four of these tests
+in the pull request's checks and nowhere else. No person has used the page: nothing here says a teacher finds it
+plain, or that it reads across a room. Touch, a screen reader and a phone in the hand are untried.
+
 ## Track alignment
 
 `src/audio/align.ts` measures a backing track against the full track it belongs with (`docs/plan.md`, "Alignment

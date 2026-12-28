@@ -4,6 +4,81 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble, stage 1: one piece of several parts on a page of its own, with nothing heard or saved yet
+
+**Where this comes from:** the owner, 28 December, on the first page made for a piece of several parts, which put a
+card of settings for every part down the side of the window: "this is overly complicated". Then a brief in four
+stages ("layout and timeline first, part editing and rehearsal second, direct transfer and persistence third,
+verified export fourth"), and a rule for all of them, here in my words: the Ensemble is for a primary teacher, not
+for someone who produces recordings, and is not to become a multitrack editor; what grows is the music the model can
+hold, not the number of controls. This is the first stage. The rule is written out in `docs/cohesion.md`
+("Ensemble, stage 1").
+
+**No page of the app changes, and nothing links to the new one.** It is at `/ensemble/`, reached by its address. It
+makes no sound, saves nothing and makes no video: those are the next three stages, and until the page can save it is
+kept off the start menu. The video of one phrase in three representations is untouched: `drawLanes` and its layout
+are as they were, and their 379 unit tests and their golden frames pass unchanged.
+
+**What the page is**
+- **A toolbar:** the piece's name, Undo and Redo, "Add a board"; the beat shown ("To the start", "Back a beat",
+  "Next beat"); the tempo; the beats in a bar; and how much of the piece is in view (−, Fit, +).
+- **The piece across the page:** every part a lane, every beat a column down them all, under a ruler that numbers
+  the beats and names the bars. One playhead. At the left of each lane a head, with the picture of how the part is
+  shown and its name.
+- **One inspector, for the part chosen and no other:** its name, the beat it comes in on, "Play once" / "Repeat" /
+  "Play once, then show rests", how it is shown, and one small menu (Move up, Move down, Make a copy, Remove). On a
+  window 700 pixels wide or less the lanes come first and the inspector is a sheet over the foot of the window.
+- **Each state is drawn as what it is:** waiting to come in (a muted ground with fine lines across it, the last
+  beats counted down, a mark on the beat the part comes in on); sounding; held; a rest written in its music;
+  finished (a dimmed, empty ground); starting again (a double line, with "2nd", "3rd"). None of these is written
+  into a part's music.
+- **Saved boards are brought in from their files,** one or several at once: a JSON file or a package, read with
+  the project's own readers and never written to. The first starts the piece at its tempo. A tune written in bars
+  keeps them and gives the piece its time, which the page says; a tune in another time is refused in both tunes'
+  names. A file that is not a board is refused in words that say what would work.
+- **An example piece** of four parts, for an empty page and for the tests: a drum that repeats, a tune with a note
+  held over the bar line, bells that come in on beat five, fruit that finish after beat four.
+
+**In the code**
+- `src/lanes/draw.ts`, `src/lanes/layout.ts`: `drawParts` and `partsGeometry`, beside the three lanes' own, for any
+  parts in any order. One function draws a page of a video and the timeline; cards, ties, holds and the stave are
+  the three lanes' own drawing, shared.
+- `src/teach/arrangement-edit.ts` (new, pure): every change to a piece as a step that gives a new arrangement, whole
+  and valid, or the reason in a teacher's words. `src/teach/arrangement.ts`: `lanesOfPiece`, `partAt`.
+  `src/teach/arrangement-demo.ts` (new, pure): the example.
+- `src/ensemble/` (new): the page, its frame builder, and its reader of a saved board. `ensemble/index.html`, and
+  one more page in `vite.config.ts`.
+
+**Found while testing it, and mended here**
+- **A press with a part's menu open was lost.** A press on another lane's head, or on Close, only put the menu
+  away: the page was made again under the press, so the button pressed was gone before the press was over. The menu
+  is now taken off the page where it stands. Found by a check written for a fault that had passed.
+- **A window going from narrow to wide and back** (a phone turned on its side) left each lane's head at its old
+  height, beside the wrong lane, until the next thing was done. The heads are made again with the lanes.
+- **A name typed again as it was,** with a space after it, was a step, and Undo then seemed to do nothing. A step
+  that leaves the piece as it was is no step.
+- **On a page of a video, a part that comes in or starts again on the page's first beat had no mark on that page.**
+  The video is a later stage; its drawing is the timeline's, so it is mended now, with the first column's own edge
+  as the mark's place.
+- **Three lines did nothing and are gone:** a finished lane's cards pushed past a beat they had all ended by; a
+  second rule for which parts may be shown on the stave, beside the one that decides it; and giving the focus back
+  after "Stay here", which a dialog that closes does by itself.
+
+**Decisions that are mine, for the owner** are listed in `docs/cohesion.md`: where the page is and why nothing links
+to it; eight parts on the page; what a lane's head carries; that a piece needs one part that does not repeat until
+it can be given an ending of its own.
+
+**Tests**
+- New: `test/unit/lanes-parts.test.ts` (111), `arrangement-edit.test.ts` (55), `arrangement-demo.test.ts`
+  (21), `read-board.test.ts` (12); `test/e2e/ensemble.spec.ts` (19, four of them also in Firefox and
+  WebKit); one test in `test/e2e/build.spec.ts`.
+- `test/unit/lanes-draw.test.ts`: its recording canvas moved to `test/unit/recording-context.ts`, to be shared. No
+  expectation of any existing test changed.
+- Faults put in one at a time: the pure code, 134: 118 failed a test at once, fourteen showed a missing check (each
+  added, then caught), two showed a line that did nothing (removed). The page and its styles, 97: 71 at once,
+  twenty-four showed a missing check (each added, then caught), one a line that did nothing (removed), one changes
+  nothing. `test/README.md` ("The Ensemble page") lists them.
+
 ## Unreleased — One piece, several parts: the arrangement itself, with nothing on any page yet
 
 **Where this comes from:** the owner, 27 December, on a sketch of the lanes with a different part in each. The lanes
