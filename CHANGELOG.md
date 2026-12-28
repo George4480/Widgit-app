@@ -158,6 +158,14 @@ runs of that test here. That mend and its own test are brought across word for w
 that the two branches change those lines in the same way. Taken out, the test fails; with it, the six tests of the
 teaching settings pass. PR #134 is as it was.
 
+**A test that read too soon (28 December).** A Chromium shard failed on the stage after this one, in
+`own-pictures-many.spec.ts`: after Redo, a board of 27 pictures had one page of its two. Undo and Redo put a
+snapshot back a picture at a time, as the browser decodes each, and the test read the pages once, straight after
+the press. With every picture made 120 ms slower to load, the unchanged test fails here at the same line with the
+same values; made to wait for the pages, all 22 tests of the file pass, slow or not, and fail when Undo or Redo is
+made to put nothing back. The eight places in that file that read straight after Undo or Redo now wait. The app is
+not changed.
+
 **Left as it is, and why**
 - Eight lanes are not all in sight on a laptop: a lane is 112 pixels high whatever their number. The toolbar's line
   now stays in reach above them. Lower lanes for longer pieces is a change to weigh with a teacher at the page.
