@@ -1151,6 +1151,51 @@ test.describe('ready-made activities @resources', () => {
         }), 'lists that mix :has() with plain selectors; and the open drawer\'s own rule').toEqual({ found: [], plain: ['1 / -1'], looked: true, has: true });
     });
 
+    test('the teaching settings shut, opened and shut again before the page hears of the first shutting: the page is drawn again each time, and never under settings that are open', async ({ page }) => {
+        // A browser tells a page that a dialog has shut with its next picture of the page, which is after any amount
+        // of the page's own work. Here the settings are opened and shut inside one turn of the page, so the news of
+        // one shutting has not come when the next is made. (The page kept a mark, "drawn", from one shutting until
+        // that news: the second shutting found it up and drew nothing. A check on a machine that drew late met it.)
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await open(page, '#pitch');
+        expect(await page.evaluate(() => {
+            const out: { shut: boolean; drawnAgain: boolean; focused: boolean }[] = [];
+            for (let i = 0; i < 3; i++) {
+                document.querySelector<HTMLElement>('.open-settings')!.click();
+                const d = document.querySelector<HTMLDialogElement>('dialog.settings:not(.check)')!, old = document.querySelector('.open-settings')!;
+                if (i === 1) d.dispatchEvent(new Event('cancel', { cancelable: true })); else d.querySelector<HTMLElement>('form > .actions button')!.click();
+                const now = document.querySelector('.open-settings')!;
+                out.push({ shut: !d.open, drawnAgain: now !== old && !old.isConnected, focused: document.activeElement === now });
+            }
+            return out;
+        }), 'three shuttings in one turn: by Done, by Escape, by Done').toEqual(Array.from({ length: 3 }, () => ({ shut: true, drawnAgain: true, focused: true })));
+        // The news of those three comes now, with nothing open: the page is not drawn a fourth time.
+        expect(await page.evaluate(() => new Promise((done) => {
+            const b = document.querySelector('.open-settings')!;
+            requestAnimationFrame(() => setTimeout(() => done({ stillThePages: b.isConnected, focused: document.activeElement === b }), 30));
+        })), 'not drawn again when the news comes').toEqual({ stillThePages: true, focused: true });
+
+        // News of a shutting that comes while the settings are open again is of the earlier one. Nothing is drawn
+        // under the open settings then; the page is drawn as these are shut. (Drawn under them, it would have been
+        // counted as this opening's, and what was changed in it left undrawn.) The page's own listener hears the
+        // news before this one, which was added after it.
+        expect(await page.evaluate(() => new Promise((done) => {
+            const press = () => document.querySelector<HTMLElement>('.open-settings')!.click();
+            press();
+            const d = document.querySelector<HTMLDialogElement>('dialog.settings:not(.check)')!;
+            d.querySelector<HTMLElement>('form > .actions button')!.click();          // shut: its news is on the way
+            press();                                                                    // and open again before it comes
+            const mine = document.querySelector('.open-settings')!;
+            d.addEventListener('close', () => {
+                const atNews = document.querySelector('.open-settings')!;
+                const openStill = d.open, drawnUnder = atNews !== mine;
+                d.querySelector<HTMLElement>('form > .actions button')!.click();
+                const now = document.querySelector('.open-settings')!;
+                done({ openStill, drawnUnder, drawnAsTheyShut: now !== atNews && !atNews.isConnected, focused: document.activeElement === now });
+            }, { once: true });
+        })), 'news of an earlier shutting, heard with the settings open again').toEqual({ openStill: true, drawnUnder: false, drawnAsTheyShut: true, focused: true });
+    });
+
     test('the teaching settings and the keyboard: they open on the first setting and shut back onto their button; on a small phone what Tab reaches is clear of the foot, its words too; a drawer\'s name has the page\'s ring @smoke', async ({ page }) => {
         const opener = page.getByRole('button', { name: 'Teaching settings', exact: true });
         const dialog = page.locator('dialog.settings:not(.check)'), check = page.locator('dialog.settings.check');

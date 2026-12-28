@@ -842,8 +842,11 @@ let dialog: HTMLDialogElement | null = null;
 const NARROW = '(max-width: 700px)';
 /** Fits the settings to the window's width where it is not the width they were last fitted to (buildSettings). */
 let fitSettings: () => void = () => {};
+/** How many times the settings have been opened. The page is drawn again once for each, as they shut (buildSettings). */
+let openings = 0;
 function openSettings(): void {
     dialog ??= buildSettings();
+    openings++;
     for (const input of dialog.querySelectorAll<HTMLInputElement>('input')) {
         if (input.type === 'checkbox') input.checked = settings[input.name as keyof Settings] as boolean;
         else input.checked = input.value === String(settings[input.name as 'tempo']);
@@ -1028,18 +1031,23 @@ function buildSettings(): HTMLDialogElement {
     // has a new button for the settings, and the focus goes to it: it was left on the page's title. Both are done in
     // the turn that shuts the dialog, by Done or by Escape, and not when the page hears that it has shut, which is
     // a moment later: in between the focus was on the old button, and a key pressed then was undone.
-    let drawn = false;
+    // Once for each opening, and what says so is the opening itself. (It was a mark put up as the page was drawn and
+    // taken down when the page heard that the dialog had shut. A browser sends that news with its next picture of
+    // the page: settings opened and shut again before it came found the mark still up, and their changes were not
+    // drawn. No person is that quick; a check on a machine that drew late was, and failed there.)
+    let drawnFor = 0;
     const drawAgain = () => {
-        if (play || drawn) return;
-        drawn = true;
+        if (play || drawnFor === openings) return;
+        drawnFor = openings;
         render();
         root.querySelector<HTMLElement>('.open-settings')?.focus({ preventScroll: true });
     };
     const shut = () => { d.close(); drawAgain(); };
     form.addEventListener('submit', shut);
     d.addEventListener('cancel', shut);
-    // (Shut in any other way, the page is drawn again when it hears of it.)
-    d.addEventListener('close', () => { drawAgain(); drawn = false; });
+    // (Shut in any other way, the page is drawn again when it hears of it. News that comes while the settings are
+    // open again is of an earlier shutting: the page is left as it is under them, to be drawn when these are shut.)
+    d.addEventListener('close', () => { if (!d.open) drawAgain(); });
     document.body.append(d);
     return d;
 }
