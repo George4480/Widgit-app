@@ -54,6 +54,33 @@ unless the test says it is coming back. `read-board.test.ts`: a board read gives
 - What a device keeps is that browser's own storage. Clearing the browser's data clears it; a private window keeps
   it only until the window is closed. Save is the copy that lasts.
 - Whether a download reached the device is not something a page is told. "Saved as ..." says the file was given.
+## Unreleased — Teaching settings: the page is drawn again once for each time they are opened, whenever the browser says they have shut
+
+**Where this comes from:** one of `main`'s checks failed on 28 December, after the other-browsers work was merged:
+`resources.spec.ts` "the teaching settings and the keyboard", at "shut by Done, in the same turn". The settings had
+shut and the page under them had not been drawn again. It passed on the same code before the merge, and passes here.
+
+**The cause, which was the page's and not the check's.** What the settings change is drawn as they shut, and once:
+the page kept a mark from the moment it drew until it heard from the browser that the dialog had shut. Chromium sends
+that news with its next picture of the page, not at once: measured here, between 1,386 and 2,276 other pieces of the
+page's work ran first. Settings opened and shut again before the news of the last shutting found the mark still up,
+and nothing was drawn: a changed setting would have been left showing as it was until the page was next drawn. A
+person is not that quick. A check is, on a machine whose next picture comes late, which is why it failed there
+once and has not failed here.
+
+**The mend.** The page counts the times the settings are opened, and draws once for each: nothing is kept from one
+shutting to the next, so it no longer matters when the news comes. News heard while the settings are open again is
+of the earlier shutting and draws nothing under them; the page is drawn when those are shut. Nothing a person sees
+or does is changed.
+
+**The check that was missing.** "the teaching settings shut, opened and shut again before the page hears of the
+first shutting" does it inside one turn of the page, so the news cannot have come: three shuttings (Done, Escape,
+Done), each drawn; no fourth drawing when the news comes; and news that arrives with the settings open again draws
+nothing under them. It waits for the news itself and for no length of time. On `main`'s code it fails every time,
+on its first expectation (the second and third shuttings are not drawn).
+
+**Checked:** the eight tests of the teaching settings pass. Seven deliberate faults, the first of them `main`'s code
+as it was: each is caught by a failed expectation. Not run on GitHub's machines until this is pushed.
 
 ## Unreleased — Firefox: the note's length is in sight on a Create page of cards; WebKit: a choice reached by an arrow key is ringed; more journeys run in Firefox and WebKit
 
