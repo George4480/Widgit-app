@@ -1785,9 +1785,14 @@ toolbar, Play and the beat shown are always there; the count-in, the steady beat
 
 **One sound, played from where it is picked up.** A piece is mixed whole, once for each thing that can be heard of
 it (`mixerOf`), and Play plays that mix from a beat (`playFrom`). Nothing is struck again when the piece is paused,
-picked up, or moved to another beat: a note held over that beat is in the mix already and goes on. A change made
-while the piece plays is heard from the beat it had reached. The count-in and the steady beat are the app's click,
-which no part can be played on, so they are never taken for a part.
+picked up, or moved to another beat: a note held over that beat is in the mix already and goes on, coming in over a
+hundredth of a second so that the loudspeaker is not asked to start in the middle of a wave. A change made while the
+piece plays is heard from where the sound has got to, part of the way through a beat or not (`playOn`): the beat is
+not begun again, and the old sound plays on until the new one takes over from it. A class playing along is not
+thrown by a teacher turning a part down. (As first built, such a change began the beat again and struck a held note
+a second time, and this section said it did neither: the second reading, in `CHANGELOG.md`.) The count-in and the
+steady beat are the app's click, which no part can be played on, so they are never taken for a part. The count-in
+is counted as its bar is, up from one, by the page as by the clicks.
 
 **What is heard is the sitting's, not the piece's.** "This part alone" and "The other parts" are not steps: Undo
 does not take them back, they will not be saved, and a piece is the same piece whoever was listening to what. How
@@ -1795,8 +1800,13 @@ loud a part is, and Silent, are the piece's: they are steps, and will be saved a
 
 **A tune is never moved by the page.** Where the tunes of a piece are not in one key, the page says where each is
 and that nothing has been moved; it does not call the piece wrong. What it offers is one tune's tonic put where
-another's is, where the tune can still be shown as it is from there. The place offered is the pitch of that name
-nearest to where the tune was made, so that it stays in its register. A press moves it, says what moved and from
+another's is, where the tune can still be shown as it is from there. For a tune with a do, the place offered is
+the one pitch the app has for that name: its own do of that name where it has one (the B flat below middle C to the
+F above it, every do a board can be made with), and the pitch just above them for the four names it has none of. So
+"do on G" is the G above middle C, where a tune written in G has its own do, and it is one sound however the lane is
+drawn. (As first built it was the nearest pitch of that name the lane could draw: the G below for bells, the G
+above on the stave.) Where the lane cannot show the tune from there, the place is not offered, and no other octave
+is put in its stead. A press moves it, says what moved and from
 where, and leaves the focus on Undo. The tune's own music is not changed: the tonic is the piece's (`tonic`), and
 taking it away puts the tune back exactly. A rhythm has no pitch and is given none. Written pitches have no do, none
 is assumed, and nothing is offered for them.
@@ -1805,7 +1815,10 @@ is assumed, and nothing is offered for them.
 have, or where a teacher says. An ending that is said is never before those parts have finished, and is whole bars
 where the piece has bars. When a step would leave the piece with nothing to say where it ends (the last part that
 ended by itself is set to repeat, or is taken out), the piece keeps the length it had, as an ending that is said,
-and the page says so. That is what lets every part repeat.
+and the page says so. That is what lets every part repeat, in whichever order they are set to. The same holds where
+a part set to repeat would have made the piece shorter: "Repeat" asks for more of a part, never for less of it. An
+ending the page kept in this way is no longer said once a part ends by itself again and the ending says no more than
+the parts do, so the piece goes back to being as long as its parts.
 
 **Decisions that are mine, for the owner to confirm**
 1. **Hearing is three words in a part's settings, not mute and solo buttons on every lane's head.** The brief asks
@@ -1818,13 +1831,22 @@ and the page says so. That is what lets every part repeat.
 3. **A proposal is pressed and can be undone; it is not previewed and then accepted.** The brief's word is
    "preview". One press, said, with Undo under the finger, is one state of the piece to understand, not two.
 4. **A part repeats until the piece ends, or two to eight times.** A number above eight is kept if a piece has it.
-5. **The piece ends when its parts have finished, or after one of the next sixteen bars** (beats, with no bars).
+5. **The piece ends when its parts have finished, or after a bar up to sixteen past where it ends now** (beats,
+   with no bars): a later ending is always there to choose.
 6. **The count-in is none, one bar or two**, and is heard whether or not the steady beat is: it brings everyone in.
 7. **A part comes in on a whole beat.** A tune written in bars comes in on a bar line. A sound on a half beat waits
    for stage F (the owner, 28 December: after this work, as its own draft).
 8. **"To the start" is off before the first beat**, during the count-in as well, and says why when pressed.
 9. **No loop over a range of beats** (the brief: "optional"). Not built: one more control on every sitting.
 10. **The model's version is still 1** with three things added, since no piece has been saved yet. Stage 3 fixes it.
+11. **"Do on G" is the G above middle C.** No do the app offers is a G, so one had to be chosen. It is where a tune
+    written in G has its own do, and bells from there go up to the G above the stave.
+12. **A part set to repeat never makes the piece shorter.** The piece keeps its length and says so; a teacher who
+    wants it shorter chooses the ending.
+13. **The count-in says the beat of the bar**: "1 of 4" to "4 of 4" twice for two bars, and "3 of 3, 1 of 3, 2 of 3,
+    3 of 3" for four beats before a piece in three. (The owner, 28 December, of a waiting lane: never down, and from
+    the start to the bar's length. That the count-in is counted the same way is my reading.)
+14. **A silent part listened to alone is heard**, and "How loud" then says "Silent in the piece".
 
 **What it is not yet, and which stage each belongs to**
 - Stage 3: "Use in Ensemble" on the Create pages; a part opened where it was made and brought up to date when a
@@ -1844,5 +1866,11 @@ and the page says so. That is what lets every part repeat.
 - The page is one module, now of some 1,500 lines. The rules it applies are outside it and tested without it; what
   is left in it is the half that only a browser can test.
 - A tune moved to another tonic is shown from there; that it sounds from there is tested in the mix, not by ear.
+- A sound that takes over from the one playing is tested on a clock of the test's own and by what the page was
+  given to play. That nothing is heard twice or left out is not tested by ear, on any device.
+- Pause and then Play goes on from the top of the beat on show.
+- Bars chosen and taken away again can leave an ending a beat or more later than it was said.
+- On a phone, long names that begin alike read the same on the lanes' heads, and the lanes do not scroll while the
+  handle is slid.
 
 **What was tested** is in `test/README.md` ("The Ensemble page"), with the faults put in one at a time.

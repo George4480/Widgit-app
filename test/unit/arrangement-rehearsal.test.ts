@@ -14,16 +14,16 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_RATE, mixHits, type Hit } from '../../src/audio/synth';
 import {
-    ARRANGEMENT_LIMITS, endsBy, findingsOf, lengthOf, levelsOf, musicAsPlayed, passesOf, placedEvents, placementOf, scheduleOf, stateAt, tonicOf, validateArrangement,
+    ARRANGEMENT_LIMITS, countedAs, endsBy, findingsOf, lengthOf, levelsOf, musicAsPlayed, passesOf, placedEvents, placementOf, scheduleOf, stateAt, tonicOf, validateArrangement,
     type Arrangement, type Part,
 } from '../../src/music/arrangement';
-import type { PitchDefinition } from '../../src/music/pitch';
+import { midiOf, type PitchDefinition } from '../../src/music/pitch';
 import type { StaveTune } from '../../src/notation/stave-board';
-import { laneOf, lanesOfPiece, mixOf, playFrom, soundOf } from '../../src/teach/arrangement';
+import { RISE_SECONDS, laneOf, lanesOfPiece, mixOf, playFrom, playOn, soundOf } from '../../src/teach/arrangement';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
 import {
     LOUDNESS, addPart, beatSaid, countInChoices, endChoices, endSaid, loudnessOf, movePart, placementWords, removePart, setBeat, setCountIn, setEnds, setEntry, setLoudness, setShown,
-    setTimes, setTonic, setVoice, setWhenShorter, timesChoices, tonalProposals, tonalSaid, tonicChoices, tonicLabel, voiceChoices, type Edit, type Loudness,
+    doOn, setTime, setTimes, setTonic, setVoice, setWhenShorter, timesChoices, tonalProposals, tonalSaid, tonicChoices, tonicLabel, voiceChoices, type Edit, type Loudness,
 } from '../../src/teach/arrangement-edit';
 import { pitchHitsOf } from '../../src/teach/compile-pitch';
 import { INSTRUMENTS } from '../../src/teach/instruments';
@@ -190,10 +190,10 @@ describe('a part that repeats a number of times', () => {
         // Played twice, it is six beats: the ending that was said moves out with it, and says so.
         const twice = setTimes(alone, 'part-1', 2);
         expect(noteOf(twice)).toBe('The piece now ends after beat 6, so that every part has finished.');
-        expect([done(twice).ends, lengthOf(done(twice))]).toEqual([6, 6]);
+        // The part ends by itself now, and the ending that was said would say no more than it does: it is no longer said.
+        expect([done(twice).ends, lengthOf(done(twice))]).toEqual([undefined, 6]);
         // With no ending said at all, the number of times is what ends it.
         const plain = { ...done(twice) } as { ends?: number };
-        delete plain.ends;
         expect(validateArrangement(plain)).toEqual([]);
         expect(lengthOf(plain as Arrangement)).toBe(6);
     });
@@ -313,6 +313,58 @@ describe('where the piece ends', () => {
         // The piece may end no sooner than its last part comes in: the bells come in on beat five.
         expect(endChoices(every)[0].value).toBe(8);
         expect(problemsOf({ ...every, ends: 4 })).toEqual(['parts[2].entry.at is beat 4, and the piece has ended by then (it is 4 beats long): an ostinato does not make the piece longer.']);
+    });
+
+    it('"Repeat" for the longest part does not cut it short: the piece keeps its length, as an ending that is said, and says so', () => {
+        // The example without its bells: the drum repeats, the tune is eight beats and the fruit four.
+        const three = done(removePart(EXAMPLE, BELLS));
+        expect([three.ends, lengthOf(three)]).toEqual([undefined, 8]);
+        const edit = setWhenShorter(three, TUNE, 'ostinato');
+        expect(noteOf(edit)).toBe('The piece still ends after bar 2: "Tune" repeating does not make it shorter. You can change that under "The piece ends".');
+        const after = done(edit);
+        expect([after.ends, lengthOf(after)]).toEqual([8, 8]);
+        // Every beat of the tune is still played.
+        expect(placedEvents(after, part(after, TUNE)).reduce((n, e) => n + e.beats, 0)).toBe(8);
+        // A part that is not the longest set to repeat leaves the ending to the parts, as before: nothing is said.
+        const fruit = setWhenShorter(three, FRUIT, 'ostinato');
+        expect([noteOf(fruit), done(fruit).ends, lengthOf(done(fruit))]).toEqual([undefined, undefined, 8]);
+        // Put back to play once, the tune says where the piece ends again, and the ending the page kept is no longer said...
+        const back = setWhenShorter(after, TUNE, 'once');
+        expect([noteOf(back), done(back).ends, lengthOf(done(back))]).toEqual([undefined, undefined, 8]);
+        // ...so the tune tried a bar later and brought back leaves the piece the length it was.
+        expect(lengthOf(done(setEntry(done(setEntry(done(back), TUNE, 4)), TUNE, 0)))).toBe(8);
+        // An ending a teacher chose that says more than the parts do stays said through the same steps.
+        const chosen = done(setEnds(three, 16));
+        expect(done(setWhenShorter(done(setWhenShorter(chosen, TUNE, 'ostinato')), TUNE, 'once')).ends).toBe(16);
+        // A number of times taken away again hands the ending back to the other parts: that is not "Repeat" being chosen.
+        const thrice = done(setTimes(EXAMPLE, DRUM, 3));
+        expect(lengthOf(thrice)).toBe(12);
+        expect([done(setTimes(thrice, DRUM, null)).ends, lengthOf(done(setTimes(thrice, DRUM, null)))]).toEqual([undefined, 8]);
+    });
+
+    it('a later ending is always there to choose: sixteen bars, or beats, past where the piece ends now', () => {
+        const offered = (arr: Arrangement): number[] => endChoices(arr).map((c) => c.value);
+        // Two boards of cards, eight beats each and no bars, both repeating: three times round is twenty-four beats.
+        let round = done(addPart(done(addPart(null, LONG, { file: 'one.json' })), LONG, { file: 'two.json' }));
+        round = done(setWhenShorter(done(setWhenShorter(round, 'part-1', 'ostinato')), 'part-2', 'ostinato'));
+        expect([round.time, round.ends]).toEqual([null, 8]);
+        expect(offered(round)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
+        // The last one chosen, sixteen more are offered after it.
+        expect(Math.max(...offered(done(setEnds(round, 24))))).toBe(40);
+        // In bars: sixteen bars past the ending the piece has, and never an ending before its parts have finished.
+        expect(Math.max(...offered(long))).toBe(16 + 16 * 4);
+        expect(offered(long).filter((v) => v !== 0 && v <= 8)).toEqual([]);
+        // Never past the longest a piece may be.
+        const most = ARRANGEMENT_LIMITS.beats.max;
+        expect(Math.max(...offered({ ...round, ends: most - 3 }))).toBe(most);
+    });
+
+    it('an ending moved out to a bar line says that, and not that a part had not finished', () => {
+        // Eight beats of cards, with an ending said after beat eleven; then four beats in a bar.
+        const eleven = done(setEnds(done(addPart(null, LONG, { file: 'long.json' })), 11));
+        const barred = setTime(eleven, 4);
+        expect(noteOf(barred)).toBe('The piece now ends after bar 3: a piece with bars ends at the end of a bar.');
+        expect(done(barred).ends).toBe(12);
     });
 
     it('a piece with no bars ends after a beat, and any beat from where its parts have finished', () => {
@@ -471,7 +523,7 @@ describe('what is heard at a rehearsal is a choice for the sitting, and no part 
 });
 
 describe('a tune\'s tonic for this piece', () => {
-    const moved = frozen(done(setTonic(EXAMPLE, BELLS, 55)));
+    const moved = frozen(done(setTonic(EXAMPLE, BELLS, 67)));
 
     it('a tune has a tonic, a rhythm has none, and written pitches have no do', () => {
         const withNotes = done(addPart(EXAMPLE, NOTES, { file: 'notes.json' }));
@@ -489,16 +541,49 @@ describe('a tune\'s tonic for this piece', () => {
         expect(findingsOf(withNotes).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['The tunes of this piece are not in one key: "Tune" is in G major; "Bells" has do on C. Nothing has been moved: each sounds where its own music puts it.']);
     });
 
-    it('where it may be put: where it was made, and where another tune of the piece has its own, the nearest pitch of that name', () => {
-        expect(tonicChoices(EXAMPLE, part(EXAMPLE, BELLS))).toEqual([{ value: 60, label: 'C, as it was made' }, { value: 55, label: 'G, as "Tune" has' }]);
+    it('where it may be put: where it was made, and where another tune of the piece has its own', () => {
+        expect(tonicChoices(EXAMPLE, part(EXAMPLE, BELLS))).toEqual([{ value: 60, label: 'C, as it was made' }, { value: 67, label: 'G, as "Tune" has' }]);
         // The tune on the stave cannot be written from C, so that is not offered for it: only where it was made.
         expect(tonicChoices(EXAMPLE, part(EXAMPLE, TUNE))).toEqual([{ value: 55, label: 'G major, as it was made' }]);
         // Every place offered is one the part can still be shown from.
         for (const p of [part(EXAMPLE, TUNE), part(EXAMPLE, BELLS)]) for (const c of tonicChoices(EXAMPLE, p)) expect(laneOf(EXAMPLE, { ...p, ...(c.value === tonicOf(p) ? {} : { tonic: c.value }) }).ok, `${p.name} from ${c.label}`).toBe(true);
     });
 
-    it('of two pitches of a name as near, the higher; and a place two other tunes share is offered once', () => {
-        // Bells with do on C, beside bells with do on F sharp: the F sharp below and the one above are as near. The higher.
+    it('do on a name is one pitch: the same however the lane is drawn and wherever the tune was made', () => {
+        // The app's own do for every name it has one for (the B flat below middle C to the F above), and the pitch just
+        // above them for the four it has none of: so do on G is the G above middle C, where the tune in G has its own do.
+        expect([58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69].map(doOn)).toEqual([58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]);
+        expect([46, 48, 50, 53, 55, 70, 72, 77, 79].map(doOn)).toEqual([58, 60, 62, 65, 67, 58, 60, 65, 67]);
+        const sounding = (p: Part): (number | null)[] => p.music.definition.events.map((e) => midiOf(musicAsPlayed(p).definition as PitchDefinition, e as never));
+        // The tune's first note is do: the G above middle C. Its filed tonic, 55, is the stave key's own number.
+        expect(sounding(part(EXAMPLE, TUNE))[0]).toBe(67);
+        // The bells as bells, as hand signs and on the stave: one offer, one pitch, one sound.
+        const drawn = [EXAMPLE, done(setShown(EXAMPLE, BELLS, { as: 'cards', set: 'handsigns' })), done(setShown(EXAMPLE, BELLS, { as: 'stave', colours: false, names: true }))];
+        for (const arr of drawn) {
+            expect(tonalProposals(arr)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" with do on G' }]);
+            const tried = part(done(setTonic(arr, BELLS, 67)), BELLS);
+            expect(sounding(tried)).toEqual([67, 74]);
+            expect(tonalSaid(tried)).toBe('do on G here (made do on C)');
+        }
+        // Bells made with do on the B flat below middle C, beside bells with do on the F above it: put where the others
+        // are, on that F and not the F below, which is nearer and is a do no board can be made with.
+        const flat = cardBoard('flat.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board', tonic: 58 }).music;
+        const onF = cardBoard('f.json', 'pitch', [['do', 2], ['mi', 2]], { title: 'My Pitch board', tonic: 65 }).music;
+        const pair = done(addPart(done(addPart(null, flat, { file: 'flat.json' })), onF, { file: 'f.json' }));
+        expect(tonicChoices(pair, part(pair, 'part-1')).map((c) => c.value)).toEqual([58, 65]);
+        // Where the lane cannot show the tune from there, it is not offered, and no other octave is put in its place:
+        // bells up to high do, drawn on the stave, would need the G above its top line.
+        const high = cardBoard('high do.json', 'pitch', [['do', 2], ['do-high', 2]], { title: 'My Pitch board' }).music;
+        const tall = done(addPart(done(removePart(EXAMPLE, BELLS)), high, { file: 'high do.json' }));
+        const id = tall.parts[tall.parts.length - 1].id;
+        expect(tonicChoices(tall, part(tall, id)).map((c) => c.value)).toEqual([60, 67]);
+        const onStave = done(setShown(tall, id, { as: 'stave', colours: false, names: true }));
+        expect(tonicChoices(onStave, part(onStave, id)).map((c) => c.value)).toEqual([60]);
+        expect(tonalProposals(onStave)).toEqual([]);
+    });
+
+    it('a place two other tunes share is offered once', () => {
+        // Bells with do on C, beside bells with do on F sharp.
         const sharp = cardBoard('sharp.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board', tonic: 66 }).music;
         const low = cardBoard('low.json', 'pitch', [['do', 2], ['mi', 2]], { title: 'My Pitch board' }).music;
         const two = done(addPart(done(addPart(null, low, { file: 'low.json' })), sharp, { file: 'sharp.json' }));
@@ -522,15 +607,15 @@ describe('a tune\'s tonic for this piece', () => {
     });
 
     it('put on G, the bells sound as their own board would with do on G, and their own music is as it was', () => {
-        expect(part(moved, BELLS).tonic).toBe(55);
+        expect(part(moved, BELLS).tonic).toBe(67);
         expect(validateArrangement(moved)).toEqual([]);
         expect(part(moved, BELLS).music).toBe(part(EXAMPLE, BELLS).music);
         expect((part(moved, BELLS).music.definition as PitchDefinition).tonic).toBe(60);
-        expect(tonicOf(part(moved, BELLS))).toBe(55);
+        expect(tonicOf(part(moved, BELLS))).toBe(67);
         // As played: the same notes of the same scale, from another tonic. The part's own music is not what is changed.
         const played = musicAsPlayed(part(moved, BELLS));
         expect(played).not.toBe(part(moved, BELLS).music);
-        expect((played.definition as PitchDefinition).tonic).toBe(55);
+        expect((played.definition as PitchDefinition).tonic).toBe(67);
         expect(played.definition.events).toBe(part(moved, BELLS).music.definition.events);
         expect(musicAsPlayed(part(EXAMPLE, BELLS))).toBe(part(EXAMPLE, BELLS).music);
         expect(musicAsPlayed(part(EXAMPLE, DRUM))).toBe(part(EXAMPLE, DRUM).music);
@@ -538,7 +623,7 @@ describe('a tune\'s tonic for this piece', () => {
         const seconds = soundOf(moved).seconds;
         const own = part(EXAMPLE, BELLS).music.definition as PitchDefinition;
         const here = mixHits(soundOf(moved, { only: BELLS }).sounds, seconds);
-        expect(apart(here, mixHits(pitchHitsOf({ ...own, tonic: 55, tempo: 80, countIn: 8 }, 'bell').bells, seconds))).toBe(0);
+        expect(apart(here, mixHits(pitchHitsOf({ ...own, tonic: 67, tempo: 80, countIn: 8 }, 'bell').bells, seconds))).toBe(0);
         expect(apart(here, mixHits(pitchHitsOf({ ...own, tempo: 80, countIn: 8 }, 'bell').bells, seconds))).toBeGreaterThan(0.01);
         // The tune is not touched by it.
         expect(apart(mixOf(moved, { only: TUNE }).samples, mixOf(EXAMPLE, { only: TUNE }).samples)).toBe(0);
@@ -549,7 +634,10 @@ describe('a tune\'s tonic for this piece', () => {
         // The tunes are in one key now, so that note is gone.
         expect(findingsOf(moved).some((f) => f.code === 'keys-differ')).toBe(false);
         // Where it was made is still offered, and what it has now is among the choices.
-        expect(tonicChoices(moved, part(moved, BELLS))).toEqual([{ value: 60, label: 'C, as it was made' }, { value: 55, label: 'G, as "Tune" has' }]);
+        expect(tonicChoices(moved, part(moved, BELLS))).toEqual([{ value: 60, label: 'C, as it was made' }, { value: 67, label: 'G, as "Tune" has' }]);
+        // A tonic the page would not have offered (a piece made elsewhere) is still among the choices, as what it has.
+        const low = done(setTonic(EXAMPLE, BELLS, 55));
+        expect(tonicChoices(low, part(low, BELLS))).toEqual([{ value: 60, label: 'C, as it was made' }, { value: 67, label: 'G, as "Tune" has' }, { value: 55, label: 'G' }]);
     });
 
     it('where one tune has been moved and the tunes are still not in one key, the note says which is where it is "here", and that no other has been moved', () => {
@@ -596,7 +684,7 @@ describe('a tune\'s tonic for this piece', () => {
     });
 
     it('what may be tried where the tunes are not in one key: one press, never done by itself, and none where they agree', () => {
-        expect(tonalProposals(EXAMPLE)).toEqual([{ part: BELLS, tonic: 55, label: 'Try "Bells" with do on G' }]);
+        expect(tonalProposals(EXAMPLE)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" with do on G' }]);
         // Nothing has been moved by asking.
         expect(EXAMPLE.parts.every((p) => p.tonic === undefined)).toBe(true);
         // Tried, the tunes agree: there is nothing more to try.
@@ -616,7 +704,7 @@ describe('a tune\'s tonic for this piece', () => {
         // written from C, so the next place is tried, and it is the bells that may be put where the tune is.
         const bellsFirst = movePart(movePart(EXAMPLE, BELLS, -1), BELLS, -1);
         expect(bellsFirst.parts.map((p) => p.id)).toEqual([BELLS, DRUM, TUNE, FRUIT]);
-        expect(tonalProposals(bellsFirst)).toEqual([{ part: BELLS, tonic: 55, label: 'Try "Bells" with do on G' }]);
+        expect(tonalProposals(bellsFirst)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" with do on G' }]);
     });
 });
 
@@ -644,9 +732,18 @@ describe('playing the piece from a beat', () => {
         expect(plan.ends).toBeCloseTo(4 * BEAT, 9);
         // The sound is the mix from the sample that beat begins on: the count-in's four beats and four of the piece in.
         const first = Math.round(8 * BEAT * SAMPLE_RATE);
+        expect(plan.into).toBe(4);
         expect(plan.samples.length).toBe(mix.samples.length - first);
-        expect(plan.samples.buffer).toBe(mix.samples.buffer);
-        expect(plan.samples.byteOffset).toBe(mix.samples.byteOffset + first * Float64Array.BYTES_PER_ELEMENT);
+        // Notes struck before that beat are still sounding there, so the start is a copy in which they come in over a
+        // hundredth of a second; from then on it is the mix to the sample.
+        const rise = Math.round(RISE_SECONDS * SAMPLE_RATE);
+        expect(rise).toBe(441);
+        expect(plan.samples.buffer).not.toBe(mix.samples.buffer);
+        for (const i of [rise, rise + 1, 4410, 22050, plan.samples.length - 1]) expect(plan.samples[i]).toBe(mix.samples[first + i]);
+        // From the piece's first beat nothing is sounding yet (the count-in's clicks have died away): the mix itself, not copied.
+        const top = playFrom(EXAMPLE, mix, 0);
+        expect(top.samples.buffer).toBe(mix.samples.buffer);
+        expect(top.samples.byteOffset).toBe(mix.samples.byteOffset + Math.round(4 * BEAT * SAMPLE_RATE) * Float64Array.BYTES_PER_ELEMENT);
     });
 
     it('a note held over the beat it is played from goes on sounding, and is not struck again', () => {
@@ -673,9 +770,96 @@ describe('playing the piece from a beat', () => {
         // ...and it is a bell dying away, not a bell struck: a beat earlier, where it was struck, it was several times as loud.
         const struckThen = loudest(alone.samples, first - Math.round(BEAT * SAMPLE_RATE));
         expect(struckThen).toBeGreaterThan(ringing * 3);
-        // It is the very sound the whole piece has there, to the sample: one mix, played from part of the way in.
-        for (const i of [0, 1, 441, 4410, 22050]) expect(plan.samples[i]).toBe(alone.samples[first + i]);
+        // It is the very sound the whole piece has there, to the sample, once it has come in: one mix, played from part of the way in.
+        for (const i of [441, 442, 4410, 22050]) expect(plan.samples[i]).toBe(alone.samples[first + i]);
         expect(tune.samples.length).toBe(alone.samples.length);
+        // It comes in from nothing: the loudspeaker is not asked to start in the middle of a wave.
+        expect(plan.samples[0]).toBe(0);
+        expect(Math.abs(alone.samples[first])).toBeGreaterThan(0);
+        for (const i of [1, 110, 220, 440]) expect(plan.samples[i]).toBeCloseTo(alone.samples[first + i] * (i / 441), 12);
+    });
+
+    it('what was sounding before the place a piece is picked up is told apart from what is struck there, to the sample', () => {
+        // The tune alone with no beat under it, so that what sounds is its notes and nothing else. Its second note is
+        // struck on the second beat (the sixth of the track) and held for two.
+        const quiet = done(setBeat(EXAMPLE, false));
+        const alone = mixOf(quiet, { only: TUNE });
+        const sounds = soundOf(quiet, { only: TUNE }).sounds;
+        const second = sounds[1];
+        const on = Math.round(second.at * SAMPLE_RATE);
+        expect(on).toBe(Math.round(5 * BEAT * SAMPLE_RATE));
+        const by = alone.master * alone.held;
+        const own = mixHits([{ at: 0, voice: second.voice, gain: second.gain * by }], second.voice.length);
+        const carried = alone.carried(on, 441);
+        // On the sample a note is struck, what is carried is the note before it ringing on, and not the note struck.
+        for (const i of [0, 1, 100, 440]) expect(alone.samples[on + i] - carried[i]).toBeCloseTo(own[i], 12);
+        // Part of the way through that note, with nothing struck since, everything sounding is carried.
+        const mid = on + Math.round(0.6 * BEAT * SAMPLE_RATE);
+        const all = alone.carried(mid, 441);
+        for (const i of [0, 1, 100, 440]) expect(all[i]).toBeCloseTo(alone.samples[mid + i], 12);
+        // Before anything has sounded, nothing is.
+        expect([...alone.carried(0, 8)]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+        // So a piece picked up on that beat has the note struck there whole, from its first sample.
+        const plan = playFrom(quiet, alone, 1);
+        for (const i of [0, 1, 100, 440, 441, 4410]) expect(plan.samples[i] - (i < 441 ? carried[i] * (i / 441) : carried[i] ?? 0), String(i)).toBeCloseTo(i < 441 ? own[i] : alone.samples[on + i], 12);
+    });
+
+    it('picked up part of the way through a beat: the beat is not begun again, and the note being held is not struck again', () => {
+        const quiet = done(setBeat(EXAMPLE, false));
+        const alone = mixOf(quiet, { only: TUNE });
+        // Six tenths of the way through the second beat, where the tune's second note is being held.
+        const plan = playOn(quiet, alone, 1.6);
+        expect([plan.from, plan.into]).toEqual([1, 1.6]);
+        expect(plan.counts).toEqual([]);
+        // The beat it is in began before the sound does; the next comes when it was due, four tenths of a beat on.
+        expect(plan.beats.map((b) => b.beat)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        expect(plan.beats[0].at).toBeCloseTo(-0.6 * BEAT, 9);
+        expect(plan.beats[1].at).toBeCloseTo(0.4 * BEAT, 9);
+        expect(plan.ends).toBeCloseTo(6.4 * BEAT, 9);
+        const first = Math.round(5.6 * BEAT * SAMPLE_RATE);
+        expect(plan.samples.length).toBe(alone.samples.length - first);
+        // It starts from nothing, and is the mix from there once the note has come in.
+        expect(plan.samples[0]).toBe(0);
+        for (const i of [441, 4410]) expect(plan.samples[i]).toBe(alone.samples[first + i]);
+        // The note is ringing on, far quieter than where it was struck: it is not struck a second time.
+        const loudest = (samples: ArrayLike<number>, from: number, to: number): number => {
+            let most = 0;
+            for (let i = from; i < to; i++) most = Math.max(most, Math.abs(samples[i]));
+            return most;
+        };
+        const struck = loudest(alone.samples, Math.round(5 * BEAT * SAMPLE_RATE), Math.round(5.1 * BEAT * SAMPLE_RATE));
+        expect(loudest(plan.samples, 0, Math.round(0.4 * BEAT * SAMPLE_RATE))).toBeLessThan(struck / 2);
+    });
+
+    it('picked up in the count-in: the count it is in is the first, and the rest come when they were due', () => {
+        const plan = playOn(EXAMPLE, mix, -2.5);
+        expect([plan.from, plan.into]).toEqual([-1, -2.5]);
+        expect(plan.counts.map((c) => c.count)).toEqual([2, 3, 4]);
+        // Times are from the sample the sound starts on, which is the nearest to that place: within half a sample.
+        [-0.5, 0.5, 1.5].forEach((beats, i) => expect(Math.abs(plan.counts[i].at - beats * BEAT)).toBeLessThan(0.6 / SAMPLE_RATE));
+        expect(plan.beats).toHaveLength(8);
+        expect(Math.abs(plan.beats[0].at - 2.5 * BEAT)).toBeLessThan(0.6 / SAMPLE_RATE);
+        // No further back than the count-in's first beat, and no further on than the start of the piece's last.
+        const before = playOn(EXAMPLE, mix, -99);
+        expect([before.from, before.into, before.counts.length, before.samples.length]).toEqual([-1, -4, 4, mix.samples.length]);
+        const after = playOn(EXAMPLE, mix, 99);
+        expect([after.from, after.into, after.beats.length]).toEqual([7, 7, 1]);
+        expect(playOn(EXAMPLE, mix, Number.NaN).into).toBe(-4);
+    });
+
+    it('the count-in is counted as its bar is, up from one: never down, and never on past the bar', () => {
+        expect(countedAs(EXAMPLE)).toEqual([1, 2, 3, 4]);
+        expect(countedAs({ countIn: 8, time: 4 })).toEqual([1, 2, 3, 4, 1, 2, 3, 4]);
+        expect(countedAs({ countIn: 6, time: 3 })).toEqual([1, 2, 3, 1, 2, 3]);
+        // Not whole bars: the piece still starts on the next 1.
+        expect(countedAs({ countIn: 4, time: 3 })).toEqual([3, 1, 2, 3]);
+        expect(countedAs({ countIn: 2, time: 4 })).toEqual([3, 4]);
+        // No bars: one to its last. And no count-in is no counts.
+        expect(countedAs({ countIn: 5, time: null })).toEqual([1, 2, 3, 4, 5]);
+        expect(countedAs({ countIn: 0, time: 4 })).toEqual([]);
+        // The note the page shows of a count-in that is not whole bars says the same count.
+        const three = { ...done(setCountIn(EXAMPLE, 4)), time: 3 } as Arrangement;
+        expect(findingsOf({ ...three, parts: three.parts.filter((p) => !p.music.bars) }).find((f) => f.code === 'count-in-part-bar')?.message).toContain('counted "3, 1, 2, 3"');
     });
 
     it('what is no beat of the piece is before its first; past its last is its last', () => {
@@ -695,6 +879,9 @@ describe('playing the piece from a beat', () => {
         const bare = done(setCountIn(EXAMPLE, 0));
         const plan = playFrom(bare, mixOf(bare), -1);
         expect(plan.counts).toEqual([]);
+        // Played from before its first beat, as Play does: that is what the plan says, though no count comes first.
+        expect(plan.from).toBe(-1);
+        expect(playFrom(bare, mixOf(bare), 0).from).toBe(0);
         expect(plan.beats[0]).toEqual({ beat: 0, at: 0 });
         expect(plan.ends).toBeCloseTo(8 * BEAT, 9);
     });

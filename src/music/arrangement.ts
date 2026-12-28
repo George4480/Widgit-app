@@ -518,6 +518,15 @@ export function stateAt(arr: Timeline, part: Part, beat: number): PartState {
 }
 
 /**
+ * How each beat of the count-in is counted, in order: as its bar is, up from one, so that the piece starts on the next
+ * 1 (a count-in of four in a piece of three is "3, 1, 2, 3"); and one to its last where the piece has no bars.
+ */
+export function countedAs(arr: Pick<Arrangement, 'countIn' | 'time'>): number[] {
+    const time = arr.time;
+    return Array.from({ length: arr.countIn }, (_, i) => (time === null ? i + 1 : ((((i - arr.countIn) % time) + time) % time) + 1));
+}
+
+/**
  * The piece's beat in seconds: a click on every beat, the count-in included, and where it ends. The first beat of each
  * bar is accented where the piece has bars, counted from its first beat as a rhythm's are; a piece with no time has no
  * accent, since no beat of it is the first of anything. Its `events` are empty: each part's are its own (timedEvents).
@@ -657,11 +666,9 @@ export function findingsOf(arr: Pick<Arrangement, 'countIn'> & Timeline): Findin
             });
         }
         if (arr.countIn % arr.time !== 0) {
-            const time = arr.time;
-            const counted = Array.from({ length: arr.countIn }, (_, i) => ((((i - arr.countIn) % time) + time) % time) + 1);
             out.push({
                 code: 'count-in-part-bar', parts: [],
-                message: `The count-in is ${plural(arr.countIn, 'beat')} and the piece has ${time} beats in a bar, so it is counted "${counted.join(', ')}" and the piece starts on the next 1.`,
+                message: `The count-in is ${plural(arr.countIn, 'beat')} and the piece has ${arr.time} beats in a bar, so it is counted "${countedAs(arr).join(', ')}" and the piece starts on the next 1.`,
             });
         }
     }

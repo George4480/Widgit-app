@@ -31,7 +31,7 @@ import {
     ARRANGEMENT_LIMITS, ARRANGEMENT_VERSION, endsBy, lengthOf, ownBeats, passesOf, placementOf, tonicOf, validateArrangement,
     type Arrangement, type Part, type Representation, type WhenShorter,
 } from '../music/arrangement';
-import { PITCH_LIMITS, keyName } from '../music/pitch';
+import { KEY_RANGE, PITCH_LIMITS, keyName } from '../music/pitch';
 import type { BoardResource } from '../project/resources';
 import { PartError, laneOf, partOf } from './arrangement';
 import { INSTRUMENTS } from './instruments';
@@ -85,35 +85,55 @@ const hasEnder = (arr: Pick<Arrangement, 'parts'>): boolean => arr.parts.some((p
 const naturalEnd = (arr: Pick<Arrangement, 'parts' | 'time'>): number => lengthOf({ parts: arr.parts, time: arr.time });
 const toBarLine = (arr: Pick<Arrangement, 'time'>, length: number): number => (arr.time === null ? length : Math.ceil(length / arr.time) * arr.time);
 
+/** What a step did to how the parts repeat, for the piece's ending to be settled by (settled). */
+interface Repeats {
+    /** The piece as it was before the step. */
+    readonly before: Arrangement;
+    /** The part the step set to repeat until the piece ends, where it did: a part that repeats never makes the piece shorter. */
+    readonly made?: Part;
+}
+
 /**
  * A piece's ending kept true as its parts change, with what was done about it to be said:
  *
  *  - an ending that was said is moved out to where the last part that ends by itself has finished, and to a bar line:
  *    nothing is cut off by it;
- *  - a piece left with no part that ends by itself and no ending said keeps the length it had (`before`), as an ending
- *    that is said; so does one whose shortening would leave a repeating part coming in after its end.
+ *  - after a step that changes how the parts repeat (`repeats`), an ending that says no more than the parts do is no
+ *    longer said: the piece ends when its parts have finished, and is as long as they are from then on;
+ *  - a piece left with no part that ends by itself and no ending said keeps the length it had, as an ending that is
+ *    said; so does one whose shortening would leave a repeating part coming in after its end; and so does one that a
+ *    part set to repeat would have made shorter: "Repeat" asks for more of a part, never for less of it.
  */
-function settled(arr: Arrangement, before?: Arrangement): { readonly arr: Arrangement; readonly note?: string } {
+function settled(arr: Arrangement, repeats?: Repeats): { readonly arr: Arrangement; readonly note?: string } {
     if (arr.ends !== undefined) {
-        const ends = toBarLine(arr, Math.max(arr.ends, naturalEnd(arr)));
-        if (ends === arr.ends) return { arr };
-        return { arr: { ...arr, ends }, note: `The piece now ends ${endSaid(arr, ends)}, so that every part has finished.` };
+        const natural = naturalEnd(arr);
+        const ends = toBarLine(arr, Math.max(arr.ends, natural));
+        const moved = ends === arr.ends ? undefined
+            : natural > arr.ends ? `The piece now ends ${endSaid(arr, ends)}, so that every part has finished.`
+            : `The piece now ends ${endSaid(arr, ends)}: a piece with bars ends at the end of a bar.`;
+        // (With no part that ends by itself there is nothing for the ending to agree with: `natural` is 0.)
+        if (repeats !== undefined && natural >= ends) return { arr: without(arr, 'ends'), note: moved };
+        return ends === arr.ends ? { arr } : { arr: { ...arr, ends }, note: moved };
     }
-    if (before === undefined) return { arr };
-    const kept = toBarLine(arr, lengthOf(before));
-    if (!hasEnder(arr)) return { arr: { ...arr, ends: kept }, note: `Every part repeats now, so the piece still ends ${endSaid(arr, kept)}. You can change that under "The piece ends".` };
+    if (repeats === undefined) return { arr };
+    const kept = toBarLine(arr, lengthOf(repeats.before));
+    const change = 'You can change that under "The piece ends".';
+    if (!hasEnder(arr)) return { arr: { ...arr, ends: kept }, note: `Every part repeats now, so the piece still ends ${endSaid(arr, kept)}. ${change}` };
     const late = arr.parts.find((p) => endsBy(p) === null && p.entry.at >= naturalEnd(arr));
-    if (late) return { arr: { ...arr, ends: kept }, note: `The piece still ends ${endSaid(arr, kept)}, as "${late.name}" comes in on ${beatSaid(arr, late.entry.at)}. You can change that under "The piece ends".` };
+    if (late) return { arr: { ...arr, ends: kept }, note: `The piece still ends ${endSaid(arr, kept)}, as "${late.name}" comes in on ${beatSaid(arr, late.entry.at)}. ${change}` };
+    if (repeats.made !== undefined && naturalEnd(arr) < kept) {
+        return { arr: { ...arr, ends: kept }, note: `The piece still ends ${endSaid(arr, kept)}: "${repeats.made.name}" repeating does not make it shorter. ${change}` };
+    }
     return { arr };
 }
 
 /**
  * An arrangement as the model takes it, or why not. What the steps here refuse in their own words never reaches this;
- * what does is said as the model says it (a piece too long to play, most often). Its ending is settled first: `before`
- * is the piece as it was, for the steps that can leave it with nothing to say where it ends.
+ * what does is said as the model says it (a piece too long to play, most often). Its ending is settled first: `repeats`
+ * is given by the steps that change how the parts repeat, which can leave it with nothing to say where it ends.
  */
-function checked(next: Arrangement, said?: string, before?: Arrangement): Edit {
-    const { arr, note: also } = settled(next, before);
+function checked(next: Arrangement, said?: string, repeats?: Repeats): Edit {
+    const { arr, note: also } = settled(next, repeats);
     const note = [said, also].filter((n): n is string => n !== undefined).join(' ') || undefined;
     const problems = validateArrangement(arr);
     if (problems.length === 0) return done(arr, note);
@@ -127,7 +147,7 @@ function checked(next: Arrangement, said?: string, before?: Arrangement): Edit {
         const part = arr.parts[Number(/^parts\[(\d+)\]/.exec(late.path)?.[1] ?? -1)];
         const end = lengthOf(arr);
         if (!part) return refused('A part that repeats would come in after the piece has ended. Bring it in earlier, or let it play once, first.');
-        return refused(`"${part.name}" repeats and comes in on beat ${part.entry.at + 1}, and the piece would then end after beat ${end}: "${part.name}" would never be heard. Bring "${part.name}" in earlier, or let it play once, first.`);
+        return refused(`"${part.name}" repeats and comes in on ${beatSaid(arr, part.entry.at)}, and the piece would then end ${endSaid(arr, end)}: "${part.name}" would never be heard. Bring "${part.name}" in earlier, or let it play once, first.`);
     }
     return refused(`That cannot be done: ${problems[0].path} ${problems[0].message}`);
 }
@@ -258,7 +278,7 @@ export function removePart(arr: Arrangement, id: string): Edit | null {
     if (parts.length === 0) return null;
     // Where the part taken out was what said where the piece ends, the piece keeps its length, and that is said: the
     // parts that are left are not changed to give it one.
-    return checked({ ...arr, parts }, undefined, arr);
+    return checked({ ...arr, parts }, undefined, { before: arr });
 }
 
 /**
@@ -321,15 +341,9 @@ export function setWhenShorter(arr: Arrangement, id: string, whenShorter: WhenSh
     if (whenShorter === part.entry.whenShorter) return done(arr);
     // A number of times is a repeat's own: it goes with any other choice.
     const next = withPart(arr, id, (p) => ({ ...p, entry: { at: p.entry.at, whenShorter } }));
-    // A part that repeats does not say where the piece ends: the others do. One that comes in after they have all
-    // ended would never be heard, which is said in the piece's own beats before the model has to refuse it.
-    if (whenShorter === 'ostinato' && (hasEnder(next) || next.ends !== undefined)) {
-        const end = lengthOf(next);
-        if (part.entry.at >= end) {
-            return refused(`"${part.name}" comes in on beat ${part.entry.at + 1}. If it repeated, the piece would end after beat ${end}, where the parts that do not repeat end, and "${part.name}" would never be heard. Bring it in earlier, or leave it to play once.`);
-        }
-    }
-    return checked(next, undefined, arr);
+    // A part that repeats does not say where the piece ends: the others do, or an ending that is said. Where they would
+    // end it sooner than it ended before, it keeps its length (settled): so every part may be set to repeat in any order.
+    return checked(next, undefined, { before: arr, made: whenShorter === 'ostinato' ? found(next, id) ?? undefined : undefined });
 }
 
 /**
@@ -352,7 +366,8 @@ export function setTimes(arr: Arrangement, id: string, times: number | null): Ed
     if (times !== null && (!Number.isInteger(times) || times < min || times > max)) return refused('A part that repeats is played twice or more, or until the piece ends.');
     if ((times ?? undefined) === part.entry.times) return done(arr);
     const entry = times === null ? { at: part.entry.at, whenShorter: part.entry.whenShorter } : { ...part.entry, times };
-    return checked(withPart(arr, id, (p) => ({ ...p, entry })), undefined, arr);
+    // "Until the piece ends" hands the ending back to the other parts: the length a number of times gave goes with it.
+    return checked(withPart(arr, id, (p) => ({ ...p, entry })), undefined, { before: arr });
 }
 
 /**
@@ -505,7 +520,8 @@ export function setCountIn(arr: Arrangement, countIn: number): Edit {
 
 /**
  * Where the piece may end: when its parts have finished (0), where it has a part that ends by itself; and after each
- * of the next sixteen bars, or beats in a piece with no bars. The ending it has is among them.
+ * bar (or beat, in a piece with no bars) from the earliest it may end to sixteen past where it ends now, so that a
+ * later ending is always there to choose. The ending it has is among them.
  */
 export function endChoices(arr: Arrangement): Choice<number>[] {
     const unit = arr.time ?? 1;
@@ -514,9 +530,8 @@ export function endChoices(arr: Arrangement): Choice<number>[] {
     // With no part that ends by itself, the piece is at least long enough for its last part to come in.
     const least = hasEnder(arr) ? natural : toBarLine(arr, Math.max(...arr.parts.map((p) => p.entry.at)) + 1);
     if (hasEnder(arr)) out.push({ value: 0, label: 'When its parts have finished' });
-    for (let i = hasEnder(arr) ? 1 : 0; i <= 16; i++) {
-        const length = least + i * unit;
-        if (length > ARRANGEMENT_LIMITS.beats.max) break;
+    const latest = Math.min(ARRANGEMENT_LIMITS.beats.max, Math.max(least, toBarLine(arr, lengthOf(arr))) + 16 * unit);
+    for (let length = least + (hasEnder(arr) ? unit : 0); length <= latest; length += unit) {
         out.push({ value: length, label: endSaid(arr, length).replace(/^a/, 'A') });
     }
     const has = arr.ends;
@@ -552,13 +567,21 @@ export function tonicLabel(part: Pick<Part, 'music'>): string | null {
 const pitchClass = (midi: number): number => ((midi % 12) + 12) % 12;
 
 /**
+ * The one pitch do is put on for a name: the app's own do of that name where it has one (KEY_RANGE: the B flat below
+ * middle C to the F above it, which is every do a board can be made with), and for the four names it has none of (F
+ * sharp to A) the pitch just above them. So do on G is the G above middle C, where a tune written in G has its own do.
+ */
+export const doOn = (pitch: number): number => KEY_RANGE.low + ((pitchClass(pitch) - pitchClass(KEY_RANGE.low) + 12) % 12);
+
+/**
  * Where a tune's tonic may be put in this piece: where it was made, and where each other tune of the piece has its
  * own, wherever the part can still be shown as it is from there (a stave has only so many lines). Nothing is offered
  * for a rhythm, which has no pitch, or for written pitches, which have no do. The tonic it has is among them.
  *
- * Each is a pitch, as a MIDI note number: the nearest pitch of that name to where the part was made (the higher of two
- * as near), so that the part is moved as little as it can be and stays in its own register; and the next nearest where
- * the part cannot be shown from there.
+ * Each is a pitch, as a MIDI note number. For a tune with a do it is the one pitch the app has for that name (doOn):
+ * "do on G" is one sound, however the lane is drawn and wherever the tune was made, and it is not offered where the
+ * lane cannot show the tune from there. A tune in a key is written on the stave, whose keys are filed under their own
+ * numbers (STAVE_KEYS): for it, the nearest pitch of that name to where it was made from which it can be shown.
  */
 export function tonicChoices(arr: Arrangement, part: Part): Choice<number>[] {
     if (part.music.kind !== 'pitch' || part.music.tonal === 'written') return [];
@@ -572,8 +595,11 @@ export function tonicChoices(arr: Arrangement, part: Part): Choice<number>[] {
         if (theirs === null || seen.has(pitchClass(theirs))) continue;
         seen.add(pitchClass(theirs));
         const named: number[] = [];
-        for (let v = min; v <= max; v++) if (pitchClass(v) === pitchClass(theirs)) named.push(v);
-        named.sort((a, b) => Math.abs(a - own) - Math.abs(b - own) || b - a);
+        if (part.music.tonal === 'do') named.push(doOn(theirs));
+        else {
+            for (let v = min; v <= max; v++) if (pitchClass(v) === pitchClass(theirs)) named.push(v);
+            named.sort((a, b) => Math.abs(a - own) - Math.abs(b - own) || b - a);
+        }
         const fits = named.find((v) => laneOf(arr, { ...part, tonic: v }).ok);
         if (fits !== undefined) out.push({ value: fits, label: `${keyName(fits)}${major}, as "${other.name}" has` });
     }

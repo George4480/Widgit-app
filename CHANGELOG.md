@@ -18,11 +18,16 @@ No other page changes. The video of one phrase in three representations is untou
 unit tests and golden frames are as they were.
 
 **What is new on the page**
-- **Play.** One button, Play or Pause. From before the first beat the piece is counted in (the page counts with it,
-  up: "Count-in: 1 of 4"), then played to its end with every lane following, and the page is back before the first
-  beat. Pause stops on the beat reached; Play goes on from it with no count-in; a press on another beat while it
-  plays goes on from there. A note still sounding where the piece is picked up goes on sounding and is not struck
-  again: what plays is one mix of the whole piece, from part of the way in.
+- **Play.** One button, Play or Pause. From before the first beat the piece is counted in (the page counts with it
+  as the bar is counted, up from one: "Count-in: 1 of 4"; two bars of four are one to four twice), then played to
+  its end with every lane following, and the page is back before the first beat. Pause stops on the beat reached;
+  Play goes on from it with no count-in; a press on another beat while it plays goes on from there. A note still
+  sounding where the piece is picked up goes on sounding and is not struck again: what plays is one mix of the whole
+  piece, from part of the way in, and what was already sounding there comes in over a hundredth of a second.
+- **A change made while the piece plays** (how loud, what is listened to, the tempo, a board added, a step undone)
+  is heard from where the sound has got to, part of the way through a beat or not. The beat is not begun again, the
+  next comes when it was due, a held note goes on, and the old sound gives way to the new with no gap. A new tempo
+  is taken up from the same place in the music.
 - **What is heard is a choice of three**, in a part's settings ("Listen to"): all the parts, this part alone, the
   other parts. Every lane goes on showing its part whatever is heard. What is being heard is said beside Play, with
   "Hear all the parts" to end it, and a lane that is not heard says "Not heard" on its head. It is a choice for the
@@ -38,14 +43,17 @@ unit tests and golden frames are as they were.
 - **Set once for the piece**, one press away in the toolbar ("Count-in, beat, ending"): the count-in (none, a bar or
   two bars; four beats or eight where the piece has no bars), the steady beat under the parts (on or off; the
   count-in is heard either way), and where the piece ends (when its parts have finished, or after a bar a teacher
-  chooses). With an ending that is said, every part may repeat.
+  chooses: every bar, or beat where there are no bars, up to sixteen past where the piece ends now). With an ending
+  that is said, every part may repeat, in whichever order they are set to. A part set to repeat never makes the
+  piece shorter: the piece keeps the length it had, as an ending that is said, and says so where the choice was made.
 - **"Name, look, sound"**, one press away in a part's settings: its name, how it is shown, and what plays it. A
   rhythm is offered percussion (a clap, a wood block, claves, a hand drum, a shaker) and a tune a sound that has
   its pitches (a bell, a xylophone, the soft organ). Neither is offered the other's: a wood block cannot play a tune.
 - **Where the tunes of a piece are not in one key**, the page says so as it did, and now offers what may be tried:
   one tune's tonic put where another's is, in one press, said where it was pressed ("… is now do on C here (made do
   on D). Its own music is not changed, and Undo puts it back."), with the focus on Undo. A tune's own list ("Do is
-  on", or "Key") offers the same places. Nothing is moved until a teacher presses; a tune's own music is never
+  on", or "Key") offers the same places. For a tune with a do, a name is one pitch: "do on G" is the G above middle
+  C, where a tune written in G has its own do, however the lane is drawn. Nothing is moved until a teacher presses; a tune's own music is never
   changed; a piece whose tunes are in different keys is played as it is, and is not called wrong. Written pitches
   have no do: none is assumed for them and nothing is offered to move them.
 
@@ -60,8 +68,12 @@ saves, fixes the shape.
 `setEnds`, `setCountIn`, `setBeat`, `setVoice`, `setLoudness`, `setTonic`, `tonalProposals`, and the lists a teacher
 chooses from. A step that would leave the piece with no ending keeps the length it had, as an ending that is said,
 and says so. A step that changes nothing gives back the piece it was given, so it is not a step for Undo.
-`playFrom` (`src/teach/arrangement.ts`) is the one mix played from a beat. The existing mixer, schedule and
-instruments are reused; no new sound is made.
+`playFrom` (`src/teach/arrangement.ts`) is the one mix played from a beat, and `playOn` the same mix from any place
+in it: a mix can say what was already sounding at one of its samples (`carried`), which is what comes in gently and
+is not struck again. The player the activities and the practice dialogs use (`src/exercises/player.ts`) can now be
+given a sound that takes over from the one playing: the old one plays on until the new one starts. `countedAs`
+(`src/music/arrangement.ts`) is how a count-in is counted; `doOn` is the one pitch do is put on for a name. The
+existing mixer, schedule and instruments are reused; no new sound is made.
 
 **Found while testing it, and mended here**
 - On a phone, "Not heard" was cut off beside the head's picture, and the choice "The others, without this part" was
@@ -88,6 +100,57 @@ instruments are reused; no new sound is made.
   be rewriting the part's music, which the page does not do; an ending where the pattern is whole is one choice in
   "The piece ends".
 
+**Found by a second independent reading, of this stage, and mended here (28 December)**
+
+A reader given the stage and no part in making it found twelve faults and four matters of looks, each with a test
+that failed because of it. All of them passed the stage's own tests (60 in the browser, 276 of the rules). Each
+was run again here, and failed as the reader said, before anything was changed.
+
+- **A change made while the piece played began the beat again.** The sound stopped and started from the top of the
+  beat it had reached: that beat's click twice, the next beat late (2.85 seconds after the last at a tempo where a
+  beat is 1.5), and a note being held struck a second time. The stage's records called this the design and, in the
+  same paragraph, said nothing was struck again. It is the brief's own rule that was broken. The piece now carries
+  on from where its sound is (above). The stage's test had read which beat the new sound started from, never when.
+- **"Try … with do on G" put do on the G below middle C**, an octave under the tune's own do and lower than any do a
+  board can be made with; and on the G above when the same lane was drawn on the stave. One button, two sounds. A
+  name is now one pitch (above). The unit tests had asserted the number the code gave.
+- **"Repeat" chosen for the longest part cut it in half.** The example without its bells went from eight beats to
+  four, with nothing said where the choice was made. The piece now keeps its length.
+- **Whether every part could repeat depended on the order the lists were pressed in.** The tune and then the bells
+  was refused; the bells and then the tune was done. Both are done, and give the same piece. The refusal, and one
+  other, counted in beats beside settings that count a bar and a beat: they count as the page does.
+- **After Undo, a list in a part's settings could show a choice the piece did not have.** "Do is on" said "C, as it
+  was made" while the bells sounded from F, and the choice could not then be made. The page read which choice a new
+  list had after giving that list's choices away.
+- **Enter held on a tonic that was tried undid it, and then the steps before it,** down to an empty page: the first
+  press gives the focus to Undo, and the key's repeats pressed it. A held key now presses a button once.
+- **A count-in that is not whole bars was counted two ways on one page.** The page's note and the clicks said "3,
+  1, 2, 3"; the words beside Play said "1 of 4" to "4 of 4". Two bars of four were counted "1 of 8" to "8 of 8",
+  which is on past the bar. Both are now counted as the bar is.
+- **Picked up in a note held on the soft organ, the sound began in the middle of a wave** (a first sample of 0.22,
+  where the sound moves 0.035 at most between two samples). What was sounding now comes in from nothing.
+- **A part that is Silent and is listened to alone was heard, and still said "Silent".** While it is listened to
+  alone the list says "Silent in the piece".
+- **Escape while the handle was held put the settings away, and letting go still moved the part.** Escape now gives
+  the slide up and nothing else.
+- **In a piece with no bars whose parts all repeat, the latest ending offered was "After beat 17".** Endings are
+  offered to sixteen past where the piece ends now, so a later one is always there.
+- **An ending the page kept for a teacher stayed said, and moved out.** Where a part ends by itself again and the
+  ending says no more than the parts do, it is no longer said. An ending moved to a bar line now says that is why.
+- **Looks.** Under 400 pixels wide the second box of "Comes in on" lay over the list beside it (38 pixels at 320, 11
+  at 375, 3 at 390: measured at fourteen widths): the two boxes have a line of their own there. On a small laptop
+  the chosen lane went under its own settings when "Name, look, sound" or the piece's settings opened: it is kept in
+  sight. A double press on a lane's head, a lane or "Count-in, beat, ending" opened and shut it: the second press
+  of a double press is passed over.
+
+**Not mended, of what that reading found**
+- **Bars chosen and taken away again can leave a piece longer** (an ending after beat 7 becomes 8 with four in a bar,
+  and stays 8). An ending is whole bars where there are bars; putting it back would need the piece to remember what
+  was said before, which it does not hold. Each move is said.
+- **On a phone, long names that begin alike read the same on the lanes' heads**, and the lanes do not scroll while
+  the handle is slid (the bar and beat boxes take a part anywhere). Both want a phone in the hand.
+- **Pause and then Play goes on from the top of the beat on show**, not from the middle of it.
+
 **Left as it is, and why**
 - **No loop over a range of beats.** The brief names it as optional. "This part alone" and "The other parts" with a
   press on a beat cover the rehearsal it describes; a loop is another control on every sitting, so it waits for a
@@ -105,10 +168,15 @@ instruments are reused; no new sound is made.
 **Decisions that are mine, for the owner** are listed in `docs/cohesion.md` ("Ensemble, stage 2").
 
 **Tests**
-- New: `test/unit/arrangement-rehearsal.test.ts` (73): a number of times, where a part lies in a sentence, where
+- New: `test/unit/arrangement-rehearsal.test.ts` (81): a number of times, where a part lies in a sentence, where
   the piece ends, the count-in and the steady beat, what plays a part and how loud, what is heard, a tune's tonic for
-  this piece and what may be tried, playing from a beat, steps that change nothing, and every step on a frozen piece.
-- New in `test/e2e/ensemble.spec.ts` (now 59, six of them also in Firefox and WebKit): playing and pausing;
+  this piece and what may be tried, playing from a beat and from any place, steps that change nothing, and every
+  step on a frozen piece.
+- New: `test/unit/player.test.ts` (7): the player on an audio clock of the test's own. When a sound is started and
+  stopped; that a sound which takes over leaves the old one playing until it starts, at its full level, and silent a
+  hundredth of a second after; where the new one has to begin; and that no old sound is left playing where the new
+  one cannot start.
+- New in `test/e2e/ensemble.spec.ts` (now 78, six of them also in Firefox and WebKit): playing and pausing;
   the owner's eight beats, heard, each part alone; what is heard; a change, a board brought in and a step undone
   while the piece plays; what plays a part and how loud; keys that differ and what may be tried; written pitches;
   a number of times and the ending; a bar and a beat typed; the handle; a rehearsal on a phone; and, from the
@@ -117,10 +185,18 @@ instruments are reused; no new sound is made.
   a part that does not repeat" became "or says how long it is"; in the page's tests, the last part that ends by
   itself may now be set to repeat (it was refused), the toolbar's order, and the settings that are now one press
   away.
+- From the second reading, eighteen browser tests: a change part of the way through a beat (the next beat's time is
+  read from the page, and the held note's level from the sound); a new tempo; a change in the count-in; how the
+  count-in is counted; "Repeat" for the longest part; every part repeating in three orders; every list after Undo;
+  one sound for a tonic however the lane is drawn; Escape with the handle held; Enter held; a silent part listened
+  to alone; a double press; a small laptop; and five widths of phone.
 - Deliberate faults, one at a time (`test/README.md`, "The Ensemble page"): 82 in the pure code, 81 failing a test at
   once; 67 in the page and its styles, 57 failing a test at once. What did not fail showed six missing checks, each
-  added and then caught, and five things that did nothing, each removed.
-- On this tree: lint clean (1,211 browser tests tagged); 2,553 unit tests in 91 files.
+  added and then caught, and five things that did nothing, each removed. On the second reading's mends: 30 in the
+  rules, the sound and the player, 26 failing at once; 22 in the page and its styles, 19 failing at once. What did
+  not fail showed three missing checks, each added and then caught; two things that could never matter, each
+  removed; one fault that changes nothing; and one that is not caught and is said (`test/README.md`).
+- On this tree: lint clean (1,230 browser tests tagged); 2,568 unit tests in 92 files.
 
 ## Unreleased — Ensemble, stage 1: one piece of several parts on a page of its own, with nothing heard or saved yet
 

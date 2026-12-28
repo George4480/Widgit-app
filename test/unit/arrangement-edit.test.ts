@@ -390,7 +390,7 @@ describe('when a part comes in', () => {
     it('a part that repeats cannot come in after the piece has ended', () => {
         const repeating = done(setWhenShorter(BAND, 'part-1', 'ostinato'));
         expect(whyNot(setEntry(repeating, 'part-1', 20))).toBe(
-            '"drum" repeats and comes in on beat 21, and the piece would then end after beat 8: "drum" would never be heard. Bring "drum" in earlier, or let it play once, first.',
+            '"drum" repeats and comes in on bar 6, beat 1, and the piece would then end after bar 2: "drum" would never be heard. Bring "drum" in earlier, or let it play once, first.',
         );
         expect(part(done(setEntry(repeating, 'part-1', 6)), 'part-1').entry.at).toBe(6);
     });
@@ -406,15 +406,19 @@ describe('when a part comes in', () => {
         expect(lengthOf(without.arr)).toBe(8);
         expect(without.note).toBe('The piece still ends after bar 2, as "Bells" comes in on bar 2, beat 1. You can change that under "The piece ends".');
         expect(without.arr.parts.map((p) => p.id)).toEqual(['part-1', 'part-3', 'part-4']);
-        // Bringing another part in earlier, where a third part's repeat would then come in after the end.
-        let late = done(setEntry(demoArrangement(), 'part-3', 8));
-        late = done(setWhenShorter(done(setEntry(late, 'part-4', 9)), 'part-4', 'ostinato'));
+        // Bringing another part in earlier, where a third part's repeat would then come in after the end. The fruit
+        // repeat from the start (the piece is as long with them repeating, so no ending is said) and then come in on
+        // the second beat of the third bar, while the bells keep the piece going to the end of that bar.
+        let late = done(setWhenShorter(done(setEntry(demoArrangement(), 'part-3', 8)), 'part-4', 'ostinato'));
+        expect([late.ends, lengthOf(late)]).toEqual([undefined, 12]);
+        late = done(setEntry(late, 'part-4', 9));
         const why = whyNot(setEntry(late, 'part-3', 0));
-        expect(why).toBe('"Fruit" repeats and comes in on beat 10, and the piece would then end after beat 8: "Fruit" would never be heard. Bring "Fruit" in earlier, or let it play once, first.');
+        // Said as the page counts: a bar and a beat of it, and the bar the piece would end after.
+        expect(why).toBe('"Fruit" repeats and comes in on bar 3, beat 2, and the piece would then end after bar 2: "Fruit" would never be heard. Bring "Fruit" in earlier, or let it play once, first.');
         // The bars of a piece of cards: the part in the way is named there too.
         const cards = done(setTime(pieceOf([DRUM, 'drum.json'], [FRUIT, 'fruit.json'], [BELLS, 'bells.json']), 3));
-        const five = done(setWhenShorter(done(setEntry(cards, 'part-3', 4)), 'part-3', 'ostinato'));
-        expect(lengthOf(five)).toBe(6);
+        const five = done(setEntry(done(setWhenShorter(cards, 'part-3', 'ostinato')), 'part-3', 4));
+        expect([five.ends, lengthOf(five)]).toEqual([undefined, 6]);
         expect(whyNot(setTime(five, null))).toMatch(/^"bells" repeats and comes in on beat 5, and the piece would then end after beat 4: /);
     });
 
@@ -466,18 +470,20 @@ describe('what a part does when its music ends before the piece does', () => {
         expect(setWhenShorter(done(two), 'part-2', 'silent').ok).toBe(true);
     });
 
-    it('a part that would never be heard if it repeated is refused in the piece\'s own beats', () => {
-        // The example with its tune repeating too: the bells, from beat five, and the fruit say where it ends.
+    it('a part set to repeat never makes the piece shorter: every part may repeat, in whichever order they are set', () => {
+        // The example with its tune repeating too: without it, only the bells and the fruit would say where the piece
+        // ends, and they do (after the bells, where the tune ended too): the piece is as long, and no ending is said.
         const ex = done(setWhenShorter(demoArrangement(), 'part-2', 'ostinato'));
-        expect(lengthOf(ex)).toBe(8);
-        // Were the bells to repeat, only the fruit's four beats would say where the piece ends: before the bells come in.
-        expect(whyNot(setWhenShorter(ex, 'part-3', 'ostinato'))).toBe(
-            '"Bells" comes in on beat 5. If it repeated, the piece would end after beat 4, where the parts that do not repeat end, and "Bells" would never be heard. Bring it in earlier, or leave it to play once.',
-        );
-        // Brought in a beat earlier it can repeat: the piece is then the fruit's four beats long.
-        const earlier = done(setWhenShorter(done(setEntry(ex, 'part-3', 3)), 'part-3', 'ostinato'));
-        expect(lengthOf(earlier)).toBe(4);
-        expect(validateArrangement(earlier)).toEqual([]);
+        expect([ex.ends, lengthOf(ex)]).toEqual([undefined, 8]);
+        // Were the bells to repeat as well, only the fruit's four beats would say where it ends: before the bells come
+        // in. The piece keeps its two bars, as an ending that is said, and says so beside the list.
+        const both = setWhenShorter(ex, 'part-3', 'ostinato');
+        expect(both.ok === true ? both.note : undefined).toBe('The piece still ends after bar 2, as "Bells" comes in on bar 2, beat 1. You can change that under "The piece ends".');
+        expect([done(both).ends, lengthOf(done(both))]).toEqual([8, 8]);
+        expect(validateArrangement(done(both))).toEqual([]);
+        // The bells first and then the tune: the same piece.
+        const other = done(setWhenShorter(done(setWhenShorter(demoArrangement(), 'part-3', 'ostinato')), 'part-2', 'ostinato'));
+        expect(other).toEqual(done(both));
     });
 });
 

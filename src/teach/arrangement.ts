@@ -331,39 +331,87 @@ const heldCards = (part: Part): boolean => part.shown.as === 'cards' && resource
 
 /** What to play, and when each thing is heard, to play a piece from one of its beats. */
 export interface Playing {
-    /** The beat it is played from: -1 from before the first beat, with the count-in. */
+    /** The beat it is played from: -1 from before the first beat, in the count-in. */
     readonly from: number;
-    /** The sound from there to the end of the track: a part of the mix, which is not copied. */
+    /** Where in the piece the sound starts, in beats: 0 is the start of its first beat, and the count-in's beats are below it. Not always a whole beat (playOn). */
+    readonly into: number;
+    /**
+     * The sound from there to the end of the track: a part of the mix, which is not copied, but where something was
+     * already sounding there: then a copy, in which that comes in over a moment (RISE_SECONDS).
+     */
     readonly samples: Float64Array;
-    /** Each click of the count-in, as it is counted: which it is (from 1), and when it is heard, in seconds from the start of `samples`. None when played from a beat of the piece. */
+    /**
+     * Each click of the count-in from there on: which it is (from 1), and when it is heard, in seconds from the start
+     * of `samples`. None from a beat of the piece. Picked up part of the way through a count, that count is the first,
+     * and its time is before the start (below 0).
+     */
     readonly counts: readonly { readonly count: number; readonly at: number }[];
-    /** Each beat of the piece from `from` on, and when it begins. */
+    /** Each beat of the piece from `from` on, and when it begins: before the start (below 0) for a beat picked up part of the way through. */
     readonly beats: readonly { readonly beat: number; readonly at: number }[];
     /** When the piece's last beat ends: what is heard after that is the last sounds ringing on. */
     readonly ends: number;
 }
 
 /**
- * A mix of the piece (mixerOf) as it is played from beat `from`: from before the first beat (-1) the count-in is heard
- * first; from a beat of the piece, the sound starts at that beat with no count-in, and a note struck before it that is
- * still sounding goes on sounding, since the sound is the one mix played from part of the way in and nothing is struck
- * again. Every time is worked out from the whole beats before it, as the mix's own are.
+ * How long what was already sounding takes to come in where a piece is picked up part of the way through a sound: a
+ * hundredth of a second, too short to hear as a swell and long enough that the loudspeaker is not asked to jump.
  */
-export function playFrom(arr: Arrangement, mix: Pick<Mix, 'samples'>, from: number): Playing {
+export const RISE_SECONDS = 0.01;
+
+/**
+ * The mix from one of its samples on, as it is heard when the piece is picked up there. A sound struck on that sample
+ * or after it is as it is in the mix. A sound struck before it that is still sounding (a held note, a bell ringing on)
+ * goes on from where it had got to, coming in from nothing over RISE_SECONDS: the middle of a wave is not where a
+ * loudspeaker can start, and the note is not struck again to give it a start.
+ */
+function pickedUp(mix: Pick<Mix, 'samples' | 'carried'>, first: number): Float64Array {
+    const rest = mix.samples.subarray(first);
+    const rise = Math.min(rest.length, Math.round(RISE_SECONDS * SAMPLE_RATE));
+    if (first === 0 || rise === 0 || !mix.carried) return rest;
+    const carried = mix.carried(first, rise);
+    if (carried.every((v) => v === 0)) return rest;
+    const out = rest.slice();
+    for (let i = 0; i < rise; i++) out[i] -= carried[i] * (1 - i / rise);
+    return out;
+}
+
+/**
+ * A mix of the piece (mixerOf) as it is heard from `at` beats into the piece: 0 is the start of its first beat, the
+ * count-in's beats are below it, and it need not be a whole beat. Nothing is struck again: a sound that began before
+ * `at` goes on from where it had got to (pickedUp), and the beat `at` falls in is not begun again. So a change made
+ * while the piece plays can be heard from where the sound is, with the pulse unbroken.
+ *
+ * Every time is worked out from the whole beats before it, as the mix's own are. `at` is kept within the track: no
+ * earlier than the count-in's first beat, and no later than the start of the piece's last.
+ */
+export function playOn(arr: Arrangement, mix: Pick<Mix, 'samples' | 'carried'>, at: number): Playing {
     const length = lengthOf(arr);
     const beatSeconds = 60 / arr.tempo;
-    const start = Number.isInteger(from) && from >= 0 ? Math.min(from, length - 1) : -1;
-    // The first sample played: the track's first, or the one the beat begins on.
-    const first = start < 0 ? 0 : Math.min(mix.samples.length, Math.round((arr.countIn + start) * beatSeconds * SAMPLE_RATE));
+    const into = Math.min(Math.max(Number.isFinite(at) ? at : -arr.countIn, -arr.countIn), length - 1);
+    const first = Math.min(mix.samples.length, Math.round((arr.countIn + into) * beatSeconds * SAMPLE_RATE));
     const zero = first / SAMPLE_RATE;
-    const at = (wholeBeats: number): number => wholeBeats * beatSeconds - zero;
+    const when = (wholeBeats: number): number => wholeBeats * beatSeconds - zero;
+    // The beat it is in: below 0 in the count-in, where -1 is the count-in's last beat.
+    const reached = Math.floor(into);
+    const from = Math.max(reached, 0);
     return {
-        from: start,
-        samples: mix.samples.subarray(first),
-        counts: start < 0 ? Array.from({ length: arr.countIn }, (_, i) => ({ count: i + 1, at: at(i) })) : [],
-        beats: Array.from({ length: length - Math.max(start, 0) }, (_, i) => ({ beat: Math.max(start, 0) + i, at: at(arr.countIn + Math.max(start, 0) + i) })),
-        ends: at(arr.countIn + length),
+        from: reached < 0 ? -1 : reached,
+        into,
+        samples: pickedUp(mix, first),
+        counts: Array.from({ length: Math.max(-reached, 0) }, (_, i) => ({ count: arr.countIn + reached + i + 1, at: when(arr.countIn + reached + i) })),
+        beats: Array.from({ length: length - from }, (_, i) => ({ beat: from + i, at: when(arr.countIn + from + i) })),
+        ends: when(arr.countIn + length),
     };
+}
+
+/**
+ * A mix of the piece as it is played from beat `from`: from before the first beat (-1) the count-in is heard first;
+ * from a beat of the piece, the sound starts at that beat with no count-in, and a note struck before it that is still
+ * sounding goes on sounding (playOn).
+ */
+export function playFrom(arr: Arrangement, mix: Pick<Mix, 'samples' | 'carried'>, from: number): Playing {
+    const start = Number.isInteger(from) && from >= 0 ? Math.min(from, lengthOf(arr) - 1) : -1;
+    return { ...playOn(arr, mix, start < 0 ? -arr.countIn : start), from: start };
 }
 
 // ---- The lanes of a piece, for any parts in any order ----
@@ -592,6 +640,11 @@ export interface Mix {
      * ever clipped; such a mix is at the ceiling, a little quieter than `master` alone would make it, and says so.
      */
     readonly held: number;
+    /**
+     * What is still sounding at sample `first` of the sounds that began before it: `count` samples of them from there,
+     * as they are in `samples`. It is what goes on, and is not struck again, where the piece is picked up there (playOn).
+     */
+    readonly carried: (first: number, count: number) => Float64Array;
 }
 
 /**
@@ -629,7 +682,21 @@ export function mixerOf(arr: Arrangement): { readonly seconds: number; readonly 
             const held = peak > MIX_CEILING * (1 + AT_CEILING) ? MIX_CEILING / peak : 1;
             const by = master * held;
             if (by !== 1) for (let i = 0; i < samples.length; i++) samples[i] *= by;
-            return { samples, seconds: whole.seconds, master, held };
+            const carried = (first: number, count: number): Float64Array => {
+                const out = new Float64Array(count);
+                for (const hits of [clicks, sounds]) {
+                    for (const hit of hits) {
+                        // Each hit is on the sample nearest its time, as it was added (addHits).
+                        const start = Math.round(hit.at * SAMPLE_RATE);
+                        const own = made.get(hit.voice);
+                        if (!own || start >= first || start + own.length <= first) continue;
+                        const gain = hit.gain * by;
+                        for (let i = 0, j = first - start; i < count && j < own.length; i++, j++) out[i] += gain * own[j];
+                    }
+                }
+                return out;
+            };
+            return { samples, seconds: whole.seconds, master, held, carried };
         },
     };
 }

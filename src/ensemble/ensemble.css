@@ -206,3 +206,11 @@ dialog.ens-ask .actions { display: flex; flex-wrap: wrap; justify-content: flex-
     .ens-zoom button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
     .ens-handle-grip { forced-color-adjust: none; background: Highlight; border-color: Canvas; }
 }
+
+/* A small phone: where a part comes in, in a piece with bars, is two boxes with a word before each, 175 pixels in all.
+   Half of the sheet's width holds them from 400 pixels up; under that the second box lay over the list beside it (38
+   pixels over at 320, 11 at 375, 3 at 390). Here they have a line of their own, and are no wider than they need be. */
+@media (max-width: 399px) {
+    .ens-insp-fields .ens-entry { grid-column: 1 / -1; }
+    .ens-entry-boxes input { flex: 0 1 5em; }
+}
