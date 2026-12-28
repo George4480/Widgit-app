@@ -4,6 +4,70 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — One piece, several parts: the arrangement itself, with nothing on any page yet
+
+**Where this comes from:** the owner, 27 December, on a sketch of the lanes with a different part in each. The lanes
+have two uses, to be kept apart: one phrase in three representations, which stays as it is; and one piece of several
+independent parts, each lane a different part. The order asked for: "First establish an independently testable
+three-part arrangement using existing functionality", then its page, its playing and mixing, its saving and its
+videos. This is the first.
+
+**Nothing in the app looks or behaves differently.** No page uses what is added, nothing is saved, and the three
+lanes of one tune are untouched: `src/teach/lanes.ts` gains one `export` and no other change.
+
+**What is added**
+- **An arrangement** (`src/music/arrangement.ts`): parts on one timeline, at one tempo, in one time where the piece
+  has bars. A part has a name that lasts, its own music, where it was brought from, where it comes in, how it is heard
+  and how it is shown. It is not a lane and not a section: Rhythm, Notation and Pitch are where a part may have been
+  made, never what it has to be.
+- **A part's music is a copy of a board's, whole,** with what its numbers mean said beside it: whether its bars are
+  its own, and for a tune whether its tonic is the key it is written in, the pitch do sounds on, or nothing. A rhythm
+  is given no tonic. No note is moved: tunes in different keys are said to be, and each sounds where it did.
+- **A part shorter than the piece never repeats by itself.** It plays once, repeats as an ostinato, or stays silent,
+  as chosen; brought in, it plays once. Parts come in and finish on different beats.
+- **A part written in bars keeps them.** The piece is in its time and the part comes in on a bar line, so its ties
+  are its own.
+- **From the app's own boards** (`src/teach/arrangement.ts`): a board made in Rhythm's, Notation's or Pitch's Create
+  is brought in as a part without being touched; a part's lane is its cards on its own beats, or its tune on the
+  stave; each part sounds exactly as its own board does; the mix is the parts added, brought down together only where
+  they would otherwise clip. One part alone, or all but one, can be asked for.
+- A piece of three parts shown as cards, the stave and cards is drawn by the lanes' drawing as it stands.
+
+**What an independent reading found, mended before anything was built on it (28 December).** A reader given the
+commit and nothing else wrote fourteen tests of what it doubted and forty faults of its own. All fourteen failed as
+it said, and thirty-four of its forty faults passed the tests of the day before. What changed:
+- **A piece in bars is whole bars long.** It goes on to the end of the bar its longest part ends in, and says so; its
+  beat, its ostinatos and the parts that rest go on to the bar line. A part written in bars is whole bars long too.
+- **Waiting is not resting** (the owner, 28 December). Before a part comes in its lane holds nothing; a rest is there
+  only where one is written in its music, or where the part is set to rest to the end. Where a part lies in the piece
+  is the arrangement's own (`placementOf`), and no part of the music brought in.
+- **One level for the piece.** A mix is brought down by one number, worked out from the whole piece with its beat:
+  the same whatever is muted, marked solo, turned down or heard alone. Muting a part no longer makes the others
+  louder, and each group's resource is at the level of the others.
+- **Mixing the longest piece takes about a second and a half, where it took two and a half minutes** (fifteen parts,
+  five minutes, twelve thousand sounds). Each sound is worked out once (`addHits`, `src/audio/synth.ts`; `mixHits`,
+  which every board's track is made with, is untouched), and what every mix of a piece shares is worked out once
+  (`mixerOf`).
+- **A name that is no part of the piece is refused** where one part, or all but one, is asked for. It was silence, or
+  the whole piece, with no word.
+- **What a file may hold is checked harder:** the lengths of names, a date that is a date, minus nought, a file's
+  name, and written pitches filed anywhere but under middle C.
+- **A count-in that is not whole bars is said, not changed:** what will be counted, and that the piece starts on the
+  next 1.
+- **The three lanes refuse what they would draw wrongly:** held cards at the top, or tied cards at the bottom.
+
+**Three readings of the owner's words are mine and wait to be confirmed.** They are listed in `docs/cohesion.md`
+("One piece, several parts"): what "playing once" and "remaining silent" each show in a lane; no accent on the beat
+of a piece with no time; a muted part marked solo. A fourth, rests while a part waits to come in, was wrong and is
+mended above.
+
+**Tests**
+- `test/unit/arrangement.test.ts` (47) and `test/unit/arrangement-parts.test.ts` (67), new. No other test changed.
+- Faults put in one at a time. Before the reading, 56: 49 caught at once, and seven that showed a missing check, each
+  added and then caught. The reader's forty: the thirty-six that still fit the mended code are all caught, and three
+  of the other four were made again for it and are caught. Thirty-four new ones: thirty-two caught at once; two showed
+  a missing test, and one of those a real flaw (the whole piece's own mix held by a rounding of one bit), mended.
+
 ## Unreleased — Teaching settings: Enter held down is one press; what a third reading found before this was merged
 
 **Where this comes from:** a third reader, set to read the last commit alone before this work was merged. It judged

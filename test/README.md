@@ -2135,6 +2135,75 @@ a person who, in a key the stave does not write, picks another style and then th
 to the audio (the page sees the style only when the video is made again, so it reads that conveyor as owed the lanes);
 and a canon on the conveyor in a browser (a round is; the canon is in the rule's unit tests).
 
+## One piece, several parts: the arrangement
+
+The lanes have two uses (the owner, 27 December 2026): one phrase in three representations, tested in the three
+sections above; and one piece of several independent parts, each lane a different part (`docs/cohesion.md`, "One
+piece, several parts"). The second is an arrangement. So far it is the arrangement itself and nothing on a page, so
+its tests are unit tests: no browser test changed, and none is added.
+
+`test/unit/arrangement.test.ts` tests what an arrangement is (`src/music/arrangement.ts`), with its parts written
+out, no board and no sound:
+
+| What | How it is checked |
+|---|---|
+| A file's arrangement is checked whole | Every field of the piece and of each part refused where it is wrong, with the place said (`parts[1].music.definition.events[0].degree`). A part's music is checked as a rhythm or a tune is. A list with a hole in it is refused, not read past |
+| A rhythm is given no tonic | A rhythm that says it has a key, a tonic or the stave is refused, each in words |
+| A part written in bars keeps them | Refused in a piece with no time, in a piece of another time, and coming in off a bar line. A board of cards, which has no bars, comes in on any beat of a piece in three |
+| A piece has an end | A piece of ostinatos alone is refused; so is an ostinato that comes in after the end; so is a piece longer than five minutes, to the beat |
+| A shorter part does not repeat unless that was chosen | The same drum pattern under the same tune three ways: once (finished), silent (resting to the end) and ostinato (again from the next beat), beat by beat |
+| Parts come in and finish at different points | Three parts, each waiting, playing, resting or ended on each of twelve beats |
+| An ostinato stops where the piece does | Three beats under eight: two passes and two beats of a third, the last note cut to the beat left, a sound that would fall after the end left out, and the part's own music unchanged |
+| The beat | A click on every beat, the count-in first; the first beat of each bar accented from the piece's first beat, in 4 and in 3 and after a count-in of three; none accented where the piece has no time |
+| Nothing drifts | A triplet against two even sounds, each exact, struck on the same instant on every beat. After two hundred beats at 0.4 seconds a beat, two parts of different lengths are on the same instant, and a sum of 0.4s is shown not to be |
+| What is heard | Each part's level; muted; solo, also with a muted part marked; one part by name, muted or not; all but one, whatever is marked solo |
+| What a teacher is told | Tunes in two keys, each named, and nothing moved; nothing for the same key an octave apart, for a rhythm, or for written pitches; an ostinato part of the way through at the end, or never once through; a piece that goes on to the end of its bar; a count-in that is not whole bars, as it will be counted |
+| A piece in bars is whole bars long | Its length, each part's state and the beat's clicks in the last bar; an ostinato's room counted from where it comes in; the longest a piece may be, to the bar line. A part written in bars that is not whole bars long is refused, and so is a rhythm that says it is written in bars in a piece of another time |
+| Where a part lies | `placementOf`: the beat it comes in on, the beat it has finished by, each beat it starts again on; for a part that plays once, repeats, or rests to the end |
+| What a file may hold | A name of 60 letters and not 61, an id of 64, a title of 120, a voice of 40; a date that is one (not the thirtieth of February); minus nought; a file's name; written pitches filed under 60 and nowhere else; a name in "hear" that is no part's |
+
+`test/unit/arrangement-parts.test.ts` makes three boards as the three sections make them, through the same
+compilers (`compileBoard`, `staveMusicOf`), freezes them so that a write to one throws, and brings them together
+(`src/teach/arrangement.ts`): a drum pattern of syllable cards as an ostinato, the release fixture written on the
+stave, and two bells coming in at the second bar.
+
+| What | How it is checked |
+|---|---|
+| A board is brought in as what it was made as | Each of the six sets of cards and a tune written on the stave: rhythm or tune, in bars or not, and what its tonic is |
+| It is a copy, and the board is not touched | The part's music equals the board's and is no part of it, down to an event. The copy is written on; the board is as it was. The three boards' text is compared with their text before anything was done, again at the end of the file |
+| Where it came from | What it was, what it was called, and a digest. The digest is the same for the same board made again and for its keys in any order, and another for each of seven changes to the board and for a change to how a stave shows its notes |
+| Each lane lights its own events | Beat by beat, what each of the three lanes lights: the drum's card, the tune's note, the bells' card or rest. Each is the event of its own part that is sounding, by name and by pass. Then by the lanes' own rule for the card that is ringed (`placedOn`, `stateOf`, `src/lanes/draw.ts`): on every beat it rings exactly that card |
+| A note held over a bar line sounds once | The tune strikes nothing on the first beat of its second bar |
+| A part sounds exactly as its own board does | The tune against its board's own sounds at the piece's tempo, sample for sample, and against the tune a tone lower, which differs. The bells a bar later, on their own sound and in their own key. The ostinato against its board played twice through on the clap, whose four variants take turns. A held note on the organ, held as long as its card says |
+| The piece is its parts added together | The three parts each alone add up to the piece; all but the bells is the drum and the tune |
+| Levels | Half as loud is half the level, for a rhythm and for a tune; muted; solo; no beat where it is off; the track runs until the last bell has rung out |
+| The mix | Untouched where the sounds stay under the ceiling. Six organs together pass it: the mix comes down by one number to the ceiling and every sample is the unmixed sample times that number |
+| One level for the piece | The number is the same with a part muted, marked solo, turned down, heard alone, left out, and with the beat off; five of six organs are five sixths as loud as the six. The whole piece's own mix is never held, to the last bit, in four pieces whose peak times their number is one bit over. Two hand drums and two xylophones without the beat are held, by the number the test works out from the sounds |
+| Each sound worked out once | A sound struck twice is one sound, in one part and across parts; two lengths of one pitch on the organ are two. `addHits` gives the samples `mixHits` gives. A mixer made once gives the mixes `mixOf` gives |
+| A part is not its lane | A tune as syllables and as bells is exactly what the lanes of that tune show (`lanesOf`); in G it is G that is do. A board of bells on the stave is the stave's own reading of the board (`boardOnStave`), free in a piece with no time, in the piece's bars in a piece with them. Written pitches have their own cards and no bells. Cards that have no card for a sound, or are not for the music, say so in words |
+| Shorter than the piece, in its lane | Once: nothing after. Silent: a rest on each beat left, which is no event of its music. Ostinato: again, the last card cut to the beat left. The same on the stave |
+| The piece kept as text | It comes back equal, gives the same text again, the same lanes, and the same sound to the last sample |
+
+Deliberate faults, one at a time, each against these two files.
+
+- **Before an independent reading, 56.** Forty-nine failed a test at once. Seven did not, and each showed a check
+  that was missing: all but one part with another marked solo; a rhythm part that was the board's own music; a tune's
+  level; a held note's length; whether a board on the stave shows its pitches; the track's end; a rest of several
+  beats. Each check was added and the seven were tried again: all caught, each by a failed expectation.
+- **The reader's own forty** (28 December). Thirty-four of them passed the tests above, which is why the tables
+  have the rows they now have. Against the mended code and its tests: thirty-six still fit the code, and all
+  thirty-six fail a test. The other four had nothing left to be put into; three were made again and are caught.
+- **Thirty-four new ones in the mended code.** Thirty-two failed a test at once. One of the two that did not showed
+  a missing test (two lengths of one pitch on a held sound). The other, that a mix that would still clip is not held,
+  passed because no test reached that number; looking for a piece that does found that the whole piece's own mix was
+  held by 0.9999999999999999, a rounding of one bit. That is mended, a real piece that needs the number is a test,
+  and both faults are caught.
+
+**Not tested here:** anything on a page, since there is none; a saved file; a video; how long a mix takes (measured
+once by hand: fifteen parts over five minutes, a second and a half to make ready and a tenth of a second a mix; no
+test keeps a time). The lanes' drawing was looked at once, in a scratch page, with this piece in it; no test keeps
+that picture.
+
 ## The telemetry workflow
 
 `.github/workflows/telemetry.yml` scores the repository once a day with the OpenSSF criticality_score tool and keeps
