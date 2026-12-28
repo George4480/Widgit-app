@@ -9,7 +9,11 @@
 import { boardResourceOf, migrate, readPackage, sniffProjectFile, type BoardResource } from '../project';
 
 export type BoardRead =
-    | { readonly ok: true; readonly resource: BoardResource; readonly file: string }
+    /**
+     * `pictures`: how many pictures of a teacher's own are on the board. They are no part of its music (a tile that is
+     * no step of it), so they are not in a part made from it: whoever brings the board in is told, and not left to find out.
+     */
+    | { readonly ok: true; readonly resource: BoardResource; readonly file: string; readonly pictures: number }
     | { readonly ok: false; readonly why: string };
 
 /** What a file chosen on a page gives: its name, how many bytes it is where that is known before it is read, and its bytes when asked. */
@@ -70,5 +74,11 @@ export async function readBoard(file: ChosenFile): Promise<BoardRead> {
         if (warned !== '') return no(`"${name}" has no music to bring in. ${warned}`.replace(/\s+/g, ' ').trim());
         return no(`"${name}" is a See Song project, but not a board made from cards or a tune written on the stave, so it has no music to bring in. ${WHERE}`);
     }
-    return { ok: true, resource, file: name };
+    // On a board of cards every card is a step of the music, and a picture the teacher added is a tile that is none
+    // (src/teach/compile-board.ts). A tune written on the stave has no pictures of a teacher's own: its tiles are the
+    // stave's, some of them steps and some not, and none is counted.
+    const played = new Set(project.model.sequence.map((step) => step.tile));
+    const pictures = resource.stave !== undefined ? 0
+        : project.model.pages.reduce((count, page) => count + page.tiles.filter((tile) => tile.picture !== undefined && !played.has(tile.id)).length, 0);
+    return { ok: true, resource, file: name, pictures };
 }

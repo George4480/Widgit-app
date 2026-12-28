@@ -37,10 +37,21 @@ interface Shown {
 /** What was last given to be heard (the page's test hook): each beat it holds, when it starts, and the largest sample in it. */
 interface Played { nth: number; from: number; into: number; hear: { only: string } | { without: string } | null; seconds: number; ends: number; first: number; beats: { beat: number; at: number; peak: number }[] }
 
-async function open(page: Page): Promise<void> {
+/** What the page keeps the piece on show under, on this device (src/ensemble/page.ts). */
+const KEPT = 'seesong.ensemble.piece';
+/**
+ * Open the page. It is a first visit each time, with nothing kept from the last, unless the test says it is coming
+ * back (`again`): the page keeps the piece on show on the device, and a page opened again has it.
+ */
+async function open(page: Page, again = false): Promise<void> {
+    if (!again && /^https?:/.test(page.url())) await page.evaluate((key) => localStorage.removeItem(key), KEPT);
     await page.goto(ENSEMBLE);
     await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
 }
+/** A device that keeps nothing: every write to its storage is refused, as on one that is full or has it switched off. */
+const noStorage = (page: Page) => page.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
+});
 const api = <T>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
     page.evaluate(([n, a]) => (window as any).__seesongTest.ensemble[n as string](...(a as unknown[])), [name, args] as const);
 const piece = (page: Page) => api<Shown | null>(page, 'piece');
@@ -56,7 +67,7 @@ async function example(page: Page): Promise<void> {
 }
 /** Bring saved boards in through the page's file chooser, as a teacher picks them. */
 async function bring(page: Page, ...boards: readonly SavedBoard[]): Promise<void> {
-    await page.locator('#ens input[type=file]').setInputFiles(boards.map((b) => ({ name: b.name, mimeType: 'application/json', buffer: Buffer.from(b.text) })));
+    await page.locator('#ens input[type=file][multiple]').setInputFiles(boards.map((b) => ({ name: b.name, mimeType: 'application/json', buffer: Buffer.from(b.text) })));
 }
 
 const heads = (page: Page) => page.locator('.ens-head');
@@ -884,7 +895,9 @@ test.describe('Ensemble: the example piece', () => {
         expect((await piece(page))!.parts[0].shown).toEqual({ as: 'cards', set: 'syllables' });
     });
 
-    test('leaving with a piece on the page asks first; staying keeps the piece', async ({ page }) => {
+    test('leaving with a piece the device could not keep asks first; staying keeps the piece', async ({ page }) => {
+        // (A piece the device has kept is not asked about: "Ensemble: a piece is kept", below.)
+        await noStorage(page);
         await open(page);
         await example(page);
         const back = page.getByRole('link', { name: 'Back to the start menu' });
@@ -1019,6 +1032,7 @@ test.describe('Ensemble: hearing the piece', () => {
     });
 
     test('Pause stops on the beat reached and Play goes on from it, with no count-in; a press on another beat while it plays goes on from there', async ({ page }) => {
+        await noStorage(page);                                                                  // so that leaving asks, at the end
         await open(page);
         await example(page);
         await openPiece(page);
@@ -1062,7 +1076,7 @@ test.describe('Ensemble: hearing the piece', () => {
         expect(heard.from).toBe(-1);
         expect(heard.beats).toHaveLength(8);
         await expect(playButton(page)).toHaveText('Pause');
-        // Leaving asks first, and the piece is not left playing behind the question.
+        // Leaving asks first (this device has not kept the piece), and the piece is not left playing behind the question.
         await page.getByRole('link', { name: 'Back to the start menu' }).click();
         await expect(page.getByRole('dialog', { name: 'Leave this piece?' })).toBeVisible();
         expect(await api(page, 'playing')).toMatchObject({ playing: false });
@@ -1697,7 +1711,7 @@ test.describe('Ensemble: bringing saved boards in', () => {
         await expect(told(page)).toHaveClass(/refused/);
         expect(await names(page)).toEqual(['Tune']);
         // Of three files chosen together, the two that are boards are added and the one that is not is said.
-        await page.locator('#ens input[type=file]').setInputFiles([
+        await page.locator('#ens input[type=file][multiple]').setInputFiles([
             { name: DRUM.name, mimeType: 'application/json', buffer: Buffer.from(DRUM.text) },
             { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Remember the claves on Tuesday.') },
             { name: BELLS.name, mimeType: 'application/json', buffer: Buffer.from(BELLS.text) },
@@ -1713,7 +1727,7 @@ test.describe('Ensemble: bringing saved boards in', () => {
 
     test('on the empty page, a file that is not a board is told where the page is, and there is still no piece', async ({ page }) => {
         await open(page);
-        await page.locator('#ens input[type=file]').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Not a board.') }]);
+        await page.locator('#ens input[type=file][multiple]').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Not a board.') }]);
         await expect(told(page)).toHaveText('"notes.txt" is not a See Song file. A part is a board saved from Create in Rhythm, Pitch or Notation.');
         expect(await told(page).evaluate((el) => !!el.closest('.ens-start'))).toBe(true);
         expect(await piece(page)).toBe(null);
@@ -2417,7 +2431,7 @@ test.describe('Ensemble: files as a teacher has them', () => {
         expect([savedName('My Rhythm board'), savedName('My Rhythm board', 'save-all')]).toEqual([json.name, pkg.name]);
 
         await open(page);
-        await page.locator('#ens input[type=file]').setInputFiles([
+        await page.locator('#ens input[type=file][multiple]').setInputFiles([
             { name: json.name, mimeType: 'application/json', buffer: json.buffer },
             { name: pkg.name, mimeType: 'application/octet-stream', buffer: pkg.buffer },
         ]);
@@ -2501,7 +2515,8 @@ test.describe('Ensemble: files as a teacher has them', () => {
         expect(await names(page)).toEqual(['Group 1', 'Group 2', 'Group 3', 'Group 4', 'Group 5', 'Group 1 2', 'Group 2 2', 'Group 3 2']);
     });
 
-    test('with a piece on the page the browser is asked to check before the page is left any other way; with none, and after "Leave", it is not', async ({ page }) => {
+    test('with a piece the device could not keep, the browser is asked to check before the page is left any other way; with none, and after "Leave", it is not', async ({ page }) => {
+        await noStorage(page);
         await open(page);
         const asks = () => page.evaluate(() => {
             const leaving = new Event('beforeunload', { cancelable: true });
@@ -3356,6 +3371,386 @@ test.describe('Ensemble: a part\'s settings on small phones', () => {
             expect(over(bar, when)).toBe(false);
             // Each is a finger wide and tall, and wide enough for three figures.
             for (const b of [bar, beat]) { expect(b.height).toBeGreaterThanOrEqual(44); expect(b.width).toBeGreaterThanOrEqual(44); expect(b.width).toBeLessThanOrEqual(100); }
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        });
+    }
+});
+
+test.describe('Ensemble: a piece is kept', () => {
+    test.use({ viewport: COMPUTER });
+    const kept = (page: Page) => api<{ here: boolean; onFile: boolean }>(page, 'kept');
+    const steps = (page: Page) => api<{ undo: number; redo: number }>(page, 'steps');
+    const toldFile = (page: Page) => page.locator('[data-told="file"]');
+    const toldStart = (page: Page) => page.locator('[data-told="start"]');
+    const stored = (page: Page) => page.evaluate((key) => localStorage.getItem(key), KEPT);
+    const saveButton = (page: Page) => page.getByRole('button', { name: 'Save the piece as a file' });
+    const savePiece = (page: Page) => captureDownload(page, () => saveButton(page).click());
+    /** Give a file to the chooser that opens a piece (not the one that adds boards), and wait until it has been read. */
+    const openFile = async (page: Page, name: string, text: string) => {
+        await page.locator('#ens input[type=file]:not([multiple])').setInputFiles([{ name, mimeType: 'application/json', buffer: Buffer.from(text) }]);
+        await api(page, 'brought');
+    };
+    const rename = async (page: Page, to: string) => { await page.getByLabel('Name of the piece').fill(to); await page.getByLabel('Name of the piece').press('Enter'); };
+    const tempo = async (page: Page, to: string) => { await page.getByLabel('Tempo').fill(to); await page.getByLabel('Tempo').press('Enter'); };
+    /** Whether the browser would be asked to check before the page is left. */
+    const asks = (page: Page) => page.evaluate(() => {
+        const leaving = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(leaving);
+        return leaving.defaultPrevented;
+    });
+    const fileOf = (piece: unknown, over: Record<string, unknown> = {}) => JSON.stringify({ file: 'seesong-piece', format: 1, saved: '2026-12-28T10:00:00.000Z', piece, ...over }, null, 2);
+
+    test('Save gives the device a file that holds the whole piece; on a page that has never seen it, with no board to hand, it opens as the same piece and is drawn the same', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await rename(page, 'Autumn: "Samba" 3/4');
+        await tempo(page, '96');
+        const before = (await piece(page))!;
+        await api(page, 'ready');
+        await settled(page);
+        const drawn = await api<string>(page, 'shown');
+
+        const file = await savePiece(page);
+        // Named after the piece, with what a file name cannot hold taken out, and what says it is a piece.
+        expect(file.name).toBe('Autumn Samba 3 4.seesong-piece.json');
+        const json = JSON.parse(file.buffer.toString('utf8'));
+        expect(Object.keys(json)).toEqual(['file', 'format', 'saved', 'piece']);
+        expect([json.file, json.format]).toEqual(['seesong-piece', 1]);
+        expect(Math.abs(Date.parse(json.saved) - Date.now()), 'when it was saved').toBeLessThan(120_000);
+        expect(json.piece, 'the piece as it is on the page: nothing left out, nothing added').toEqual(before);
+        await expect(toldFile(page)).toHaveText('Saved as "Autumn Samba 3 4.seesong-piece.json", where this device keeps its downloads. The file holds the whole piece: it opens on another device without the boards.');
+        await expect(said(page)).toHaveText(/^Saved as "Autumn Samba 3 4\.seesong-piece\.json"/);
+        expect(await kept(page)).toEqual({ here: true, onFile: true });
+        expect(await steps(page), 'saving is no step').toEqual({ undo: 3, redo: 0 });
+        await expect(saveButton(page)).toBeFocused();
+        // A double click saves once. And Ctrl+S saves the piece, where the browser would have saved the page: with
+        // a name typed and not yet taken, the name is taken first and is the file's.
+        const given: string[] = [];
+        page.on('download', (d) => given.push(d.suggestedFilename()));
+        await saveButton(page).dblclick();
+        await expect.poll(() => given, 'a double click saves once').toEqual(['Autumn Samba 3 4.seesong-piece.json']);
+        await page.getByLabel('Name of the piece').fill('Typed and not left');
+        await page.keyboard.press('Control+s');
+        await expect.poll(() => given, 'Ctrl+S saves the piece, under the name just typed').toEqual(['Autumn Samba 3 4.seesong-piece.json', 'Typed and not left.seesong-piece.json']);
+        // The key held down is one saving: its repeats give the device no more files.
+        await page.keyboard.down('Control');
+        for (let i = 0; i < 4; i++) await page.keyboard.down('s');
+        await page.keyboard.up('s');
+        await page.keyboard.up('Control');
+        await expect.poll(() => given.length).toBe(3);
+        await page.waitForTimeout(400);
+        expect(given, 'held, the key saved once').toHaveLength(3);
+        expect((await piece(page))!.title).toBe('Typed and not left');
+        await page.getByRole('button', { name: 'Undo' }).click();                              // the name as it was saved first
+        expect(await piece(page)).toEqual(before);
+
+        // Another device: a page with nothing kept, and none of the four boards. The button on the empty page opens
+        // the device's own chooser, for one file.
+        await open(page);
+        await expect(heads(page)).toHaveCount(0);
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open a saved piece' }).click()]);
+        expect(chooser.isMultiple()).toBe(false);
+        await chooser.setFiles([{ name: file.name, mimeType: 'application/json', buffer: file.buffer }]);
+        await api(page, 'brought');
+        await expect(heads(page)).toHaveCount(4);
+        expect(await piece(page), 'the same piece, to the last setting').toEqual(before);
+        await expect(said(page)).toHaveText('"Autumn: "Samba" 3/4" is open.');
+        await expect(told(page)).toHaveCount(0);                                                // nothing was left out, so nothing is told
+        await expect(playButton(page)).toBeFocused();
+        await api(page, 'ready');
+        await settled(page);
+        expect(await api<string>(page, 'shown'), 'and drawn the same').toBe(drawn);
+        expect(await kept(page)).toEqual({ here: true, onFile: true });
+        expect(await steps(page), 'opening is one step').toEqual({ undo: 1, redo: 0 });
+        // It plays: every part of it sounds, from the file alone.
+        await playButton(page).click();
+        await expect(playButton(page)).toHaveText('Pause');
+        expect((await played(page))!.beats.filter((b) => b.beat >= 0).every((b) => b.peak > 0)).toBe(true);
+    });
+
+    test('the piece is kept on this device as it is changed: a page loaded again, or come back to, has it as it was left, and nothing is asked on the way out', async ({ page }) => {
+        await open(page);
+        expect(await stored(page), 'nothing kept before there is a piece').toBeNull();
+        await example(page);
+        await tempo(page, '72');
+        await rename(page, 'Monday');
+        const before = (await piece(page))!;
+        expect(JSON.parse((await stored(page))!).piece, 'kept as it is, after each change').toEqual(before);
+        expect(await kept(page)).toEqual({ here: true, onFile: false });
+        expect(await asks(page), 'the browser is not asked to check: nothing would be lost').toBe(false);
+
+        // The page loaded again.
+        const keptText = (await stored(page))!;
+        await page.reload();
+        await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
+        await expect(heads(page)).toHaveCount(4);
+        expect(await piece(page)).toEqual(before);
+        expect(await stored(page), 'what is kept is read, and not written again for being read').toBe(keptText);
+        await expect(toldFile(page)).toHaveText('"Monday" is here as it was left. It is kept on this device; Save puts it in a file.');
+        await expect(said(page)).toHaveText('"Monday" is here as it was left. It is kept on this device; Save puts it in a file.');
+        expect(await steps(page)).toEqual({ undo: 1, redo: 0 });
+        // What is told goes at the next thing done, as everything told here does.
+        await nextBeat(page).click();
+        await expect(toldFile(page)).toBeHidden();
+
+        // The page's own way out asks nothing, and coming back another time finds the piece.
+        await page.getByRole('link', { name: 'Back to the start menu' }).click();
+        await page.waitForURL((url) => url.pathname === '/');
+        await open(page, true);
+        await expect(heads(page)).toHaveCount(4);
+        expect(await piece(page)).toEqual(before);
+
+        // A change made after coming back is kept too.
+        await tempo(page, '100');
+        expect(JSON.parse((await stored(page))!).piece.tempo).toBe(100);
+        // Undone back to no piece, nothing is kept; done again, it is.
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(heads(page)).toHaveCount(0);
+        expect(await stored(page)).toBeNull();
+        await page.getByRole('button', { name: 'Redo' }).click();
+        expect(JSON.parse((await stored(page))!).piece).toEqual(before);
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await page.reload();
+        await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
+        await expect(page.getByRole('heading', { name: 'Start with a saved board' })).toBeVisible();
+        await expect(told(page)).toHaveCount(0);
+    });
+
+    test('New puts the piece away and shows the empty page; Undo brings the piece back; a page loaded again after New is empty', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await playButton(page).click();
+        await expect(playButton(page)).toHaveText('Pause');
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        await expect(page.getByRole('heading', { name: 'Start with a saved board' })).toBeVisible();
+        await expect(heads(page)).toHaveCount(0);
+        expect(await api(page, 'playing'), 'the piece is not left playing').toMatchObject({ playing: false });
+        await expect(toldStart(page)).toHaveText('"Example piece" is put away. Undo brings it back.');
+        await expect(said(page)).toHaveText('A new piece: add a board to begin it. "Example piece" is put away. Undo brings it back.');
+        await expect(page.getByRole('button', { name: 'Add a board' }).first()).toBeFocused();
+        // No piece, so none of a piece's own buttons: but Undo, to bring it back.
+        for (const name of ['New piece: this one is put away', 'Save the piece as a file']) await expect(page.getByRole('button', { name })).toBeHidden();
+        expect(await stored(page)).toBeNull();
+        expect(await steps(page)).toEqual({ undo: 2, redo: 0 });
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(heads(page)).toHaveCount(4);
+        expect(JSON.parse((await stored(page))!).piece.title).toBe('Example piece');
+        // New, and the page loaded again: the empty page, with nothing said to have been kept.
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        await page.reload();
+        await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
+        await expect(page.getByRole('heading', { name: 'Start with a saved board' })).toBeVisible();
+        await expect(told(page)).toHaveCount(0);
+    });
+
+    test('a file that is not a piece this page can show is not opened in part: it is told what it is, and the piece on show is as it was', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const before = (await piece(page))!;
+        const BOARD = cardBoard(savedName('My Syllable board'), 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'My Syllable board' });
+        // Nine parts, each the fruit (which plays once: a piece needs a part that ends), is a piece, and more than the page shows.
+        const nine = { ...before, parts: Array.from({ length: 9 }, (_, i) => ({ ...before.parts[3], id: `part-${i + 1}`, name: `Fruit ${i + 1}` })) };
+        const refused: [name: string, text: string, why: string][] = [
+            [BOARD.name, BOARD.text, 'It is a board, not a piece. Add it with "Add a board".'],
+            ['notes.txt', 'Not a piece.', 'It is not a piece saved from this page.'],
+            ['other.json', JSON.stringify({ hello: 'there' }), 'It is not a piece saved from this page.'],
+            ['later.seesong-piece.json', fileOf(before, { format: 2 }), 'It was saved by a newer version of SeeSong (a piece file of kind 2; this version reads kind 1). Nothing of it was opened.'],
+            ['later-piece.seesong-piece.json', fileOf({ ...before, version: 2 }), 'It was saved by a newer version of SeeSong (a piece of kind 2; this version reads kind 1). Nothing of it was opened.'],
+            ['nine.seesong-piece.json', fileOf(nine), 'It has 9 parts, and this page takes up to 8 in a piece. Nothing of it was opened.'],
+        ];
+        for (const [name, text, why] of refused) {
+            await openFile(page, name, text);
+            await expect(toldFile(page), name).toHaveText(`"${name}" was not opened. ${why}`);
+            await expect(toldFile(page), name).toHaveClass(/\brefused\b/);
+            await expect(said(page), name).toHaveText(`"${name}" was not opened. ${why}`);
+            expect(await piece(page), `${name}: the piece on show is as it was`).toEqual(before);
+            expect(await steps(page), name).toEqual({ undo: 1, redo: 0 });
+        }
+        // A piece changed by hand so that it is no longer one: said, with what is wrong, and not opened as far as it goes.
+        await openFile(page, 'changed.seesong-piece.json', fileOf({ ...before, tempo: 'fast' }));
+        await expect(toldFile(page)).toHaveText(/^"changed\.seesong-piece\.json" was not opened\. The piece in it cannot be read: "tempo" .+ Nothing of it was opened\.$/);
+        expect(await piece(page)).toEqual(before);
+        // The same on the empty page, told there.
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        await openFile(page, BOARD.name, BOARD.text);
+        await expect(page.locator('[data-told="start"]')).toHaveText(`"${BOARD.name}" was not opened. It is a board, not a piece. Add it with "Add a board".`);
+        await expect(heads(page)).toHaveCount(0);
+
+        // Something in the file that this version does not know is left out, and said: the piece opens.
+        await openFile(page, 'more.seesong-piece.json', fileOf(before, { colours: ['red'] }));
+        await expect(heads(page)).toHaveCount(4);
+        expect(await piece(page)).toEqual(before);
+        await expect(toldFile(page)).toHaveText('The file also holds "colours", which this version of SeeSong does not know: it was left out.');
+        await expect(toldFile(page)).not.toHaveClass(/\brefused\b/);
+    });
+
+    test('a piece opened in place of another is a step: Undo brings back the one it took the place of; a piece that was playing is not left playing', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const first = await savePiece(page);
+        await rename(page, 'Second');
+        await tempo(page, '120');
+        const second = (await piece(page))!;
+        await playButton(page).click();
+        await expect(playButton(page)).toHaveText('Pause');
+        await page.getByRole('button', { name: 'Next beat' }).click();
+        // The toolbar's Open, by the device's chooser.
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open a saved piece' }).click()]);
+        await chooser.setFiles([{ name: first.name, mimeType: 'application/json', buffer: first.buffer }]);
+        await api(page, 'brought');
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Example piece');
+        await expect(toldFile(page)).toHaveText('It is open in place of "Second". Undo brings that back.');
+        await expect(said(page)).toHaveText('"Example piece" is open. It is open in place of "Second". Undo brings that back.');
+        expect(await api(page, 'playing')).toMatchObject({ playing: false });
+        await expect(beatLabel(page)).toHaveText('Before beat 1 of 8');
+        expect((await piece(page))!.tempo).toBe(80);
+        expect(await kept(page)).toEqual({ here: true, onFile: true });
+        await page.getByRole('button', { name: 'Undo' }).click();
+        expect(await piece(page)).toEqual(second);
+        expect(await kept(page), 'the piece brought back is not the one on file').toEqual({ here: true, onFile: false });
+        await page.getByRole('button', { name: 'Redo' }).click();
+        expect((await piece(page))!.title).toBe('Example piece');
+        // The piece on show opened again from its own file is no step, and is said to be open.
+        const stepsBefore = await steps(page);
+        await openFile(page, first.name, first.buffer.toString('utf8'));
+        await expect(said(page)).toHaveText('"Example piece" is open.');
+        expect(await steps(page)).toEqual(stepsBefore);
+    });
+
+    test('a saved piece is not a board: given with boards, or to a page with a piece on it, it is left alone and what to do is said; dropped alone on the empty page, it is opened', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const file = await savePiece(page);
+        const before = (await piece(page))!;
+        const DRUM = cardBoard(savedName('My Syllable board'), 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'My Syllable board' });
+        // Through "Add a board", with a board: the board is added, the piece is not.
+        await page.locator('#ens input[type=file][multiple]').setInputFiles([
+            { name: file.name, mimeType: 'application/json', buffer: file.buffer },
+            { name: DRUM.name, mimeType: 'application/json', buffer: Buffer.from(DRUM.text) },
+        ]);
+        await api(page, 'brought');
+        await expect(heads(page)).toHaveCount(5);
+        await expect(told(page)).toHaveText(`"${file.name}" is a saved piece, not a board. Open it on its own, with Open.`);
+        expect((await piece(page))!.parts.slice(0, 4)).toEqual(before.parts);
+        // A piece from a newer version, which this page could not open, is still known for a piece and not read as a board.
+        await page.locator('#ens input[type=file][multiple]').setInputFiles([{ name: 'later.seesong-piece.json', mimeType: 'application/json', buffer: Buffer.from(fileOf(before, { format: 2 })) }]);
+        await api(page, 'brought');
+        await expect(told(page)).toHaveText('"later.seesong-piece.json" is a saved piece, not a board. Open it on its own, with Open.');
+        await expect(heads(page)).toHaveCount(5);
+        // Dropped alone on a page that has a piece: not opened over it.
+        const drop = (name: string, text: string) => page.evaluate(([n, t]) => {
+            const data = new DataTransfer();
+            data.items.add(new File([t], n, { type: 'application/json' }));
+            document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+        }, [name, text] as const);
+        await drop(file.name, file.buffer.toString('utf8'));
+        await api(page, 'brought');
+        await expect(heads(page)).toHaveCount(5);
+        await expect(told(page)).toHaveText(`"${file.name}" is a saved piece, not a board. Open it on its own, with Open.`);
+        // Dropped alone on the empty page: opened, as Open would open it.
+        await open(page);
+        await drop(file.name, file.buffer.toString('utf8'));
+        await api(page, 'brought');
+        await expect(heads(page)).toHaveCount(4);
+        expect(await piece(page)).toEqual(before);
+        await expect(said(page)).toHaveText('"Example piece" is open.');
+    });
+
+    test('a board with pictures of the teacher\'s own on it: the part is its music, and that the pictures are not in the piece is said as it is added', async ({ page }) => {
+        const cards = (['ta', 'ta-di', 'ta-a'] as const).map((card, i) => ({ x: i * 180, y: 0, width: 150, height: 150, picture: `data:image/jpeg;base64,/9j/4AAQ${card}`, card }));
+        const own = (x: number) => ({ x, y: 400, width: 150, height: 150, picture: 'data:image/jpeg;base64,/9j/4AAQown' });
+        const ONE = cardBoard(savedName('Our drum'), 'syllables', [], { title: 'Our drum', pages: [{ width: 794, height: 1123, tiles: [...cards, own(0)] }] });
+        const TWO = cardBoard(savedName('Our shaker'), 'syllables', [], { title: 'Our shaker', pages: [{ width: 794, height: 1123, tiles: [own(0), ...cards, own(200)] }] });
+        const PLAIN = cardBoard(savedName('Plain'), 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'Plain' });
+        await open(page);
+        await bring(page, ONE);
+        await api(page, 'brought');
+        await expect(heads(page)).toHaveCount(1);
+        await expect(told(page)).toHaveText(`"${ONE.name}" has a picture of its own on it, which is no part of its music: a part is the music, shown with its cards, and the picture is not in the piece.`);
+        await expect(told(page)).not.toHaveClass(/\brefused\b/);
+        await bring(page, TWO, PLAIN);
+        await api(page, 'brought');
+        await expect(heads(page)).toHaveCount(3);
+        await expect(told(page)).toHaveText(`"${TWO.name}" has 2 pictures of its own on it, which are no part of its music: a part is the music, shown with its cards, and the pictures are not in the piece.`);
+        // The three parts are the same music, but for the boards' names: the pictures changed nothing of it.
+        const musics = (await api<{ parts: { music: { definition: { title: string } } }[] }>(page, 'piece')).parts.map((p) => ({ ...p.music, definition: { ...p.music.definition, title: '' } }));
+        expect(musics[1]).toEqual(musics[0]);
+        expect(musics[2]).toEqual(musics[0]);
+    });
+
+    test('a device that will not keep the piece: the page says so while it is so, and leaving asks unless the piece is as it was last saved', async ({ page }) => {
+        await noStorage(page);
+        await open(page);
+        await example(page);
+        expect(await kept(page)).toEqual({ here: false, onFile: false });
+        const notKept = page.locator('.ens-notes .ens-not-kept');
+        await expect(notKept).toHaveText('This device is not keeping the piece for next time: its storage is full, or switched off. Save the piece before you leave this page.');
+        expect(await page.locator('.ens-notes li').first().evaluate((li) => li.className), 'it is the first thing said of the piece').toBe('ens-not-kept');
+        expect(await asks(page)).toBe(true);
+        // The page's own question says why, and what to do.
+        await page.getByRole('link', { name: 'Back to the start menu' }).click();
+        const ask = page.getByRole('dialog', { name: 'Leave this piece?' });
+        await expect(ask.locator('p')).toHaveText('This device could not keep the piece, and it has changed since it was last saved. It is lost when you leave. To keep it, stay and press Save.');
+        await ask.getByRole('button', { name: 'Stay here' }).click();
+        // Saved, there is nothing to lose: nothing is asked, by the browser or by the page.
+        await savePiece(page);
+        expect(await kept(page)).toEqual({ here: false, onFile: true });
+        expect(await asks(page)).toBe(false);
+        await expect(notKept).toBeVisible();                                                     // it is still not kept here
+        // Changed again, it is asked about again.
+        await tempo(page, '90');
+        expect(await asks(page)).toBe(true);
+        await savePiece(page);
+        await page.getByRole('link', { name: 'Back to the start menu' }).click();
+        await page.waitForURL((url) => url.pathname === '/');
+    });
+
+    test('a piece kept on this device that this version cannot read is said, left where it is, and not opened in part', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const later = fileOf((await piece(page))!, { format: 7 });
+        await page.evaluate(([key, text]) => localStorage.setItem(key, text), [KEPT, later] as const);
+        await open(page, true);
+        await expect(page.getByRole('heading', { name: 'Start with a saved board' })).toBeVisible();
+        await expect(heads(page)).toHaveCount(0);
+        await expect(toldStart(page)).toHaveText('The piece kept on this device from last time could not be opened. It was saved by a newer version of SeeSong (a piece file of kind 7; this version reads kind 1). Nothing of it was opened.');
+        await expect(toldStart(page)).toHaveClass(/\brefused\b/);
+        expect(await stored(page), 'it is left as it is, for the version that can read it').toBe(later);
+        expect(await steps(page)).toEqual({ undo: 0, redo: 0 });
+        // A piece made here takes its place.
+        await example(page);
+        expect(JSON.parse((await stored(page))!).format).toBe(1);
+        // A piece kept there with more parts than the page shows is not shown in part either.
+        const fruit = (await piece(page))!.parts[3];
+        const nine = fileOf({ ...(await piece(page))!, parts: Array.from({ length: 9 }, (_, i) => ({ ...fruit, id: `part-${i + 1}`, name: `Fruit ${i + 1}` })) });
+        await page.evaluate(([key, text]) => localStorage.setItem(key, text), [KEPT, nine] as const);
+        await open(page, true);
+        await expect(heads(page)).toHaveCount(0);
+        await expect(toldStart(page)).toHaveText('The piece kept on this device from last time could not be opened. It has 9 parts, and this page takes up to 8 in a piece. Nothing of it was opened.');
+    });
+
+    for (const [name, viewport] of [['a computer', COMPUTER], ['a phone', PHONE]] as const) {
+        test(`on ${name} New, Open and Save are in the bar with the piece's name, whole in the window and large enough to press; what is told of the file is under the bar`, async ({ page }) => {
+            await page.setViewportSize(viewport);
+            await open(page);
+            await example(page);
+            const bar = (await page.locator('.ens-bar').boundingBox())!;
+            for (const label of ['New piece: this one is put away', 'Open a saved piece', 'Save the piece as a file']) {
+                const box = (await page.getByRole('button', { name: label }).boundingBox())!;
+                expect(box.height, label).toBeGreaterThanOrEqual(44);
+                expect(box.width, label).toBeGreaterThanOrEqual(44);
+                expect(box.x, label).toBeGreaterThanOrEqual(0);
+                expect(box.x + box.width, label).toBeLessThanOrEqual(viewport.width);
+                expect(box.y + box.height, `${label}: in the bar`).toBeLessThanOrEqual(bar.y + bar.height + 1);
+            }
+            expect(await page.getByRole('group', { name: 'This piece: new, open and save' }).locator('button').allTextContents()).toEqual(['New', 'Open', 'Save']);
+            await savePiece(page);
+            const toldBox = (await toldFile(page).boundingBox())!;
+            const lanes = (await page.locator('.ens-timeline').boundingBox())!;
+            expect(toldBox.y, 'under the bar').toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+            expect(toldBox.y + toldBox.height, 'and over the lanes').toBeLessThanOrEqual(lanes.y + 1);
+            expect(toldBox.y + toldBox.height, 'in the window').toBeLessThanOrEqual(viewport.height);
             expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         });
     }

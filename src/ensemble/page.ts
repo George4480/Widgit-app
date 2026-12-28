@@ -41,14 +41,21 @@
 // from, what is seldom changed is put away until it is asked for, and what the piece can hold grows underneath, in
 // the model.
 //
-// Saving the piece and making its videos are the next stages. Until a piece can be saved it is on this page only, so
-// the page asks before it is left, however it is left.
+// The piece is kept in two ways (src/music/arrangement-file.ts says what a piece's file is). Save gives it to the
+// device as a file of its own, which holds everything the piece is made of: it opens on another device with none of
+// the boards its parts came from. And as it is changed it is kept on this device, so a page loaded again, or come back
+// to another day, has the piece as it was left. Neither is the other: what is kept on the device is this device's
+// only, and is replaced by the next piece made here. Where the device will not keep it, the page says so, and asks
+// before it is left.
+//
+// Making its videos is the next stage.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { drawParts, partHue, partsGeometryOf, partsShapeOf, type PartsFrame } from '../lanes/draw';
 import { BAND, beatAt, boundaryOf, cardRectOf, columnOf, partsSizeFor, type PartsFit, type PartsShape } from '../lanes/layout';
 import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../lanes/pictures';
 import { Player, type Cue, type TakeOver } from '../exercises/player';
+import { PIECE_FILE_MOST, pieceFileName, readPiece, writePiece } from '../music/arrangement-file';
 import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, lengthOf, levelsOf, tonicOf, type Arrangement, type Hear, type Part, type WhenShorter } from '../music/arrangement';
 import { resourceSetFor } from '../teach/resource-sets';
 import { CARD_FILES } from '../workspace/card-art';
@@ -107,9 +114,37 @@ let mixer: { readonly of: Arrangement; readonly make: ReturnType<typeof mixerOf>
  * sound has got to (carryOn). Test builds look at it too.
  */
 let lastPlayed: { readonly plan: Playing; readonly hear: Hear; readonly nth: number; readonly tempo: number; readonly countIn: number } | null = null;
+/** Where the piece on show is kept on this device, for a page loaded again. */
+const KEPT = 'seesong.ensemble.piece';
+/** The piece last kept there, or found there as the page loaded: it is written once for each change, and not for anything else. */
+let keptOf: Arrangement | null = null;
+/** Whether the piece on show is kept on this device. Where it is not (its storage is full, or refused), the page says so and asks before it is left. */
+let keptHere = true;
+/** The piece as it was last saved as a file, or opened from one. */
+let onFile: Arrangement | null = null;
 /** Names this session's piece for good: a piece begun here is given it. */
 const pieceId = `piece-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`;
 const piece = (): Arrangement | null => history[at];
+
+/**
+ * Keep the piece on show on this device, where it is not the one kept already: called each time the page is shown
+ * (render), so no change to the piece can be made without it. With no piece on show there is nothing kept. Where the
+ * device will not keep it, that is known (keptHere), and said on the page.
+ */
+function keep(arr: Arrangement | null): void {
+    if (arr === keptOf) return;
+    keptOf = arr;
+    try {
+        if (arr === null) localStorage.removeItem(KEPT);
+        else localStorage.setItem(KEPT, writePiece(arr, new Date().toISOString()));
+        keptHere = true;
+    } catch {
+        keptHere = false;
+    }
+}
+
+/** Why a piece that can be read is not one this page shows, or null. A piece may hold more parts than the page takes. */
+const notShown = (arr: Arrangement): string | null => (arr.parts.length > PARTS_MOST ? `It has ${arr.parts.length} parts, and this page takes up to ${PARTS_MOST} in a piece. Nothing of it was opened.` : null);
 
 /** What is shown beside a control until the next thing is done: `where` is the toolbar ('piece') or a part's id (its inspector). */
 interface Told { readonly where: string; readonly text: string; readonly refused: boolean }
@@ -249,6 +284,13 @@ const addWords = 'Add a board';
 const addFirst = el('button', { type: 'button', class: 'primary ens-add', text: addWords });
 const addMore = el('button', { type: 'button', class: 'primary ens-add', text: addWords, 'data-key': 'add' });
 const example = el('button', { type: 'button', class: 'ens-example', text: 'See an example piece' });
+// A piece's own file: opened, saved, and put away for a new one. A piece is not a board, and is not chosen with one.
+const opener = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: -1 });
+const openFirst = el('button', { type: 'button', class: 'ens-example ens-open-first', text: 'Open a saved piece' });
+const fresh = el('button', { type: 'button', class: 'small', text: 'New', 'aria-label': 'New piece: this one is put away', 'data-key': 'new' });
+const openPiece = el('button', { type: 'button', class: 'small', text: 'Open', 'aria-label': 'Open a saved piece', 'data-key': 'open' });
+const save = el('button', { type: 'button', class: 'small', text: 'Save', 'aria-label': 'Save the piece as a file', 'data-key': 'save' });
+const fileBox = el('div', { class: 'ens-file', role: 'group', 'aria-label': 'This piece: new, open and save' }, fresh, openPiece, save);
 
 const start = el('section', { class: 'ens-start', 'aria-labelledby': 'ens-start-h' },
     el('h2', { id: 'ens-start-h', text: 'Start with a saved board' }),
@@ -256,7 +298,7 @@ const start = el('section', { class: 'ens-start', 'aria-labelledby': 'ens-start-
     // stood first, three in a row over "Add a board", and were read as the lanes themselves (the owner, 28 December
     // 2026: "What if you want more than one of these same ones in the lanes"). They come last now, under what they are.
     el('p', { class: 'ens-start-says', text: `Each board you add is one group's part, in a lane of its own. Add up to ${PARTS_MOST}, of any kind, and as many of one kind as you like: three rhythms and two tunes, say. The boards themselves are not changed.` }),
-    el('div', { class: 'ens-start-do' }, addFirst, example),
+    el('div', { class: 'ens-start-do' }, addFirst, openFirst, example),
     toldAt('start'),
     el('p', { class: 'ens-makers' }, el('span', { class: 'ens-makers-says', text: 'No saved board yet? Make one, save it, and come back:' }), ...(['rhythm', 'pitch', 'notation'] as const).map((s) => {
         const link = createOf(s);
@@ -353,7 +395,7 @@ function arrange(): void {
 const ask = el('dialog', { class: 'ens-ask', 'aria-labelledby': 'ens-ask-h' },
     el('form', { method: 'dialog' },
         el('h2', { id: 'ens-ask-h', text: 'Leave this piece?' }),
-        el('p', { text: 'The piece is on this page only. It is lost when you leave.' }),
+        el('p', { text: 'This device could not keep the piece, and it has changed since it was last saved. It is lost when you leave. To keep it, stay and press Save.' }),
         el('div', { class: 'actions' },
             el('button', { value: 'stay', class: 'primary', text: 'Stay here' }),
             el('button', { value: 'leave', text: 'Leave' }),
@@ -361,9 +403,12 @@ const ask = el('dialog', { class: 'ens-ask', 'aria-labelledby': 'ens-ask-h' },
     ),
 );
 
-const tools = el('div', { class: 'ens-tools' }, pieceSet, el('div', { class: 'ens-undo', role: 'group', 'aria-label': 'Undo and redo' }, undo, redo), addMore);
+const tools = el('div', { class: 'ens-tools' }, pieceSet, fileBox, el('div', { class: 'ens-undo', role: 'group', 'aria-label': 'Undo and redo' }, undo, redo), addMore);
 const bar = el('div', { class: 'ens-bar' }, back, heading, title, tools);
-main.append(bar, pieceSettings, start, work, said, chooser, ask);
+// What is told of the piece's file (saved, opened, here as it was left) is told under the bar its buttons are in, on
+// any window: what is told of the piece itself is beside the lanes, which on a narrow window is far below them.
+const toldFile = toldAt('file');
+main.append(bar, toldFile, pieceSettings, start, work, said, chooser, opener, ask);
 
 // ---- The timeline ----
 
@@ -982,6 +1027,7 @@ const onPage = (node: Element): boolean => document.body.contains(node) && node.
 function render(focus?: string): void {
     arrange();
     const arr = piece();
+    keep(arr);
     const active = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const key = focus ?? active?.dataset.key;
 
@@ -993,6 +1039,7 @@ function render(focus?: string): void {
     tools.hidden = arr === null && history.length === 1;
     addMore.hidden = arr === null;
     pieceSet.hidden = arr === null;
+    fileBox.hidden = arr === null;
     setOff(undo, at === 0);
     setOff(redo, at === history.length - 1);
 
@@ -1054,7 +1101,9 @@ function render(focus?: string): void {
         // What is worth knowing of the piece. Where its tunes are not in one key, what may be tried is one press away,
         // and no more than tried: nothing is moved until it is pressed, and it can be undone.
         const proposals = tonalProposals(arr);
-        morphKids(notes, findingsOf(arr).map((f) => {
+        // First, where it is so, that this device is not keeping the piece: it stands there until it is.
+        const notKept = keptHere ? [] : [el('li', { class: 'ens-not-kept', text: 'This device is not keeping the piece for next time: its storage is full, or switched off. Save the piece before you leave this page.' })];
+        morphKids(notes, [...notKept, ...findingsOf(arr).map((f) => {
             const item = el('li', { text: f.message });
             if (f.code !== 'keys-differ') return item;
             for (const offer of proposals) {
@@ -1073,7 +1122,7 @@ function render(focus?: string): void {
                 item.append(' ', button);
             }
             return item;
-        }));
+        })]);
         // What each part does on the beat on show, for whoever cannot see the lanes; and the lanes.
         showBeat(arr);
         setOff(smaller, column <= COLUMN.least);
@@ -1364,6 +1413,15 @@ document.addEventListener('keydown', (e) => {
         }
         return;
     }
+    // Save by the keyboard, as it is everywhere: left to the browser, the key would save the page itself, which is
+    // not the piece. What is typed in a box and not yet taken is taken first, so the file has it.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (e.repeat || piece() === null) return;
+        if (box && typedIn(box)) box.dispatchEvent(new Event('change', { bubbles: true }));
+        saveNow();
+        return;
+    }
     // Undo and Redo by the keyboard. A box with something typed in it has its own; a box that holds what the piece has
     // has nothing of its own to take back, so there the keys are the piece's, as they are everywhere else.
     if ((box && typedIn(box)) || !(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -1426,7 +1484,14 @@ async function bringNow(files: readonly File[]): Promise<void> {
     for (const file of files) {
         const full = (): boolean => (piece()?.parts.length ?? 0) >= PARTS_MOST;
         const noRoom = `"${file.name}" was not added: this page takes up to ${PARTS_MOST} parts in a piece.`;
-        // A piece that is full already is not read for: the file is left alone.
+        // A saved piece is not a board. With nothing on the page yet, one given on its own is opened, as Open would
+        // open it; otherwise it is left alone and what to do with it is said.
+        if (await isPieceFile(file)) {
+            if (files.length === 1 && piece() === null) { await openNow(file); return; }
+            not.push(`"${file.name}" is a saved piece, not a board. Open it on its own, with Open.`);
+            continue;
+        }
+        // A piece that is full already takes no board: the file is not read as one.
         if (full()) { not.push(noRoom); continue; }
         const read = await readBoard(file);
         if (read.ok === false) { not.push(read.why); continue; }
@@ -1437,6 +1502,8 @@ async function bringNow(files: readonly File[]): Promise<void> {
         if (edit.ok === false) { not.push(`"${file.name}" was not added. ${edit.why}`); continue; }
         added.push(`"${edit.arr.parts[edit.arr.parts.length - 1].name}" is added.`);
         if (edit.note) also.push(edit.note);
+        // What the board holds that a part does not take is said, not left to be missed later.
+        if (read.pictures > 0) also.push(`"${file.name}" has ${read.pictures === 1 ? 'a picture of its own on it, which is' : `${read.pictures} pictures of its own on it, which are`} no part of its music: a part is the music, shown with its cards, and ${read.pictures === 1 ? 'the picture is' : 'the pictures are'} not in the piece.`);
         history.splice(at + 1);
         history.push(edit.arr);
         at = history.length - 1;
@@ -1449,6 +1516,92 @@ async function bringNow(files: readonly File[]): Promise<void> {
     render();
     if (added.length > 0) carryOn();
 }
+
+// ---- A piece's own file ----
+
+/** Whether a file is a saved piece: one this page can open, or one that says it is a piece and cannot be opened here. */
+async function isPieceFile(file: File): Promise<boolean> {
+    if (file.size > PIECE_FILE_MOST) return false;
+    try {
+        const read = readPiece(await file.text());
+        return read.ok === true || read.what === 'newer' || read.what === 'damaged';
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Open a saved piece in place of the one on show. It is a step like any other: Undo brings back the piece it took the
+ * place of. A file that is not a piece this page can show is not opened in part: why is told, and the piece on show is
+ * as it was. Anything the file held that was left out is told too.
+ */
+async function openNow(file: File): Promise<void> {
+    const was = piece();
+    const refuse = (why: string): void => {
+        told = { where: was ? 'file' : 'start', text: `"${file.name}" was not opened. ${why}`, refused: true };
+        say(told.text);
+        render();
+    };
+    if (file.size > PIECE_FILE_MOST) { refuse('It is too large to be a piece.'); return; }
+    let text: string;
+    try {
+        text = await file.text();
+    } catch {
+        refuse('It could not be read.');
+        return;
+    }
+    const read = readPiece(text);
+    if (read.ok === false) { refuse(read.what === 'board' ? `${read.why} Add it with "${addWords}".` : read.why); return; }
+    const why = notShown(read.piece);
+    if (why !== null) { refuse(why); return; }
+    // The piece that was playing is not left playing as another takes its place, and nothing of it is left chosen.
+    if (playing) pause();
+    beat = -1;
+    chosen = null;
+    hear = null;
+    onFile = read.piece;
+    const shown = [...read.notes, ...(was !== null && !sameAs(was, read.piece) ? [`It is open in place of "${was.title}". Undo brings that back.`] : [])].join(' ');
+    commit(read.piece, `"${read.piece.title}" is open.`, shown === '' ? null : { where: 'file', text: shown, refused: false }, was === null ? 'play' : undefined);
+}
+
+/**
+ * Save the piece as a file of its own, given to the device as a download. Everything the piece is made of is in it,
+ * so it opens on another device with none of the boards its parts came from.
+ */
+function saveNow(): void {
+    const arr = piece();
+    if (!arr) return;
+    const name = pieceFileName(arr);
+    const url = URL.createObjectURL(new Blob([writePiece(arr, new Date().toISOString())], { type: 'application/json' }));
+    const link = el('a', { href: url, download: name, hidden: true });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    onFile = arr;
+    told = { where: 'file', text: `Saved as "${name}", where this device keeps its downloads. The file holds the whole piece: it opens on another device without the boards.`, refused: false };
+    say(told.text);
+    render();
+}
+
+save.addEventListener('click', (e) => { if (!secondPress(e)) saveNow(); });
+openPiece.addEventListener('click', () => opener.click());
+openFirst.addEventListener('click', () => opener.click());
+opener.addEventListener('change', () => {
+    const file = opener.files?.[0];
+    // The same file may be opened again, after a change that is not wanted.
+    opener.value = '';
+    if (file) bringing = bringing.then(() => openNow(file));
+});
+// A new piece: the one on show is put away, and the page is as it is before any board is added. It is a step: Undo
+// brings the piece back, so nothing is asked first.
+fresh.addEventListener('click', (e) => {
+    const was = piece();
+    if (secondPress(e) || !was) return;
+    if (playing) pause();
+    onFile = null;
+    commit(null, 'A new piece: add a board to begin it.', { where: 'start', text: `"${was.title}" is put away. Undo brings it back.`, refused: false });
+});
 
 /**
  * One set of files at a time. A set given while another is still being read waits for it: read together, each would
@@ -1495,8 +1648,13 @@ document.addEventListener('drop', (e) => {
 
 /** The page's own question has been answered "Leave": the browser is not to ask again on the way out. */
 let leaving = false;
+/**
+ * Whether leaving loses nothing: there is no piece, or it is kept on this device, or it is as it was last saved or
+ * opened. Then nothing is asked, by the page or by the browser.
+ */
+const nothingToLose = (): boolean => { const arr = piece(); return arr === null || keptHere || sameAs(arr, onFile); };
 back.addEventListener('click', (e) => {
-    if (piece() === null) return;
+    if (nothingToLose()) return;
     e.preventDefault();
     // The piece is not left playing under the question.
     if (playing) { pause(); render(); }
@@ -1510,9 +1668,9 @@ ask.addEventListener('close', () => {
     location.href = back.href;
 });
 // Left any other way (the page loaded again, its tab closed, the browser's own Back), the browser asks, in its own
-// words: the piece is on this page only, and nothing here can keep it yet.
+// words, where the piece would be lost.
 window.addEventListener('beforeunload', (e) => {
-    if (piece() === null || leaving) return;
+    if (nothingToLose() || leaving) return;
     e.preventDefault();
     e.returnValue = '';
 });
@@ -1558,6 +1716,8 @@ if (import.meta.env.MODE === 'test') {
             ready: () => pictures,
             /** Resolves once every file given to the page so far has been read. */
             brought: () => bringing,
+            /** Whether the piece on show is kept on this device, and whether it is as it was last saved or opened. */
+            kept: () => ({ here: keptHere, onFile: piece() !== null && sameAs(piece(), onFile) }),
             /** What the timeline shows now, as a picture. */
             shown: () => canvas.toDataURL('image/png'),
             /** How wide a beat's column is drawn, and whether that is what fits the piece in the window. */
@@ -1580,5 +1740,24 @@ if (import.meta.env.MODE === 'test') {
     };
 }
 
+// The piece that was on this page when it was last left is on it again. One that cannot be read (kept by a newer
+// version, or changed by hand) is not opened in part: it is said, and left where it is until a piece is made here.
+(() => {
+    let text: string | null = null;
+    try { text = localStorage.getItem(KEPT); } catch { /* storage refused: nothing was kept */ }
+    if (text === null) return;
+    const read = readPiece(text);
+    const why = read.ok === false ? read.why : notShown(read.piece);
+    if (read.ok === false || why !== null) {
+        told = { where: 'start', text: `The piece kept on this device from last time could not be opened. ${why}`, refused: true };
+        return;
+    }
+    history.push(read.piece);
+    at = 1;
+    keptOf = read.piece;
+    loadPictures(read.piece);
+    told = { where: 'file', text: `"${read.piece.title}" is here as it was left. It is kept on this device; Save puts it in a file.`, refused: false };
+})();
+if (told) say(told.text);
 render();
 injectVercelAnalytics();

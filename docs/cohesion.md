@@ -1887,3 +1887,60 @@ the parts do, so the piece goes back to being as long as its parts.
   handle is slid.
 
 **What was tested** is in `test/README.md` ("The Ensemble page"), with the faults put in one at a time.
+
+## Ensemble, stage 3, first part: a piece that is kept (28 December 2026; a draft PR)
+
+The third of the brief's four stages is "direct transfer and persistence". This part is the persistence. What changed
+on the page is listed in `CHANGELOG.md`. This is why it is as it is.
+
+**A piece's file, and why it is not a section of the project file.** Stage 1 wrote that a piece would be "saved in
+the project file as a versioned section". Looked at against the code, that would lose pieces. A project with no
+pages is refused by every build that reads projects (`src/project/parse.ts`), so a piece would need pages it has not
+got; and a build older than the section drops what it does not know when it next saves, so a piece opened in last
+term's cached page and saved again would be gone. A file of its own kind has neither fault: a build that does not
+know it refuses it whole and writes nothing. It also keeps the brief's own rule, that board files stay as they are.
+
+| | |
+|---|---|
+| The file | `<name>.seesong-piece.json`: `{ "file": "seesong-piece", "format": 1, "saved": <when>, "piece": <the arrangement> }` |
+| The piece inside | The arrangement itself (`src/music/arrangement.ts`, version 1), written as it is: nothing left out, nothing added |
+| What that holds | Each part's music as it was brought in, its entry, what it does when its music ends, how it is shown, its sound, where it came from; the tempo, the time, the count-in, the steady beat, the ending |
+| Reading it | `src/music/arrangement-file.ts`, with no page: checked as any arrangement is, opened whole or not at all |
+| A newer file, or a newer piece inside | Refused, and said to be newer. No migration is written until there is a second version to migrate from |
+| What the file holds that is not known | Left out, and said |
+
+**Two ways of keeping, and why both.** A file is the copy that lasts and travels. But a page that loses a morning's
+work to a closed tab is not a teacher's tool, and a question at every way out (which is what stage 2 had) is a
+warning, not a remedy. So the piece on show is also written to the device each time it changes, as the same text
+the file would hold, and read when the page opens. It is written from the one place every change passes through
+(the page being shown again), so no step added later can forget to keep it.
+
+**What leaving asks, now.** Nothing, where nothing would be lost: no piece, or the piece is kept on the device, or
+it is as it was last saved or opened. Otherwise the page asks in its own words on its own way out, and the browser
+in its own on any other, as before.
+
+**New, Open and Save are three buttons and not a menu.** The brief names Save and Open for the toolbar. New is there
+because a page that brings the last piece back needs a plain way to begin another: without it, the way was Undo,
+which nobody would look for. Each is a step or no step at all (Save changes nothing), so none asks "are you sure":
+Undo is the answer to a wrong press.
+
+**What a part never took from a board.** A part is a board's music. Pictures a teacher added to a board are tiles
+that are no step of its music, and were left behind without a word since stage 1. The brief's rule for this stage
+("reported, not substituted silently") is wider than saving, so the board's reader now counts them and the page
+says so as the board is added. On a tune written on the stave there are none to count.
+
+**Not as tidy as it could be**
+- What is kept on a device is one piece, under one name. Two tabs overwrite each other's.
+- The page cannot know that a download arrived. It says the file was given, and treats the piece as saved.
+- A file is opened by reading all of it as text: the limit is 4 MiB, which is many times the largest piece.
+- The piece kept on the device is written whole at every change. For eight long parts that is some hundreds of
+  thousands of characters; it was not timed on a slow tablet.
+- A phone's bar wraps to a third line with the three buttons, and the lanes start that much lower.
+- The first screen's heading still says "Start with a saved board", over a button that opens a piece.
+
+**What it is not yet**
+- "Use in Ensemble" on the Create pages, and a part opened where it was made and brought up to date when a teacher
+  asks: the rest of this stage.
+- The videos and printed parts: stage 4.
+
+**What was tested** is in `test/README.md` ("The Ensemble page").

@@ -63,8 +63,8 @@ describe('a piece is written as a file of its own', () => {
 });
 
 describe('a file that is not a piece this version can read is told to be what it is, and nothing of it is opened', () => {
-    const whatOf = (text: string) => { const r = readPiece(text); return r.ok ? 'opened' : r.what; };
-    const whyOf = (text: string) => { const r = readPiece(text); return r.ok ? '' : r.why; };
+    const whatOf = (text: string) => { const r = readPiece(text); return r.ok === false ? r.what : 'opened'; };
+    const whyOf = (text: string) => { const r = readPiece(text); return r.ok === false ? r.why : ''; };
     const withFile = (change: (file: Record<string, unknown>) => void): string => {
         const file = JSON.parse(writePiece(FULL)) as Record<string, unknown>;
         change(file);

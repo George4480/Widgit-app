@@ -34,7 +34,7 @@ input[type="text"], input[type="number"], select {
 .ens-bar h1:focus { outline: none; }
 .ens-title { flex: 1 1 12em; min-width: 8em; font-weight: 700; font-size: 1.1rem; }
 .ens-tools { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.ens-undo { display: flex; gap: 8px; }
+.ens-undo, .ens-file { display: flex; gap: 8px; }
 
 /* Before there is a piece: where a board comes from, and what can be done. */
 .ens-start { align-self: center; width: min(640px, 100%); padding: 22px 24px; background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-lg);

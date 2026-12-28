@@ -2323,8 +2323,9 @@ hook, because a test machine cannot keep real taps steady:
 ## The Ensemble page
 
 One piece of several parts on a page of its own (`ensemble/`, `src/ensemble/`; `docs/cohesion.md`, "Ensemble, stage
-1" and "Ensemble, stage 2"). Stage 1 is the layout and the timeline; stage 2 places a part where it lies and plays
-the piece. Nothing is saved or made into a video yet, so nothing here tests those. What is worth trusting is tested with no page: where things are drawn, on a context that records; every
+1", "Ensemble, stage 2" and "Ensemble, stage 3, first part"). Stage 1 is the layout and the timeline; stage 2 places
+a part where it lies and plays the piece; stage 3's first part saves a piece, opens it and keeps it on the device.
+Nothing is made into a video yet, so nothing here tests that. What is worth trusting is tested with no page: where things are drawn, on a context that records; every
 change to a piece, as a step; the example piece, beat by beat. The browser tests then check that the page shows it,
 says it, and keeps every lane's beats under the same numbers.
 
@@ -2609,7 +2610,45 @@ Deliberate faults after the mends, one at a time.
   it. Each check was added, and the five were tried again: all caught.
 - Every fault counted as caught failed on an expectation. None failed by running out of time or by not building.
 
-**Not tested here:** sound, saving and video, which the page has not got. Firefox and WebKit run five of these tests
+**A piece that is kept (stage 3, first part).** `test/unit/arrangement-file.test.ts` (8 tests) is the file's own
+rule, with no page: a piece written and read back is the same piece, every field of it; the file's name; and each
+file that is not a piece this version reads (a board, a newer file, a newer piece inside, a piece changed by hand,
+text that is not a file at all) told to be what it is, with nothing of it opened. `test/unit/read-board.test.ts`
+has one more: a board's own pictures are counted, and not a stave's own tiles.
+
+`test/e2e/ensemble.spec.ts`, "a piece is kept" (11 tests), on the page:
+- Save downloads a file named after the piece, holding the piece exactly as the page has it. On a page with nothing
+  kept and none of the boards, the empty page's button opens the device's chooser for one file; the piece opened is
+  the same to the last setting, is drawn the same (the timeline's picture, byte for byte), and plays with every part
+  sounding. A double click saves once. Ctrl+S saves, taking a name typed and not yet left;
+- the piece is written to the device after each change; a page loaded again has it, says so, and has not written it
+  again for reading it; the page's own way out asks nothing and coming back finds the piece; undone to no piece,
+  nothing is kept;
+- New puts the piece away (not left playing), shows the empty page with what it did, and Undo brings it back;
+- seven files that are not a piece the page can show, each refused in its own words with the piece on show and the
+  steps as they were; the same on the empty page; and a file with something unknown in it opened, with what was left
+  out said;
+- a piece opened in place of another: a step, not left playing, shown from its start; the same piece opened again
+  is no step;
+- a saved piece given with boards, or to a page with a piece on it, or one from a newer version: said to be a piece
+  and left alone; dropped alone on the empty page, opened;
+- a board with one and with two pictures of the teacher's own: said as each is added, and the parts' music the same
+  as a board with none;
+- a device that keeps nothing: said on the page; the browser and the page ask before it is left; saved, neither
+  asks; changed again, both do;
+- a piece kept on the device by a newer version, or of nine parts: said on the empty page, not opened, and left as
+  it was;
+- on a computer and a phone: New, Open and Save in the bar, whole in the window, 44 px or more each way, and what is
+  told of the file under the bar and over the lanes.
+
+**Its deliberate faults, one at a time (42).** Nine in the file's rule, two in the board reader's count, 31 in the
+page. 40 were caught at first by a failed expectation. One (the save key doing nothing) was caught only by a test
+that ran out of time waiting for a download: its check now counts the files given and fails on the count. One got
+through (the save key held down saving again at each repeat): a check was added, and catches it.
+
+**Not tested here:** video, which the page has not got. A real download folder, a real device's storage being full,
+two tabs at once, and a file carried to another machine are not tried: a second visit here is the same browser with
+its storage emptied. Firefox and WebKit run five of these tests
 in the pull request's checks and nowhere else. No person has used the page: nothing here says a teacher finds it
 plain, or that it reads across a room. Touch, a screen reader and a phone in the hand are untried.
 

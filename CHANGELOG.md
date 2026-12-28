@@ -4,6 +4,57 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble, stage 3, first part: a piece is saved as a file of its own, opens anywhere, and is kept on the device as it is changed
+
+**Where this comes from:** the owner's brief of 28 December, the third of its four stages ("direct transfer and
+persistence third"). This is the persistence half, on its own: saving, opening, and not losing a piece. Sending a
+board straight from a Create page, and opening a part where it was made, are the next parts of the stage.
+
+**What is new on the page**
+- **Save**, in the bar beside the piece's name. The device is given a file named after the piece
+  ("Autumn song.seesong-piece.json"). It holds the whole piece: each part's music as it was brought in, where it comes
+  in, what it does when its music ends, how it is shown and heard, where it came from; the tempo, the time, the
+  count-in, the steady beat and the ending. Ctrl+S saves too, where the browser would have saved the page itself.
+- **Open**, beside it, and "Open a saved piece" on the empty page. The piece opens on any device, with none of the
+  boards its parts came from. Opened in place of a piece on show, it is a step: Undo brings the other back.
+- **New**, beside them: the piece is put away and the page is as it is before any board is added. Undo brings it back.
+- **The piece is kept on this device as it is changed.** A page loaded again, or come back to another day, has the
+  piece as it was left, and says so. So the page no longer asks before it is left: there is nothing to lose. Where
+  a device will not keep it (its storage full, or switched off), the page says so for as long as that is so, and
+  asks before it is left unless the piece is as it was last saved.
+
+**A piece is a file of its own kind, not a board's.** A board's file is a project: pages of cards, pictures, a song.
+A piece has no pages, and every build that reads projects refuses a project with none; and a build older than the
+piece would drop a part of a project it did not know when it next saved. A piece kept inside a project could
+therefore be lost by being opened. So it is its own file, which a build that does not know it leaves alone. Board
+files are read exactly as before, and none is ever written here.
+
+**Nothing is made up, and nothing is left out in silence**
+- A file that is not a piece this page can show is not opened in part. It is told what it is: a board ("Add it with
+  Add a board"); a piece saved by a newer version; a piece that has been changed and is no longer one, with what is
+  wrong; a piece of more parts than the page shows. The piece on show is as it was.
+- Anything a file holds that this version does not know is left out and said.
+- A saved piece given where a board is wanted is not read as a board: it is said to be a piece, with what to do.
+  Dropped alone on the empty page, it is opened.
+- A piece kept on the device that this version cannot read is said, and left where it is for the version that can.
+- **A board's own pictures.** A part is a board's music, shown with its cards: pictures a teacher put on the board
+  were never brought in, and nothing said so. It is said now, as the board is added.
+
+**Tests whose expectations changed** (`ensemble.spec.ts`): the three that leave the page with a piece on it now run
+on a device that keeps nothing, where the page still asks. Each opening of the page in a test is a first visit
+unless the test says it is coming back. `read-board.test.ts`: a board read gives the count of its own pictures.
+
+**Open, the owner's**
+- The page is still at `/ensemble/` with nothing linking to it. It stayed off the start menu because a piece was lost
+  when the page was left. That reason is gone.
+- A phone's bar is a line taller for New, Open and Save.
+
+**Not done, and said so**
+- Two tabs of the page on one device keep one piece between them: the last to change it is the one found next time.
+- What a device keeps is that browser's own storage. Clearing the browser's data clears it; a private window keeps
+  it only until the window is closed. Save is the copy that lasts.
+- Whether a download reached the device is not something a page is told. "Saved as ..." says the file was given.
+
 ## Unreleased — Firefox: the note's length is in sight on a Create page of cards; WebKit: a choice reached by an arrow key is ringed; more journeys run in Firefox and WebKit
 
 **Where this comes from:** the tests that also run in Firefox and WebKit were 14 of 1,150. 22 more were given the

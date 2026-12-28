@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { BOARD_FILE_MOST, readBoard, type ChosenFile } from '../../src/ensemble/read-board';
 import { migrate, writePackage } from '../../src/project';
 import { addPart } from '../../src/teach/arrangement-edit';
+import { compileBoard } from '../../src/teach/compile-board';
 import { RELEASE_TUNE, cardBoard, staveBoard } from '../e2e/support/boards';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -18,19 +19,30 @@ const TUNE = staveBoard('My Notation board.json', RELEASE_TUNE);
 describe('a saved board gives its music', () => {
     it('a board of cards saved as a JSON file: the music its project keeps, and the file\'s name', async () => {
         const read = await readBoard(textFile(DRUM.name, DRUM.text));
-        expect(read).toEqual({ ok: true, resource: DRUM.music, file: 'Year 3 claves.json' });
+        expect(read).toEqual({ ok: true, resource: DRUM.music, file: 'Year 3 claves.json', pictures: 0 });
     });
 
     it('a tune written on the stave: its music with how its notes are shown', async () => {
         const read = await readBoard(textFile(TUNE.name, TUNE.text));
-        expect(read).toEqual({ ok: true, resource: TUNE.music, file: 'My Notation board.json' });
+        expect(read).toEqual({ ok: true, resource: TUNE.music, file: 'My Notation board.json', pictures: 0 });
         expect(read.ok && read.resource.stave).toEqual({ colours: false, names: true });
     });
 
     it('a package, as Save all writes it: the same music as the JSON file inside it', async () => {
         const pkg = await writePackage({ project: bytesOf(DRUM.text), assets: [], extras: [] }, { created: '2026-12-28T00:00:00.000Z' });
         const read = await readBoard(fileOf('Year 3 claves.seesong', pkg));
-        expect(read).toEqual({ ok: true, resource: DRUM.music, file: 'Year 3 claves.seesong' });
+        expect(read).toEqual({ ok: true, resource: DRUM.music, file: 'Year 3 claves.seesong', pictures: 0 });
+    });
+
+    it('pictures of a teacher\'s own on the board are counted: they are no part of its music, and whoever brings it in is told', async () => {
+        // The board as its compiler makes it, with two tiles that are not cards among its three cards.
+        const picture = (x: number) => ({ x, y: 400, width: 150, height: 150, picture: 'data:image/jpeg;base64,/9j/4AAQown' });
+        const cards = (['ta', 'ta-di', 'ta-a'] as const).map((card, i) => ({ x: i * 180, y: 0, width: 150, height: 150, picture: `data:image/jpeg;base64,/9j/4AAQ${card}`, card }));
+        const made = compileBoard({ title: 'My Syllable board', area: 'rhythm', set: 'syllables', pages: [{ width: 794, height: 1123, tiles: [cards[0], picture(0), cards[1], cards[2], picture(200)] }], tempo: 60, instrument: 'drum' });
+        const read = await readBoard(textFile('With pictures.json', JSON.stringify(made.project)));
+        expect(read).toMatchObject({ ok: true, file: 'With pictures.json', pictures: 2 });
+        // Its music is the three cards', as without the pictures.
+        expect(read.ok === true && read.resource.definition).toEqual(DRUM.music.definition);
     });
 
     it('what is read becomes a part, named from its file', async () => {
