@@ -148,10 +148,13 @@ function screen(head: HTMLElement, ...body: (Node | null)[]): void {
  * page with it, and `begun`, to call when the round begins: the start is taken off the page, for good.
  */
 function startOf(p: Play, rounds: number, main: HTMLButtonElement): { readonly intro: HTMLElement; readonly more: HTMLElement; begun(): void } {
-    // What to do, a sentence to a line: a line is not broken in the middle of one while the next has room.
-    const sentences = p.activity.about.split(/(?<=[.?!])\s+/);
+    // What to do, a sentence to a line: a line is not broken in the middle of one while the next has room. (Each run
+    // of words up to its full stop or question mark. Not a pattern that looks behind: Safari before 16.4, which
+    // older tablets cannot be taken past, reads such a pattern as an error and would load none of this page.)
+    // The pieces together are the words as they are written, the spaces between them too.
+    const sentences = p.activity.about.match(/[^.?!]+[.?!]*/g) ?? [p.activity.about];
     const intro = el('div', { class: 'intro', id: 'intro' },
-        el('p', { class: 'how' }, ...sentences.flatMap((sentence, i) => [i > 0 ? ' ' : null, el('span', {}, sentence)])),
+        el('p', { class: 'how' }, ...sentences.map((sentence) => el('span', {}, sentence))),
         el('p', { class: 'what' }, p.level.about));
     const more = el('p', { class: 'note rounds' }, `${rounds} rounds`);
     main.textContent = 'Start';

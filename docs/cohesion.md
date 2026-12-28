@@ -1887,3 +1887,43 @@ the parts do, so the piece goes back to being as long as its parts.
   handle is slid.
 
 **What was tested** is in `test/README.md` ("The Ensemble page"), with the faults put in one at a time.
+
+## An activity opens on its start (28 December 2026; a draft PR)
+
+**The owner's words**, of "Tap the rhythm" opened at Level 1 on a phone: "it's not clean enough of a start point
+for the user". What changed on the page is listed in `CHANGELOG.md`. This is why it is as it is.
+
+**What was wrong with it.** A level opened on its first round with nothing begun, so the round's whole furniture
+was on show before any of it meant anything: a round and a score, four dots, cards, a pad. There were two things to
+press, and the one that looked like the thing to press (the pad, the largest thing on the page) was not the one the
+words named. The words that said what to do were under both.
+
+**Why a screen of its own, and not the round begun as the level is pressed.** A level is chosen by whoever holds
+the device, often a teacher at a board, and then the device or the room has to be ready: the round is timed from
+its first moment. A start gives that moment to one press. It says again what the list and the level card said,
+because the person who presses Start is not always the one who read them.
+
+**Why words and one button.** The start has to be read at a glance and leave no choice to make. So it holds what
+to do, in the words the activity's list already uses (one wording, in two places, changed in one), what the level
+holds in its level card's words, and Start. How many rounds there are is under the button, small, because it is
+the one thing about the level said nowhere else.
+
+**What went with the old start.** Four names for one button (Listen, Go, Play, Show me); a pad that started a
+round; a card that, pressed before the sound, played it; and three lines of words that said how to begin. Each was
+a second way to begin, and each needed its own rule for what a first press counted as.
+
+**One rule kept from them.** The cards to answer with come onto the page as Start is pressed, and one can be where
+the button was. The rest of a double click on Start must not be an answer. A click says whether it is the second of
+two, so that is what is asked of it: no length of time in which an honest quick answer would be thrown away.
+
+**Not as tidy as it could be**
+- The rest of a double tap on Start can land on the pad, which knocks. It is not counted (a tap before the rhythm
+  never is), and it is heard.
+- On a computer the start sits in the top half of the window with the rest empty. It is the same column of words
+  and the same button as on a phone, no larger than 34 rem across.
+- The start says what the two screens before it said. For whoever chose the level it is a third reading.
+- The activity's picture from its list is not on the start: the owner's to say.
+- It was looked at in pictures at four sizes, with more contrast and in forced colours, and not on a device in the
+  hand or with a pupil.
+
+**What was tested** is in `test/README.md` (`resources.spec.ts`, "an activity opens on its start").

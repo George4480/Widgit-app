@@ -2113,7 +2113,7 @@ test.describe('an activity opens on its start: what to do, and one button @resou
             // The start: the bar, what to do, one button, and how long it is. Nothing else.
             expect(await onPage(page), at).toEqual(['bar', 'intro', 'actions', 'note rounds']);
             await expect(page.locator('main'), at).toHaveAttribute('data-ready', '');
-            await expect(page.locator('.intro .how'), at).toHaveText(activity.about);
+            expect(await page.locator('.intro .how').evaluate((el) => el.textContent), `${at}: the words as they are written, to the letter`).toBe(activity.about);
             await expect(page.locator('.intro .what'), at).toHaveText(level.about);
             // What to do is a sentence to a line: no line is broken in the middle of one sentence to start the next.
             const sentences = activity.about.split(/(?<=[.?!])\s+/);
