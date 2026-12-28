@@ -21,7 +21,7 @@
 import { CLEF_BALL, CLEF_PATH, INK, LAYOUT, strokeOutline } from './stave';
 import {
     FREE, STAVE_PAGE, barLinesOf, bellColourOf, boxLeft, boxOf, cutOf, headKindOf, keyOfTune, layoutOf, partsOf, pitchNameOf, restsOf, signsRoomOf, staveTop, stepY,
-    type DrawnTune, type HeadKind, type Rect, type RestKind, type StaveLayout, type StaveTune,
+    type DrawnTune, type HeadKind, type OwnBeats, type Rect, type RestKind, type StaveLayout, type StaveTune,
 } from './stave-board';
 
 const S = STAVE_PAGE.space;
@@ -212,10 +212,12 @@ function headOf(at: number, x: number, y: number, top: number, step: number, bea
  * A tune with no bars (FreeTune) is drawn in lines with none (freeLayoutOf), which the caller gives, since nothing but
  * the room says how long such a line is: no time signature, no bar lines, and a held note whole but where a line ends,
  * where it is drawn again on the next line and tied.
+ *
+ * `own`: the beats that are a part's own, where the tune is a part of a piece drawn in the piece's beats (restsOf).
  */
 export function staveScene(tune: StaveTune, page: number, marks?: SceneMarks, layout?: StaveLayout): Scene;
-export function staveScene(tune: DrawnTune, page: number, marks: SceneMarks, layout: StaveLayout): Scene;
-export function staveScene(tune: DrawnTune, page: number, marks: SceneMarks = {}, given?: StaveLayout): Scene {
+export function staveScene(tune: DrawnTune, page: number, marks: SceneMarks, layout: StaveLayout, own?: OwnBeats): Scene;
+export function staveScene(tune: DrawnTune, page: number, marks: SceneMarks = {}, given?: StaveLayout, own?: OwnBeats): Scene {
     const key = keyOfTune(tune);
     const P = STAVE_PAGE;
     const layout = given ?? (tune.time === FREE ? undefined : layoutOf(tune.time, key));
@@ -255,7 +257,7 @@ export function staveScene(tune: DrawnTune, page: number, marks: SceneMarks = {}
     // groups them: a crotchet or minim rest in its first box, as a note is, and a whole-bar rest in the middle of its bar.
     // A bar is never split over two lines, so neither is a rest.
     const rests: SceneRest[] = [];
-    for (const r of restsOf(tune)) {
+    for (const r of restsOf(tune, own)) {
         if (r.at < first || r.at >= first + layout.perPage) continue;
         const b = boxOf(layout, r.at), last = boxOf(layout, r.at + r.beats - 1).rect;
         const x = r.kind === 'bar' ? (b.rect.x + last.x + last.width) / 2 : centre(b.rect);

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './support/test';
-import { RELEASE_TUNE, cardBoard, staveBoard, tuneOfSteps, type SavedBoard } from './support/boards';
+import { captureDownload, dragOutcome, saveAll } from './support/app';
+import { RELEASE_TUNE, cardBoard, savedName, staveBoard, tuneOfSteps, type SavedBoard } from './support/boards';
 
 /**
  * The Ensemble page (ensemble/, src/ensemble/page.ts): one piece of several parts, each part a board saved from Rhythm,
@@ -14,6 +15,11 @@ import { RELEASE_TUNE, cardBoard, staveBoard, tuneOfSteps, type SavedBoard } fro
  * What the parts are doing on each beat is tested on the model (test/unit/arrangement-demo.test.ts) and what is drawn
  * for it on a recording canvas (test/unit/lanes-parts.test.ts); here, that the page shows it, says it, and keeps every
  * lane's beats under the same numbers whatever the window, the zoom and the order of the lanes.
+ *
+ * The later groups drive the page as a teacher does and not as a test finds easiest: a box is left with Tab or by a
+ * press on something else, not always with Enter; a board's file has the name the app's own Save gives it; the phone's
+ * menu is pressed; a file is dropped on the page. An independent reading of this stage found faults in each of these
+ * that the tests above it had passed over (28 December 2026).
  */
 const ENSEMBLE = '/ensemble/';
 const COMPUTER = { width: 1280, height: 800 };
@@ -54,6 +60,20 @@ const inspector = (page: Page) => page.locator('.ens-inspector');
 const field = (page: Page, name: string) => inspector(page).getByLabel(name, { exact: true });
 const told = (page: Page) => page.locator('.ens-told:visible');
 const step = async (page: Page, times: number) => { for (let i = 0; i < times; i++) await nextBeat(page).click(); };
+/** How many steps Undo can take back, and Redo do again. */
+const steps = (page: Page) => api<{ undo: number; redo: number }>(page, 'steps');
+/** Type over all that a box holds, without leaving it. */
+const retype = async (page: Page, text: string) => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type(text); };
+/** One press of the mouse on the middle of something, as it is on the page at this moment: down and up, nothing waited for between. */
+async function pressAt(page: Page, target: Locator): Promise<void> {
+    const box = (await target.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+/** What has the focus, in a few words. */
+const focused = (page: Page) => page.evaluate(() => {
+    const a = document.activeElement;
+    return a === null || a === document.body ? 'nothing' : `${a.tagName.toLowerCase()} "${(a.getAttribute('aria-label') ?? (a as HTMLInputElement).labels?.[0]?.textContent ?? a.textContent ?? '').trim()}"`;
+});
 
 /** The colour drawn at a place on the page that is on the lanes' canvas. */
 function pixel(page: Page, x: number, y: number): Promise<[number, number, number]> {
@@ -68,9 +88,33 @@ function pixel(page: Page, x: number, y: number): Promise<[number, number, numbe
 /** The playhead is yellow over whatever is under it: far less blue than red. No ground of a lane is. */
 const lit = ([r, , b]: [number, number, number]) => r - b > 50;
 
+/** Where along a row of the lanes' drawing the playhead's yellow is: its first and last pixel between two places across the page, and how many there are; null for none. */
+function litAlong(page: Page, y: number, from: number, to: number): Promise<{ first: number; last: number; count: number } | null> {
+    return page.evaluate(([py, x0, x1]) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('canvas.ens-canvas')!;
+        const box = canvas.getBoundingClientRect();
+        const dpr = canvas.width / box.width;
+        const left = Math.max(0, Math.round((x0 - box.left) * dpr)), right = Math.min(canvas.width, Math.round((x1 - box.left) * dpr));
+        if (right <= left) return null;
+        const row = canvas.getContext('2d')!.getImageData(left, Math.round((py - box.top) * dpr), right - left, 1).data;
+        let first = -1, last = -1, count = 0;
+        for (let i = 0; i < right - left; i++) {
+            if (row[i * 4] - row[i * 4 + 2] <= 50) continue;
+            if (first < 0) first = i;
+            last = i;
+            count++;
+        }
+        return first < 0 ? null : { first: (left + first) / dpr + box.left, last: (left + last + 1) / dpr + box.left, count };
+    }, [y, from, to] as const);
+}
+
 /**
  * Every lane's beats are the same columns, under the ruler's numbers; the lanes are level with their heads; and the
  * playhead is drawn in the column the page says the beat now is in. `now` is the beat on show (0 the first).
+ *
+ * Where a beat is comes from the page's own reckoning (cell), which is one number for every lane, so it is also held
+ * against the drawing: in every lane the playhead's yellow is looked for in the picture itself, and is where the page
+ * says that lane's beat is and nowhere beside it.
  */
 async function expectAligned(page: Page, lanes: number, beats: number, now: number): Promise<void> {
     const first = await Promise.all(Array.from({ length: beats }, (_, b) => cell(page, 0, b)));
@@ -90,9 +134,23 @@ async function expectAligned(page: Page, lanes: number, beats: number, now: numb
         expect(Math.abs(box.y - c.top), `lane ${lane}'s head and its lane`).toBeLessThanOrEqual(1);
         expect(Math.abs(box.height - c.height)).toBeLessThanOrEqual(1);
     }
-    // The playhead: in the last lane (the fruit, which have finished by beat five, so nothing else is drawn there) the
-    // column of the beat now is lit, and the columns either side are not.
     const scroll = (await page.locator('.ens-scroll').boundingBox())!;
+    // The playhead, in the drawing of every lane: along a row just inside the lane's top, where only its ground is
+    // drawn, the yellow is one run, the column of the beat now wide (and half the gap to the next column each side).
+    if (now >= 0 && now < beats) {
+        for (let lane = 0; lane < lanes; lane++) {
+            const c = await cell(page, lane, now);
+            if (c.x < scroll.x + 2 || c.x + c.width > scroll.x + scroll.width - 2) continue;
+            const run = await litAlong(page, c.top + 3, c.x - c.width, c.x + 2 * c.width);
+            expect(run, `the playhead in lane ${lane}'s drawing`).not.toBeNull();
+            expect(Math.abs(run!.first - c.x), `lane ${lane}: where the playhead starts`).toBeLessThanOrEqual(6);
+            expect(Math.abs(run!.last - (c.x + c.width)), `lane ${lane}: where the playhead ends`).toBeLessThanOrEqual(6);
+            // One unbroken run: every pixel between its ends is lit.
+            expect(Math.abs(run!.count - (run!.last - run!.first) * (await page.evaluate(() => window.devicePixelRatio))), `lane ${lane}: one run`).toBeLessThanOrEqual(2);
+        }
+    }
+    // And in the last lane (the fruit, which have finished by beat five, so nothing else is drawn there) the column of
+    // the beat now is lit at its middle, and the columns either side are not.
     const last = lanes - 1;
     for (const b of [now - 1, now, now + 1]) {
         if (b < 4 || b >= beats) continue;
@@ -132,12 +190,20 @@ test.describe('Ensemble: the example piece', () => {
         // What has opened is said, for whoever cannot see it.
         await expect(said(page)).toHaveText('An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four.');
         expect(await names(page)).toEqual(['Drum', 'Tune', 'Bells', 'Fruit']);
-        const pictures = await page.locator('.ens-head-icon').evaluateAll((all) => all.map((img) => (img as HTMLImageElement).src.split('/').pop()!.replace(/-[\w-]{8}\.png$/, '.png')));
-        expect(pictures).toEqual(['rhythm.png', 'notation.png', 'pitch.png', 'rhythm.png']);
+        // How each is shown: a card of the cards it is shown with, or Notation's picture for the stave. The drum's
+        // syllables and the fruit's characters are both Rhythm's, and are told apart.
+        expect(await headPictures(page)).toEqual(['ta.jpg', 'notation.png', 'do.jpg', 'beet.jpg']);
+        // A card is shown whole, with a card's corners; the stave's picture is cut to a circle, as the lanes' own labels cut it.
+        expect(await page.locator('.ens-head-icon').evaluateAll((all) => all.map((i) => getComputedStyle(i).clipPath === 'none'))).toEqual([true, false, true, true]);
         expect(await page.locator('.ens-head-pick').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))).toEqual([
-            'Drum: Syllables, 4 beats. Open its settings', 'Tune: Tune on the stave, 8 beats. Open its settings', 'Bells: Bells, 4 beats. Open its settings', 'Fruit: Fruit characters, 4 beats. Open its settings',
+            'Drum: Syllables, 4 beats. Settings', 'Tune: Tune on the stave, 8 beats. Settings', 'Bells: Bells, 4 beats. Settings', 'Fruit: Fruit characters, 4 beats. Settings',
         ]);
-        expect(await page.locator('.ens-head-pick').evaluateAll((all) => all.map((b) => b.getAttribute('aria-pressed')))).toEqual(['false', 'false', 'false', 'false']);
+        expect(await page.locator('.ens-head-pick').evaluateAll((all) => all.map((b) => b.getAttribute('aria-expanded')))).toEqual(['false', 'false', 'false', 'false']);
+        // Each says what it opens, and that a lane is moved from it with Alt and an arrow.
+        for (const head of await page.locator('.ens-head-pick').all()) {
+            await expect(head).toHaveAttribute('aria-controls', 'ens-inspector');
+            await expect(head).toHaveAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+        }
         // The toolbar: the piece's name, its tempo and its bars, which are the tune's and say so.
         await expect(page.getByLabel('Name of the piece')).toHaveValue('Example piece');
         await expect(page.getByLabel('Tempo')).toHaveValue('80');
@@ -220,7 +286,7 @@ test.describe('Ensemble: the example piece', () => {
         for (const p of [waiting, playing, finished]) expect(p.join()).not.toBe('255,255,255');
 
         // Larger: the columns are wider by the step each time, the piece is longer than the window, and it scrolls.
-        const larger = page.getByRole('button', { name: 'Show the piece larger' });
+        const larger = page.getByRole('button', { name: 'Larger: less of the piece in the window' });
         await larger.click();
         await larger.click();
         const zoomed = await zoomOf(page);
@@ -274,7 +340,7 @@ test.describe('Ensemble: the example piece', () => {
         await expectAligned(page, 4, 8, 7);
 
         // Smaller, down to the least, where the button has nothing more to do.
-        const smaller = page.getByRole('button', { name: 'Show more of the piece' });
+        const smaller = page.getByRole('button', { name: 'Smaller: more of the piece in the window' });
         for (let i = 0; i < 12 && await smaller.isEnabled(); i++) await smaller.click();
         await expect(smaller).toBeDisabled();
         expect((await zoomOf(page)).column).toBe(36);
@@ -301,8 +367,8 @@ test.describe('Ensemble: the example piece', () => {
         await step(page, 6);
         const bells = headOf(page, 'Bells');
         await bells.click();
-        await expect(bells).toHaveAttribute('aria-pressed', 'true');
-        await expect(bells).toHaveAccessibleName('Bells: Bells, 4 beats. Put its settings away');
+        await expect(bells).toHaveAttribute('aria-expanded', 'true');
+        await expect(bells).toHaveAccessibleName('Bells: Bells, 4 beats. Settings');
         await expect(inspector(page)).toBeVisible();
         await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Bells');
         await expect(inspector(page).locator('.ens-kind')).toHaveText('Bells, 4 beats');
@@ -324,7 +390,7 @@ test.describe('Ensemble: the example piece', () => {
         // Another head: that part's settings, and only one inspector.
         await headOf(page, 'Drum').click();
         await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Drum');
-        await expect(bells).toHaveAttribute('aria-pressed', 'false');
+        await expect(bells).toHaveAttribute('aria-expanded', 'false');
         await expect(field(page, 'When its music ends').locator('option:checked')).toHaveText('Repeat');
         await expect(page.locator('.ens-inspector')).toHaveCount(1);
         // The same head again puts them away; so does Close, and so does Escape, which hands the focus back to the head.
@@ -332,7 +398,7 @@ test.describe('Ensemble: the example piece', () => {
         await expect(inspector(page)).toBeHidden();
         await expect(page.locator('.ens-lane-ring')).toBeHidden();
         await headOf(page, 'Tune').click();
-        await inspector(page).getByRole('button', { name: 'Put the settings of Tune away' }).click();
+        await inspector(page).getByRole('button', { name: 'Close the settings of Tune' }).click();
         await expect(inspector(page)).toBeHidden();
         await expect(headOf(page, 'Tune')).toBeFocused();
         await headOf(page, 'Fruit').click();
@@ -381,7 +447,7 @@ test.describe('Ensemble: the example piece', () => {
         await field(page, 'Shown as').selectOption({ label: 'Hand signs' });
         await expect(said(page)).toHaveText('"Bells" is shown as hand signs.');
         expect((await piece(page))!.parts[2].shown).toEqual({ as: 'cards', set: 'handsigns' });
-        expect(await page.locator('.ens-head-icon').nth(2).evaluate((img) => (img as HTMLImageElement).src)).toContain('pitch');
+        expect((await headPictures(page))[2]).toBe('hand-do.jpg');
         // Its name, on its head at once.
         await field(page, 'Name').fill('Chime bars');
         await field(page, 'Name').press('Enter');
@@ -530,11 +596,14 @@ test.describe('Ensemble: the example piece', () => {
         for (const p of moved.parts) expect(p).toEqual(before.parts.find((q) => q.id === p.id));
         await step(page, 6);
         await expectAligned(page, 4, 8, 5);
-        // From the head, with the keyboard: Alt and an arrow. The focus stays on the head moved.
+        // From the head, with the keyboard: Alt and an arrow. The focus stays on the head moved, which is the head it
+        // was, moved, and not another made in its place: it is marked here, and the mark is looked for after the move.
         await headOf(page, 'Bells').focus();
+        await headOf(page, 'Bells').evaluate((el) => { (el as HTMLElement & { marked?: boolean }).marked = true; });
         await page.keyboard.press('Alt+ArrowUp');
         expect(await names(page)).toEqual(['Bells', 'Drum', 'Tune', 'Fruit']);
         await expect(headOf(page, 'Bells')).toBeFocused();
+        expect(await headOf(page, 'Bells').evaluate((el) => (el as HTMLElement & { marked?: boolean }).marked === true), 'the head moved is the element it was').toBe(true);
         await page.keyboard.press('Alt+ArrowUp');
         await expect(said(page)).toHaveText('"Bells" is the top lane already.');
         expect(await names(page)).toEqual(['Bells', 'Drum', 'Tune', 'Fruit']);
@@ -585,7 +654,7 @@ test.describe('Ensemble: the example piece', () => {
         await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Fruit');
         await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
         await expect(page.getByRole('menu', { name: 'For Fruit' })).toBeVisible();
-        await inspector(page).getByRole('button', { name: 'Put the settings of Fruit away' }).click();
+        await inspector(page).getByRole('button', { name: 'Close the settings of Fruit' }).click();
         await expect(inspector(page)).toBeHidden();
     });
 
@@ -764,8 +833,13 @@ test.describe('Ensemble: bringing saved boards in', () => {
         await expect(heads(page)).toHaveCount(8);
         await expect(told(page)).toHaveText('"My Pitch board.json" was not added: this page takes up to 8 parts in a piece.');
         const add = page.getByRole('button', { name: 'Add a board' });
+        // Off, and still there to be reached: pressed, it says why in sight, and no file is asked for.
         await expect(add).toBeDisabled();
-        await expect(add).toHaveAttribute('title', 'This page takes up to 8 parts in a piece.');
+        await add.focus();
+        await page.keyboard.press('Enter');
+        await expect(told(page)).toHaveText('This page takes up to 8 parts in a piece. Take one out to add another.');
+        await expect(add).toBeFocused();
+        expect((await piece(page))!.parts).toHaveLength(8);
         // Eight lanes are still under the same ruler, each level with its head.
         await expectAligned(page, 8, 4, -9);
         // The lanes' names are beside them and not drawn in them: with no stave among them the first beat's column starts
@@ -811,7 +885,7 @@ test.describe('Ensemble: a narrow window', () => {
         await expect(page.getByRole('button', { name: 'Add a board' })).toBeInViewport({ ratio: 1 });
         // The piece is longer than a phone is wide at the least a beat is drawn: Fit says so, and the lanes scroll.
         await page.getByRole('button', { name: 'Fit the whole piece in the window' }).scrollIntoViewIfNeeded();
-        await page.getByRole('button', { name: 'Show the piece larger' }).click();
+        await page.getByRole('button', { name: 'Larger: less of the piece in the window' }).click();
         await page.getByRole('button', { name: 'Fit the whole piece in the window' }).click();
         await expect(said(page)).toHaveText('The piece is as small as it is drawn, and is longer than the window: scroll to see the rest.');
         expect((await zoomOf(page)).column).toBe(36);
@@ -865,7 +939,7 @@ test.describe('Ensemble: a narrow window', () => {
         expect(await told(page).evaluate((el) => !!el.closest('.ens-inspector'))).toBe(true);
         await expect(told(page)).toBeInViewport({ ratio: 1 });
         // Put away: by its Close, and the lanes are whole again.
-        await sheet.getByRole('button', { name: 'Put the settings of Fruit away' }).click();
+        await sheet.getByRole('button', { name: 'Close the settings of Fruit' }).click();
         await expect(sheet).toBeHidden();
         await expect(headOf(page, 'Fruit')).toBeFocused();
     });
@@ -897,6 +971,11 @@ for (const [name, viewport] of [['a computer', COMPUTER], ['a phone', PHONE]] as
     });
 }
 
+/** The picture on each lane's head, by its file's name without what a build adds to it. */
+function headPictures(page: Page): Promise<string[]> {
+    return page.locator('.ens-head-icon').evaluateAll((all) => all.map((img) => (img as HTMLImageElement).src.split('/').pop()!.replace(/-[\w-]{8}\.(png|jpg)$/, '.$1')));
+}
+
 /** What a control is called: its label, its aria-label, or its words. */
 function accessibleName(el: Locator): Promise<string> {
     return el.evaluate((e) => {
@@ -904,3 +983,644 @@ function accessibleName(el: Locator): Promise<string> {
         return labelled.trim();
     });
 }
+
+test.describe('Ensemble: what a teacher is doing is not lost when the piece changes', () => {
+    test.use({ viewport: COMPUTER });
+    const DRUM = cardBoard('drum.json', 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'My Syllable board', instrument: 'drum' });
+    const BELLS = cardBoard('bells.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board' });
+
+    test('Tab out of a box that was changed takes the change and goes on to the next control, forwards and back, in the settings and in the toolbar @smoke', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await headOf(page, 'Bells').click();
+        await field(page, 'Name').focus();
+        await retype(page, 'Chimes');
+        await page.keyboard.press('Tab');
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Chimes', 'Fruit']);
+        await expect(field(page, 'Comes in on beat')).toBeFocused();
+        await retype(page, '3');
+        await page.keyboard.press('Tab');
+        expect((await piece(page))!.parts[2].entry.at).toBe(2);
+        await expect(field(page, 'When its music ends')).toBeFocused();
+        // Backwards: from the name to the button before it.
+        await field(page, 'Name').focus();
+        await retype(page, 'Bars');
+        await page.keyboard.press('Shift+Tab');
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Bars', 'Fruit']);
+        await expect(inspector(page).getByRole('button', { name: 'Close the settings of Bars' })).toBeFocused();
+        // A box that was not changed tabs on as any does.
+        await field(page, 'Name').focus();
+        await page.keyboard.press('Tab');
+        await expect(field(page, 'Comes in on beat')).toBeFocused();
+        // The toolbar, in a piece of cards, where the bars are a list to choose from.
+        await open(page);
+        await bring(page, DRUM, BELLS);
+        await expect(heads(page)).toHaveCount(2);
+        await page.getByLabel('Tempo').focus();
+        await retype(page, '90');
+        await page.keyboard.press('Tab');
+        expect((await piece(page))!.tempo).toBe(90);
+        await expect(page.getByLabel('Beats in a bar')).toBeFocused();
+    });
+
+    test('one press does what it is on, straight after typing in a box and with the menu open', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const heading = inspector(page).getByRole('heading', { level: 2 });
+        // Typed in the name, then a press on another lane's head: the name is taken and that lane's settings open.
+        await headOf(page, 'Bells').click();
+        await field(page, 'Name').focus();
+        await retype(page, 'Chimes');
+        await pressAt(page, headOf(page, 'Tune'));
+        await expect(heading).toHaveText('Tune');
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Chimes', 'Fruit']);
+        // Typed in the beat it comes in on, then a press on Close: the beat is taken and the settings are put away.
+        await headOf(page, 'Chimes').click();
+        await field(page, 'Comes in on beat').focus();
+        await retype(page, '3');
+        await pressAt(page, inspector(page).getByRole('button', { name: 'Close the settings of Chimes' }));
+        await expect(inspector(page)).toBeHidden();
+        expect((await piece(page))!.parts[2].entry.at).toBe(2);
+        // Typed in the name, then a press on the lanes' drawing: the name is taken and the lane pressed is chosen.
+        await headOf(page, 'Chimes').click();
+        await field(page, 'Name').focus();
+        await retype(page, 'Bells');
+        const fruit = await cell(page, 3, 2);
+        await page.mouse.click(fruit.x + fruit.width / 2, fruit.top + fruit.height / 2);
+        await expect(heading).toHaveText('Fruit');
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Bells', 'Fruit']);
+        // With the menu open, a press on another head puts the menu away and opens that lane's settings; on Close, closes.
+        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await pressAt(page, headOf(page, 'Drum'));
+        await expect(page.getByRole('menu')).toBeHidden();
+        await expect(heading).toHaveText('Drum');
+        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await pressAt(page, inspector(page).getByRole('button', { name: 'Close the settings of Drum' }));
+        await expect(inspector(page)).toBeHidden();
+    });
+
+    test('Undo by the keyboard takes back a change that was typed, with the focus still in its box; while something is being typed the keys are the box\'s own', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await headOf(page, 'Bells').click();
+        const comes = field(page, 'Comes in on beat');
+        await comes.fill('1');
+        await comes.press('Enter');
+        expect((await piece(page))!.parts[2].entry.at).toBe(0);
+        await expect(comes).toBeFocused();
+        await page.keyboard.press('ControlOrMeta+z');
+        expect((await piece(page))!.parts[2].entry.at).toBe(4);
+        await expect(comes).toHaveValue('5');
+        await expect(comes).toBeFocused();
+        await expect(said(page)).toHaveText('Undone.');
+        await page.keyboard.press('ControlOrMeta+y');
+        expect((await piece(page))!.parts[2].entry.at).toBe(0);
+        await expect(comes).toHaveValue('1');
+        // A name, the same.
+        await field(page, 'Name').fill('Chimes');
+        await field(page, 'Name').press('Enter');
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Chimes', 'Fruit']);
+        await page.keyboard.press('ControlOrMeta+z');
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Bells', 'Fruit']);
+        await expect(field(page, 'Name')).toHaveValue('Bells');
+        // The tempo: the piece's tempo goes back with the box, and leaving the box then is no new step.
+        const tempo = page.getByLabel('Tempo');
+        await tempo.fill('100');
+        await tempo.press('Enter');
+        expect((await piece(page))!.tempo).toBe(100);
+        const before = await steps(page);
+        await page.keyboard.press('ControlOrMeta+z');
+        expect((await piece(page))!.tempo).toBe(80);
+        await expect(tempo).toHaveValue('80');
+        await page.getByLabel('Name of the piece').focus();
+        expect(await steps(page)).toEqual({ undo: before.undo - 1, redo: before.redo + 1 });
+        // While something is typed and not yet taken, the keys do not reach the piece.
+        await tempo.focus();
+        await retype(page, '12');
+        const typing = await steps(page);
+        await page.keyboard.press('ControlOrMeta+z');
+        expect(await steps(page)).toEqual(typing);
+        expect((await piece(page))!.tempo).toBe(80);
+    });
+
+    test('Escape takes back what is being typed and nothing else; then it puts the settings away, and moves the focus only from inside them', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await headOf(page, 'Bells').click();
+        const title = page.getByLabel('Name of the piece');
+        await title.focus();
+        await page.keyboard.press('End');
+        await page.keyboard.type(' for Friday');
+        await page.keyboard.press('Escape');
+        // Not taken as the piece's name, the settings still open, the focus where it was.
+        await expect(title).toHaveValue('Example piece');
+        expect((await piece(page))!.title).toBe('Example piece');
+        await expect(inspector(page)).toBeVisible();
+        await expect(title).toBeFocused();
+        expect((await steps(page)).undo).toBe(1);
+        // Again, with nothing typed: the settings are put away, and the focus stays in the box it was in.
+        await page.keyboard.press('Escape');
+        await expect(inspector(page)).toBeHidden();
+        await expect(title).toBeFocused();
+        // From a button of the toolbar, the same.
+        await headOf(page, 'Bells').click();
+        await nextBeat(page).focus();
+        await page.keyboard.press('Escape');
+        await expect(inspector(page)).toBeHidden();
+        await expect(nextBeat(page)).toBeFocused();
+        // From inside the settings, the focus goes to their lane's head: where it was is gone.
+        await headOf(page, 'Bells').click();
+        await field(page, 'Name').focus();
+        await page.keyboard.press('Escape');
+        await expect(inspector(page)).toBeHidden();
+        await expect(headOf(page, 'Bells')).toBeFocused();
+        // In a box of the settings with something typed: taken back first, the settings still open.
+        await headOf(page, 'Bells').click();
+        await field(page, 'Name').focus();
+        await retype(page, 'Chimes');
+        await page.keyboard.press('Escape');
+        await expect(field(page, 'Name')).toHaveValue('Bells');
+        await expect(field(page, 'Name')).toBeFocused();
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Bells', 'Fruit']);
+    });
+
+    test('settings opened from a lane\'s head with the keyboard take the focus, and Escape gives it back to the head; a press of the mouse leaves it on the head', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await headOf(page, 'Drum').focus();
+        await page.keyboard.press('Enter');
+        await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Drum');
+        // The first of the four lanes: its settings are not four heads, the lanes and a toolbar away by Tab.
+        await expect(inspector(page).getByRole('button', { name: 'Move, copy or remove' })).toBeFocused();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await expect(field(page, 'Name')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(inspector(page)).toBeHidden();
+        await expect(headOf(page, 'Drum')).toBeFocused();
+        // Space, the same; and the head pressed again by the keyboard puts them away with the focus still on it.
+        await page.keyboard.press('Space');
+        await expect(inspector(page).getByRole('button', { name: 'Move, copy or remove' })).toBeFocused();
+        await headOf(page, 'Drum').focus();
+        await page.keyboard.press('Enter');
+        await expect(inspector(page)).toBeHidden();
+        await expect(headOf(page, 'Drum')).toBeFocused();
+        // By the mouse the focus stays on the head that was pressed.
+        await headOf(page, 'Tune').click();
+        await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Tune');
+        await expect(headOf(page, 'Tune')).toBeFocused();
+    });
+
+    test('a button that switches itself off keeps the focus, and pressed again says why it does nothing', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await nextBeat(page).focus();
+        for (let i = 0; i < 8; i++) await page.keyboard.press('Enter');
+        await expect(beatLabel(page)).toHaveText('Beat 8 of 8');
+        await expect(nextBeat(page)).toBeDisabled();
+        await expect(nextBeat(page)).toBeFocused();
+        // It looks off, as well as being said to be; a button that has something to do does not.
+        const strength = (button: Locator) => button.evaluate((b) => Number(getComputedStyle(b).opacity));
+        expect(await strength(nextBeat(page))).toBeLessThan(1);
+        expect(await strength(page.getByRole('button', { name: 'Back a beat' }))).toBe(1);
+        await page.keyboard.press('Enter');
+        await expect(said(page)).toHaveText('This is the last beat of the piece.');
+        await expect(beatLabel(page)).toHaveText('Beat 8 of 8');
+        const toStart = page.getByRole('button', { name: 'To the start: before the first beat' });
+        await toStart.focus();
+        await page.keyboard.press('Enter');
+        await expect(beatLabel(page)).toHaveText('Before beat 1 of 8');
+        await expect(toStart).toBeDisabled();
+        await expect(toStart).toBeFocused();
+        // Larger, to the largest it is drawn.
+        const larger = page.getByRole('button', { name: 'Larger: less of the piece in the window' });
+        await larger.focus();
+        for (let i = 0; i < 8; i++) await page.keyboard.press('Enter');
+        await expect(larger).toBeDisabled();
+        await expect(larger).toBeFocused();
+        await expect(said(page)).toHaveText('The piece is as large as it is drawn.');
+        // Redo at the last step, and Undo back to no piece.
+        await page.getByRole('button', { name: 'Fit the whole piece in the window' }).click();
+        const undo = page.getByRole('button', { name: 'Undo' }), redo = page.getByRole('button', { name: 'Redo' });
+        await undo.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('heading', { level: 2, name: 'Start with a saved board' })).toBeVisible();
+        await expect(undo).toBeDisabled();
+        await expect(undo).toBeFocused();
+        await redo.focus();
+        await page.keyboard.press('Enter');
+        await expect(heads(page)).toHaveCount(4);
+        await expect(redo).toBeDisabled();
+        await expect(redo).toBeFocused();
+        // The toolbar's "Add a board" has the focus when the piece is undone to nothing by the keyboard: it goes out of
+        // sight, and the focus goes to the one on the empty page.
+        await page.getByRole('button', { name: 'Add a board' }).focus();
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(page.locator('.ens-start').getByRole('button', { name: 'Add a board' })).toBeFocused();
+    });
+
+    test('a piece of one part: its menu takes the focus when it is opened; Escape, or Tab out of it, puts it away', async ({ page }) => {
+        await open(page);
+        await bring(page, BELLS);
+        await expect(heads(page)).toHaveCount(1);
+        await heads(page).first().locator('.ens-head-pick').click();
+        const menu = inspector(page).getByRole('button', { name: 'Move, copy or remove' });
+        await menu.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menu')).toBeVisible();
+        // Neither move can be made in a piece of one lane: the focus is on the first choice that can.
+        await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
+        await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeDisabled();
+        await expect(page.getByRole('menuitem', { name: 'Make a copy' })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(page.getByRole('menuitem', { name: 'Make a copy' })).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menu')).toBeHidden();
+        await expect(menu).toBeFocused();
+        await expect(inspector(page)).toBeVisible();
+        // Tab out of it puts it away, and the focus goes on to what is next.
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Make a copy' })).toBeFocused();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('menu')).toBeHidden();
+        await expect(inspector(page).getByRole('button', { name: 'Close the settings of Bells' })).toBeFocused();
+        // Open, with the focus taken elsewhere by a press: Escape puts the menu away first, then the settings.
+        await menu.click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await menu.focus();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menu')).toBeHidden();
+        await expect(inspector(page)).toBeVisible();
+        await expect(menu).toBeFocused();
+    });
+
+    test('a part that cannot be taken out says which part is in the way, in its settings, which stay open', async ({ page }) => {
+        await open(page);
+        await example(page);
+        // The bells repeat from beat five. Without the tune, the fruit's four beats would be all the piece.
+        await headOf(page, 'Bells').click();
+        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
+        expect((await piece(page))!.parts[2].entry.whenShorter).toBe('ostinato');
+        await headOf(page, 'Tune').click();
+        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await page.getByRole('menuitem', { name: 'Remove' }).click();
+        await expect(told(page)).toHaveText('"Bells" repeats and comes in on beat 5, and the piece would then end after beat 4: "Bells" would never be heard. Bring "Bells" in earlier, or let it play once, first.');
+        await expect(told(page)).toHaveClass(/refused/);
+        expect(await told(page).evaluate((el) => el.closest('.ens-inspector') !== null)).toBe(true);
+        await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Tune');
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Bells', 'Fruit']);
+        await expect(page.getByRole('menu')).toBeHidden();
+        await expect(inspector(page).getByRole('button', { name: 'Move, copy or remove' })).toBeFocused();
+    });
+
+    test('a change that changes nothing is not a step: nothing is said to have been done, and Undo has nothing more to take', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await headOf(page, 'Bells').click();
+        const before = await steps(page);
+        await field(page, 'Name').focus();
+        await page.keyboard.press('End');
+        await page.keyboard.type(' ');
+        await page.keyboard.press('Enter');
+        await expect(field(page, 'Name')).toHaveValue('Bells');
+        await expect(said(page)).toHaveText('');
+        const tempo = page.getByLabel('Tempo');
+        await tempo.fill('080');
+        await tempo.press('Enter');
+        await expect(tempo).toHaveValue('80');
+        await field(page, 'Comes in on beat').fill('05');
+        await field(page, 'Comes in on beat').press('Enter');
+        await expect(field(page, 'Comes in on beat')).toHaveValue('5');
+        await page.getByLabel('Name of the piece').fill(' Example  piece ');
+        await page.getByLabel('Name of the piece').press('Enter');
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Example piece');
+        expect(await steps(page)).toEqual(before);
+        // One Undo is the example itself.
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.getByRole('heading', { level: 2, name: 'Start with a saved board' })).toBeVisible();
+    });
+});
+
+test.describe('Ensemble: the timeline in the window', () => {
+    test.use({ viewport: COMPUTER });
+
+    test('"To the start" brings the start of the piece into the window', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const larger = page.getByRole('button', { name: 'Larger: less of the piece in the window' });
+        await larger.click();
+        await larger.click();
+        await step(page, 8);
+        await settled(page);
+        const lanes = (await page.locator('.ens-scroll').boundingBox())!;
+        expect((await cell(page, 0, 0)).x, 'scrolled to the last beat, the first is out of the window').toBeLessThan(lanes.x);
+        await page.getByRole('button', { name: 'To the start: before the first beat' }).click();
+        await settled(page);
+        expect(await page.locator('.ens-scroll').evaluate((el) => el.scrollLeft)).toBe(0);
+        expect((await cell(page, 0, 0)).x).toBeGreaterThanOrEqual(lanes.x);
+    });
+
+    test('Fit is the window\'s width and no wider: the lanes have nothing to scroll, at every width', async ({ page }) => {
+        await open(page);
+        await example(page);
+        for (const width of [1280, 1203, 1100, 1024, 1001, 900, 833, 760]) {
+            await page.setViewportSize({ width, height: 800 });
+            await settled(page);
+            expect((await zoomOf(page)).fitted).toBe(true);
+            expect(await page.locator('.ens-scroll').evaluate((el) => el.scrollWidth - el.clientWidth), `at ${width} wide`).toBe(0);
+        }
+        await page.getByRole('button', { name: 'Fit the whole piece in the window' }).click();
+        await expect(said(page)).toHaveText('The whole piece is in the window.');
+    });
+
+    test('the playhead is seen down a stave too, while its part waits and once it has finished part-way through a bar', async ({ page }) => {
+        await open(page);
+        await example(page);
+        /** How many of nine places down a lane, in a beat's column, are the playhead's yellow. */
+        const litDown = async (lane: number, beat: number) => {
+            const c = await cell(page, lane, beat);
+            let n = 0;
+            for (let i = 1; i <= 9; i++) if (lit(await pixel(page, c.x + 4, c.top + (c.height * i) / 10))) n++;
+            return n;
+        };
+        // The tune comes in on beat five: on beat two it waits, and its white paper lies over the lane.
+        await headOf(page, 'Tune').click();
+        await field(page, 'Comes in on beat').fill('5');
+        await field(page, 'Comes in on beat').press('Enter');
+        await inspector(page).getByRole('button', { name: 'Close the settings of Tune' }).click();
+        await step(page, 2);
+        await api(page, 'ready');
+        await settled(page);
+        expect(await litDown(1, 1), 'down the tune\'s lane on beat two').toBeGreaterThanOrEqual(8);
+        expect(await litDown(1, 2), 'the beat after is not lit').toBe(0);
+        // (In a lane of cards the playhead is round the beat's card, which is drawn over it: above and below.)
+        expect(await litDown(0, 1), 'down the drum\'s lane on beat two').toBeGreaterThanOrEqual(2);
+        // The bells on the stave from beat two have finished after beat five: on beat seven nothing is written, and the
+        // playhead is down their paper.
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await headOf(page, 'Bells').click();
+        await field(page, 'Shown as').selectOption({ label: 'The stave' });
+        await field(page, 'Comes in on beat').fill('2');
+        await field(page, 'Comes in on beat').press('Enter');
+        await inspector(page).getByRole('button', { name: 'Close the settings of Bells' }).click();
+        await page.getByRole('button', { name: 'To the start: before the first beat' }).click();
+        await step(page, 7);
+        await api(page, 'ready');
+        await settled(page);
+        await expect(page.locator('#ens-now li').nth(2)).toHaveText('Bells: has finished');
+        expect(await litDown(2, 6), 'down the bells\' lane on beat seven').toBeGreaterThanOrEqual(8);
+    });
+
+    test('a window a little wider than a phone: the settings of a part stay inside it, and the page does not scroll sideways', async ({ page }) => {
+        for (const width of [701, 712, 744, 820]) {
+            await page.setViewportSize({ width, height: 800 });
+            await open(page);
+            await example(page);
+            await headOf(page, 'Bells').click();
+            const sheet = (await inspector(page).boundingBox())!;
+            for (const name of ['Name', 'Comes in on beat', 'When its music ends', 'Shown as']) {
+                const box = (await field(page, name).boundingBox())!;
+                expect(box.x + box.width, `${name} at ${width} wide`).toBeLessThanOrEqual(sheet.x + sheet.width);
+                expect(box.width, `${name} at ${width} wide`).toBeGreaterThanOrEqual(120);
+            }
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `at ${width} wide`).toBe(0);
+        }
+    });
+
+    test('eight lanes on a laptop: the beat buttons stay in the window while the lanes are scrolled under them', async ({ page }) => {
+        const BELLS = cardBoard('bells.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board' });
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await open(page);
+        await bring(page, ...Array.from({ length: 8 }, () => BELLS));
+        await expect(heads(page)).toHaveCount(8);
+        await heads(page).last().locator('.ens-head-pick').click();
+        await settled(page);
+        expect(await page.evaluate(() => window.scrollY), 'the page has scrolled to the last lane').toBeGreaterThan(100);
+        await expect(nextBeat(page)).toBeInViewport({ ratio: 1 });
+        await expect(heads(page).last()).toBeInViewport({ ratio: 1 });
+        // The lane chosen is clear of the toolbar's line above it and of its settings below it.
+        const bar = (await page.locator('.ens-controls').boundingBox())!, head = (await heads(page).last().boundingBox())!, sheet = (await inspector(page).boundingBox())!;
+        expect(head.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+        expect(head.y + head.height).toBeLessThanOrEqual(sheet.y);
+        // The first lane, with the page scrolled so that its top is behind the toolbar's line and its foot is in sight,
+        // pressed where it can be seen: it is brought down clear of the line, which stays over the lanes.
+        await page.evaluate(() => window.scrollBy(0, document.querySelector('.ens-head')!.getBoundingClientRect().top - 20));
+        await settled(page);
+        const behind = (await heads(page).first().boundingBox())!;
+        expect(Math.round(behind.y)).toBe(20);
+        expect(behind.y).toBeLessThan(bar.y + bar.height);
+        await page.mouse.click(behind.x + behind.width / 2, behind.y + behind.height - 12);
+        await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('bells');
+        await settled(page);
+        const top = (await heads(page).first().boundingBox())!, line = (await page.locator('.ens-controls').boundingBox())!;
+        expect(top.y, 'the first lane is under the toolbar\'s line, not behind it').toBeGreaterThanOrEqual(line.y + line.height);
+        await nextBeat(page).click();
+        await expect(beatLabel(page)).toHaveText('Beat 1 of 4');
+    });
+});
+
+test.describe('Ensemble: files as a teacher has them', () => {
+    test.use({ viewport: COMPUTER });
+    const BELLS = cardBoard(savedName('My Pitch board'), 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board' });
+
+    test('boards under the names Save gives their files: one still under its kind\'s usual title is called what it is, and one a teacher named is called that, as it was typed', async ({ page }) => {
+        await open(page);
+        const claves = cardBoard(savedName('Year 3 claves'), 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'Year 3 claves', instrument: 'claves' });
+        const samba = cardBoard(savedName('Class 4\'s samba!', 'save-all'), 'rhythm', [['beet'], ['cherry']], { title: 'Class 4\'s samba!' });
+        expect([BELLS.name, claves.name, samba.name]).toEqual(['My_Pitch_board_project.json', 'Year_3_claves_project.json', 'Class_4_s_samba.seesong']);
+        await bring(page, BELLS, claves, samba);
+        await expect(heads(page)).toHaveCount(3);
+        expect(await names(page)).toEqual(['Bells', 'Year 3 claves', 'Class 4\'s samba!']);
+        // A second copy the browser numbered is the same board again, and is told from the first by a number of the page's own.
+        await bring(page, { ...claves, name: 'Year_3_claves_project (1).json' });
+        await expect(heads(page)).toHaveCount(4);
+        expect(await names(page)).toEqual(['Bells', 'Year 3 claves', 'Class 4\'s samba!', 'Year 3 claves 2']);
+    });
+
+    test('a board made in Create and saved there with Save, and with Save all: each file, as the app wrote and named it, is a part called what it is', async ({ page }) => {
+        test.setTimeout(180_000);
+        await page.goto('/resource-creator-rhythm/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        for (const name of ['Beet', 'Cherry', 'Shh']) await page.locator('#resource-tray').getByRole('button', { name: new RegExp(`^Place ${name}\\b`) }).click();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 30_000 });
+        const json = await captureDownload(page, () => page.locator('#btn-global-save').click());
+        const pkg = await saveAll(page);
+        // The names the app gives: nothing here chose them, and they are the ones the other tests take Save to give.
+        expect(json.name).toBe('My_Rhythm_board_project.json');
+        expect(pkg.name).toBe('My_Rhythm_board.seesong');
+        expect([savedName('My Rhythm board'), savedName('My Rhythm board', 'save-all')]).toEqual([json.name, pkg.name]);
+
+        await open(page);
+        await page.locator('#ens input[type=file]').setInputFiles([
+            { name: json.name, mimeType: 'application/json', buffer: json.buffer },
+            { name: pkg.name, mimeType: 'application/octet-stream', buffer: pkg.buffer },
+        ]);
+        await expect(heads(page)).toHaveCount(2);
+        expect(await names(page)).toEqual(['Fruit', 'Fruit 2']);
+        await expect(said(page)).toHaveText('"Fruit" is added. "Fruit 2" is added.');
+        expect((await piece(page))!.parts.map((p) => p.shown)).toEqual([{ as: 'cards', set: 'rhythm' }, { as: 'cards', set: 'rhythm' }]);
+        await headOf(page, 'Fruit').click();
+        await expect(inspector(page).locator('.ens-kind')).toHaveText('Fruit characters, 3 beats. From the file "My_Rhythm_board_project.json".');
+    });
+
+    test('a file dropped on the page is taken as a board to add, wherever it is dropped, and is never left for the browser to open in the tab', async ({ page }) => {
+        await open(page);
+        const file = { files: [{ name: BELLS.name, mimeType: 'application/json' }] };
+        // On the empty page, and on every part of the page with a piece on it: both the drag over and the drop are taken.
+        expect(await dragOutcome(page, 'body', file)).toEqual({ over: true, drop: true });
+        expect(await dragOutcome(page, '.ens-start', file)).toEqual({ over: true, drop: true });
+        await example(page);
+        for (const where of ['body', 'canvas.ens-canvas', '.ens-head', '.ens-bar', '.ens-controls']) expect(await dragOutcome(page, where, file), where).toEqual({ over: true, drop: true });
+        // What was dropped so far was not a board (a file of one letter): each was refused in words, and the piece is as it was.
+        await api(page, 'brought');
+        await expect(told(page)).toContainText('is not a See Song file');
+        await expect(heads(page)).toHaveCount(4);
+        // A real board, dropped on the lanes, is the fifth part.
+        await page.evaluate(({ name, text }) => {
+            const data = new DataTransfer();
+            data.items.add(new File([text], name, { type: 'application/json' }));
+            const lanes = document.querySelector('canvas.ens-canvas')!;
+            for (const type of ['dragenter', 'dragover', 'drop']) lanes.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+        }, { name: BELLS.name, text: BELLS.text });
+        await expect(heads(page)).toHaveCount(5);
+        expect(await names(page)).toEqual(['Drum', 'Tune', 'Bells', 'Fruit', 'Bells 2']);
+        // Something dragged that is not a file (words from another page) is none of the page's business.
+        expect(await dragOutcome(page, 'body', { text: 'some words' })).toEqual({ over: false, drop: false });
+    });
+
+    test('two sets of boards given one straight after the other are read one set at a time: the piece takes eight, and each of the others is told', async ({ page }) => {
+        await open(page);
+        const five = Array.from({ length: 5 }, (_, i) => ({ name: savedName(`Group ${i + 1}`), text: BELLS.text }));
+        // Both sets in the same moment, as two drops one on top of the other: the second is given before any file of
+        // the first has been read. (Two choosings one after the other leave time for the first to be read whole.)
+        await page.evaluate((files) => {
+            for (let set = 0; set < 2; set++) {
+                const data = new DataTransfer();
+                for (const f of files) data.items.add(new File([f.text], f.name, { type: 'application/json' }));
+                document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+            }
+        }, five);
+        await api(page, 'brought');
+        await expect(heads(page)).toHaveCount(8);
+        expect((await piece(page))!.parts).toHaveLength(8);
+        await expect(told(page)).toHaveText('"Group_4_project.json" was not added: this page takes up to 8 parts in a piece. "Group_5_project.json" was not added: this page takes up to 8 parts in a piece.');
+        expect(await names(page)).toEqual(['Group 1', 'Group 2', 'Group 3', 'Group 4', 'Group 5', 'Group 1 2', 'Group 2 2', 'Group 3 2']);
+    });
+
+    test('with a piece on the page the browser is asked to check before the page is left any other way; with none, and after "Leave", it is not', async ({ page }) => {
+        await open(page);
+        const asks = () => page.evaluate(() => {
+            const leaving = new Event('beforeunload', { cancelable: true });
+            window.dispatchEvent(leaving);
+            return leaving.defaultPrevented;
+        });
+        expect(await asks(), 'with no piece').toBe(false);
+        await example(page);
+        expect(await asks(), 'with the example on the page').toBe(true);
+        // The real thing: the page told to load again, the browser asks, and staying keeps the piece. (The first time it
+        // asks, the answer here is to stay; were it to ask again, to go, so that a second asking is seen and not waited on.)
+        const asked: string[] = [];
+        page.on('dialog', (dialog) => { asked.push(dialog.type()); void (asked.length === 1 ? dialog.dismiss() : dialog.accept()); });
+        await page.evaluate(() => { setTimeout(() => location.reload(), 0); });
+        await expect.poll(() => asked).toEqual(['beforeunload']);
+        await expect(heads(page)).toHaveCount(4);
+        // Undone back to nothing, there is nothing on show to lose.
+        await page.getByRole('button', { name: 'Undo' }).click();
+        expect(await asks(), 'undone to no piece').toBe(false);
+        await page.getByRole('button', { name: 'Redo' }).click();
+        // The page's own way out asks in its own words, and "Leave" is not asked twice.
+        await page.getByRole('link', { name: 'Back to the start menu' }).click();
+        await page.getByRole('button', { name: 'Leave' }).click();
+        await page.waitForURL((url) => url.pathname === '/');
+        expect(asked, 'the browser asked once, at the reload, and not again at "Leave"').toEqual(['beforeunload']);
+    });
+
+    test('a note that is about hearing the piece is not shown on a page where nothing is heard yet', async ({ page }) => {
+        // A drum counted in for two beats, then a tune in four: the piece's count-in is not a whole bar, which the model
+        // notes for whoever plays it (test/unit/arrangement.test.ts). Nothing is counted in here.
+        const drum = cardBoard('drum.json', 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'My Syllable board', instrument: 'drum', countIn: 2 });
+        await open(page);
+        await bring(page, drum, staveBoard('tune.json', RELEASE_TUNE));
+        await expect(heads(page)).toHaveCount(2);
+        const shown = (await piece(page)) as unknown as { countIn: number; time: number };
+        expect([shown.countIn, shown.time]).toEqual([2, 4]);
+        await expect(page.locator('.ens-notes li')).toHaveCount(0);
+        // A note about what is seen is shown: bells with do on C beside the tune in G.
+        await bring(page, BELLS);
+        await expect(page.locator('.ens-notes li')).toHaveText(['The tunes of this piece are not in one key: "tune" is in G major; "Bells" has do on C. Nothing has been moved: each sounds where its own music puts it.']);
+    });
+});
+
+test.describe('Ensemble: a narrow window, used', () => {
+    test.use({ viewport: PHONE });
+
+    test('every choice of a part\'s menu can be seen and pressed: it is laid in the sheet, which scrolls what does not fit', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await headOf(page, 'Bells').click();
+        const sheet = inspector(page);
+        await sheet.getByRole('button', { name: 'Move, copy or remove' }).click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        const reached = () => page.locator('.ens-menu-item').evaluateAll((all) => all.map((b) => {
+            const r = b.getBoundingClientRect();
+            const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return `${b.textContent}: ${top === b ? 'reached' : 'cut off'}`;
+        }));
+        expect(await reached()).toEqual(['Move up: reached', 'Move down: reached', 'Make a copy: reached', 'Remove: reached']);
+        // Each is inside the sheet and inside the window.
+        const box = (await sheet.boundingBox())!;
+        for (const item of await page.locator('.ens-menu-item').all()) {
+            const r = (await item.boundingBox())!;
+            expect(r.y).toBeGreaterThanOrEqual(box.y);
+            expect(r.y + r.height).toBeLessThanOrEqual(PHONE.height);
+            expect(r.x + r.width).toBeLessThanOrEqual(PHONE.width);
+        }
+        // Pressed with a finger's press, each does what it says.
+        await pressAt(page, page.getByRole('menuitem', { name: 'Move up' }));
+        expect(await names(page)).toEqual(['Drum', 'Bells', 'Tune', 'Fruit']);
+        await sheet.getByRole('button', { name: 'Move, copy or remove' }).click();
+        await pressAt(page, page.getByRole('menuitem', { name: 'Make a copy' }));
+        expect(await names(page)).toEqual(['Drum', 'Bells', 'Bells 2', 'Tune', 'Fruit']);
+        await sheet.getByRole('button', { name: 'Move, copy or remove' }).click();
+        await pressAt(page, page.getByRole('menuitem', { name: 'Move down' }));
+        expect(await names(page)).toEqual(['Drum', 'Bells 2', 'Bells', 'Tune', 'Fruit']);
+        await sheet.getByRole('button', { name: 'Move, copy or remove' }).click();
+        await pressAt(page, page.getByRole('menuitem', { name: 'Remove' }));
+        expect(await names(page)).toEqual(['Drum', 'Bells 2', 'Tune', 'Fruit']);
+        await expect(sheet).toBeHidden();
+    });
+
+    test('the page is read and tabbed through in the order it is seen: the lanes, then the beat shown, then the piece\'s settings; and back again on a wide window, the focus kept', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const order = () => page.evaluate(() => {
+            const tops = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top;
+            const inPage = [...document.querySelectorAll('.ens-timeline, .ens-transport, .ens-settings')].map((e) => e.className.replace('ens-', ''));
+            const onScreen = ['timeline', 'transport', 'settings'].sort((a, b) => tops(`.ens-${a}`) - tops(`.ens-${b}`));
+            return { inPage, onScreen };
+        });
+        expect(await order()).toEqual({ inPage: ['timeline', 'transport', 'settings'], onScreen: ['timeline', 'transport', 'settings'] });
+        // Tab from the last lane's head goes down the page: the lanes' drawing, then the beat buttons.
+        await headOf(page, 'Fruit').focus();
+        await page.keyboard.press('Tab');
+        expect(await focused(page)).toBe('div "The beats of the piece. Scroll to see more of it."');
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: 'To the start: before the first beat' })).toBeFocused();
+        // A window made wide: the toolbar's line is over the lanes again, in the page as on the screen, and what had the focus has it.
+        await page.getByLabel('Tempo').focus();
+        await page.setViewportSize(COMPUTER);
+        await settled(page);
+        expect(await order()).toEqual({ inPage: ['transport', 'settings', 'timeline'], onScreen: ['transport', 'settings', 'timeline'] });
+        await expect(page.getByLabel('Tempo')).toBeFocused();
+        await page.setViewportSize(PHONE);
+        await settled(page);
+        expect((await order()).inPage).toEqual(['timeline', 'transport', 'settings']);
+        await expect(page.getByLabel('Tempo')).toBeFocused();
+    });
+});

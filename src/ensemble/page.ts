@@ -11,9 +11,10 @@
 //     beat), the tempo, the bars, and how much of the piece is in view;
 //   - the timeline, across the page: every part a lane, every beat a column down them all, under one ruler. It is the
 //     piece as its video will draw it (src/lanes/draw.ts, drawParts), on one line. Each lane has a head at its left with
-//     the part's name and the picture of how it is shown;
+//     the part's name and a picture of how it is shown (a card of the cards it is shown with, or the stave);
 //   - one inspector, for the part whose lane is chosen: its settings are not on the page until it is. On a narrow window
-//     it is a sheet over the foot of the page, which can be put away.
+//     it is a sheet over the foot of the page, which can be put away, and the lanes come before the toolbar's second
+//     line, in the page as on the screen.
 //
 // The piece is an arrangement, and every change to it is one of the steps in src/teach/arrangement-edit.ts: each gives
 // a new arrangement, whole and valid, or says why not. So the page holds nothing of its own about the music. It keeps
@@ -22,13 +23,22 @@
 // What was done is said for a screen reader, each time. What has nothing else to show for it (a step that was refused,
 // or something else that changed with it) is also shown, beside the control that was used, until the next thing is done.
 //
-// This stage is the layout and the timeline. Hearing the piece, saving it and making its videos are the next ones.
+// The page is shown again after every change (render), and what is on it stays on it: a head, a box or a list that is
+// still wanted is the same element as before, with what has changed of it changed (morphKids). So the focus stays where
+// it is, a press that began before a change lands on what it was aimed at, and Tab goes on from where it was. For that
+// to be safe, nothing made here remembers the piece: every control knows only which part it is for, by the part's id,
+// and asks for the piece as it is when it is used (live).
+//
+// This stage is the layout and the timeline. Hearing the piece, saving it and making its videos are the next ones. Until
+// a piece can be saved it is on this page only, so the page asks before it is left, however it is left.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { drawParts, partHue, partsGeometryOf, partsShapeOf, type PartsFrame } from '../lanes/draw';
 import { BAND, beatAt, cardRectOf, columnOf, partsSizeFor, type PartsFit, type PartsShape } from '../lanes/layout';
 import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../lanes/pictures';
 import { ARRANGEMENT_LIMITS, findingsOf, lengthOf, type Arrangement, type Part, type WhenShorter } from '../music/arrangement';
+import { resourceSetFor } from '../teach/resource-sets';
+import { CARD_FILES } from '../workspace/card-art';
 import { lanesOfPiece, partAt } from '../teach/arrangement';
 import { demoArrangement } from '../teach/arrangement-demo';
 import {
@@ -88,15 +98,95 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Readonly<Recor
 
 /** A place where something is told beside a control (`told`): empty and out of sight until it is. */
 const toldAt = (place: string): HTMLParagraphElement => el('p', { class: 'ens-told', 'data-told': place, hidden: true });
-let fields = 0;
 /**
  * A control under its name. The name is a label for the control and not round it: a label round a list of choices
- * would be read with every choice in it.
+ * would be read with every choice in it. The control's id is made from its key, so it is the same each time it is made.
  */
 function field(name: string, control: HTMLElement, cls = ''): HTMLDivElement {
-    if (control.id === '') control.id = `ens-field-${++fields}`;
+    if (control.id === '') control.id = `ens-f-${control.dataset.key ?? name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
     return el('div', { class: `ens-field ${cls}`.trim() }, el('label', { for: control.id, text: name }), control);
 }
+
+// ---- Showing what is made, in place ----
+
+/** What says an element is the same one as before, wherever it stands among its parent's children: its key, where it has one. */
+const keyOf = (node: Node | null): string | null => (node instanceof HTMLElement ? node.dataset.key ?? null : null);
+
+/** A box that is typed in. */
+const boxOf = (target: EventTarget | null): HTMLInputElement | null => (target instanceof HTMLInputElement && (target.type === 'text' || target.type === 'number') ? target : null);
+/** Whether a box holds something typed that the piece has not been given: it differs from what the piece has (kept as the box's own first value). */
+const typedIn = (box: HTMLInputElement): boolean => box.value !== box.defaultValue;
+/** What was typed in a box, as it is taken to the piece: from here the box holds nothing of its own, and is shown what the piece has. */
+function taken(box: HTMLInputElement): string {
+    const typed = box.value;
+    box.defaultValue = typed;
+    return typed;
+}
+/** A box given what the piece has; what is being typed in it is left alone. */
+function setBox(box: HTMLInputElement, value: string): void {
+    const typing = document.activeElement === box && typedIn(box);
+    box.defaultValue = value;
+    if (!typing && box.value !== value) box.value = value;
+}
+
+/** Make `have` what `want` is: its attributes, what a box or a list holds, and its children. Both are the same kind of thing (same). */
+function morph(have: Node, want: Node): void {
+    if (have instanceof Text && want instanceof Text) {
+        if (have.data !== want.data) have.data = want.data;
+        return;
+    }
+    if (!(have instanceof Element) || !(want instanceof Element)) return;
+    const typing = have instanceof HTMLInputElement && document.activeElement === have && typedIn(have);
+    for (const a of [...have.attributes]) if (!want.hasAttribute(a.name)) have.removeAttribute(a.name);
+    for (const a of [...want.attributes]) if (have.getAttribute(a.name) !== a.value) have.setAttribute(a.name, a.value);
+    if (have instanceof HTMLInputElement && want instanceof HTMLInputElement && !typing && have.value !== want.value) have.value = want.value;
+    morphKids(have, [...want.childNodes]);
+    // A list shows the choice the piece has, whatever was chosen in it last.
+    if (have instanceof HTMLSelectElement && want instanceof HTMLSelectElement && have.selectedIndex !== want.selectedIndex) have.selectedIndex = want.selectedIndex;
+}
+
+/** Whether an element on the page can go on as the one just made: the same kind of thing, with the same key (or neither with one). */
+const same = (have: Node, want: Node): boolean => (have instanceof Text && want instanceof Text)
+    || (have instanceof Element && want instanceof Element && have.tagName === want.tagName && keyOf(have) === keyOf(want));
+
+/**
+ * Give `parent` the children `next`, keeping each child it has that is still wanted. One with a key is kept wherever it
+ * was among them (a lane's head that has moved is moved, not made again); one with none is kept if it is where it was.
+ * What is kept keeps what it was listening for, and what is new brings its own.
+ */
+function morphKids(parent: Element, next: readonly Node[]): void {
+    let at: ChildNode | null = parent.firstChild;
+    for (const want of next) {
+        let have: ChildNode | null = at;
+        const key = keyOf(want);
+        if (key !== null && keyOf(have) !== key) {
+            have = null;
+            for (let n = at?.nextSibling ?? null; n !== null; n = n.nextSibling) if (keyOf(n) === key) { have = n; break; }
+        }
+        if (have !== null && same(have, want)) {
+            if (have === at) at = at.nextSibling;
+            else parent.insertBefore(have, at);
+            morph(have, want);
+        } else {
+            parent.insertBefore(want, at);
+        }
+    }
+    while (at !== null) {
+        const gone: ChildNode = at;
+        at = at.nextSibling;
+        gone.remove();
+    }
+}
+
+/**
+ * A button that has nothing to do just now is said to be off and looks it, and can still be reached and pressed: a
+ * button taken off the page's Tab order while it had the focus would drop the focus. Pressed, it says why it does nothing.
+ */
+function setOff(button: HTMLButtonElement, off: boolean): void {
+    if (off) button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+}
+const isOff = (button: HTMLButtonElement): boolean => button.getAttribute('aria-disabled') === 'true';
 
 // ---- The page's own elements, made once ----
 
@@ -132,9 +222,10 @@ const later = el('button', { type: 'button', class: 'small', text: 'Next beat' }
 const where = el('p', { class: 'ens-beat', id: 'ens-beat' });
 const tempo = el('input', { type: 'number', min: ARRANGEMENT_LIMITS.tempo.min, max: ARRANGEMENT_LIMITS.tempo.max, step: 1, inputmode: 'numeric', 'data-key': 'tempo' });
 const metre = el('div', { class: 'ens-metre' });
-const smaller = el('button', { type: 'button', class: 'small', text: '−', 'aria-label': 'Show more of the piece' });
+// In words, as everything here is: a teacher is not asked to know what "−" and "+" do to a drawing.
+const smaller = el('button', { type: 'button', class: 'small', text: 'Smaller', 'aria-label': 'Smaller: more of the piece in the window' });
 const fit = el('button', { type: 'button', class: 'small', text: 'Fit', 'aria-label': 'Fit the whole piece in the window' });
-const larger = el('button', { type: 'button', class: 'small', text: '+', 'aria-label': 'Show the piece larger' });
+const larger = el('button', { type: 'button', class: 'small', text: 'Larger', 'aria-label': 'Larger: less of the piece in the window' });
 
 // The timeline: a head for each lane at the left, and the lanes themselves, which scroll under them.
 const heads = el('div', { class: 'ens-heads' });
@@ -145,27 +236,36 @@ const sizer = el('div', { class: 'ens-sizer' }, canvas, ring);
 const scroller = el('div', { class: 'ens-scroll', tabindex: 0, role: 'group', 'aria-label': 'The beats of the piece. Scroll to see more of it.' }, sizer);
 const now = el('ul', { class: 'ens-visually-hidden', id: 'ens-now', 'aria-label': 'What each part does on this beat' });
 const notes = el('ul', { class: 'ens-notes', 'aria-label': 'About this piece' });
-const inspector = el('section', { class: 'ens-inspector', 'aria-label': 'The part chosen', hidden: true });
+const inspector = el('section', { class: 'ens-inspector', id: 'ens-inspector', 'aria-label': 'The part chosen', hidden: true });
 /** What was just done, for a screen reader: out of sight, since what a press can be seen to do needs no words on the page. */
 const said = el('p', { class: 'ens-visually-hidden', id: 'ens-said', role: 'status', 'aria-live': 'polite' });
 
-const work = el('div', { class: 'ens-work' },
-    // One line of the toolbar on a wide window. On a narrow one the beat shown stays over the lanes, and the piece's
-    // settings go under them, so the lanes are not pushed down the window (ensemble.css).
-    el('div', { class: 'ens-controls' },
-        el('div', { class: 'ens-transport', role: 'group', 'aria-label': 'Which beat is shown' }, first, earlier, later, where),
-        el('div', { class: 'ens-settings' },
-            field('Tempo', tempo, 'ens-tempo'),
-            metre,
-            el('div', { class: 'ens-zoom', role: 'group', 'aria-label': 'How much of the piece is in view' }, smaller, fit, larger),
-        ),
+// The toolbar's second line: over the lanes on a wide window, where it stays in reach while the lanes are scrolled
+// under it. On a narrow one the lanes come first and it goes under them, so the lanes are not pushed down the window:
+// it is moved in the page too (arrange), so the page is read and tabbed through in the order it is seen.
+const controls = el('div', { class: 'ens-controls' },
+    el('div', { class: 'ens-transport', role: 'group', 'aria-label': 'Which beat is shown' }, first, earlier, later, where),
+    el('div', { class: 'ens-settings' },
+        field('Tempo', tempo, 'ens-tempo'),
+        metre,
+        el('div', { class: 'ens-zoom', role: 'group', 'aria-label': 'How much of the piece is in view' }, smaller, fit, larger),
     ),
-    toldAt('piece'),
-    el('div', { class: 'ens-timeline' }, heads, scroller),
-    now,
-    notes,
-    inspector,
 );
+const toldPiece = toldAt('piece');
+const timeline = el('div', { class: 'ens-timeline' }, heads, scroller);
+const work = el('div', { class: 'ens-work' }, controls, toldPiece, timeline, now, notes, inspector);
+
+/** Whether the lanes are before the toolbar's second line in the page, as they are on a narrow window. */
+let lanesFirst = false;
+/** Put the lanes and the toolbar's second line in the page in the order the window shows them. What has the focus keeps it. */
+function arrange(): void {
+    if (narrow() === lanesFirst) return;
+    lanesFirst = !lanesFirst;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (lanesFirst) work.prepend(timeline, now);
+    else work.prepend(controls, toldPiece);
+    if (active !== null && work.contains(active) && document.activeElement !== active) active.focus();
+}
 
 const ask = el('dialog', { class: 'ens-ask', 'aria-labelledby': 'ens-ask-h' },
     el('form', { method: 'dialog' },
@@ -211,7 +311,9 @@ function paint(): void {
     const shape = partsShapeOf(frame);
     if (fitted) column = fittedColumn(shape, lanes, lengthOf(arr));
     const size = partsSizeFor(shape, lanes, column);
-    const width = Math.ceil(size.width), height = Math.ceil(size.height);
+    // To the nearest pixel, not the next one up: a drawing fitted to the window is worked out to be as wide as the lanes'
+    // room, give or take the last digit, and a pixel more would give the lanes a pixel to scroll.
+    const width = Math.round(size.width), height = Math.round(size.height);
     sizer.style.width = `${width}px`;
     sizer.style.height = `${height}px`;
     // The canvas is the window's width and stays in it; what it shows moves under it as the lanes are scrolled.
@@ -235,9 +337,10 @@ function paint(): void {
     }
 }
 
-/** Scroll the lanes so the beat on show is in the window. */
+/** Scroll the lanes so the beat on show is in the window; before the first beat, to where the piece starts. */
 function keepInView(): void {
-    if (!drawn || beat < 0) return;
+    if (!drawn) return;
+    if (beat < 0) { scroller.scrollLeft = 0; return; }
     const g = partsGeometryOf(drawn.width, drawn.height, drawn.frame);
     if (g.areas.length === 0) return;
     const c = columnOf(g, g.areas[0], beat);
@@ -255,10 +358,10 @@ function paintSoon(): void {
     painting = true;
     requestAnimationFrame(() => {
         painting = false;
-        // A window that has gone from narrow to wide, or back, has lanes of another height: their heads are made again
-        // with them, or each head would stand beside the wrong lane until the next thing was done.
+        // A window that has gone from narrow to wide, or back, has lanes of another height and its page in another order:
+        // it is shown again whole, or each head would stand beside the wrong lane until the next thing was done.
         const arr = piece();
-        if (arr && fitOf(arr).band !== bandShown) render();
+        if (narrow() !== lanesFirst || (arr && fitOf(arr).band !== bandShown)) render();
         else paint();
     });
 }
@@ -268,7 +371,7 @@ new ResizeObserver(paintSoon).observe(scroller);
 /** The pictures of the piece on show, loading or loaded: the lanes are drawn again once they are in. */
 let pictures: Promise<void> = Promise.resolve();
 function loadPictures(arr: Arrangement): void {
-    pictures = loadLanePictures(cardsOfPiece(arr)).then(() => { if (piece() === arr) paint(); });
+    pictures = loadLanePictures(cardsOfPiece(arr, fitOf(arr))).then(() => { if (piece() === arr) paint(); });
 }
 
 // A press on a lane chooses its part; a press on the ruler shows that beat.
@@ -286,6 +389,13 @@ canvas.addEventListener('click', (e) => {
 
 // ---- The lanes' heads, and a part's menu ----
 
+/** The piece on show and the part of it with this id, with its lane's number: asked for when a control is used, never kept. */
+function live(id: string): { readonly arr: Arrangement; readonly part: Part; readonly index: number } | null {
+    const arr = piece();
+    const index = arr ? arr.parts.findIndex((p) => p.id === id) : -1;
+    return arr && index >= 0 ? { arr, part: arr.parts[index], index } : null;
+}
+
 /** Choose a part, opening its inspector; chosen already, it is let go and the inspector is put away. */
 function choose(id: string | null, focus?: string): void {
     const arr = piece();
@@ -299,118 +409,161 @@ function choose(id: string | null, focus?: string): void {
     if (part) heads.querySelector<HTMLElement>(`[data-part="${CSS.escape(part.id)}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
-/** A lane's head: the picture of how its part is shown, and its name. A press chooses the part, and opens its inspector. */
-function headOf(arr: Arrangement, part: Part, index: number, section: Section | null, band: number): HTMLDivElement {
+/**
+ * The picture on a lane's head: how its part is shown. For cards, the first card of the cards it is shown with, so
+ * syllables and fruit characters, both Rhythm's, are told apart; for the stave, Notation's own picture.
+ */
+function pictureOf(part: Part, section: Section | null): { readonly url: string; readonly card: boolean } | null {
+    if (part.shown.as === 'cards') {
+        const first = resourceSetFor(part.shown.set)?.cards[0]?.id;
+        const file = first === undefined ? undefined : CARD_FILES[first];
+        if (file) return { url: file.url, card: true };
+    }
+    return section ? { url: lanePictureUrl(section), card: false } : null;
+}
+
+/** A lane's head: a picture of how its part is shown, and its name. A press opens the part's settings, or puts them away. */
+function headOf(part: Part, index: number, section: Section | null, band: number): HTMLDivElement {
     const id = part.id;
     const isChosen = chosen === id;
-    const icon = section ? el('img', { class: 'ens-head-icon', src: lanePictureUrl(section), alt: '' }) : el('span', { class: 'ens-head-icon' });
+    const picture = pictureOf(part, section);
+    const icon = picture ? el('img', { class: `ens-head-icon${picture.card ? ' card' : ''}`, src: picture.url, alt: '' }) : el('span', { class: 'ens-head-icon' });
+    // Its name says what it is and what it opens, and stays the same; whether its settings are open is its state.
     const pick = el('button', {
-        type: 'button', class: 'ens-head-pick', 'aria-pressed': isChosen ? 'true' : 'false', 'data-key': `pick:${id}`,
-        'aria-label': `${part.name}: ${kindWords(part)}. ${isChosen ? 'Put its settings away' : 'Open its settings'}`,
+        type: 'button', class: 'ens-head-pick', 'aria-expanded': isChosen ? 'true' : 'false', 'aria-controls': inspector.id, 'data-key': `pick:${id}`,
+        'aria-label': `${part.name}: ${kindWords(part)}. Settings`, 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
     }, icon, el('span', { class: 'ens-head-name', text: part.name }));
-    pick.addEventListener('click', () => choose(id, `pick:${id}`));
-    // With the keyboard, a lane is moved from its head: Alt and an arrow up or down.
+    // Opened with the keyboard, the settings take the focus, at their first control: they are at the foot of the page,
+    // every other lane's head away by Tab. Escape there brings the focus back to this head. A press of the mouse or a
+    // finger leaves the focus on the head: on a phone, a box given the focus would bring the keyboard up over the lanes.
+    pick.addEventListener('click', (e) => choose(id, e.detail === 0 && chosen !== id ? `menu:${id}` : `pick:${id}`));
+    // With the keyboard, a lane is moved from its head: Alt and an arrow up or down (and from its menu, in its settings).
     pick.addEventListener('keydown', (e) => {
         if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
         e.preventDefault();
-        move(arr, part, index, e.key === 'ArrowUp' ? -1 : 1, `pick:${id}`);
+        move(id, e.key === 'ArrowUp' ? -1 : 1, `pick:${id}`);
     });
-    const head = el('div', { class: `ens-head${isChosen ? ' chosen' : ''}`, 'data-part': id }, pick);
+    const head = el('div', { class: `ens-head${isChosen ? ' chosen' : ''}`, 'data-part': id, 'data-key': `head:${id}` }, pick);
     head.style.height = `${band}px`;
     head.style.setProperty('--lane', partHue(index));
     return head;
 }
 
+/** Put an open menu away where it stands, with nothing else made again: the focus and a press under way are left alone. */
+function dropMenu(): void {
+    menuFor = null;
+    inspector.querySelector('.ens-menu')?.remove();
+    inspector.querySelector('.ens-menu-button')?.setAttribute('aria-expanded', 'false');
+}
+
 /**
  * A part's menu, in its inspector: its place among the lanes, a second copy of it, and taking it out. The button opens
- * a list; in the list the arrows go from one choice to the next, and Escape puts it away.
+ * a list; in the list the arrows go from one choice to the next; Escape, Tab out of it, or a press elsewhere puts it away.
  */
-function menuOf(arr: Arrangement, part: Part, index: number): HTMLDivElement {
+function menuOf(part: Part, index: number, count: number): HTMLDivElement {
     const id = part.id;
     const isOpen = menuFor === id;
     const button = el('button', { type: 'button', class: 'small ens-menu-button', 'aria-haspopup': 'menu', 'aria-expanded': isOpen ? 'true' : 'false', text: 'Move, copy or remove', 'data-key': `menu:${id}` });
-    // Whether it is open is asked when it is pressed: a press elsewhere may have put it away since it was made.
     button.addEventListener('click', () => {
-        const wasOpen = menuFor === id;
-        menuFor = wasOpen ? null : id;
-        render(wasOpen ? `menu:${id}` : `item:${id}:${index === 0 ? 'down' : 'up'}`);
+        const here = live(id);
+        if (!here) return;
+        // Whether it is open is asked when it is pressed: a press elsewhere may have put it away since it was made.
+        if (menuFor === id) { menuFor = null; render(`menu:${id}`); return; }
+        menuFor = id;
+        // The focus goes to the first choice that can be made: in a piece of one part that is not a move.
+        const most = here.arr.parts.length;
+        render(`item:${id}:${here.index > 0 ? 'up' : here.index < most - 1 ? 'down' : most < PARTS_MOST ? 'copy' : 'remove'}`);
     });
     const item = (key: string, words: string, off: boolean, act: () => void): HTMLButtonElement => {
         const b = el('button', { type: 'button', role: 'menuitem', class: 'ens-menu-item', text: words, disabled: off, 'data-key': `item:${id}:${key}` });
         b.addEventListener('click', act);
         return b;
     };
-    const list = isOpen && el('div', { class: 'ens-menu', role: 'menu', 'aria-label': `For ${part.name}` },
-        item('up', 'Move up', index === 0, () => move(arr, part, index, -1, `menu:${id}`)),
-        item('down', 'Move down', index === arr.parts.length - 1, () => move(arr, part, index, 1, `menu:${id}`)),
-        item('copy', 'Make a copy', arr.parts.length >= PARTS_MOST, () => {
+    const list = isOpen && el('div', { class: 'ens-menu', role: 'menu', 'aria-label': `For ${part.name}`, 'data-key': `list:${id}` },
+        item('up', 'Move up', index === 0, () => move(id, -1, `menu:${id}`)),
+        item('down', 'Move down', index === count - 1, () => move(id, 1, `menu:${id}`)),
+        item('copy', 'Make a copy', count >= PARTS_MOST, () => {
+            const here = live(id);
+            if (!here) return;
             menuFor = null;
-            apply(id, duplicatePart(arr, id), (a) => `"${part.name}" is copied as "${a.parts[index + 1].name}", in the lane under it.`, `menu:${id}`);
+            apply(id, duplicatePart(here.arr, id), (a) => `"${here.part.name}" is copied as "${a.parts[here.index + 1].name}", in the lane under it.`, `menu:${id}`);
         }),
         item('remove', 'Remove', false, () => {
+            const here = live(id);
+            if (!here) return;
             menuFor = null;
+            const without = removePart(here.arr, id);
+            if (without === null) { chosen = null; commit(null, `"${here.part.name}" is taken out. The piece has no parts now.`, null); return; }
+            // Refused: why is told in its settings, which stay open. They are put away only once the part has gone.
+            if (without.ok === false) { apply(id, without, () => '', `menu:${id}`); return; }
             chosen = null;
-            const without = removePart(arr, id);
-            if (without === null) commit(null, `"${part.name}" is taken out. The piece has no parts now.`, null);
-            else apply('piece', without, () => `"${part.name}" is taken out. Its board is as it was.`, 'add');
+            apply('piece', without, () => `"${here.part.name}" is taken out. Its board is as it was.`, 'add');
         }),
     );
-    if (list) {
-        list.addEventListener('keydown', (e) => {
-            const items = [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
-            const i = items.indexOf(document.activeElement as HTMLButtonElement);
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                menuFor = null;
-                render(`menu:${id}`);
-            }
-        });
-    }
-    return el('div', { class: 'ens-menu-at' }, button, list);
+    const wrap = el('div', { class: 'ens-menu-at', 'data-key': `menu-at:${id}` }, button, list);
+    wrap.addEventListener('keydown', (e) => {
+        if (menuFor !== id || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+        e.preventDefault();
+        const items = [...wrap.querySelectorAll<HTMLButtonElement>('.ens-menu button:not(:disabled)')];
+        const i = items.indexOf(document.activeElement as HTMLButtonElement);
+        const to = i < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) : (i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+        items[to]?.focus();
+    });
+    // The focus taken out of it (Tab, or Shift and Tab) puts it away, as leaving a menu does.
+    wrap.addEventListener('focusout', (e) => {
+        if (menuFor === id && e.relatedTarget instanceof Node && !wrap.contains(e.relatedTarget)) dropMenu();
+    });
+    return wrap;
 }
 
 /** Move a part a lane up or down: its place among the lanes and nothing else of it. */
-function move(arr: Arrangement, part: Part, index: number, by: -1 | 1, focus: string): void {
+function move(id: string, by: -1 | 1, focus: string): void {
+    const here = live(id);
+    if (!here) return;
     menuFor = null;
-    const to = index + by;
-    if (to < 0 || to >= arr.parts.length) { say(`"${part.name}" is ${by < 0 ? 'the top' : 'the bottom'} lane already.`); render(focus); return; }
-    commit(movePart(arr, part.id, by), `"${part.name}" is lane ${to + 1} of ${arr.parts.length}.`, null, focus);
+    const to = here.index + by, most = here.arr.parts.length;
+    if (to < 0 || to >= most) { say(`"${here.part.name}" is ${by < 0 ? 'the top' : 'the bottom'} lane already.`); render(focus); return; }
+    commit(movePart(here.arr, id, by), `"${here.part.name}" is lane ${to + 1} of ${most}.`, null, focus);
 }
 
-// A press anywhere else puts an open menu away. It is taken off the page where it stands and nothing else is made
-// again: were the page made again here, the head or the button being pressed would be gone before the press was
-// over, and the press would do nothing but put the menu away.
+// A press anywhere else puts an open menu away, where it stands (dropMenu): what is being pressed is not touched, so
+// the press does what it was for as well.
 document.addEventListener('pointerdown', (e) => {
     if (menuFor === null || (e.target instanceof Element && e.target.closest('.ens-menu-at'))) return;
-    menuFor = null;
-    inspector.querySelector('.ens-menu')?.remove();
-    inspector.querySelector('.ens-menu-button')?.setAttribute('aria-expanded', 'false');
+    dropMenu();
 });
 
 // ---- The inspector ----
 
-/** The settings of the part chosen: its name, the beat it comes in on, what it does when its music ends, and how it is shown. */
+/**
+ * The settings of the part chosen: its name, the beat it comes in on, what it does when its music ends, and how it is
+ * shown. Each control is for the part by its id and asks for the piece when it is used (live): the control goes on
+ * being the same one after a change, and a piece or a part kept from when it was made would be the one before.
+ */
 function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
     const id = part.id;
     const name = el('input', { type: 'text', maxlength: NAME_MOST, value: part.name, autocomplete: 'off', 'data-key': `name:${id}` });
-    name.addEventListener('change', () => apply(id, renamePart(arr, id, name.value), (a) => `It is called "${a.parts[index].name}" now.`));
+    name.addEventListener('change', () => {
+        const here = live(id);
+        if (here) apply(id, renamePart(here.arr, id, taken(name)), (a) => `It is called "${a.parts[here.index].name}" now.`);
+    });
 
     // Counted as a teacher counts: the piece's first beat is beat 1. A part written in bars comes in on a bar's first beat.
     const barred = part.music.bars && arr.time !== null;
     const comes = el('input', { type: 'number', min: 1, step: barred ? arr.time! : 1, value: part.entry.at + 1, inputmode: 'numeric', 'data-key': `at:${id}` });
     comes.addEventListener('change', () => {
-        const value = Number(comes.value);
-        apply(id, comes.value.trim() !== '' && Number.isInteger(value) ? setEntry(arr, id, value - 1) : { ok: false, why: 'A part comes in on a whole beat, from beat 1.' },
-            (a) => (a.parts[index].entry.at === 0 ? `"${part.name}" comes in on the first beat.` : `"${part.name}" comes in on beat ${a.parts[index].entry.at + 1}.`));
+        const here = live(id);
+        if (!here) return;
+        const typed = taken(comes), value = Number(typed);
+        apply(id, typed.trim() !== '' && Number.isInteger(value) ? setEntry(here.arr, id, value - 1) : { ok: false, why: 'A part comes in on a whole beat, from beat 1.' },
+            (a) => (a.parts[here.index].entry.at === 0 ? `"${here.part.name}" comes in on the first beat.` : `"${here.part.name}" comes in on beat ${a.parts[here.index].entry.at + 1}.`));
     });
 
     const when = el('select', { 'data-key': `when:${id}` }, ...WHEN_WORDS.map((w) => el('option', { value: w.value, selected: part.entry.whenShorter === w.value, text: w.label })));
     when.addEventListener('change', () => {
+        const here = live(id);
         const to = WHEN_WORDS.find((w) => w.value === (when.value as WhenShorter));
-        if (to) apply(id, setWhenShorter(arr, id, to.value), () => `"${part.name}": ${to.label.toLowerCase()}.`);
+        if (here && to) apply(id, setWhenShorter(here.arr, id, to.value), () => `"${here.part.name}": ${to.label.toLowerCase()}.`);
     });
 
     const choices = shownChoices(arr, part);
@@ -419,19 +572,22 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
     if (current < 0) shown.append(el('option', { value: '', selected: true, disabled: true, text: 'Cannot be shown as it is set' }));
     choices.forEach((c, i) => shown.append(el('option', { value: i, selected: i === current, text: c.label })));
     shown.addEventListener('change', () => {
-        const choice = choices[Number(shown.value)];
-        if (choice) apply(id, setShown(arr, id, choice.shown), () => `"${part.name}" is shown as ${choice.label.toLowerCase()}.`);
+        const here = live(id);
+        // The ways it can be shown now: the list is the one made for the piece as it is.
+        const choice = here && shown.value !== '' ? shownChoices(here.arr, here.part)[Number(shown.value)] : undefined;
+        if (here && choice) apply(id, setShown(here.arr, id, choice.shown), () => `"${here.part.name}" is shown as ${choice.label.toLowerCase()}.`);
     });
 
-    const close = el('button', { type: 'button', class: 'small ens-close', text: 'Close', 'aria-label': `Put the settings of ${part.name} away`, 'data-key': 'close' });
-    close.addEventListener('click', () => choose(id, `pick:${id}`));
+    // "Close", and whose: the name it is known by holds the word on it.
+    const close = el('button', { type: 'button', class: 'small ens-close', text: 'Close', 'aria-label': `Close the settings of ${part.name}`, 'data-key': `close:${id}` });
+    close.addEventListener('click', () => { if (chosen === id) choose(id, `pick:${id}`); });
     const swatch = el('span', { class: 'ens-swatch' });
     swatch.style.background = partHue(index);
-    const why = lanesOfPiece(arr).lanes[index].why;
+    const why = lanesOfPiece(arr, lengthOf(arr)).lanes[index].why;
     const all: (HTMLElement | null)[] = [
         el('div', { class: 'ens-insp-head' },
             el('div', { class: 'ens-insp-who' }, swatch, el('h2', { text: part.name }), el('p', { class: 'ens-kind', text: [kindWords(part), fromWords(part)].filter(Boolean).join('. ') })),
-            el('div', { class: 'ens-insp-do' }, menuOf(arr, part, index), close),
+            el('div', { class: 'ens-insp-do' }, menuOf(part, index, arr.parts.length), close),
         ),
         el('div', { class: 'ens-insp-fields' },
             field('Name', name),
@@ -450,79 +606,90 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
 /** Which beat is on show, in words. */
 const beatLabel = (arr: Arrangement): string => (beat < 0 ? `Before beat 1 of ${lengthOf(arr)}` : `Beat ${beat + 1} of ${lengthOf(arr)}`);
 
-/** What each part does on the beat on show, in a sentence each. */
-const beatWords = (arr: Arrangement): string => [`${beatLabel(arr)}.`, ...arr.parts.map((p) => `${p.name}: ${partAt(arr, p, beat).words}.`)].join(' ');
+/** What a part does on the beat on show, in words, as the timeline shows it: one line as long as the piece. */
+const doing = (arr: Arrangement, part: Part): string => partAt(arr, part, beat, lengthOf(arr)).words;
 
-/** Show the arrangement on show, all of it: called after every change. `focus` is the control to put the focus on, by its key. */
+/** What each part does on the beat on show, in a sentence each. */
+const beatWords = (arr: Arrangement): string => [`${beatLabel(arr)}.`, ...arr.parts.map((p) => `${p.name}: ${doing(arr, p)}.`)].join(' ');
+
+/** Whether an element is on the page and in sight: not taken off it, and not in anything hidden. */
+const onPage = (node: Element): boolean => document.body.contains(node) && node.closest('[hidden]') === null;
+
+/**
+ * Show the arrangement on show, all of it: called after every change. What is on the page stays the same elements, with
+ * what has changed of them changed (morphKids). `focus` is the control to put the focus on, by its key, where a change
+ * moves it; with none, the focus stays where it is.
+ */
 function render(focus?: string): void {
+    arrange();
     const arr = piece();
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const active = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const key = focus ?? active?.dataset.key;
-    const inStart = active !== null && start.contains(active);
 
     start.hidden = arr !== null;
     work.hidden = arr === null;
     title.hidden = arr === null;
-    tools.hidden = arr === null;
     heading.classList.toggle('ens-visually-hidden', arr !== null);
-    undo.disabled = at === 0;
-    redo.disabled = at === history.length - 1;
-    // A piece undone back to nothing can be done again: its tools stay while there is anything to redo.
-    if (arr === null && history.length > 1) tools.hidden = false;
+    // A piece undone back to nothing can be done again: Undo and Redo stay while there is anything to redo.
+    tools.hidden = arr === null && history.length === 1;
     addMore.hidden = arr === null;
+    setOff(undo, at === 0);
+    setOff(redo, at === history.length - 1);
 
     if (arr !== null) {
         const length = lengthOf(arr);
         beat = Math.max(-1, Math.min(beat, length - 1));
         if (chosen !== null && !arr.parts.some((p) => p.id === chosen)) chosen = null;
-        if (menuFor !== null && !arr.parts.some((p) => p.id === menuFor)) menuFor = null;
+        if (menuFor !== null && menuFor !== chosen) menuFor = null;
 
         // The toolbar.
-        if (document.activeElement !== title) title.value = arr.title;
-        if (document.activeElement !== tempo) tempo.value = String(arr.tempo);
+        setBox(title, arr.title);
+        setBox(tempo, String(arr.tempo));
         const fixed = timeFixedBy(arr);
         if (fixed) {
             // Its bars are a part's own: said, and not to be chosen.
-            metre.replaceChildren(el('p', { class: 'ens-metre-says' }, el('strong', { text: `${arr.time} beats in a bar` }), ` as "${fixed.name}" is written`));
+            morphKids(metre, [el('p', { class: 'ens-metre-says' }, el('strong', { text: `${arr.time} beats in a bar` }), ` as "${fixed.name}" is written`)]);
         } else {
             const pick = el('select', { 'data-key': 'time' }, ...TIMES.map((t) => el('option', { value: t ?? 'none', selected: arr.time === t, text: t === null ? 'No bars' : String(t) })));
             pick.addEventListener('change', () => {
+                const now_ = piece();
+                if (!now_) return;
                 const t = pick.value === 'none' ? null : Number(pick.value);
-                apply('piece', setTime(arr, t), () => (t === null ? 'The piece has no bars.' : `The piece has ${t} beats in a bar.`));
+                apply('piece', setTime(now_, t), () => (t === null ? 'The piece has no bars.' : `The piece has ${t} beats in a bar.`));
             });
-            metre.replaceChildren(field('Beats in a bar', pick));
+            morphKids(metre, [field('Beats in a bar', pick)]);
         }
         where.textContent = beatLabel(arr);
-        first.disabled = beat < 0;
-        earlier.disabled = beat < 0;
-        later.disabled = beat >= length - 1;
-        addMore.disabled = arr.parts.length >= PARTS_MOST;
-        addMore.title = addMore.disabled ? `This page takes up to ${PARTS_MOST} parts in a piece.` : '';
-        smaller.disabled = column <= COLUMN.least;
-        larger.disabled = column >= COLUMN.most;
+        setOff(first, beat < 0);
+        setOff(earlier, beat < 0);
+        setOff(later, beat >= length - 1);
+        setOff(addMore, arr.parts.length >= PARTS_MOST);
         fit.setAttribute('aria-pressed', fitted ? 'true' : 'false');
 
         // The lanes' heads, level with their lanes.
-        const lanes = lanesOfPiece(arr).lanes;
+        const lanes = lanesOfPiece(arr, length).lanes;
         const fitNow = fitOf(arr);
         bandShown = fitNow.band;
         const over = el('div', { class: 'ens-heads-ruler' });
         over.style.height = `${fitNow.ruler ?? 0}px`;
-        heads.replaceChildren(over, ...arr.parts.map((p, i) => headOf(arr, p, i, lanes[i].section, fitNow.band)));
+        morphKids(heads, [over, ...arr.parts.map((p, i) => headOf(p, i, lanes[i].section, fitNow.band))]);
 
         // The part chosen.
         const index = arr.parts.findIndex((p) => p.id === chosen);
         inspector.hidden = index < 0;
-        inspector.replaceChildren(...(index < 0 ? [] : inspectorOf(arr, arr.parts[index], index)));
+        morphKids(inspector, index < 0 ? [] : inspectorOf(arr, arr.parts[index], index));
         if (index >= 0) inspector.style.setProperty('--lane', partHue(index));
         main.classList.toggle('ens-inspecting', index >= 0);
 
         // What each part does on the beat on show, for whoever cannot see the lanes; and what is worth knowing of the piece.
-        now.replaceChildren(...arr.parts.map((p) => el('li', { text: `${p.name}: ${partAt(arr, p, beat).words}` })));
-        notes.replaceChildren(...findingsOf(arr).map((f) => el('li', { text: f.message })));
+        // (Nothing is heard on this page yet, so a note about the count-in would be about nothing here.)
+        morphKids(now, arr.parts.map((p) => el('li', { text: `${p.name}: ${doing(arr, p)}` })));
+        morphKids(notes, findingsOf(arr).filter((f) => f.code !== 'count-in-part-bar').map((f) => el('li', { text: f.message })));
         paint();
-        smaller.disabled = column <= COLUMN.least;
-        larger.disabled = column >= COLUMN.most;
+        setOff(smaller, column <= COLUMN.least);
+        setOff(larger, column >= COLUMN.most);
+        // How much of the window the toolbar's second line keeps over the lanes: a lane brought into sight stops clear of it.
+        main.style.setProperty('--controls', `${lanesFirst ? 0 : controls.offsetHeight}px`);
     } else {
         // No piece: nothing of the last one is left on the page, in sight or out of it.
         chosen = null;
@@ -544,18 +711,17 @@ function render(focus?: string): void {
         place.classList.toggle('refused', here && tell.refused);
     }
 
-    // The focus stays on what had it, or goes where the change says: a control made again has its key. What had it
-    // and is now gone or out of sight gives it to the button that adds a board, or the page's name where that is off.
-    const next = key ? main.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]:not(:disabled)`) : null;
-    if (next) next.focus();
-    else if (arr === null) { if (active !== null && (work.contains(active) || !document.body.contains(active))) addFirst.focus(); }
-    else if (inStart || (active !== null && !document.body.contains(active))) (addMore.disabled ? scroller : addMore).focus();
+    // The focus stays on what had it, which is the same element as before. It is moved only where the change says so
+    // (`focus`), and where what had it has gone from the page or out of sight: then to the button that adds a board.
+    const next = key !== undefined ? main.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]:not(:disabled)`) : null;
+    if (next !== null && onPage(next)) { if (document.activeElement !== next) next.focus(); }
+    else if (focus !== undefined || (active !== null && !onPage(active))) (arr === null ? addFirst : addMore).focus();
 }
 
 // ---- Changing the piece ----
 
-/** Say what was done, for a screen reader. */
-const say = (text: string): void => { said.textContent = text; };
+/** Say what was done, for a screen reader. The same words a second time are said a second time. */
+const say = (text: string): void => { said.textContent = text !== '' && text === said.textContent ? `${text}\u00a0` : text; };
 
 /** Whether two arrangements are the same piece in everything: the steps build them alike, so their text is the same. */
 const sameAs = (a: Arrangement | null, b: Arrangement | null): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -565,8 +731,7 @@ const sameAs = (a: Arrangement | null, b: Arrangement | null): boolean => a === 
  * beside a control with it (null: nothing, and what was shown before is taken away).
  */
 function commit(next: Arrangement | null, words: string, tell: Told | null, focus?: string): void {
-    // A step that leaves the piece as it was (a name typed again with a space after it) is no step: Undo would have
-    // nothing to show for it.
+    // A piece that is the one on show already is no step: Undo would have nothing to show for it.
     if (!sameAs(next, piece())) {
         history.splice(at + 1);
         history.push(next);
@@ -580,14 +745,22 @@ function commit(next: Arrangement | null, words: string, tell: Told | null, focu
 
 /**
  * A step's result, made at `place` (the toolbar, or a part's id). Done: it is shown, and said; anything else that
- * changed with it is told there. Not done: why is told there, and nothing has changed (what was typed or chosen is put
- * back as it stands). A part's place is its inspector; where that is not open, it is told at the toolbar.
+ * changed with it is told there. Not done: why is told there, and nothing has changed. A step that changed nothing
+ * (the steps give back the piece they were given) is not said to have been done, and is nothing for Undo to take.
+ * Whichever it was, every box and list then shows what the piece has. A part's place is its inspector; where that is
+ * not open, it is told at the toolbar.
  */
 function apply(place: string, edit: Edit, words: (arr: Arrangement) => string, focus?: string): void {
     const at_ = place === 'piece' || place === chosen ? place : 'piece';
     if (edit.ok === false) {
         told = { where: at_, text: edit.why, refused: true };
         say(edit.why);
+        render(focus);
+        return;
+    }
+    if (edit.arr === piece()) {
+        told = null;
+        say('');
         render(focus);
         return;
     }
@@ -605,30 +778,61 @@ function step(to: number, words: string): void {
     render();
 }
 
-title.addEventListener('change', () => { const arr = piece(); if (arr) apply('piece', setTitle(arr, title.value), (a) => `The piece is called "${a.title}".`); });
+/** A button of the toolbar. Off, a press says why it does nothing; otherwise it does what it is for. */
+function press(button: HTMLButtonElement, off: string, act: () => void): void {
+    button.addEventListener('click', () => { if (isOff(button)) say(off); else act(); });
+}
+
+title.addEventListener('change', () => { const arr = piece(); if (arr) apply('piece', setTitle(arr, taken(title)), (a) => `The piece is called "${a.title}".`); });
 tempo.addEventListener('change', () => {
     const arr = piece();
     if (!arr) return;
-    const value = Number(tempo.value);
-    apply('piece', tempo.value.trim() !== '' ? setTempo(arr, value) : setTempo(arr, NaN), (a) => `The tempo is ${a.tempo} beats a minute.`);
+    const typed = taken(tempo);
+    apply('piece', setTempo(arr, typed.trim() !== '' ? Number(typed) : NaN), (a) => `The tempo is ${a.tempo} beats a minute.`);
 });
-// What a box holds once it is left is what the piece has: a name or a tempo that was refused is put back.
-for (const box of [title, tempo]) box.addEventListener('blur', () => { const arr = piece(); if (arr) box.value = box === title ? arr.title : String(arr.tempo); });
-undo.addEventListener('click', () => { if (at > 0) step(at - 1, 'Undone.'); });
-redo.addEventListener('click', () => { if (at < history.length - 1) step(at + 1, 'Done again.'); });
+press(undo, 'There is nothing to undo.', () => step(at - 1, 'Undone.'));
+press(redo, 'There is nothing to do again.', () => step(at + 1, 'Done again.'));
 document.addEventListener('keydown', (e) => {
-    // Escape puts the inspector away, and the focus goes back to its lane's head. An open menu takes the key first.
-    if (e.key === 'Escape' && chosen !== null && menuFor === null && !ask.open && !e.defaultPrevented) {
-        e.preventDefault();
-        choose(chosen, `pick:${chosen}`);
+    if (ask.open || e.defaultPrevented) return;
+    const box = boxOf(e.target);
+    if (e.key === 'Escape') {
+        // In a box with something typed in it, Escape takes back what was typed, and does nothing else.
+        if (box && typedIn(box)) {
+            e.preventDefault();
+            box.value = box.defaultValue;
+            say('What was typed is taken back.');
+            return;
+        }
+        // An open menu is put away. From inside its list the focus goes to its button; from anywhere else it stays.
+        if (menuFor !== null) {
+            e.preventDefault();
+            const id = menuFor;
+            const inList = document.activeElement instanceof Element && document.activeElement.closest('.ens-menu') !== null;
+            menuFor = null;
+            render(inList ? `menu:${id}` : undefined);
+            return;
+        }
+        // The settings are put away. From inside them the focus goes to their lane's head; from anywhere else it stays.
+        if (chosen !== null) {
+            e.preventDefault();
+            const id = chosen;
+            choose(id, inspector.contains(document.activeElement) ? `pick:${id}` : undefined);
+        }
         return;
     }
-    // A box being typed in has its own undo.
-    const typing = e.target instanceof HTMLInputElement && (e.target.type === 'text' || e.target.type === 'number');
-    if (typing || ask.open || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    // Undo and Redo by the keyboard. A box with something typed in it has its own; a box that holds what the piece has
+    // has nothing of its own to take back, so there the keys are the piece's, as they are everywhere else.
+    if ((box && typedIn(box)) || !(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'z' && !e.shiftKey && at > 0) { e.preventDefault(); step(at - 1, 'Undone.'); }
-    else if ((k === 'y' || (k === 'z' && e.shiftKey)) && at < history.length - 1) { e.preventDefault(); step(at + 1, 'Done again.'); }
+    if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        if (at > 0) step(at - 1, 'Undone.');
+        else say('There is nothing to undo.');
+    } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        if (at < history.length - 1) step(at + 1, 'Done again.');
+        else say('There is nothing to do again.');
+    }
 });
 
 /** Show another beat: the playhead, and the same in words for a screen reader. */
@@ -642,9 +846,9 @@ function show(to: number): void {
     keepInView();
     say(beatWords(arr));
 }
-first.addEventListener('click', () => show(-1));
-earlier.addEventListener('click', () => show(beat - 1));
-later.addEventListener('click', () => show(beat + 1));
+press(first, 'This is the start, before the first beat.', () => show(-1));
+press(earlier, 'This is the start, before the first beat.', () => show(beat - 1));
+press(later, 'This is the last beat of the piece.', () => show(beat + 1));
 
 /** Make the beats' columns wider or narrower, or as wide as fits the whole piece in the window. */
 function zoom(to: number | 'fit'): void {
@@ -652,20 +856,24 @@ function zoom(to: number | 'fit'): void {
     if (to !== 'fit') column = Math.max(COLUMN.least, Math.min(COLUMN.most, to));
     render();
     keepInView();
-    const whole = sizer.offsetWidth <= scroller.clientWidth + 1;
-    say(fitted ? (whole ? 'The whole piece is in the window.' : 'The piece is as small as it is drawn, and is longer than the window: scroll to see the rest.') : `Each beat is ${Math.round(column)} wide.`);
+    const arr = piece();
+    const length = arr ? lengthOf(arr) : 0;
+    if (sizer.offsetWidth <= scroller.clientWidth) say('The whole piece is in the window.');
+    else if (fitted) say('The piece is as small as it is drawn, and is longer than the window: scroll to see the rest.');
+    else say(`About ${Math.min(length, Math.max(1, Math.floor(scroller.clientWidth / column)))} of the piece's ${length} beats are in the window.`);
 }
-smaller.addEventListener('click', () => zoom(column / COLUMN.step));
-larger.addEventListener('click', () => zoom(column * COLUMN.step));
+press(smaller, 'The piece is as small as it is drawn.', () => zoom(column / COLUMN.step));
+press(larger, 'The piece is as large as it is drawn.', () => zoom(column * COLUMN.step));
 fit.addEventListener('click', () => zoom('fit'));
 
 // ---- Bringing boards in ----
 
 /**
- * Bring each chosen file's board in as a part, in the order chosen. Each part added is said. What was not added is told,
- * with why, and so is anything else that changed (a piece that takes a tune's time).
+ * Bring each file's board in as a part, in the order the files are given (a file chooser gives them in an order of its
+ * own). Each part added is said. What was not added is told, with why, and so is anything else that changed (a piece
+ * that takes a tune's time).
  */
-async function bring(files: readonly File[]): Promise<void> {
+async function bringNow(files: readonly File[]): Promise<void> {
     const added: string[] = [];
     const also: string[] = [];
     const not: string[] = [];
@@ -690,7 +898,24 @@ async function bring(files: readonly File[]): Promise<void> {
     render();
 }
 
-for (const button of [addFirst, addMore]) button.addEventListener('click', () => chooser.click());
+/**
+ * One set of files at a time. A set given while another is still being read waits for it: read together, each would
+ * count the room left in the piece before the other had used it, and the two would pass the most a piece takes.
+ */
+let bringing: Promise<void> = Promise.resolve();
+function bring(files: readonly File[]): Promise<void> {
+    bringing = bringing.then(() => bringNow(files));
+    return bringing;
+}
+
+addFirst.addEventListener('click', () => chooser.click());
+addMore.addEventListener('click', () => {
+    if (!isOff(addMore)) { chooser.click(); return; }
+    // Why not is shown, beside the toolbar: a button that only looked off would leave a teacher to guess.
+    told = { where: 'piece', text: `This page takes up to ${PARTS_MOST} parts in a piece. Take one out to add another.`, refused: true };
+    say(told.text);
+    render();
+});
 chooser.addEventListener('change', () => {
     const files = [...(chooser.files ?? [])];
     // The same file may be chosen again: a round is one board twice.
@@ -699,8 +924,25 @@ chooser.addEventListener('change', () => {
 });
 example.addEventListener('click', () => commit(demoArrangement(pieceId), 'An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four.', null));
 
+// A file dragged onto the page is a board to add, wherever on the page it is let go. Left to the browser, it would be
+// opened in this tab, and the piece would be gone with the page. While the page is asking whether to leave, it is not taken.
+const carriesFiles = (e: DragEvent): boolean => [...(e.dataTransfer?.types ?? [])].includes('Files');
+document.addEventListener('dragover', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = ask.open ? 'none' : 'copy';
+});
+document.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (files.length > 0 && !ask.open) void bring(files);
+});
+
 // ---- Leaving ----
 
+/** The page's own question has been answered "Leave": the browser is not to ask again on the way out. */
+let leaving = false;
 back.addEventListener('click', (e) => {
     if (piece() === null) return;
     e.preventDefault();
@@ -708,7 +950,18 @@ back.addEventListener('click', (e) => {
     ask.showModal();
 });
 // Staying needs nothing done: the dialog, closing, gives the focus back to the way back, which had it.
-ask.addEventListener('close', () => { if (ask.returnValue === 'leave') location.href = back.href; });
+ask.addEventListener('close', () => {
+    if (ask.returnValue !== 'leave') return;
+    leaving = true;
+    location.href = back.href;
+});
+// Left any other way (the page loaded again, its tab closed, the browser's own Back), the browser asks, in its own
+// words: the piece is on this page only, and nothing here can keep it yet.
+window.addEventListener('beforeunload', (e) => {
+    if (piece() === null || leaving) return;
+    e.preventDefault();
+    e.returnValue = '';
+});
 
 // Test builds only: a look at the piece on show (production builds drop this; build.spec checks).
 if (import.meta.env.MODE === 'test') {
@@ -717,10 +970,14 @@ if (import.meta.env.MODE === 'test') {
             /** The arrangement on show, and the beat. */
             piece: () => piece(),
             beat: () => beat,
+            /** How many steps Undo can take back, and how many Redo can do again. */
+            steps: () => ({ undo: at, redo: history.length - 1 - at }),
             /** Put an arrangement on the page as it is given: a piece no step here would make, to see what the page does with one. */
             put: (arr: Arrangement) => commit(arr, 'A piece is put on the page.', null),
             /** Resolves once the pictures of the piece on show are in and it is drawn with them. */
             ready: () => pictures,
+            /** Resolves once every file given to the page so far has been read. */
+            brought: () => bringing,
             /** What the timeline shows now, as a picture. */
             shown: () => canvas.toDataURL('image/png'),
             /** How wide a beat's column is drawn, and whether that is what fits the piece in the window. */

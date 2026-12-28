@@ -415,8 +415,6 @@ export function beatAt(g: LanesGrid, area: LanePlace, x: number): number {
     return beat;
 }
 
-/** Whether a stave can be one of a piece's lanes: it is written in 2, 3 or 4 beats in a bar, or with no bars. */
-export const staveLaneIn = (time: number | null): boolean => time === null || isBeatsPerBar(time);
 
 /** How wide a label is drawn with its name `nameWidth` wide: its picture, the name, and the pill's round end. */
 export const labelWidth = (l: Label, nameWidth: number, k: number): number => l.text.x - l.rect.x + nameWidth + PILL.end * k;

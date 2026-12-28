@@ -12,9 +12,10 @@ export type BoardRead =
     | { readonly ok: true; readonly resource: BoardResource; readonly file: string }
     | { readonly ok: false; readonly why: string };
 
-/** What a file chosen on a page gives: its name, and its bytes when asked. */
+/** What a file chosen on a page gives: its name, how many bytes it is where that is known before it is read, and its bytes when asked. */
 export interface ChosenFile {
     readonly name: string;
+    readonly size?: number;
     arrayBuffer(): Promise<ArrayBuffer>;
 }
 
@@ -30,13 +31,16 @@ const WHERE = 'A part is a board saved from Create in Rhythm, Pitch or Notation.
 /** The music of the board in a saved file, or why the file gives none. */
 export async function readBoard(file: ChosenFile): Promise<BoardRead> {
     const name = file.name;
+    const tooLarge = `"${name}" is too large to be a board.`;
+    // A file that says how large it is is not read into memory to find out.
+    if (file.size !== undefined && file.size > BOARD_FILE_MOST) return no(tooLarge);
     let bytes: Uint8Array;
     try {
         bytes = new Uint8Array(await file.arrayBuffer());
     } catch {
         return no(`"${name}" could not be read.`);
     }
-    if (bytes.length > BOARD_FILE_MOST) return no(`"${name}" is too large to be a board.`);
+    if (bytes.length > BOARD_FILE_MOST) return no(tooLarge);
 
     let text: string;
     const kind = sniffProjectFile(bytes.subarray(0, 64));
@@ -59,6 +63,12 @@ export async function readBoard(file: ChosenFile): Promise<BoardRead> {
     const project = migrate(raw);
     if (project.ok === false) return no(`"${name}" could not be opened as a See Song project. ${errorsOf(project.issues)} ${WHERE}`.replace(/\s+/g, ' ').trim());
     const resource = boardResourceOf(project.model.resources);
-    if (!resource) return no(`"${name}" is a See Song project, but not a board made from cards or a tune written on the stave, so it has no music to bring in. ${WHERE}`);
+    if (!resource) {
+        // What the project's own reader said of the file is the reason, where it said anything: a board whose music it
+        // could not use and left out is a board, and is told so, with why.
+        const warned = project.issues.filter((i) => i.level === 'warning').map((i) => i.message).join(' ');
+        if (warned !== '') return no(`"${name}" has no music to bring in. ${warned}`.replace(/\s+/g, ' ').trim());
+        return no(`"${name}" is a See Song project, but not a board made from cards or a tune written on the stave, so it has no music to bring in. ${WHERE}`);
+    }
     return { ok: true, resource, file: name };
 }

@@ -14,7 +14,7 @@ import {
     NAME_MOST, PIECE_TITLE, TIMES, TITLE_MOST, WHEN_WORDS, addPart, duplicatePart, freeId, freeName, fromWords, kindWords, movePart, nameFor, removePart, renamePart,
     sameLane, setEntry, setShown, setTempo, setTime, setTitle, setWhenShorter, shownChoices, timeFixedBy, type Edit,
 } from '../../src/teach/arrangement-edit';
-import { RELEASE_TUNE, cardBoard, staveBoard, tuneOfSteps } from '../e2e/support/boards';
+import { RELEASE_TUNE, cardBoard, savedName, staveBoard, tuneOfSteps } from '../e2e/support/boards';
 
 // ---- Boards, as a teacher has them saved ----
 
@@ -151,6 +151,49 @@ describe('bringing a board in', () => {
 });
 
 describe('what a part is called', () => {
+    /** Each kind of board: one under the title Create gives every board of its kind, that title, and what it is called here. */
+    const KINDS: readonly (readonly [BoardResource, string, string])[] = [
+        [DRUM, 'My Syllable board', 'Syllables'], [FRUIT, 'My Rhythm board', 'Fruit'], [BELLS, 'My Pitch board', 'Bells'], [HANDS, 'My Hand sign board', 'Hand signs'],
+        [NOTES, 'My Pitch card board', 'Note cards'], [TUNE, 'My Notation board', 'Tune'],
+    ];
+    /** The name Save gives a board's file, before its ending (the browser test of a board saved in Create checks it is the app's). */
+    const savedAs = (title: string): string => savedName(title, 'save-all').replace(/\.seesong$/, '');
+    /** A board of syllables under a title a teacher gave it. */
+    const titled = (title: string): BoardResource => cardBoard('x.json', 'syllables', [['ta']], { title }).music;
+
+    it('the files the app itself saves: the title with "_project.json" or ".seesong" after it, and an underscore wherever the title has anything but a letter, a digit or a hyphen', () => {
+        expect(savedAs('My Syllable board')).toBe('My_Syllable_board');
+        // A board still under its kind's usual title is called what it is, whichever way it was saved, and a second copy too.
+        for (const [board, title, kind] of KINDS) {
+            for (const ending of ['_project.json', '.seesong', '_project (2).json', ' (3).seesong', '_project(1).json']) {
+                expect(nameFor(board, `${savedAs(title)}${ending}`), `${kind} from ${savedAs(title)}${ending}`).toBe(kind);
+            }
+        }
+        // A board a teacher named is called by that name as it was typed: the file's name has lost its spaces and its marks.
+        expect(nameFor(titled('Year 3 claves'), 'Year_3_claves_project.json')).toBe('Year 3 claves');
+        expect(nameFor(titled('Year 3 claves'), 'Year_3_claves.seesong')).toBe('Year 3 claves');
+        expect(nameFor(titled('Year 3 claves'), 'Year_3_claves_project (2).json')).toBe('Year 3 claves');
+        expect(savedAs('Class 4\'s samba!')).toBe('Class_4_s_samba');
+        expect(nameFor(titled('Class 4\'s samba!'), 'Class_4_s_samba_project.json')).toBe('Class 4\'s samba!');
+        // A file a teacher has named something else is called that, without what Save put into it.
+        expect(nameFor(titled('Year 3 claves'), 'Samba_drums_project.json')).toBe('Samba drums');
+        expect(nameFor(DRUM, 'Year_3_claves_project.json')).toBe('Year 3 claves');
+        // No kind's usual title is a name of a board's own, on whichever kind of board it is found.
+        expect(nameFor(DRUM, 'My_Pitch_board_project.json')).toBe('Syllables');
+        expect(nameFor(DRUM, '_project.json')).toBe('Syllables');
+    });
+
+    it('with no file to go by, the board\'s own title, where it is a name of its own', () => {
+        expect(nameFor(titled('Year 3 claves'))).toBe('Year 3 claves');
+        expect(nameFor(titled('  Year 3   claves '))).toBe('Year 3 claves');
+        expect(nameFor(titled('  My  Syllable board '))).toBe('Syllables');
+        expect(nameFor(titled('x'.repeat(NAME_MOST + 20)))).toBe('x'.repeat(NAME_MOST));
+        // A file with a name of its own is what a teacher called this copy: it is used before the title.
+        expect(nameFor(titled('Year 3 claves'), 'Group B.json')).toBe('Group B');
+        // A file whose name says nothing leaves the title to say it.
+        expect(nameFor(titled('Year 3 claves'), '.json')).toBe('Year 3 claves');
+    });
+
     it('the name its file was given, where that is a name of its own', () => {
         expect(nameFor(DRUM, 'drum.json')).toBe('drum');
         expect(nameFor(DRUM, '  Year 3   claves .json')).toBe('Year 3 claves');
@@ -160,11 +203,7 @@ describe('what a part is called', () => {
     });
 
     it('what it is, where its file has only the name every board of its kind is saved under, or none', () => {
-        const kinds: readonly (readonly [BoardResource, string, string])[] = [
-            [DRUM, 'My Syllable board', 'Syllables'], [FRUIT, 'My Rhythm board', 'Fruit'], [BELLS, 'My Pitch board', 'Bells'], [HANDS, 'My Hand sign board', 'Hand signs'],
-            [NOTES, 'My Pitch card board', 'Note cards'], [TUNE, 'My Notation board', 'Tune'],
-        ];
-        for (const [board, title, kind] of kinds) {
+        for (const [board, title, kind] of KINDS) {
             expect(nameFor(board), kind).toBe(kind);
             for (const file of [`${title}.json`, `${title} (2).json`, `${title.toLowerCase().replace(/ /g, '-')}.seesong`, `${title.toUpperCase()}.json`, '.json', '   .json']) {
                 expect(nameFor(board, file), `${kind} from ${file}`).toBe(kind);
@@ -196,6 +235,16 @@ describe('what a part is called', () => {
         expect(freeName([], 'Drum')).toBe('Drum');
         expect(freeName(named('Drum'), 'drum')).toBe('drum 2');
         expect(freeName(named('Drum', 'DRUM 2', 'Drum 4'), 'Drum')).toBe('Drum 3');
+        // A number this gave is counted on from: beside "Drum", a copy of "Drum 2" is "Drum 3", not "Drum 2 2".
+        expect(freeName(named('Drum', 'Drum 2'), 'Drum 2')).toBe('Drum 3');
+        expect(freeName(named('Drum', 'Drum 2', 'Drum 3'), 'drum 2')).toBe('drum 4');
+        // A number that is the teacher's own is left as it is: the name before it is no part's. A second "Group 1" is
+        // not "Group 2", and a copy of "Year 3" is not "Year 4".
+        expect(freeName(named('Group 1', 'Group 2'), 'Group 1')).toBe('Group 1 2');
+        expect(freeName(named('Year 3'), 'Year 3')).toBe('Year 3 2');
+        expect(freeName(named('Year 3', 'Year 3 2'), 'Year 3 2')).toBe('Year 3 3');
+        expect(freeName(named('Drum 1', 'Drum'), 'Drum 1')).toBe('Drum 1 2');
+        expect(duplicatePart(done(duplicatePart(BAND, 'part-1')), 'part-5')).toMatchObject({ ok: true, arr: { parts: expect.arrayContaining([expect.objectContaining({ name: 'drum 3' })]) } });
         const full = 'x'.repeat(NAME_MOST);
         const next = freeName(named(full), full);
         expect(next).toBe(`${'x'.repeat(NAME_MOST - 2)} 2`);
@@ -324,8 +373,27 @@ describe('when a part comes in', () => {
 
     it('a part that repeats cannot come in after the piece has ended', () => {
         const repeating = done(setWhenShorter(BAND, 'part-1', 'ostinato'));
-        expect(whyNot(setEntry(repeating, 'part-1', 20))).toBe('A part that repeats cannot come in after the piece has ended. Bring it in earlier, or let it play once.');
+        expect(whyNot(setEntry(repeating, 'part-1', 20))).toBe(
+            '"drum" repeats and comes in on beat 21, and the piece would then end after beat 8: "drum" would never be heard. Bring "drum" in earlier, or let it play once, first.',
+        );
         expect(part(done(setEntry(repeating, 'part-1', 6)), 'part-1').entry.at).toBe(6);
+    });
+
+    it('a step that another part\'s repeat is in the way of is refused in that part\'s name, with where it comes in', () => {
+        // The example with its bells repeating from beat five. Without the tune, the fruit's four beats would be all the piece.
+        const ex = done(setWhenShorter(demoArrangement(), 'part-3', 'ostinato'));
+        const bells = '"Bells" repeats and comes in on beat 5, and the piece would then end after beat 4: "Bells" would never be heard. Bring "Bells" in earlier, or let it play once, first.';
+        expect(whyNot(removePart(ex, 'part-2'))).toBe(bells);
+        // Bringing another part in earlier, where a third part's repeat would then come in after the end.
+        let late = done(setEntry(demoArrangement(), 'part-3', 8));
+        late = done(setWhenShorter(done(setEntry(late, 'part-4', 9)), 'part-4', 'ostinato'));
+        const why = whyNot(setEntry(late, 'part-3', 0));
+        expect(why).toBe('"Fruit" repeats and comes in on beat 10, and the piece would then end after beat 8: "Fruit" would never be heard. Bring "Fruit" in earlier, or let it play once, first.');
+        // The bars of a piece of cards: the part in the way is named there too.
+        const cards = done(setTime(pieceOf([DRUM, 'drum.json'], [FRUIT, 'fruit.json'], [BELLS, 'bells.json']), 3));
+        const five = done(setWhenShorter(done(setEntry(cards, 'part-3', 4)), 'part-3', 'ostinato'));
+        expect(lengthOf(five)).toBe(6);
+        expect(whyNot(setTime(five, null))).toMatch(/^"bells" repeats and comes in on beat 5, and the piece would then end after beat 4: /);
     });
 
     it('a piece cannot be made longer than it may be played', () => {
@@ -496,7 +564,9 @@ describe('what is said of a part', () => {
     it('what it was made as, and how long its own music is', () => {
         expect(BAND.parts.map(kindWords)).toEqual(['Syllables, 4 beats', 'Tune on the stave, 8 beats', 'Bells, 4 beats', 'Fruit characters, 4 beats']);
         expect(kindWords(pieceOf([HANDS, 'h.json']).parts[0])).toBe('Hand signs, 4 beats');
-        expect(kindWords(pieceOf([NOTES, 'n.json']).parts[0])).toBe('Note cards, 4 beats');
+        // As the list of ways to show a part calls them, and the app does.
+        expect(kindWords(pieceOf([NOTES, 'n.json']).parts[0])).toBe('Written note cards, 4 beats');
+        expect(shownChoices(BAND, BAND.parts[2]).map((c) => c.label)).toContain('Written note cards');
         const one = cardBoard('one.json', 'syllables', [['ta']], { title: 'My Syllable board' }).music;
         expect(kindWords(pieceOf([one, 'one.json']).parts[0])).toBe('Syllables, 1 beat');
         // A part made from cards this version does not know is still a rhythm or a tune.
@@ -510,6 +580,32 @@ describe('what is said of a part', () => {
         expect(fromWords(BAND.parts[0])).toBe('From the file "drum.json".');
         expect(fromWords(done(addPart(null, DRUM)).parts[0])).toBe('');
         expect(demoArrangement().parts.map(fromWords)).toEqual(['', '', '', '']);
+    });
+
+    it('a part that was brought from nowhere (the model allows one) is said by its music alone', () => {
+        const bare = (p: Part): Part => ({ ...p, from: null });
+        expect(validateArrangement({ ...BAND, parts: BAND.parts.map(bare) })).toEqual([]);
+        expect(BAND.parts.map(bare).map(kindWords)).toEqual(['Rhythm, 4 beats', 'Tune, 8 beats', 'Tune, 4 beats', 'Rhythm, 4 beats']);
+        expect(BAND.parts.map(bare).map(fromWords)).toEqual(['', '', '', '']);
+    });
+});
+
+describe('a step that changes nothing gives back the piece it was given, so there is nothing for Undo to take', () => {
+    const same: readonly (readonly [string, (arr: Arrangement) => Edit])[] = [
+        ['a name typed as it was, with a space after it', (arr) => renamePart(arr, 'part-1', 'drum ')],
+        ['the beat it comes in on already', (arr) => setEntry(arr, 'part-3', 0)],
+        ['what it does already when its music ends', (arr) => setWhenShorter(arr, 'part-1', 'once')],
+        ['the way it is shown already', (arr) => setShown(arr, 'part-3', { as: 'cards', set: 'pitch' })],
+        ['the stave it is on already, whatever look is asked for it', (arr) => setShown(arr, 'part-2', BAND.parts[1].shown)],
+        ['the piece\'s name as it was', (arr) => setTitle(arr, ` ${arr.title} `)],
+        ['the tempo it has', (arr) => setTempo(arr, arr.tempo)],
+        ['the bars it has', (arr) => setTime(arr, arr.time)],
+    ];
+    it.each(same)('%s', (_, step) => {
+        const edit = step(BAND);
+        expect(edit.ok).toBe(true);
+        expect(edit.ok === true && edit.arr).toBe(BAND);
+        expect(edit.ok === true && edit.note).toBeUndefined();
     });
 });
 

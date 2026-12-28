@@ -1,7 +1,10 @@
 // Boards as Rhythm's, Pitch's and Notation's Create make them and Save writes them: the project a board's own compiler
 // builds (src/teach/compile-board.ts, compile-stave.ts), as the text of its file. For tests that bring saved boards
 // together (the Ensemble page, test/e2e/ensemble.spec.ts; the arrangement's unit tests), so that each starts from what a
-// teacher would have on disk and not from something written by hand to look like it.
+// teacher's file would hold and not from something written by hand to look like it.
+//
+// A file's name is whatever a test gives it. The name Save itself would give is savedName's: a test that is about what
+// a part is called uses that, since a teacher's file has it unless they changed it.
 //
 // The pictures are one-pixel stand-ins: a part takes a board's music, never its pictures.
 import { NEW_TUNE, write, type StaveTune } from '../../../src/notation/stave-board';
@@ -50,3 +53,13 @@ export function staveBoard(name: string, tune: StaveTune, over: { readonly tempo
 
 /** The release fixture: G major, 4/4: G4 (a beat), A4 (two), F sharp 4 (two, over the bar line), a rest, G4 (two). */
 export const RELEASE_TUNE = tuneOfSteps([[2, 1], [3, 2], [1, 2], [null, 1], [2, 2]], { tonic: 55 });
+
+/**
+ * The name the app gives the file of a board with this title: Save's ("<title>_project.json") or Save all's
+ * ("<title>.seesong"), with an underscore wherever the title has anything but a letter, a digit, a hyphen or an
+ * underscore (index.tsx: projectFileBase, saveProjectJson and the package's own).
+ */
+export function savedName(title: string, how: 'save' | 'save-all' = 'save'): string {
+    const base = title.replace(/[^a-zA-Z0-9-_]+/g, '_').replace(/^_+|_+$/g, '') || 'see-song';
+    return how === 'save' ? `${base}_project.json` : `${base}.seesong`;
+}

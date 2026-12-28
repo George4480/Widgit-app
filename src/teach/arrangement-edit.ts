@@ -1,8 +1,9 @@
 // Changing an arrangement (src/music/arrangement.ts), one step at a time, as its page does (src/ensemble/page.ts).
 //
 // Each step takes an arrangement and gives a new one, whole and valid, or says in a teacher's words why it cannot be
-// done. Nothing is changed in place, so a step that is refused leaves everything as it was, and the page can keep each
-// arrangement it has shown.
+// done, naming the part that is in the way where one is. Nothing is changed in place, so a step that is refused leaves
+// everything as it was, and the page can keep each arrangement it has shown. A step that would change nothing gives
+// back the arrangement it was given, so the page has nothing new to keep.
 //
 // The rules that hold the parts of a piece together are the model's (validateArrangement), and every step ends by asking
 // it. What is here is what to do about them, said before the model has to refuse:
@@ -26,7 +27,7 @@ import {
 } from '../music/arrangement';
 import type { BoardResource } from '../project/resources';
 import { PartError, laneOf, partOf } from './arrangement';
-import { resourceSetFor } from './resource-sets';
+import { RESOURCE_SETS, resourceSetFor } from './resource-sets';
 
 /** A step's result: the arrangement as it now is, with anything else that changed said (`note`); or why it was not done. */
 export type Edit =
@@ -62,8 +63,16 @@ function checked(arr: Arrangement, note?: string): Edit {
     if (problems.length === 0) return done(arr, note);
     const tooLong = problems.find((p) => p.path === 'parts' && p.message.includes('longer than'));
     if (tooLong) return refused(`That would make the piece longer than ${ARRANGEMENT_LIMITS.seconds / 60} minutes at this tempo, which is the longest a piece may be.`);
+    // A part that repeats and would come in after the piece had ended. It is named, with where it comes in and where
+    // the piece would end: it is not always the part the step was about (taking another part out, or bringing one in
+    // earlier, can leave it there).
     const late = problems.find((p) => p.message.includes('the piece has ended by then'));
-    if (late) return refused('A part that repeats cannot come in after the piece has ended. Bring it in earlier, or let it play once.');
+    if (late) {
+        const part = arr.parts[Number(/^parts\[(\d+)\]/.exec(late.path)?.[1] ?? -1)];
+        const end = lengthOf(arr);
+        if (!part) return refused('A part that repeats would come in after the piece has ended. Bring it in earlier, or let it play once, first.');
+        return refused(`"${part.name}" repeats and comes in on beat ${part.entry.at + 1}, and the piece would then end after beat ${end}: "${part.name}" would never be heard. Bring "${part.name}" in earlier, or let it play once, first.`);
+    }
     return refused(`That cannot be done: ${problems[0].path} ${problems[0].message}`);
 }
 
@@ -78,31 +87,59 @@ const KIND_NAMES: Readonly<Record<string, string>> = {
     rhythm: 'Fruit', syllables: 'Syllables', pitch: 'Bells', handsigns: 'Hand signs', notation: 'Stave cards', pitches: 'Note cards',
 };
 
-/** A file's name without its ending and with its spaces tidied: what a teacher called it. */
-const fileBase = (file: string): string => file.replace(/\.(json|seesong)$/i, '').replace(/\s+/g, ' ').trim();
+/**
+ * A file's name as a teacher would say it. Save writes a board as its title with "_project.json" after it, and Save
+ * all as its title with ".seesong", each with an underscore wherever the title has anything but a letter, a digit, a
+ * hyphen or an underscore (index.tsx, projectFileBase); a browser adds " (2)" to a name it already has. Here the
+ * ending, "_project" and that number are taken off, and the underscores are spaces again.
+ */
+const fileBase = (file: string): string => file
+    .replace(/\.(json|seesong)$/i, '')
+    .replace(/[\s_]*\(\d+\)$/, '')
+    .replace(/_project$/i, '')
+    .replace(/[\s_]+/g, ' ')
+    .trim();
+
+/** A name with nothing but its letters and digits, in lower case: two names that differ only in what Save does to a title are the same. */
+const plain = (t: string): string => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/** The titles Create gives its boards before a teacher names them ("My Syllable board"): one for each kind, and none of them a name of a board's own. */
+const USUAL_TITLES: ReadonlySet<string> = new Set(RESOURCE_SETS.map((set) => plain(set.boardTitle)));
 
 /**
- * What a part brought from a board is called: the name its file was given, where that is a name of its own (a board
- * saved under the name Create gives every board of its kind has none); otherwise what it is.
+ * What a part brought from a board is called.
+ *
+ * Its file's name, where that is a name of its own: as the board's own title has it, where the file is named after the
+ * title (Save keeps a title's letters and digits and nothing else of it), and as the file has it where a teacher has
+ * named the file something else. With no such file, the board's title, where that is a name of its own. A board still
+ * under the title Create gives every board of its kind ("My Syllable board") has no name of its own, whatever its file
+ * is called after it: it is called what it is.
  */
 export function nameFor(resource: BoardResource, file?: string): string {
     const kind = resource.stave ? 'Tune' : (Object.hasOwn(KIND_NAMES, resource.set) ? KIND_NAMES[resource.set] : 'Part');
-    if (file === undefined) return kind;
-    const base = fileBase(file);
-    // "My Syllable board", "My Syllable board (2)", "my-syllable-board": the name every board of its kind is saved under.
-    const usual = resourceSetFor(resource.set)?.boardTitle;
-    const plain = (t: string) => t.toLowerCase().replace(/\(\d+\)\s*$/, '').replace(/[^a-z0-9]+/g, '');
-    if (base === '' || (usual !== undefined && plain(usual) === plain(base))) return kind;
-    return base.slice(0, NAME_MOST).trim();
+    const own = (name: string): boolean => plain(name) !== '' && !USUAL_TITLES.has(plain(name));
+    const title = String(resource.definition.title ?? '').replace(/\s+/g, ' ').trim();
+    const base = file === undefined ? '' : fileBase(file);
+    if (own(base)) return (plain(base) === plain(title) ? title : base).slice(0, NAME_MOST).trim();
+    if (own(title) && (file === undefined || plain(base) === '')) return title.slice(0, NAME_MOST).trim();
+    return kind;
 }
 
-/** A name no other part has: itself, or with the first number from 2 that makes it so, kept within the longest a name may be. */
+/**
+ * A name no other part has: itself, or with the first number from 2 that makes it so, kept within the longest a name may
+ * be. A number this gave is counted on from: a copy of "Drum 2", beside "Drum", is "Drum 3", not "Drum 2 2". A number
+ * that is the teacher's own is left alone, and is known by the name before it not being a part's: a second "Group 1" is
+ * "Group 1 2", never "Group 2", which would be another group's name.
+ */
 export function freeName(parts: readonly Pick<Part, 'name'>[], name: string): string {
     const taken = new Set(parts.map((p) => p.name.toLowerCase()));
     if (!taken.has(name.toLowerCase())) return name;
-    for (let n = 2; ; n++) {
+    const numbered = /^(.*\S) (\d{1,3})$/.exec(name);
+    const ours = numbered !== null && Number(numbered[2]) >= 2 && taken.has(numbered[1].toLowerCase());
+    const stem = ours ? numbered[1] : name;
+    for (let n = ours ? Number(numbered[2]) + 1 : 2; ; n++) {
         const tail = ` ${n}`;
-        const next = `${name.slice(0, NAME_MOST - tail.length).trimEnd()}${tail}`;
+        const next = `${stem.slice(0, NAME_MOST - tail.length).trimEnd()}${tail}`;
         if (!taken.has(next.toLowerCase())) return next;
     }
 }
@@ -156,8 +193,9 @@ export function addPart(arr: Arrangement | null, resource: BoardResource, bringi
 }
 
 /**
- * The piece without a part; null when it was the last, for a piece has at least one. Nothing else of the piece changes:
- * its time stays what it was, and is the teacher's to choose once no part written in bars is left to fix it.
+ * The piece without a part; null when it was the last, for a piece has at least one. Its time stays what it was, and
+ * is the teacher's to choose once no part written in bars is left to fix it. One thing else can change, and is told:
+ * where every part left repeats, the first of them plays once from now on, since a piece of ostinatos alone has no end.
  */
 export function removePart(arr: Arrangement, id: string): Edit | null {
     const parts = arr.parts.filter((p) => p.id !== id);
@@ -203,6 +241,8 @@ export function renamePart(arr: Arrangement, id: string, name: string): Edit {
     if (tidy === '') return refused('A part needs a name: it is written on its lane.');
     if (tidy.length > NAME_MOST) return refused(`A part's name can be up to ${NAME_MOST} letters long.`);
     if (arr.parts.some((p) => p.id !== id && p.name.toLowerCase() === tidy.toLowerCase())) return refused(`Another part is called "${tidy}". Each part needs a name of its own.`);
+    // A step that changes nothing gives the piece it was given, here and in every step: there is nothing for Undo to take.
+    if (tidy === found(arr, id)!.name) return done(arr);
     return checked(withPart(arr, id, (p) => ({ ...p, name: tidy })));
 }
 
@@ -218,6 +258,7 @@ export function setEntry(arr: Arrangement, id: string, at: number): Edit {
     if (part.music.bars && arr.time !== null && at % arr.time !== 0) {
         return refused(`"${part.name}" is written in bars, so it comes in on the first beat of a bar: ${barBeats(arr.time)}.`);
     }
+    if (at === part.entry.at) return done(arr);
     return checked(withPart(arr, id, (p) => ({ ...p, entry: { ...p.entry, at } })));
 }
 
@@ -225,6 +266,7 @@ export function setEntry(arr: Arrangement, id: string, at: number): Edit {
 export function setWhenShorter(arr: Arrangement, id: string, whenShorter: WhenShorter): Edit {
     const part = found(arr, id);
     if (!part) return refused(NO_PART);
+    if (whenShorter === part.entry.whenShorter) return done(arr);
     if (whenShorter === 'ostinato' && arr.parts.every((p) => p.id === id || p.entry.whenShorter === 'ostinato')) {
         return refused(arr.parts.length === 1
             ? 'A piece needs a part that does not repeat, to say where it ends, and this is its only part.'
@@ -285,6 +327,7 @@ export function setShown(arr: Arrangement, id: string, shown: Representation): E
     if (!part) return refused(NO_PART);
     const lane = laneOf(arr, { ...part, shown });
     if (lane.ok === false) return refused(lane.why);
+    if (JSON.stringify(shown) === JSON.stringify(part.shown)) return done(arr);
     return checked(withPart(arr, id, (p) => ({ ...p, shown })));
 }
 
@@ -294,14 +337,14 @@ export function setTitle(arr: Arrangement, title: string): Edit {
     const tidy = title.replace(/\s+/g, ' ').trim();
     if (tidy === '') return refused('The piece needs a name.');
     if (tidy.length > TITLE_MOST) return refused(`The piece's name can be up to ${TITLE_MOST} letters long.`);
-    return checked({ ...arr, title: tidy });
+    return tidy === arr.title ? done(arr) : checked({ ...arr, title: tidy });
 }
 
 /** The piece at `tempo` beats a minute: every part is played at it, and none of their own music is changed. */
 export function setTempo(arr: Arrangement, tempo: number): Edit {
     const { min, max } = ARRANGEMENT_LIMITS.tempo;
     if (!Number.isInteger(tempo) || tempo < min || tempo > max) return refused(`The tempo is a whole number of beats a minute, from ${min} to ${max}.`);
-    return checked({ ...arr, tempo });
+    return tempo === arr.tempo ? done(arr) : checked({ ...arr, tempo });
 }
 
 /** The part that fixes the piece's time: the first that is written in bars, or null where none is and a teacher may choose. */
@@ -319,14 +362,16 @@ export function setTime(arr: Arrangement, time: number | null): Edit {
 // ---- What to say of a part ----
 
 const KIND_WORDS: Readonly<Record<string, string>> = {
-    stave: 'Tune on the stave', rhythm: 'Fruit characters', syllables: 'Syllables', pitch: 'Bells', handsigns: 'Hand signs', pitches: 'Note cards', notation: 'Stave cards',
+    stave: 'Tune on the stave', rhythm: 'Fruit characters', syllables: 'Syllables', pitch: 'Bells', handsigns: 'Hand signs', pitches: 'Written note cards', notation: 'Stave cards',
 };
 
 /** What a part is, in a few words: what it was made as, and how long its own music is. */
 export function kindWords(part: Part): string {
-    const kind = Object.hasOwn(KIND_WORDS, part.from.set) ? KIND_WORDS[part.from.set] : part.music.kind === 'rhythm' ? 'Rhythm' : 'Tune';
+    // A part that was not brought from anywhere (the model allows one) is said by its music alone.
+    const made = part.from?.set;
+    const kind = made !== undefined && Object.hasOwn(KIND_WORDS, made) ? KIND_WORDS[made] : part.music.kind === 'rhythm' ? 'Rhythm' : 'Tune';
     return `${kind}, ${beats(ownBeats(part))}`;
 }
 
 /** The file a part was brought from, in a sentence; nothing where that is not known. */
-export const fromWords = (part: Part): string => (part.from.file ? `From the file "${part.from.file}".` : '');
+export const fromWords = (part: Part): string => (part.from?.file ? `From the file "${part.from.file}".` : '');

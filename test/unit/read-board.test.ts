@@ -100,6 +100,26 @@ describe('a file that is not a board is refused, in words that say what would wo
         expect(await refused(most)).toBe(`"most.seesong" is not a See Song file. ${WHERE}`);
     });
 
+    it('a file that says how large it is, as a file chosen on a page does, is not read into memory to find out', async () => {
+        let read = 0;
+        const sized = (name: string, size: number): ChosenFile => ({ name, size, arrayBuffer: () => { read++; return Promise.resolve(new ArrayBuffer(8)); } });
+        expect(await refused(sized('film.seesong', BOARD_FILE_MOST + 1))).toBe('"film.seesong" is too large to be a board.');
+        expect(read).toBe(0);
+        // One of exactly the most is read, and then looked into.
+        expect(await refused(sized('most.seesong', BOARD_FILE_MOST))).toBe(`"most.seesong" is not a See Song file. ${WHERE}`);
+        expect(read).toBe(1);
+    });
+
+    it('a board whose music the project\'s reader could not use is told so, with the reader\'s own reason: it is a board, and is not told it is none', async () => {
+        // A card of five beats: no card is, so the reader leaves the board's music out and says why.
+        const project = JSON.parse(DRUM.text);
+        project.resources.find((r: { id: string }) => r.id === 'board').definition.events[2].beats = 5;
+        const why = await refused(textFile('drum.json', JSON.stringify(project)));
+        expect(why.startsWith('"drum.json" has no music to bring in. The music this board was made with could not be used')).toBe(true);
+        expect(why).toContain('so it was left out');
+        expect(why).not.toContain('not a board made from cards');
+    });
+
     it('a file that cannot be read', async () => {
         const gone: ChosenFile = { name: 'gone.json', arrayBuffer: () => Promise.reject(new Error('NotFoundError')) };
         expect(await refused(gone)).toBe('"gone.json" could not be read.');

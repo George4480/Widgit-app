@@ -9,13 +9,14 @@
 // What is drawn, on a context that records: the ruler's numbers and bars over the columns; one playhead down every
 // lane; a line through the lanes at each bar line and a fainter one between beats; the piece's end. And a part's states,
 // each as what it is (the owner, 28 December 2026): waiting is a muted ground with a count and a mark where it comes in,
-// with no rest drawn in it; finished is a dimmed, empty ground; starting again is a line with which time through it is;
-// a rest of its own music is a rest. The piece drawn is the example (src/teach/arrangement-demo.ts): a drum that
-// repeats, a tune on the stave, bells that come in on beat five, and fruit that have finished after beat four.
+// with no rest drawn in it; finished is a dimmed, empty ground, on a stave's paper too; starting again is a line with
+// which time through it is; a rest of its own music is a rest, and nothing else is. The piece drawn is the example
+// (src/teach/arrangement-demo.ts): a drum that repeats, a tune on the stave, bells that come in on beat five, and fruit
+// that have finished after beat four.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardsOfPiece, frameOf } from '../../src/ensemble/frame';
 import {
-    INK, PART_HUES, RULER, STATES, countedBefore, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, washOf, type PartsFrame, type Picture,
+    INK, PART_HUES, PART_NAME_LEAST, RULER, STATES, countedBefore, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, washOf, type PartsFrame, type Picture,
 } from '../../src/lanes/draw';
 import {
     BAND, CARD, LABEL_COLUMN, LIT_PAD, RING, TIE_ROOM, barLinesIn, beatAt, boundaryOf, boxRectOf, cardRectOf, columnOf, lanesGeometry, partsGeometry, partsPageBeats,
@@ -24,11 +25,13 @@ import {
 import { lengthOf, type Arrangement } from '../../src/music/arrangement';
 import { FREE, STAVE_KEYS, STAVE_PAGE, signsRoomOf, type StaveKey } from '../../src/notation/stave-board';
 import { paintLitBox, paintScene, type Scene } from '../../src/notation/stave-page';
-import { lanesOfPiece } from '../../src/teach/arrangement';
+import type { BoardResource } from '../../src/project/resources';
+import { lanesOfPiece, partAt } from '../../src/teach/arrangement';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
 import { addPart, duplicatePart, setEntry, setShown, setWhenShorter, type Edit } from '../../src/teach/arrangement-edit';
 import { REST_CARD } from '../../src/teach/lanes';
 import { cardBoard } from '../e2e/support/boards';
+import { contrastRatio, luminance, parseColour } from '../e2e/support/colour';
 import { recorder, type Call } from './recording-context';
 
 // The stave's own drawing is Notation's, tested with it (test/unit/stave-page.test.ts), and its shapes are Path2D, which
@@ -387,6 +390,24 @@ const cardsOf = (d: Drawn) => d.calls.filter((c) => c.name === 'drawImage' && na
 const bound = (d: Drawn, beat: number) => boundaryOf(d.g, d.g.areas[0], beat);
 const mid = (d: Drawn, beat: number) => { const c = columnOf(d.g, d.g.areas[0], beat); return c.x + c.width / 2; };
 const laneRect = (d: Drawn, lane: number) => d.g.areas[lane].rect;
+/** The white paper a lane's stave was drawn on: where, and which call drew it. */
+function paperOf(d: Drawn, lane: number): { readonly rect: Rect; readonly at: number } {
+    const a = laneRect(d, lane);
+    const at = d.calls.findIndex((c) => c.name === 'fill' && c.state.fillStyle === '#ffffff' && c.path[0]?.op === 'roundRect' && c.path[0].args[1] >= a.y && c.path[0].args[1] < a.y + a.height);
+    if (at < 0) throw new Error(`lane ${lane} drew no paper`);
+    const [x, y, width, height] = d.calls[at].path[0].args as number[];
+    return { rect: { x, y, width, height }, at };
+}
+/** A colour's red, green and blue: #rrggbb as the drawing's own colours are written, or rgb() as a wash is. */
+function rgbOf(colour: string) {
+    const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour);
+    return hex ? { r: parseInt(hex[1], 16), g: parseInt(hex[2], 16), b: parseInt(hex[3], 16), a: 1 } : parseColour(colour);
+}
+/** A colour laid over another at a strength, as one colour. */
+function over(colour: string, on: string, alpha: number) {
+    const a = rgbOf(colour), b = rgbOf(on);
+    return { r: a.r * alpha + b.r * (1 - alpha), g: a.g * alpha + b.g * (1 - alpha), b: a.b * alpha + b.b * (1 - alpha), a: 1 };
+}
 
 const WAITING = washOf(BACKGROUND, STATES.grey, STATES.waiting);
 const FINISHED = washOf(BACKGROUND, STATES.grey, STATES.finished);
@@ -587,7 +608,9 @@ describe('the example on a timeline: each part\'s states, drawn as what they are
             expect(t.y).toBe(lane.y + lane.height / 2);
             expect(t.alpha, `the ${left}`).toBe(left === strong ? STATES.count.now : STATES.count.other);
         }
-        expect(STATES.count.now).toBeGreaterThan(2 * STATES.count.other);
+        // The count on the beat now is the stronger, and the others can still be read: large print, three to one on the waiting ground.
+        expect(STATES.count.now).toBeGreaterThan(STATES.count.other);
+        expect(contrastRatio(over(INK, WAITING, STATES.count.other), rgbOf(WAITING))).toBeGreaterThanOrEqual(3);
         // No other lane counts: the fruit, which have finished, wait for nothing.
         expect(textsOf(d).filter((t) => close(fontPx(t.font), STATES.count.size * d.g.k))).toHaveLength(4);
     });
@@ -697,7 +720,7 @@ describe('a stave whose part waits, or has finished', () => {
 
     it('waiting: its paper is veiled up to the beat it comes in on, no rest is written there, and no box is lit', () => {
         const d = timeline(LATE, 2);
-        const paper = d.g.areas[TUNE].paper!;
+        const paper = paperOf(d, TUNE).rect;
         expect(fillsOf(d, WAITING, STATES.veil)).toEqual([{ x: paper.x, y: paper.y, width: bound(d, 4) - paper.x, height: paper.height }]);
         const scene = d.calls.find((c) => c.name === 'paintScene')!.args[0] as Scene;
         expect(scene.rests.filter((r) => r.at < 4)).toEqual([]);
@@ -742,13 +765,28 @@ describe('a stave whose part waits, or has finished', () => {
         const playing = at(2);
         expect(playing.d.frame.lanes[THREE]).toMatchObject({ from: 0, to: 3, beats: 4 });
         expect(playing.lit).toEqual([boxRectOf(playing.d.g, playing.d.g.areas[TUNE], 2), boxRectOf(playing.d.g, playing.d.g.areas[THREE], 2)]);
-        // On the fourth beat it has finished. Its stave still has that beat's box, with the rest that fills the bar, and the box is not lit.
+        // On the fourth beat it has finished. Its stave still has that beat's box, since a stave is drawn in whole bars, and
+        // the box is empty: the bells' music has no rest there, so none is written (the owner, 28 December 2026: a part
+        // that has finished is "dimmed empty space", and finishing "must not modify the source phrase"). It is not lit.
         const finished = at(3);
         expect(finished.lit).toEqual([boxRectOf(finished.d.g, finished.d.g.areas[TUNE], 3)]);
         const scenes = finished.d.calls.filter((c) => c.name === 'paintScene').map((c) => c.args[0] as Scene);
         expect(scenes).toHaveLength(2);
         expect(scenes[1].boxes.map((b) => b.index)).toEqual([0, 1, 2, 3]);
-        expect(scenes[1].rests.map((r) => r.at)).toEqual([3]);
+        expect(scenes[1].rests).toEqual([]);
+        // The paper from there on is dimmed as the ground is, and the playhead, which the paper lies over, is drawn on it.
+        const paper = paperOf(finished.d, THREE);
+        const end = paper.rect.x + paper.rect.width;
+        expect(fillsOf(finished.d, FINISHED, STATES.veilFinished)).toEqual([{ x: bound(finished.d, 3), y: paper.rect.y, width: end - bound(finished.d, 3), height: paper.rect.height }]);
+        const heads = fillsOf(finished.d, RULER.playhead);
+        expect(heads).toHaveLength(2);
+        // (The paper goes a little past its last box; the playhead is the beat's column and no wider.)
+        expect(bound(finished.d, 4)).toBeLessThan(end);
+        expect(heads[1]).toEqual({ x: bound(finished.d, 3), y: paper.rect.y, width: bound(finished.d, 4) - bound(finished.d, 3), height: paper.rect.height });
+        // The dimming is where in the piece it has finished, whatever the beat now: it was there while the part played.
+        // The playhead over the paper was not: the stave's own box was lit.
+        expect(fillsOf(playing.d, FINISHED, STATES.veilFinished)).toEqual(fillsOf(finished.d, FINISHED, STATES.veilFinished));
+        expect(fillsOf(playing.d, RULER.playhead)).toHaveLength(1);
         // Its ground is its own for its three beats and dimmed from the fourth.
         const lane = laneRect(finished.d, THREE), x3 = bound(finished.d, 3);
         expect(fillsOf(finished.d, active(THREE))).toContainEqual({ x: 0, y: lane.y, width: x3, height: lane.height });
@@ -765,6 +803,115 @@ describe('a stave whose part waits, or has finished', () => {
         expect(fillsOf(d, FINISHED)).toEqual([]);
         // Play once: the same four cards, and then nothing. The two are told apart by what is drawn after the music.
         expect(cardsOf(timeline(EXAMPLE, 6)).filter((c) => c.lane === FRUIT)).toHaveLength(4);
+    });
+
+    it('on the stave too, "it stops" and "it rests" are told apart: no rest is written after a part that has finished, and one in each beat of a part that rests', () => {
+        // The bells (do for two, sol for two) on the stave from beat two: their music ends after beat five, part-way through bar two.
+        const once = done(setEntry(done(setShown(EXAMPLE, 'part-3', { as: 'stave', colours: false, names: true })), 'part-3', 1));
+        const lane = lanesOfPiece(once).lanes[BELLS];
+        expect(lane.placement).toMatchObject({ from: 1, to: 5 });
+        const sceneOf = (d: Drawn) => d.calls.filter((c) => c.name === 'paintScene').map((c) => c.args[0] as Scene)[1];
+        const stops = sceneOf(timeline(once, 6));
+        expect(stops.boxes.map((b) => b.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect(stops.rests).toEqual([]);
+        expect(partAt(once, once.parts[BELLS], 6).words).toBe('has finished');
+        // Resting to the end, the same beats each have a rest, written as printed music groups them.
+        const resting = done(setWhenShorter(once, 'part-3', 'silent'));
+        const rests = sceneOf(timeline(resting, 6));
+        expect(rests.rests.map((r) => [r.at, r.kind])).toEqual([[5, 'crotchet'], [6, 'minim']]);
+        expect(partAt(resting, resting.parts[BELLS], 6).words).toBe('rests to the end');
+    });
+
+    it('a rest of the part\'s own music is written where it is, however the part comes in: it is not taken for part of the wait', () => {
+        // A board of bells that starts with a rest (a board file can; Create's bells offer none today), coming in on beat two.
+        const bells = cardBoard('rest-first.json', 'pitch', [['do', 1], ['re', 1], ['mi', 1], ['fa', 1]], { title: 'My Pitch board' }).music;
+        const first = bells.definition.events[0];
+        const restFirst = { ...bells, definition: { ...bells.definition, events: [{ ...first, degree: null }, ...bells.definition.events.slice(1)] } } as BoardResource;
+        let arr = done(addPart(EXAMPLE, restFirst, { file: 'rest-first.json' }));
+        arr = done(setEntry(done(setShown(arr, 'part-5', { as: 'stave', colours: false, names: true })), 'part-5', 1));
+        const rests = (timeline(arr, 0).calls.filter((c) => c.name === 'paintScene').map((c) => c.args[0] as Scene)[1]).rests;
+        // Beat one is the wait, and has nothing; beat two is its rest, a crotchet's. They are not one minim rest from beat one.
+        expect(rests.map((r) => [r.at, r.beats, r.kind])).toEqual([[1, 1, 'crotchet']]);
+        expect(partAt(arr, arr.parts[4], 1).words).toBe('a rest');
+        expect(partAt(arr, arr.parts[4], 0).words).toBe('waits to come in on beat 2');
+    });
+
+    it('the playhead is seen on a stave while its part waits: it is drawn again over the paper, after the veil', () => {
+        const d = timeline(LATE, 1);
+        const paper = paperOf(d, TUNE);
+        const heads = d.calls.map((c, at) => ({ c, at })).filter(({ c }) => c.name === 'fillRect' && c.state.fillStyle === RULER.playhead);
+        // One down every lane, under their music; and one over the tune's paper, the beat's column wide and the paper high.
+        expect(heads.map(({ c }) => rectOf(c))).toEqual([
+            { x: bound(d, 1), y: d.g.span.top, width: bound(d, 2) - bound(d, 1), height: d.g.span.bottom - d.g.span.top },
+            { x: bound(d, 1), y: paper.rect.y, width: bound(d, 2) - bound(d, 1), height: paper.rect.height },
+        ]);
+        const veil = d.calls.findIndex((c) => c.name === 'fillRect' && c.state.fillStyle === WAITING && close(c.state.globalAlpha as number, STATES.veil));
+        expect(heads[0].at).toBeLessThan(paper.at);
+        expect(paper.at).toBeLessThan(veil);
+        expect(veil).toBeLessThan(heads[1].at);
+        expect(heads[1].c.state.globalAlpha).toBe(1);
+        // Once it plays, its own box is lit and the playhead is not drawn twice.
+        expect(fillsOf(timeline(LATE, 6), RULER.playhead)).toHaveLength(1);
+    });
+});
+
+describe('a piece with no bars on a timeline: nothing is cut where a page of a video would end its line', () => {
+    const long = cardBoard('long.json', 'pitch', [['do', 2], ['sol', 2], ['mi', 3], ['do', 2], ['sol', 1]], { title: 'My Pitch board' }).music;
+    const arr = done(setShown(done(addPart(null, long, { file: 'long.json' })), 'part-1', { as: 'cards', set: 'syllables' }));
+    const saidFrom7 = (d: Drawn) => {
+        const lane = d.frame.lanes[0].content;
+        if (lane?.as !== 'cards') throw new Error('not cards');
+        return lane.items.filter((i) => i.at >= 7 && i.at < 9).map((i) => [i.at, i.beats, i.card, i.tied]);
+    };
+
+    it('a held note said in syllables is one card, as its bell and its note on the stave are; a page of a video cuts it at its line\'s end', () => {
+        expect(arr.time).toBeNull();
+        expect(lengthOf(arr)).toBe(10);
+        // The do held two beats from beat eight.
+        expect(saidFrom7(timeline(arr, 0))).toEqual([[7, 2, 'ta-a', false]]);
+        expect(saidFrom7(page(arr, 0))).toEqual([[7, 1, 'ta', false], [8, 1, 'ta', true]]);
+        // The words for whoever cannot see the lanes are the timeline's own, where they are asked for a timeline.
+        expect(partAt(arr, arr.parts[0], 8, lengthOf(arr)).words).toBe('Ta-a, held 2 beats (beat 2 of 2)');
+    });
+
+    it('the pictures loaded for a timeline are the timeline\'s cards, which are not a video page\'s', () => {
+        // A do held four beats from beat seven, over where a page of a video ends its line: one card of four beats on
+        // the timeline, and two of two beats, tied, on a page of a video. No other note here is four beats long.
+        const four = cardBoard('four.json', 'pitch', [['do', 2], ['sol', 2], ['mi', 2], ['do', 4], ['sol', 1]], { title: 'My Pitch board' }).music;
+        const piece = done(setShown(done(addPart(null, four, { file: 'four.json' })), 'part-1', { as: 'cards', set: 'syllables' }));
+        const fit = { beats: lengthOf(piece), band: 112, labels: false, ruler: 32 } as const;
+        const drawn = new Set(cardsOf(timeline(piece, 0)).map((c) => c.card));
+        expect(drawn.has('ta-a-a-a')).toBe(true);
+        expect(new Set(cardsOfPiece(piece, fit))).toEqual(drawn);
+        expect(cardsOfPiece(piece)).not.toContain('ta-a-a-a');
+        expect(new Set(cardsOfPiece(piece))).toEqual(new Set(cardsOf(page(piece, 0)).concat(cardsOf(page(piece, 8))).map((c) => c.card)));
+    });
+});
+
+describe('a held card\'s length is written in the corner its pictures leave free', () => {
+    /** Where the length's frame starts across its card's picture, as a share of the picture's side, for each card of a lane. */
+    const lengthsAt = (d: Drawn, lane: number) => {
+        const out: number[] = [];
+        d.calls.forEach((c, i) => {
+            if (c.name !== 'drawImage' || !nameOf(c.args[0]).startsWith('card:')) return;
+            const [x, y, side] = c.args.slice(1) as number[];
+            if (d.g.areas.findIndex((a) => y + side / 2 >= a.rect.y && y + side / 2 < a.rect.y + a.rect.height) !== lane) return;
+            // The length: a framed box a fifth of the picture's side, drawn after the picture and before the next card.
+            const next = d.calls.findIndex((n, j) => j > i && n.name === 'drawImage');
+            const frame = d.calls.slice(i, next < 0 ? undefined : next).find((n) => n.name === 'stroke' && n.path[0]?.op === 'roundRect' && close(n.path[0].args[2], side * 0.2));
+            if (frame) out.push((frame.path[0].args[0] - x) / side);
+        });
+        return out;
+    };
+
+    it('stave cards: the top right, since the clef is at their left; bells: the top left', () => {
+        const staves = done(setShown(EXAMPLE, 'part-3', { as: 'cards', set: 'notation' }));
+        const onStaveCards = lengthsAt(timeline(staves, 0), BELLS);
+        expect(onStaveCards).toHaveLength(2);
+        for (const at of onStaveCards) expect(at).toBeCloseTo(1 - 0.115 - 0.2, 9);
+        const onBells = lengthsAt(timeline(EXAMPLE, 0), BELLS);
+        expect(onBells).toHaveLength(2);
+        for (const at of onBells) expect(at).toBeCloseTo(0.115, 9);
     });
 });
 
@@ -804,6 +951,39 @@ describe('a page of a video of the piece: the same lanes, with their names and n
         // No faint lines between beats on a page: a bar line, and the end.
         expect(linesOf(d, RULER.beatLine, RULER.beatLineAlpha)).toEqual([]);
         expect(linesOf(d, RULER.line, RULER.lineAlpha)).toEqual([{ x: bound(d, 4), top: 0, bottom: d.g.span.bottom }]);
+    });
+
+    it('a name too long for its label is written no smaller than a name may be, and cut short with an ellipsis; a short one is whole', () => {
+        const long = 'The very longest name that a teacher could possibly give to a part of a piece';
+        const arr: Arrangement = { ...EXAMPLE, parts: EXAMPLE.parts.map((p, i) => (i === 0 ? { ...p, name: long } : p)) };
+        const d = page(arr, 0);
+        const labels = textsOf(d).filter((t) => t.align === 'left' && (t.text.endsWith('…') || EXAMPLE.parts.some((p) => p.name === t.text)));
+        const cut = labels.find((t) => t.text.endsWith('…'))!;
+        expect(cut, 'the long name\'s label').toBeDefined();
+        expect(long.startsWith(cut.text.slice(0, -1).trimEnd())).toBe(true);
+        expect(cut.text.length).toBeGreaterThan(3);
+        expect(cut.text.length).toBeLessThan(long.length);
+        // The others are whole, at the label's own size; the long one at the least a part's name is written.
+        const whole = labels.filter((t) => !t.text.endsWith('…'));
+        expect(whole.map((t) => t.text)).toEqual(EXAMPLE.parts.slice(1).map((p) => p.name));
+        const size = fontPx(whole[0].font);
+        expect(fontPx(cut.font)).toBeCloseTo(size * PART_NAME_LEAST, 6);
+        // It is inside its label's room: no wider than the room the label keeps for a name.
+        d.r.ctx.font = cut.font;
+        expect(d.r.ctx.measureText(cut.text).width).toBeLessThanOrEqual(d.g.areas[0].label.text.width + 1e-6);
+    });
+
+    it('with fewer lanes than fill the frame, the playhead and the bar lines start where the lanes do, as the end line does', () => {
+        for (const lanes of [1, 2]) {
+            const few: Arrangement = { ...EXAMPLE, parts: EXAMPLE.parts.slice(0, lanes).map((p) => ({ ...p, entry: { at: 0, whenShorter: 'once' as const } })) };
+            const d = page(few, 1);
+            expect(d.g.span.top, `${lanes} lanes`).toBeGreaterThan(0);
+            const [head] = fillsOf(d, RULER.playhead);
+            expect(head.y).toBe(d.g.span.top);
+            expect(head.height).toBe(d.g.span.bottom - d.g.span.top);
+            for (const line of linesOf(d, RULER.line, RULER.lineAlpha)) expect(line).toMatchObject({ top: d.g.span.top, bottom: d.g.span.bottom });
+            for (const line of [...linesOf(d, RULER.end.thin, RULER.end.alpha), ...linesOf(d, RULER.end.thick, RULER.end.alpha)]) expect(line).toMatchObject({ top: d.g.span.top, bottom: d.g.span.bottom });
+        }
     });
 
     it('the states are drawn on a page as on a timeline: one playhead, the wait, the finish and the repeat', () => {
@@ -859,6 +1039,15 @@ describe('a page of a video of the piece: the same lanes, with their names and n
 });
 
 describe('the lanes\' colours, and the lit box', () => {
+    it('a finished lane is dimmer than any lane that is playing, and than one that is waiting: "dimmed" is seen, not only said', () => {
+        const light = (colour: string) => luminance(rgbOf(colour));
+        for (let lane = 0; lane < PART_HUES.length; lane++) {
+            expect(light(FINISHED), `against lane ${lane}`).toBeLessThan(light(active(lane)));
+            expect(contrastRatio(rgbOf(active(lane)), rgbOf(FINISHED)), `against lane ${lane}`).toBeGreaterThanOrEqual(1.2);
+        }
+        expect(light(FINISHED)).toBeLessThan(light(WAITING));
+    });
+
     it('the four lane colours start again at the fifth lane: every lane of eight has a ground of its own colour', () => {
         expect(PART_HUES).toHaveLength(4);
         expect(new Set(PART_HUES).size).toBe(4);

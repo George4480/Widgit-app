@@ -257,25 +257,31 @@ function staveOf(arr: Arrangement, part: Part, shown: Extract<Representation, { 
         }
     }
     // Resting to the end is written: a rest in each box, so the stave goes on to the end of the piece. Nothing is written
-    // for the beats before it comes in. The stave itself fills an empty box before a tune's end with a rest; a drawing of
-    // the piece leaves those out before the part's entry (placementOf), since waiting is not resting.
+    // for the beats before it comes in, or after a part that plays once has finished. The stave itself fills an empty box
+    // of a bar with a rest; a drawing of the piece writes those only among the part's own beats (placementOf, restsOf),
+    // since waiting is not resting and neither is having finished.
     if (part.entry.whenShorter === 'silent') for (let b = part.entry.at + own; b < end; b++) notes.push({ at: b, beats: 1, step: null });
     return { ok: true, as: 'stave', tune: made(notes) };
 }
 
+/** How a piece's lanes are laid out, for a piece with no bars: a layout of a video's pages, or how many beats one line of the drawing holds. */
+export type PieceLine = LanesStyle | number;
+const lineBeatsOf = (line: PieceLine): number => (typeof line === 'number' ? Math.max(1, line) : beatsPerLine(line, FREE));
+
 /**
- * What a part's lane shows, where the part falls in the piece. `style` is the lanes' layout, for a piece with no bars:
- * a held note's syllables are cut where a line of the lanes ends, as the stave cuts the note there. In a piece with bars
- * they are cut at its bar lines.
+ * What a part's lane shows, where the part falls in the piece. `line` is how the lanes are laid out, for a piece with
+ * no bars: a held note's syllables are cut where a line of the drawing ends, as the stave cuts the note there. A page of
+ * a video has a line of eight beats; a timeline is one line as long as the piece, so nothing is cut on it. In a piece
+ * with bars they are cut at its bar lines.
  *
  * As cards: a card for each event on the beat it starts, for the beats it lasts; a rest of its music a Shh on each of
  * its beats. After it, where it rests to the end, a Shh on each beat that is no event of its music (`event` is null).
  * Before the part comes in, and after a part that plays once has finished, nothing: neither is a rest.
  */
-export function laneOf(arr: Arrangement, part: Part, style: LanesStyle = 'lanes'): LaneContent {
+export function laneOf(arr: Arrangement, part: Part, line: PieceLine = 'lanes'): LaneContent {
     const shown = part.shown;
     if (shown.as === 'stave') return staveOf(arr, part, shown);
-    const cut = arr.time ?? beatsPerLine(style, FREE);
+    const cut = arr.time ?? lineBeatsOf(line);
     const cards = cardsOfMusic(part, shown.set);
     if (typeof cards === 'string') return no(cards);
     const end = lengthOf(arr);
@@ -365,19 +371,23 @@ function sectionOf(shown: Representation): Section | null {
  * know of it. A part that cannot be shown as it is set keeps its lane, empty, and says why. Nothing here is a tune's
  * three lanes, and nothing here has three of anything.
  */
-export function lanesOfPiece(arr: Arrangement, style: LanesStyle = 'lanes'): PieceLanes {
+export function lanesOfPiece(arr: Arrangement, line: PieceLine = 'lanes'): PieceLanes {
     const end = lengthOf(arr);
     const lanes = arr.parts.map((part): PartLane => {
         const base = { id: part.id, name: part.name, section: sectionOf(part.shown), placement: placementOf(arr, part) };
-        const lane = laneOf(arr, part, style);
+        const lane = laneOf(arr, part, line);
         if (lane.ok === false) return { ...base, content: null, why: lane.why, beats: 0 };
         if (lane.as === 'cards') {
             const last = lane.items[lane.items.length - 1];
-            const held = part.shown.as === 'cards' && resourceSetFor(part.shown.set)?.timing === 'held';
-            return { ...base, content: { as: 'cards', items: lane.items, lengths: held, ties: !held }, beats: last ? last.at + last.beats : 0 };
+            const set = part.shown.as === 'cards' ? resourceSetFor(part.shown.set) : undefined;
+            const held = set?.timing === 'held';
+            // A held card says how long it is in the corner its set's pictures leave free, as Create's own video writes it.
+            const corner = set?.badge === 'top-right' ? { corner: 'top-right' as const } : {};
+            return { ...base, content: { as: 'cards', items: lane.items, lengths: held, ties: !held, ...corner }, beats: last ? last.at + last.beats : 0 };
         }
         // The stave goes on to the end of the piece where the part does (an ostinato, or one that rests to the end), and
-        // to the end of the part's own music where it plays once; in bars, to the end of that bar.
+        // to the end of the part's own music where it plays once; in bars, its lines go on to the end of that bar, with
+        // nothing written after the part's last beat (the drawing leaves the stave's own rests out there: restsOf).
         const upTo = part.entry.whenShorter === 'once' ? Math.min(end, part.entry.at + ownBeats(part)) : end;
         const time = lane.tune.time;
         return { ...base, content: { as: 'stave', tune: lane.tune }, beats: time === FREE ? upTo : Math.ceil(upTo / time) * time };
@@ -399,13 +409,13 @@ const CARD_NAMES: ReadonlyMap<string, string> = new Map([
  * how long it is held, where it is held), or that it waits, rests or has finished. For a list beside the lanes, and for
  * anyone who cannot see them.
  */
-export function partAt(arr: Arrangement, part: Part, beat: number, style: LanesStyle = 'lanes'): { readonly state: PartState; readonly words: string } {
+export function partAt(arr: Arrangement, part: Part, beat: number, line: PieceLine = 'lanes'): { readonly state: PartState; readonly words: string } {
     const state = stateShown(arr, part, beat);
     if (beat < 0) return { state, words: part.entry.at === 0 ? 'starts on beat 1' : `comes in on beat ${part.entry.at + 1}` };
     if (state === 'waiting') return { state, words: `waits to come in on beat ${part.entry.at + 1}` };
     if (state === 'ended') return { state, words: 'has finished' };
     if (state === 'resting') return { state, words: 'rests to the end' };
-    const lane = laneOf(arr, part, style);
+    const lane = laneOf(arr, part, line);
     if (lane.ok === false) return { state, words: 'is playing' };
     const at = Math.min(beat, lengthOf(arr) - 1);
     const held = (from: number, beats: number): string => (beats > 1 ? `, held ${beats} beats (beat ${at - from + 1} of ${beats})` : '');
