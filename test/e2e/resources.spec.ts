@@ -34,7 +34,8 @@ async function open(page: Page, hash: string, seed = 42): Promise<void> {
 async function enter(page: Page, area: string, kind: string, look: string, level: number, seed = 42): Promise<void> {
     await open(page, `#${area}/${kind}/${look}`, seed);
     await page.locator(`.levels [data-level="${level}"]`).click();
-    await expect(page.locator('.progress .round')).toHaveText('Round 1 of 8');
+    // The level is open: on its start, with its first round made (four rounds of tapping, eight of anything else).
+    await expect(page.locator('.progress .round')).toHaveText(/^Round 1 of [48]$/);
 }
 /** Wait until the last card of the round has sounded (the clock has started). */
 async function heardAll(page: Page): Promise<Round> {
@@ -281,8 +282,8 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aural perception · Level 3, pentatonic');
         await expect(page).toHaveTitle('Aural perception, Level 3, pentatonic — See Song');
         expect((await round(page))!.choices).toEqual(['do', 're', 'mi', 'sol', 'la']);
-        // Stop goes back to the pentatonic levels, not to the whole scale's.
-        await page.getByRole('link', { name: 'Stop' }).click();
+        // The way back (it is "Back" until the level is begun) goes to the pentatonic levels, not to the whole scale's.
+        await page.getByRole('link', { name: 'Back' }).click();
         await expect(page).toHaveURL(/#pitch\/perception\/hands\/pentatonic$/);
         // A level the two scales share is the one level: named plainly, with the whole scale's own cards.
         await page.locator('.levels [data-level="1"]').click();
@@ -375,11 +376,12 @@ test.describe('ready-made activities @resources', () => {
         await expect(page.locator('.slot.given.waiting')).toHaveCount(1);
         await expect(page.locator('.slot img')).toHaveCount(0);
         await expect(page.locator('.speed')).not.toHaveClass(/\bon\b/);
-        await expect(page.locator('.status')).toHaveText('Press Play to listen.');
+        // The level opens on its start (which has tests of its own): no card is on the page to be pressed before the sound.
+        await expect(page.locator('.choices')).toBeHidden();
 
-        // A card pressed before the sound plays the sound, and counts for nothing.
+        // Start: the sound plays, and nothing is scored for hearing it.
         let r = (await round(page))!;
-        await choice(page, r.sequence[1]).click();
+        await page.locator('button.play').click();
         await expect(page.locator('.slot.given img')).toHaveCount(1, { timeout: 5_000 });      // shown as it sounds
         r = await heardAll(page);
         expect(r.points).toBe(0);
@@ -459,7 +461,7 @@ test.describe('ready-made activities @resources', () => {
 
     test('read the note: the note appears on the stave when asked, with no pitch written, and the clock starts then; the answer is its pitch @smoke', async ({ page }) => {
         await enter(page, 'notation', 'reading', 'pitches', 4);
-        await expect(page.locator('button.play')).toHaveText('Show me');
+        await expect(page.locator('button.play')).toHaveText('Start');
         await expect(page.locator('.slot.given img')).toHaveCount(0);
         await page.locator('button.play').click();
         await expect(page.locator('.slot.given img')).toHaveCount(1);
@@ -499,19 +501,25 @@ test.describe('ready-made activities @resources', () => {
         expect(await said(), 'a round').not.toMatch(/\bletters?\b/i);
     });
 
-    test('read the note: a double click shows the note once; it is not a second hearing, and not an answer', async ({ page }) => {
+    test('read the note: a double click on Start shows the note once; it is not a second hearing, and not an answer, whatever has come to be under it', async ({ page }) => {
         await enter(page, 'notation', 'reading', 'pitches', 1);
         await page.locator('button.play').dblclick();
         await expect(page.locator('.slot.given img')).toHaveCount(1);
         expect((await round(page))!.replays, 'the second click of a double click is not "Hear it"').toBe(0);
-        // The next round shows its note at once; a double click on a card before that, in a fresh level, only shows it.
+        expect((await round(page))!.answered, 'nor an answer').toBe(false);
+        // The cards to answer with come onto the page as Start is pressed, and one may be where the button was. A
+        // fresh level: Start, and in the same moment a press of the right card. It is not an answer.
         await enter(page, 'notation', 'reading', 'pitches', 1, 7);
         const r = (await round(page))!;
-        await choice(page, r.sequence[1]).dblclick();
+        await page.evaluate((id) => {
+            document.querySelector<HTMLButtonElement>('button.play')!.click();
+            // The second click of a double click says that it is one, wherever it lands.
+            document.querySelector(`.choice[data-card="${id}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+        }, r.sequence[1]);
         await expect(page.locator('.slot.given img')).toHaveCount(1);
-        expect((await round(page))!.answered, 'the second click of a double click is not an answer').toBe(false);
-        await page.waitForTimeout(450);
-        await choice(page, r.sequence[1]).click();
+        expect((await round(page))!.answered, 'the rest of a double click on Start is not an answer').toBe(false);
+        // A card pressed once is an answer at once, however soon after Start.
+        await page.evaluate((id) => document.querySelector<HTMLButtonElement>(`.choice[data-card="${id}"]`)!.click(), r.sequence[1]);
         await expect(page.locator('.status')).toHaveText(/^Yes! \+\d+$/);
     });
 
@@ -533,7 +541,7 @@ test.describe('ready-made activities @resources', () => {
 
         // Where do is: one choice of two. It moves until the teacher says it stays, and then it stays on C until another
         // key is pressed.
-        await page.getByRole('link', { name: 'Stop' }).click();
+        await page.getByRole('link', { name: 'Back' }).click();
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         const settings = page.getByRole('dialog', { name: 'Teaching settings' });
         const ways = settings.getByRole('radiogroup', { name: 'Pitch: where do is' });
@@ -559,7 +567,7 @@ test.describe('ready-made activities @resources', () => {
         expect(inC.tonic, 'every round in C').toBe(60);
         expect(Math.abs((await firstPitch(page)) / pitchOfCard(inC.sequence[0]) - 1), 'in C').toBeLessThan(0.01);
 
-        await page.getByRole('link', { name: 'Stop' }).click();
+        await page.getByRole('link', { name: 'Back' }).click();
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         await expect(stays, 'as it was left').toBeChecked();
         await key('D').check();
@@ -614,7 +622,7 @@ test.describe('ready-made activities @resources', () => {
         expect((await round(page))!.tonic, 'every round in F').toBe(65);
 
         // Do moves again: by the keyboard, as a pair of radio buttons is moved through. The key is kept, and still shown.
-        await page.getByRole('link', { name: 'Stop' }).click();
+        await page.getByRole('link', { name: 'Back' }).click();
         await page.getByRole('button', { name: 'Teaching settings' }).click();
         await expect(stays).toBeChecked();
         // Reached as the keyboard reaches it: away from the pair and back by Tab, which stops on the one chosen. (Put
@@ -703,7 +711,7 @@ test.describe('ready-made activities @resources', () => {
         const stored = () => page.evaluate((name) => { const { changeKey, key } = JSON.parse(localStorage.getItem(name)!); return { changeKey, key }; }, SETTINGS);
         const loadedAgain = async () => { await page.reload(); await page.waitForFunction(() => !!(window as any).__seesongTest?.exercises); };
         expect(await stored(), 'do moves, with E kept for the next time').toEqual({ changeKey: true, key: 64 });
-        await page.getByRole('link', { name: 'Stop' }).click();
+        await page.getByRole('link', { name: 'Back' }).click();
         await loadedAgain();
         expect(await kept(), 'after the page is loaded again').toMatchObject({ changeKey: true, key: 64 });
         await page.getByRole('button', { name: 'Teaching settings' }).click();
@@ -2027,6 +2035,176 @@ test.describe('ready-made activities @resources', () => {
                 ['pitch', 'perception', 'bells/pentatonic', 4], ['pitch', 'dictation', 'hands/pentatonic', 3], ['notation', 'dictation', 'stave/pentatonic', 3]] as const) {
                 await enter(page, area, kind, look, level);
                 await fits(`${area} ${kind} level ${level}`);
+            }
+        });
+    }
+});
+
+test.describe('an activity opens on its start: what to do, and one button @resources', () => {
+    /** Every activity, in a look of its own, with how many rounds it has. */
+    const ALL = [
+        ['rhythm', 'pulse', 'beat', 4], ['rhythm', 'tap', 'characters', 4], ['rhythm', 'echo', 'syllables', 4],
+        ['rhythm', 'perception', 'characters', 8], ['rhythm', 'dictation', 'syllables', 8],
+        ['pitch', 'perception', 'bells', 8], ['pitch', 'dictation', 'hands', 8],
+        ['notation', 'reading', 'pitches', 8], ['notation', 'perception', 'stave', 8], ['notation', 'dictation', 'stave', 8],
+    ] as const;
+    const TAPPED: readonly string[] = ['pulse', 'tap', 'echo'];
+    /** What is on the page, in order: each thing in `main` that is not put away, by its class. */
+    const onPage = (page: Page) => page.evaluate(() => [...document.querySelectorAll('main > *')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.className));
+    const take = (page: Page) => page.evaluate(() => (window as any).__seesongTest.exercises.take() as { taps: number; collecting: boolean } | null);
+    const whole = (page: Page, selector: string) => page.locator(selector).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= document.documentElement.clientWidth && r.width > 0;
+    });
+
+    test('every activity: its name, what to do in the words of its list, what the level holds, how many rounds, and Start; nothing of the round until Start is pressed @smoke', async ({ page }) => {
+        test.setTimeout(240_000);
+        expect(ALL.map(([area, kind]) => `${area} ${kind}`).sort(), 'every activity there is').toEqual((['rhythm', 'pitch', 'notation'] as const).flatMap((area) => ACTIVITIES[area].map((a) => `${area} ${a.kind}`)).sort());
+        for (const [area, kind, look, rounds] of ALL) {
+            const at = `${area} ${kind}`;
+            const activity = ACTIVITIES[area].find((a) => a.kind === kind)!;
+            const level = levelsOf(area, kind, look)[0];
+            await enter(page, area, kind, look, 1);
+            // The start: the bar, what to do, one button, and how long it is. Nothing else.
+            expect(await onPage(page), at).toEqual(['bar', 'intro', 'actions', 'note rounds']);
+            await expect(page.locator('main'), at).toHaveAttribute('data-ready', '');
+            await expect(page.locator('.intro .how'), at).toHaveText(activity.about);
+            await expect(page.locator('.intro .what'), at).toHaveText(level.about);
+            // What to do is a sentence to a line: no line is broken in the middle of one sentence to start the next.
+            const sentences = activity.about.split(/(?<=[.?!])\s+/);
+            await expect(page.locator('.intro .how span'), at).toHaveText(sentences);
+            const tops = await page.locator('.intro .how span').evaluateAll((spans) => spans.map((sp) => Math.round(sp.getBoundingClientRect().top)));
+            expect(tops.every((top, i) => i === 0 || top > tops[i - 1]), `${at}: each sentence starts a line of its own (${tops.join(', ')})`).toBe(true);
+            await expect(page.locator('.rounds'), at).toHaveText(`${rounds} rounds`);
+            await expect(page.locator('main button:visible'), at).toHaveCount(1);
+            await expect(page.locator('main button:visible'), at).toHaveText('Start');
+            // Start is described by what to do, for someone who is read the page.
+            await expect(page.getByRole('button', { name: 'Start' }), at).toHaveAccessibleDescription(`${activity.about} ${level.about}`);
+            // Nothing has begun, so the way back is "Back", to the levels; and nothing is scored or sounding.
+            await expect(page.locator('main a:visible'), at).toHaveCount(1);
+            await expect(page.getByRole('link', { name: 'Back' }), at).toHaveAttribute('href', new RegExp(`^#${area}/${kind}/${look}`));
+            for (const part of ['.progress', '.status', TAPPED.includes(kind) ? '.pad' : '.choices']) await expect(page.locator(part), `${at} ${part}`).toBeHidden();
+            await expect(page.locator('.status'), at).toHaveText('');
+            const before = (await round(page))!;
+            expect([before.heard, before.clock, before.answered], at).toEqual([-1, false, false]);
+            if (TAPPED.includes(kind)) expect((await take(page))!.collecting, at).toBe(false);
+            // As on every screen the title has the focus when it opens, and Start is the next stop: Tab, and Enter starts.
+            await expect(page.locator('h1'), at).toBeFocused();
+            await page.keyboard.press('Tab');
+            await expect(page.getByRole('button', { name: 'Start' }), at).toBeFocused();
+            await page.keyboard.press('Enter');
+            // The round is on the page and has begun; the start is gone, and the way back is "Stop".
+            await expect(page.locator('main'), at).not.toHaveAttribute('data-ready', '');
+            await expect(page.locator('.intro, .rounds'), at).toHaveCount(0);
+            await expect(page.getByRole('link', { name: 'Stop' }), at).toBeVisible();
+            await expect(page.getByRole('link', { name: 'Back' }), at).toHaveCount(0);
+            await expect(page.locator('.progress .round'), at).toBeVisible();
+            await expect(page.locator('.progress .round'), at).toHaveText(`Round 1 of ${rounds}`);
+            await expect(page.locator(TAPPED.includes(kind) ? '.pad' : '.choices'), at).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Start' }), at).toHaveCount(0);
+            // The button that was Start is no longer described by a start that is gone.
+            await expect(page.locator('button.play'), at).toHaveCount(1);
+            expect(await page.locator('button.play').getAttribute('aria-describedby'), at).toBeNull();
+            if (TAPPED.includes(kind)) expect((await take(page))!.collecting, at).toBe(true);
+            else if (kind === 'reading') await expect(page.locator('.slot.given img'), at).toHaveCount(1);
+            else await expect.poll(async () => (await round(page))!.heard, { message: at, timeout: 20_000 }).toBeGreaterThanOrEqual(0);
+        }
+    });
+
+    test('only a level opened is a start: the next round, the same round again, the same level again and the next level begin at once; a level opened again is a start again', async ({ page }) => {
+        test.setTimeout(180_000);
+        const tap = (taps: { at: number; up?: number }[]) => page.evaluate((t) => (window as any).__seesongTest.exercises.tap(t), taps);
+        const begunAtOnce = async (what: string) => {
+            await expect(page.locator('main'), what).not.toHaveAttribute('data-ready', '');
+            await expect(page.locator('.intro'), what).toHaveCount(0);
+            await expect(page.getByRole('link', { name: 'Stop' }), what).toBeVisible();
+            await expect.poll(async () => (await take(page))?.collecting, { message: what }).toBe(true);
+        };
+        await enter(page, 'rhythm', 'pulse', 'beat', 1);
+        await page.getByRole('button', { name: 'Start' }).click();
+        const beats = Array.from({ length: 8 }, (_, at) => ({ at }));
+        // The same round again, and the next round.
+        await tap([]);
+        await page.locator('button.again').click();
+        await begunAtOnce('Try again');
+        for (let i = 0; i < 4; i++) {
+            await tap(beats);
+            await page.locator('button.next').click();
+            if (i < 3) await begunAtOnce(`round ${i + 2}`);
+        }
+        // Every beat on time: the level is passed, and the next one is offered. The same level again begins at once...
+        await expect(page.locator('h1')).toHaveText('Well done!');
+        await page.getByRole('button', { name: 'Play again' }).click();
+        await begunAtOnce('Play again');
+        await expect(page.locator('.progress .round')).toHaveText('Round 1 of 4');
+        for (let i = 0; i < 4; i++) { await tap(beats); await page.locator('button.next').click(); }
+        // ...and so does the next level.
+        await page.getByRole('button', { name: 'Try Level 2' }).click();
+        await expect(page).toHaveURL(/#rhythm\/pulse\/beat\/2$/);
+        await begunAtOnce('the next level');
+        // The page loaded again in the middle of a level is that level's start; so is a level chosen from the levels.
+        await page.reload();
+        await page.waitForFunction(() => !!(window as any).__seesongTest?.exercises);
+        await expect(page.locator('main')).toHaveAttribute('data-ready', '');
+        await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+        await page.getByRole('link', { name: 'Back' }).click();
+        // Back from a start leaves no start behind it: the levels are not a page that is waiting to begin.
+        await expect(page.locator('.levels')).toBeVisible();
+        expect(await page.locator('main').getAttribute('data-ready')).toBeNull();
+        await page.locator('.levels [data-level="1"]').click();
+        await expect(page.locator('main')).toHaveAttribute('data-ready', '');
+        expect((await take(page))!.collecting).toBe(false);
+    });
+
+    test('a double click on Start begins a tapping round once; a press that lands on the pad in that moment is heard as a knock, and is not counted as a tap of the rhythm', async ({ page }) => {
+        test.setTimeout(90_000);
+        await enter(page, 'rhythm', 'pulse', 'beat', 1);
+        await page.getByRole('button', { name: 'Start' }).dblclick();
+        await expect(page.locator('.intro')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(0);
+        expect((await take(page))!.collecting).toBe(true);
+        await expect(page.locator('.progress .round')).toHaveText('Round 1 of 4');
+
+        // The pad comes onto the page as Start is pressed, and on a phone it is where the button was. A fresh level:
+        // Start, and in the same moment a finger down and up on the pad, as the rest of a double tap is.
+        await enter(page, 'rhythm', 'pulse', 'beat', 1, 5);
+        await page.evaluate(() => {
+            document.querySelector<HTMLButtonElement>('button.play')!.click();
+            const pad = document.querySelector('.pad')!;
+            pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 }));
+            pad.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
+        });
+        expect(await take(page), 'it is a press of the pad, and knocks as one').toEqual({ taps: 1, collecting: true });
+        // The round then runs to its end with no beat tapped. That press was before the beats began: it is not an
+        // extra tap, which would be said and would cost; it is not counted at all. (The taps the other tests give
+        // through the test hook take the place of real ones, so only a round left to end by itself shows this.)
+        await expect(page.locator('.status')).toHaveText(/^0 of 8 on time · 8 missed · \+0$/, { timeout: 60_000 });
+        await expect(page.locator('main')).toHaveAttribute('data-result', 'wrong');
+        expect((await round(page))!.results).toHaveLength(1);
+    });
+
+    for (const [name, width, height] of [['a small phone', 320, 480], ['a phone', 412, 785], ['a phone on its side', 740, 360], ['a computer', 1280, 800]] as const) {
+        test(`on ${name} (${width} x ${height}) the start is all in the window: what to do in large words, and Start whole and large enough to press`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            for (const [area, kind, look] of [['rhythm', 'tap', 'syllables'], ['notation', 'reading', 'pitches'], ['pitch', 'perception', 'bells']] as const) {
+                const at = `${area} ${kind}`;
+                await enter(page, area, kind, look, 1);
+                // Nothing is cut and nothing needs scrolling to: not across, and not down to Start.
+                expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${at}: the page is no wider than the window`).toBeLessThanOrEqual(0);
+                for (const part of ['h1', '.intro .how', '.intro .what', 'button.play', '.rounds']) expect(await whole(page, part), `${at}: ${part} is whole in the window`).toBe(true);
+                const how = await page.locator('.intro .how').evaluate((el) => ({ size: parseFloat(getComputedStyle(el).fontSize), scrolls: el.scrollWidth > el.clientWidth }));
+                expect(how.size, `${at}: what to do is in large words`).toBeGreaterThanOrEqual(20);
+                expect(await page.locator('.intro').evaluate((el) => getComputedStyle(el).textAlign), `${at}: set in the middle`).toBe('center');
+                // The words keep to a column a sentence can be read in: 34 rem at most, however wide the window.
+                expect((await page.locator('.intro').boundingBox())!.width, `${at}: the words' column`).toBeCloseTo(Math.min(544, width - 24), 0);
+                expect(how.scrolls, `${at}: and none of them are cut`).toBe(false);
+                const start = (await page.getByRole('button', { name: 'Start' }).boundingBox())!;
+                expect(start.height, `${at}: Start is tall, in a short window too`).toBeGreaterThanOrEqual(70);
+                expect(start.width, `${at}: and wide enough`).toBeGreaterThanOrEqual(Math.min(200, width - 60));
+                // It is the largest thing to press on the page, and it stands under what to do, in the middle.
+                const what = (await page.locator('.intro').boundingBox())!;
+                expect(start.y, `${at}: Start is under what to do`).toBeGreaterThanOrEqual(what.y + what.height);
+                expect(Math.abs(start.x + start.width / 2 - width / 2), `${at}: in the middle`).toBeLessThanOrEqual(2);
             }
         });
     }

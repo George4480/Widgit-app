@@ -131,8 +131,43 @@ function scaleFor(area: Area): Pick<Route, 'scale'> {
 const slotLook = (kind: Kind, index: number, look: Look): Look => (kind === 'reading' && index === 0 ? 'stave' : look);
 
 function screen(head: HTMLElement, ...body: (Node | null)[]): void {
+    delete root.dataset.ready;
     root.replaceChildren(head, ...body.filter((n): n is Node => n !== null));
     head.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+}
+
+/**
+ * An activity's start. A level opens on what to do, in a sentence, and one button: Start. Nothing of the round is on
+ * the page yet (exercises.css, main[data-ready]): no round or score, no beats, no cards to wonder about, and nothing
+ * else that looks like the thing to press. Start is pressed and the first round begins at once, as every later round
+ * does after Next. (The page used to open on the round itself, waiting: the score at nought, four dots that meant
+ * nothing yet, a small button to begin and, in the tapping activities, a far larger one that did not look as if it
+ * waited for it. The owner, 28 December 2026: "it's not clean enough of a start point for the user".)
+ *
+ * `main` is the round's own first button, which is Start until it is pressed. What is given back is what to put on the
+ * page with it, and `begun`, to call when the round begins: the start is taken off the page, for good.
+ */
+function startOf(p: Play, rounds: number, main: HTMLButtonElement): { readonly intro: HTMLElement; readonly more: HTMLElement; begun(): void } {
+    // What to do, a sentence to a line: a line is not broken in the middle of one while the next has room.
+    const sentences = p.activity.about.split(/(?<=[.?!])\s+/);
+    const intro = el('div', { class: 'intro', id: 'intro' },
+        el('p', { class: 'how' }, ...sentences.flatMap((sentence, i) => [i > 0 ? ' ' : null, el('span', {}, sentence)])),
+        el('p', { class: 'what' }, p.level.about));
+    const more = el('p', { class: 'note rounds' }, `${rounds} rounds`);
+    main.textContent = 'Start';
+    main.setAttribute('aria-describedby', 'intro');
+    return {
+        intro, more,
+        begun() {
+            delete root.dataset.ready;
+            intro.remove();
+            more.remove();
+            main.removeAttribute('aria-describedby');
+            // The way back is "Stop" once there is something to stop.
+            const back = root.querySelector<HTMLElement>('.bar .back');
+            if (back) back.textContent = 'Stop';
+        },
+    };
 }
 /** A drawing given as SVG markup, as an element: decoration beside the words that say the same. */
 function drawing(markup: string): Element {
@@ -338,9 +373,10 @@ function drawRound(startAtOnce: boolean): void {
     const rise = (cell: HTMLElement, id: string | null) => { if (stairs) cell.style.setProperty('--rise', String(id === null ? 0 : stepOf(id) - low)); };
     const beats = timed.countIn.length ? el('ol', { class: 'beats', 'aria-hidden': 'true' }, ...timed.countIn.map((_, k) => countDot(timed.shown[k]))) : null;
     const speed = settings.bySpeed ? el('div', { class: 'speed', 'aria-hidden': 'true' }, el('span', { class: 'fill' })) : null;
-    const status = el('p', { class: 'status', role: 'status' }, reading ? 'Press Show me.' : 'Press Play to listen.');
+    const status = el('p', { class: 'status', role: 'status' });
     const score = el('span', { class: 'score' }, `Score ${p.results.reduce((s, r) => s + r.points, 0)}`);
-    const main = el('button', { type: 'button', class: 'play primary' }, reading ? 'Show me' : 'Play');
+    const main = el('button', { type: 'button', class: 'play primary' });
+    const start = startOf(p, roundsFor(kind), main);
     const undo = el('button', { type: 'button', class: 'undo', hidden: '' }, 'Undo');
     const again = el('button', { type: 'button', class: 'again', hidden: '' }, 'Hear it with the cards');
     const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < roundsFor(kind) ? 'Next' : 'See my score');
@@ -351,7 +387,7 @@ function drawRound(startAtOnce: boolean): void {
     const labelOf = (id: string, i: number) => (said.indexOf(said[i]) !== said.lastIndexOf(said[i]) ? nameOf(look, id) : said[i]);
     for (const [i, id] of round.choices.entries()) {
         const b = el('button', { type: 'button', class: 'choice', 'data-card': id, 'aria-label': labelOf(id, i) }, picture(look, id));
-        b.addEventListener('click', () => choose(id, b));
+        b.addEventListener('click', (e) => choose(id, b, e.detail > 1));
         choices.append(b);
     }
 
@@ -450,21 +486,22 @@ function drawRound(startAtOnce: boolean): void {
         if (had) choices.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     };
     /**
-     * Reading: a second press of the same kind in the moment after the note appears is the rest of a double click, not a
-     * second press: not a "Hear it" after "Show me", and not an answer after a card press that showed the note. A press of
-     * a card after "Show me" is an answer at once, however quick.
+     * Reading: a second press in the moment after the note appears is the rest of a double click on Start, not a
+     * second press: it is not "Hear it", and it is not an answer, whatever has come to be under it (the cards to
+     * answer with are put on the page as the round begins, and one may be where Start was). A card pressed once is
+     * an answer at once, however quick.
      */
     const SETTLE_MS = 400;
-    let mainSettles = 0, cardsSettle = 0;
-    const listen = (byCard = false) => {
-        if (p.answered || performance.now() < mainSettles) return;
+    let settles = 0;
+    const listen = () => {
+        if (p.answered || performance.now() < settles) return;
         p.started = true;
+        start.begun();
         if (reading) {
             if (p.heard < 0) {
                 show(0, round.sequence[0]);
                 p.heard = 1;
-                mainSettles = performance.now() + SETTLE_MS;
-                if (byCard) cardsSettle = mainSettles;
+                settles = performance.now() + SETTLE_MS;
                 startClock();
                 prompt();
                 if (!settings.readingSound) { hide(main); return; }
@@ -492,9 +529,8 @@ function drawRound(startAtOnce: boolean): void {
         if (p.answered || p.answer.length < 2) hide(undo);
         else undo.hidden = false;
     };
-    const choose = (id: string, button: HTMLButtonElement) => {
-        if (p.answered || performance.now() < cardsSettle) return;
-        if (!p.started) { listen(true); return; }
+    const choose = (id: string, button: HTMLButtonElement, second = false) => {
+        if (p.answered || (second && performance.now() < settles)) return;
         if (p.answer.length > p.heard) { status.textContent = 'Listen to that card first.'; return; }
         p.answer.push(id);
         button.classList.add('picked');
@@ -545,12 +581,15 @@ function drawRound(startAtOnce: boolean): void {
     });
 
     delete root.dataset.result;
-    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: 'Stop' }, false),
+    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: startAtOnce ? 'Stop' : 'Back' }, false),
+        startAtOnce ? null : start.intro,
         el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${roundsFor(kind)}`), score),
         beats, slots, speed,
         el('div', { class: 'actions' }, main, undo, again, next),
+        startAtOnce ? null : start.more,
         status, choices);
     if (startAtOnce) listen();
+    else root.dataset.ready = '';
 }
 
 /** The knock a tap makes, made once. */
@@ -596,10 +635,10 @@ function drawTake(startAtOnce: boolean): void {
             ...round.sequence.map((id) => el('li', { class: 'slot', 'aria-label': kind === 'echo' ? 'Hidden' : nameOf(look, id) }, kind === 'echo' ? mark('?') : picture(look, id))));
     slots.style.setProperty('--n', String(kind === 'pulse' ? tapBeats : round.sequence.length));
     const cells = () => [...slots.children] as HTMLElement[];
-    const status = el('p', { class: 'status', role: 'status', id: 'take-status' },
-        kind === 'pulse' ? 'Press Go, then tap the big button with every beat.' : kind === 'tap' ? 'Press Listen. Hear the rhythm, then tap it.' : 'Press Listen. Then tap it back.');
+    const status = el('p', { class: 'status', role: 'status', id: 'take-status' });
     const score = el('span', { class: 'score' }, `Score ${p.results.reduce((sum, r) => sum + r.points, 0)}`);
-    const main = el('button', { type: 'button', class: 'play primary' }, kind === 'pulse' ? 'Go' : 'Listen');
+    const main = el('button', { type: 'button', class: 'play primary' });
+    const start = startOf(p, rounds, main);
     const again = el('button', { type: 'button', class: 'again', hidden: '' }, 'Try again');
     const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < rounds ? 'Next' : 'See my score');
     const pad = el('button', { type: 'button', class: 'pad', 'aria-describedby': 'take-status' }, el('span', {}, 'Tap'));
@@ -618,7 +657,7 @@ function drawTake(startAtOnce: boolean): void {
     let downs: { down: number; up?: number }[] = [];
     const press = (t: number) => {
         pad.classList.add('down');
-        if (!collecting) { if (!p.started && !p.answered) go(); return; }
+        if (!collecting) return;
         downs.push({ down: t });
         player.blip(TAP);
     };
@@ -640,6 +679,7 @@ function drawTake(startAtOnce: boolean): void {
     const go = () => {
         if (p.answered) return;
         p.started = true;
+        start.begun();
         downs = [];
         collecting = true;
         clearMarks();
@@ -745,12 +785,15 @@ function drawTake(startAtOnce: boolean): void {
     };
 
     delete root.dataset.result;
-    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: 'Stop' }, false),
+    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: startAtOnce ? 'Stop' : 'Back' }, false),
+        startAtOnce ? null : start.intro,
         el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${rounds}`), score),
         beats, slots,
         el('div', { class: 'actions' }, main, again, next),
+        startAtOnce ? null : start.more,
         status, pad);
     if (startAtOnce) go();
+    else root.dataset.ready = '';
 }
 
 function drawEnd(): void {

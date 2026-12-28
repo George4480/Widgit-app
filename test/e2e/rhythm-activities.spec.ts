@@ -113,8 +113,11 @@ test.describe('rhythm: tapping activities @resources', () => {
         const r = (await round(page))!;
         await expect(page.locator('.slot img')).toHaveCount(r.sequence.length);
         await expect(page.locator('button.demo')).toHaveCount(0);                               // hearing it is part of every round
-        await expect(page.locator('button.play')).toHaveText('Listen');
+        await expect(page.locator('button.play')).toHaveText('Start');
+        // What to do, on the start, in two sentences.
+        await expect(page.locator('.intro .how')).toHaveText('See the cards and hear the rhythm, then tap it. Hold the long notes.');
         await page.locator('button.play').click();
+        await expect(page.locator('.slots')).toBeVisible();                                     // the cards are on the page from the round's first moment
         await expect(page.locator('.status')).toHaveText('Listen…');
         await expect(page.locator('.slot.lit')).toHaveCount(1, { timeout: 8_000 });             // each card lights as it is heard
         await expect(page.locator('.slot img')).toHaveCount(r.sequence.length);                 // and the cards stay shown
@@ -193,7 +196,7 @@ test.describe('rhythm: tapping activities @resources', () => {
 
     test('Echo it back: the rhythm is heard with its cards hidden; the cards are shown once it is tapped back @smoke', async ({ page }) => {
         await enter(page, 'echo', 'characters', 2);
-        await expect(page.locator('button.play')).toHaveText('Listen');
+        await expect(page.locator('button.play')).toHaveText('Start');
         await expect(page.locator('.slot img')).toHaveCount(0);
         await page.locator('button.play').click();
         await expect(page.locator('.status')).toHaveText('Your turn: tap it back', { timeout: 15_000 });
