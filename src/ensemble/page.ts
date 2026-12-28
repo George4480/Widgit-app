@@ -7,8 +7,10 @@
 //
 // The page is three places that work together (the owner, 28 December 2026):
 //
-//   - a toolbar: the piece's name, Undo and Redo, adding a board, the beat shown (To the start, Back a beat, Next
-//     beat), the tempo, the bars, and how much of the piece is in view;
+//   - a toolbar of two lines. The piece: its name, what is set once for it (its count-in, its steady beat, where it
+//     ends: put away under "Count-in, beat, ending" until they are asked for), Undo and Redo, and adding a board.
+//     Playing it: Play, the beat shown (To the start, Back a beat, Next beat), the tempo, the bars, and how much of
+//     the piece is in view;
 //   - the timeline, across the page: every part a lane, every beat a column down them all, under one ruler. It is the
 //     piece as its video will draw it (src/lanes/draw.ts, drawParts), on one line. Each lane has a head at its left with
 //     the part's name and a picture of how it is shown (a card of the cards it is shown with, or the stave);
@@ -29,21 +31,33 @@
 // to be safe, nothing made here remembers the piece: every control knows only which part it is for, by the part's id,
 // and asks for the piece as it is when it is used (live).
 //
-// This stage is the layout and the timeline. Hearing the piece, saving it and making its videos are the next ones. Until
-// a piece can be saved it is on this page only, so the page asks before it is left, however it is left.
+// The piece is heard as it will be in its video: mixed whole (src/teach/arrangement.ts, mixerOf) and played from the
+// beat on show, so nothing is struck again as one beat gives way to the next, and the lanes follow the sound beat by
+// beat. What is heard of it is a choice for this sitting and not a part of the piece: every part, one part alone, or
+// the others without it, while every lane goes on showing what its group plays. A change made while the piece plays is
+// heard from the beat it had reached.
+//
+// It is a teacher's page and not a mixing desk (docs/cohesion.md): what a part sounds like is a few words to choose
+// from, what is seldom changed is put away until it is asked for, and what the piece can hold grows underneath, in
+// the model.
+//
+// Saving the piece and making its videos are the next stages. Until a piece can be saved it is on this page only, so
+// the page asks before it is left, however it is left.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { drawParts, partHue, partsGeometryOf, partsShapeOf, type PartsFrame } from '../lanes/draw';
-import { BAND, beatAt, cardRectOf, columnOf, partsSizeFor, type PartsFit, type PartsShape } from '../lanes/layout';
+import { BAND, beatAt, boundaryOf, cardRectOf, columnOf, partsSizeFor, type PartsFit, type PartsShape } from '../lanes/layout';
 import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../lanes/pictures';
-import { ARRANGEMENT_LIMITS, findingsOf, lengthOf, type Arrangement, type Part, type WhenShorter } from '../music/arrangement';
+import { Player, type Cue, type TakeOver } from '../exercises/player';
+import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, lengthOf, levelsOf, tonicOf, type Arrangement, type Hear, type Part, type WhenShorter } from '../music/arrangement';
 import { resourceSetFor } from '../teach/resource-sets';
 import { CARD_FILES } from '../workspace/card-art';
-import { lanesOfPiece, partAt } from '../teach/arrangement';
+import { PartError, lanesOfPiece, mixerOf, partAt, playFrom, playOn, type Mix, type Playing } from '../teach/arrangement';
 import { demoArrangement } from '../teach/arrangement-demo';
 import {
-    NAME_MOST, TIMES, TITLE_MOST, WHEN_WORDS, addPart, duplicatePart, fromWords, kindWords, movePart, removePart, renamePart, sameLane, setEntry, setShown, setTempo,
-    setTime, setTitle, setWhenShorter, shownChoices, timeFixedBy, type Edit,
+    LOUDNESS, NAME_MOST, TIMES, TITLE_MOST, WHEN_WORDS, addPart, beatSaid, countInChoices, duplicatePart, endChoices, fromWords, kindWords, loudnessOf, movePart,
+    placementWords, removePart, renamePart, sameLane, setBeat, setCountIn, setEnds, setEntry, setLoudness, setShown, setTempo, setTime, setTimes, setTitle, setTonic,
+    setVoice, setWhenShorter, shownChoices, timeFixedBy, timesChoices, tonalProposals, tonalSaid, tonicChoices, tonicLabel, voiceChoices, type Edit, type Loudness,
 } from '../teach/arrangement-edit';
 import { createOf, type Section } from '../teach/place';
 import { cardsOfPiece, frameOf } from './frame';
@@ -70,9 +84,29 @@ let beat = -1;
 /** The part whose inspector is open, and the part whose menu is, by id. */
 let chosen: string | null = null;
 let menuFor: string | null = null;
+/** Whether the inspector shows all of a part's settings, or the few a rehearsal changes. It stays as it was left, from part to part. */
+let more = false;
+/** Whether what is set once for a piece (its count-in, its steady beat, where it ends) is on the page. It stays as it was left. */
+let pieceMore = false;
 /** How wide a beat's column is; and whether it is whatever fits the whole piece into the window. */
 let column: number = COLUMN.start;
 let fitted = true;
+/**
+ * What is heard when the piece plays, over what its parts say of themselves: every part (null), one part alone, or
+ * every part but one. It is this sitting's and not the piece's: it is no step, and Undo does not touch it.
+ */
+let hear: Hear = null;
+/** Whether the piece is playing; and, while it is being counted in, which count it is on. */
+let playing = false;
+let counting: { readonly count: number; readonly of: number } | null = null;
+const player = new Player();
+/** The piece's sound, worked out once for the arrangement it is of. */
+let mixer: { readonly of: Arrangement; readonly make: ReturnType<typeof mixerOf> } | null = null;
+/**
+ * What was last given to be heard, and the tempo it was at: a change made while it plays carries on from where its
+ * sound has got to (carryOn). Test builds look at it too.
+ */
+let lastPlayed: { readonly plan: Playing; readonly hear: Hear; readonly nth: number; readonly tempo: number; readonly countIn: number } | null = null;
 /** Names this session's piece for good: a piece begun here is given it. */
 const pieceId = `piece-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`;
 const piece = (): Arrangement | null => history[at];
@@ -104,7 +138,17 @@ const toldAt = (place: string): HTMLParagraphElement => el('p', { class: 'ens-to
  */
 function field(name: string, control: HTMLElement, cls = ''): HTMLDivElement {
     if (control.id === '') control.id = `ens-f-${control.dataset.key ?? name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
-    return el('div', { class: `ens-field ${cls}`.trim() }, el('label', { for: control.id, text: name }), control);
+    // Its place is known by its control's key: a control that comes or goes among the others leaves each of them the
+    // element it was.
+    return el('div', { class: `ens-field ${cls}`.trim(), 'data-key': control.dataset.key !== undefined ? `field:${control.dataset.key}` : false }, el('label', { for: control.id, text: name }), control);
+}
+
+/** A list of choices, one of them chosen. `none` is what is shown, chosen and not to be chosen again, where what the piece has is not among them. */
+function choiceOf<T extends string | number>(key: string, choices: readonly { readonly value: T; readonly label: string }[], has: T, none?: string): HTMLSelectElement {
+    const select = el('select', { 'data-key': key });
+    if (none !== undefined && !choices.some((c) => c.value === has)) select.append(el('option', { value: '', selected: true, disabled: true, text: none }));
+    for (const c of choices) select.append(el('option', { value: c.value, selected: c.value === has, text: c.label }));
+    return select;
 }
 
 // ---- Showing what is made, in place ----
@@ -140,9 +184,12 @@ function morph(have: Node, want: Node): void {
     for (const a of [...have.attributes]) if (!want.hasAttribute(a.name)) have.removeAttribute(a.name);
     for (const a of [...want.attributes]) if (have.getAttribute(a.name) !== a.value) have.setAttribute(a.name, a.value);
     if (have instanceof HTMLInputElement && want instanceof HTMLInputElement && !typing && have.value !== want.value) have.value = want.value;
+    // Which choice the list just made has chosen is read before its choices are given away: one that the list on the
+    // page has not got yet is moved into it, and the list just made no longer has it to say.
+    const choice = want instanceof HTMLSelectElement ? want.selectedIndex : -1;
     morphKids(have, [...want.childNodes]);
     // A list shows the choice the piece has, whatever was chosen in it last.
-    if (have instanceof HTMLSelectElement && want instanceof HTMLSelectElement && have.selectedIndex !== want.selectedIndex) have.selectedIndex = want.selectedIndex;
+    if (have instanceof HTMLSelectElement && want instanceof HTMLSelectElement && have.selectedIndex !== choice) have.selectedIndex = choice;
 }
 
 /** Whether an element on the page can go on as the one just made: the same kind of thing, with the same key (or neither with one). */
@@ -193,7 +240,7 @@ const isOff = (button: HTMLButtonElement): boolean => button.getAttribute('aria-
 const main = document.getElementById('ens')!;
 const back = el('a', { class: 'ens-button ens-back', href: '/', text: 'Menu', 'aria-label': 'Back to the start menu' });
 const title = el('input', { type: 'text', maxlength: TITLE_MOST, autocomplete: 'off', 'aria-label': 'Name of the piece', class: 'ens-title', 'data-key': 'title' });
-const undo = el('button', { type: 'button', class: 'small', text: 'Undo' });
+const undo = el('button', { type: 'button', class: 'small', text: 'Undo', 'data-key': 'undo' });
 const redo = el('button', { type: 'button', class: 'small', text: 'Redo' });
 const heading = el('h1', { tabindex: -1, text: 'Ensemble' });
 
@@ -217,14 +264,30 @@ const start = el('section', { class: 'ens-start', 'aria-labelledby': 'ens-start-
     })),
 );
 
-// The beat shown, the tempo, the bars, and the zoom.
-// "To the start", not "Start": nothing here plays yet, and when something does this is not the button that starts it.
+// Playing the piece and the beat shown; then the tempo, the bars and the zoom; and, one press away, what is set once
+// for a piece: its count-in, its steady beat and where it ends.
+const play = el('button', { type: 'button', class: 'primary ens-play', text: 'Play', 'data-key': 'play' });
+// "To the start", not "Start": it is not the button that starts the piece.
 const first = el('button', { type: 'button', class: 'small', text: 'To the start', 'aria-label': 'To the start: before the first beat' });
 const earlier = el('button', { type: 'button', class: 'small', text: 'Back a beat' });
 const later = el('button', { type: 'button', class: 'small', text: 'Next beat' });
 const where = el('p', { class: 'ens-beat', id: 'ens-beat' });
 const tempo = el('input', { type: 'number', min: ARRANGEMENT_LIMITS.tempo.min, max: ARRANGEMENT_LIMITS.tempo.max, step: 1, inputmode: 'numeric', 'data-key': 'tempo' });
 const metre = el('div', { class: 'ens-metre' });
+const countIn = el('select', { 'data-key': 'count-in' });
+const steady = el('select', { 'data-key': 'steady' }, el('option', { value: 'on', text: 'On' }), el('option', { value: 'off', text: 'Off' }));
+const ending = el('select', { 'data-key': 'ends' });
+/** Opens and puts away what is set once for a piece. It says what is in it, as "Name, look, sound" does for a part. */
+const pieceSet = el('button', { type: 'button', class: 'small ens-piece-more', 'aria-expanded': 'false', 'aria-controls': 'ens-piece-settings', text: 'Count-in, beat, ending', 'data-key': 'piece-more' });
+const pieceSettings = el('div', { class: 'ens-piece-settings', id: 'ens-piece-settings', role: 'group', 'aria-label': 'Set once for the piece', hidden: true },
+    field('Count-in', countIn, 'ens-count-in'),
+    field('Steady beat', steady, 'ens-steady'),
+    field('The piece ends', ending, 'ens-ends'),
+);
+/** What is being heard, where that is not every part, with the way back to every part. */
+const hearAll = el('button', { type: 'button', class: 'small', text: 'Hear all the parts', 'data-key': 'hear-all' });
+const hearingSays = el('span');
+const hearing = el('p', { class: 'ens-hearing', hidden: true }, hearingSays, hearAll);
 // In words, as everything here is: a teacher is not asked to know what "−" and "+" do to a drawing.
 const smaller = el('button', { type: 'button', class: 'small', text: 'Smaller', 'aria-label': 'Smaller: more of the piece in the window' });
 const fit = el('button', { type: 'button', class: 'small', text: 'Fit', 'aria-label': 'Fit the whole piece in the window' });
@@ -235,7 +298,13 @@ const heads = el('div', { class: 'ens-heads' });
 const canvas = el('canvas', { class: 'ens-canvas', role: 'img', 'aria-label': 'The piece: every part, beat by beat', 'aria-describedby': 'ens-now' });
 /** A ring round the lane of the part chosen: what is being changed, which is not what is sounding (the playhead). */
 const ring = el('div', { class: 'ens-lane-ring', hidden: true });
-const sizer = el('div', { class: 'ens-sizer' }, canvas, ring);
+/**
+ * The handle on the chosen part's lane, where the part comes in: slid along the lane, or moved with the arrow keys, it
+ * brings the part in earlier or later, a beat at a time (a bar at a time for a part written in bars).
+ */
+const handleSays = el('span', { class: 'ens-handle-says', 'aria-hidden': 'true' });
+const handle = el('div', { class: 'ens-handle', role: 'slider', tabindex: 0, hidden: true, 'data-key': 'handle' }, el('span', { class: 'ens-handle-grip', 'aria-hidden': 'true' }), handleSays);
+const sizer = el('div', { class: 'ens-sizer' }, canvas, ring, handle);
 const scroller = el('div', { class: 'ens-scroll', tabindex: 0, role: 'group', 'aria-label': 'The beats of the piece. Scroll to see more of it.' }, sizer);
 const now = el('ul', { class: 'ens-visually-hidden', id: 'ens-now', 'aria-label': 'What each part does on this beat' });
 const notes = el('ul', { class: 'ens-notes', 'aria-label': 'About this piece' });
@@ -246,13 +315,11 @@ const said = el('p', { class: 'ens-visually-hidden', id: 'ens-said', role: 'stat
 // The toolbar's second line: over the lanes on a wide window, where it stays in reach while the lanes are scrolled
 // under it. On a narrow one the lanes come first and it goes under them, so the lanes are not pushed down the window:
 // it is moved in the page too (arrange), so the page is read and tabbed through in the order it is seen.
+const zoomBox = el('div', { class: 'ens-zoom', role: 'group', 'aria-label': 'How much of the piece is in view' }, smaller, fit, larger);
+const settingsBox = el('div', { class: 'ens-settings' }, field('Tempo', tempo, 'ens-tempo'), metre, zoomBox);
 const controls = el('div', { class: 'ens-controls' },
-    el('div', { class: 'ens-transport', role: 'group', 'aria-label': 'Which beat is shown' }, first, earlier, later, where),
-    el('div', { class: 'ens-settings' },
-        field('Tempo', tempo, 'ens-tempo'),
-        metre,
-        el('div', { class: 'ens-zoom', role: 'group', 'aria-label': 'How much of the piece is in view' }, smaller, fit, larger),
-    ),
+    el('div', { class: 'ens-transport', role: 'group', 'aria-label': 'Playing the piece, and the beat shown' }, play, first, earlier, later, where, hearing),
+    settingsBox,
 );
 const toldPiece = toldAt('piece');
 const timeline = el('div', { class: 'ens-timeline' }, heads, scroller);
@@ -260,14 +327,27 @@ const work = el('div', { class: 'ens-work' }, controls, toldPiece, timeline, now
 
 /** Whether the lanes are before the toolbar's second line in the page, as they are on a narrow window. */
 let lanesFirst = false;
-/** Put the lanes and the toolbar's second line in the page in the order the window shows them. What has the focus keeps it. */
+/**
+ * Put the lanes and the toolbar's second line in the page in the order the window shows them. What is set once for the
+ * piece is beside the piece's name on a wide window, and opens under it; on a narrow one it is with the piece's other
+ * settings, under the lanes, so that nothing more stands over them, and opens straight under its own button, before
+ * the buttons for how much is in view: what a press opens is the next thing seen and the next thing tabbed to. What
+ * has the focus keeps it.
+ */
 function arrange(): void {
     if (narrow() === lanesFirst) return;
     lanesFirst = !lanesFirst;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (lanesFirst) work.prepend(timeline, now);
-    else work.prepend(controls, toldPiece);
-    if (active !== null && work.contains(active) && document.activeElement !== active) active.focus();
+    if (lanesFirst) {
+        work.prepend(timeline, now);
+        settingsBox.insertBefore(pieceSet, zoomBox);
+        settingsBox.insertBefore(pieceSettings, zoomBox);
+    } else {
+        work.prepend(controls, toldPiece);
+        tools.prepend(pieceSet);
+        bar.after(pieceSettings);
+    }
+    if (active !== null && main.contains(active) && document.activeElement !== active) active.focus();
 }
 
 const ask = el('dialog', { class: 'ens-ask', 'aria-labelledby': 'ens-ask-h' },
@@ -281,8 +361,9 @@ const ask = el('dialog', { class: 'ens-ask', 'aria-labelledby': 'ens-ask-h' },
     ),
 );
 
-const tools = el('div', { class: 'ens-tools' }, el('div', { class: 'ens-undo', role: 'group', 'aria-label': 'Undo and redo' }, undo, redo), addMore);
-main.append(el('div', { class: 'ens-bar' }, back, heading, title, tools), start, work, said, chooser, ask);
+const tools = el('div', { class: 'ens-tools' }, pieceSet, el('div', { class: 'ens-undo', role: 'group', 'aria-label': 'Undo and redo' }, undo, redo), addMore);
+const bar = el('div', { class: 'ens-bar' }, back, heading, title, tools);
+main.append(bar, pieceSettings, start, work, said, chooser, ask);
 
 // ---- The timeline ----
 
@@ -338,7 +419,111 @@ function paint(): void {
         ring.style.top = `${rect.y}px`;
         ring.style.height = `${rect.height}px`;
     }
+    placeHandle(arr);
 }
+
+/** The chosen part's handle while it is being slid: the beat the part would come in on if it were let go here. */
+let sliding: { readonly id: string; at: number; readonly pointer: number } | null = null;
+
+/** Put the handle where the chosen part comes in (while it is slid, where it would), and say where that is. */
+function placeHandle(arr: Arrangement): void {
+    const index = arr.parts.findIndex((p) => p.id === chosen);
+    const part = arr.parts[index];
+    handle.hidden = !part || !drawn;
+    if (!part || !drawn) return;
+    const g = partsGeometryOf(drawn.width, drawn.height, drawn.frame);
+    const area = g.areas[index];
+    const slid = sliding !== null && sliding.id === part.id;
+    const at = slid ? sliding!.at : part.entry.at;
+    handle.style.left = `${boundaryOf(g, area, at)}px`;
+    handle.style.top = `${area.rect.y}px`;
+    handle.style.height = `${area.rect.height}px`;
+    handle.setAttribute('aria-label', `When "${part.name}" comes in`);
+    handle.setAttribute('aria-valuemin', '1');
+    handle.setAttribute('aria-valuemax', String(lengthOf(arr)));
+    handle.setAttribute('aria-valuenow', String(at + 1));
+    handle.setAttribute('aria-valuetext', beatSaid(arr, at));
+    handleSays.textContent = slid ? beatSaid(arr, at) : '';
+}
+
+/** A part comes in on a beat: said as a teacher counts it. Where it is told is the part's inspector. */
+function enter(arr: Arrangement, part: Part, at: number, focus?: string): void {
+    apply(part.id, setEntry(arr, part.id, at), (a) => {
+        const now_ = a.parts.find((p) => p.id === part.id)?.entry.at ?? at;
+        return now_ === 0 ? `"${part.name}" comes in on the first beat.` : `"${part.name}" comes in on ${beatSaid(a, now_)}.`;
+    }, focus);
+}
+
+/** The beats a part may be slid to: every beat, or the first of every bar for a part written in bars. */
+const slideStep = (arr: Arrangement, part: Part): number => (part.music.bars && arr.time !== null ? arr.time : 1);
+
+// The handle is slid with a pointer, a beat at a time (it stops on the beats' edges and nowhere between); let go, the
+// part comes in there, as one step. Nothing changes while it is being slid, and a slide that is cancelled changes nothing.
+handle.addEventListener('pointerdown', (e) => {
+    const arr = piece();
+    const part = arr?.parts.find((p) => p.id === chosen);
+    if (!arr || !part || e.button !== 0) return;
+    e.preventDefault();
+    handle.focus();
+    handle.setPointerCapture(e.pointerId);
+    sliding = { id: part.id, at: part.entry.at, pointer: e.pointerId };
+    handle.classList.add('sliding');
+    placeHandle(arr);
+});
+handle.addEventListener('pointermove', (e) => {
+    const arr = piece();
+    if (!arr || !sliding || !drawn) return;
+    const index = arr.parts.findIndex((p) => p.id === sliding!.id);
+    if (index < 0) return;
+    const g = partsGeometryOf(drawn.width, drawn.height, drawn.frame);
+    const area = g.areas[index];
+    const x = e.clientX - canvas.getBoundingClientRect().left + scroller.scrollLeft;
+    // The nearest edge it may stop on, from the piece's first beat to its end.
+    let best = 0, near = Infinity;
+    for (let b = 0; b <= lengthOf(arr); b += slideStep(arr, arr.parts[index])) {
+        const d = Math.abs(boundaryOf(g, area, b) - x);
+        if (d < near) { near = d; best = b; }
+    }
+    sliding.at = best;
+    placeHandle(arr);
+});
+function letGo(e: PointerEvent, keep: boolean): void {
+    const arr = piece();
+    const was = sliding;
+    sliding = null;
+    handle.classList.remove('sliding');
+    if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+    if (!arr || !was) return;
+    const part = arr.parts.find((p) => p.id === was.id);
+    if (keep && part && was.at !== part.entry.at) enter(arr, part, was.at, 'handle');
+    else placeHandle(arr);
+}
+handle.addEventListener('pointerup', (e) => letGo(e, true));
+handle.addEventListener('pointercancel', (e) => letGo(e, false));
+/** Give a slide up where it is, with the button or the finger still down: the part stays where it was, and letting go moves nothing. */
+function giveUpSlide(): boolean {
+    const arr = piece();
+    const was = sliding;
+    if (!was) return false;
+    sliding = null;
+    handle.classList.remove('sliding');
+    if (handle.hasPointerCapture(was.pointer)) handle.releasePointerCapture(was.pointer);
+    if (arr) placeHandle(arr);
+    say('The part is left where it was.');
+    return true;
+}
+// With the keyboard: an arrow moves it a beat (a bar, for a part written in bars), and Home brings the part in at the start.
+handle.addEventListener('keydown', (e) => {
+    const arr = piece();
+    const part = arr?.parts.find((p) => p.id === chosen);
+    if (!arr || !part || e.altKey || e.ctrlKey || e.metaKey) return;
+    const by = slideStep(arr, part);
+    const to = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? part.entry.at - by : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? part.entry.at + by : e.key === 'Home' ? 0 : null;
+    if (to === null) return;
+    e.preventDefault();
+    if (to < 0) { say(`"${part.name}" comes in on the first beat already.`); return; }
+    enter(arr, part, to, 'handle');
+});
 
 /** Scroll the lanes so the beat on show is in the window; before the first beat, to where the piece starts. */
 function keepInView(): void {
@@ -387,7 +572,7 @@ canvas.addEventListener('click', (e) => {
     if (g.areas.length === 0) return;
     if (y < g.ruler) { show(beatAt(g, g.areas[0], x)); return; }
     const lane = g.areas.findIndex((a) => y >= a.rect.y && y < a.rect.y + a.rect.height);
-    if (lane >= 0) choose(arr.parts[lane].id, `pick:${arr.parts[lane].id}`);
+    if (lane >= 0 && !secondPress(e)) choose(arr.parts[lane].id, `pick:${arr.parts[lane].id}`);
 });
 
 // ---- The lanes' heads, and a part's menu ----
@@ -408,9 +593,22 @@ function choose(id: string | null, focus?: string): void {
     const part = arr?.parts.find((p) => p.id === chosen);
     say(part ? `The settings of "${part.name}" are open.` : 'The settings are put away.');
     render(focus);
-    // Its lane is brought into sight, clear of the inspector (the room the inspector takes is the head's scroll margin).
-    if (part) heads.querySelector<HTMLElement>(`[data-part="${CSS.escape(part.id)}"]`)?.scrollIntoView({ block: 'nearest' });
+    laneInSight();
 }
+
+/**
+ * The chosen part's lane brought into sight, clear of its settings (the room the settings take is the head's scroll
+ * margin): when it is chosen, and whenever its settings or the piece's grow over where it was.
+ */
+function laneInSight(): void {
+    if (chosen !== null) heads.querySelector<HTMLElement>(`[data-part="${CSS.escape(chosen)}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
+/**
+ * Whether a press is the second of a double press. What opens with one press and shuts with the next is left open by
+ * it: a teacher who presses twice, as a file is opened, has asked for it once.
+ */
+const secondPress = (e: MouseEvent): boolean => e.detail > 1;
 
 /**
  * The picture on a lane's head: how its part is shown. For cards, the first card of the cards it is shown with, so
@@ -425,8 +623,12 @@ function pictureOf(part: Part, section: Section | null): { readonly url: string;
     return section ? { url: lanePictureUrl(section), card: false } : null;
 }
 
-/** A lane's head: a picture of how its part is shown, and its name. A press opens the part's settings, or puts them away. */
-function headOf(part: Part, index: number, section: Section | null, band: number): HTMLDivElement {
+/**
+ * A lane's head: a picture of how its part is shown, and its name. A press opens the part's settings, or puts them away.
+ * A part that is not heard as the piece plays now (it is silent, or another is being heard alone) says so, in words:
+ * its lane goes on showing what its group plays.
+ */
+function headOf(part: Part, index: number, section: Section | null, band: number, heard: boolean): HTMLDivElement {
     const id = part.id;
     const isChosen = chosen === id;
     const picture = pictureOf(part, section);
@@ -434,12 +636,12 @@ function headOf(part: Part, index: number, section: Section | null, band: number
     // Its name says what it is and what it opens, and stays the same; whether its settings are open is its state.
     const pick = el('button', {
         type: 'button', class: 'ens-head-pick', 'aria-expanded': isChosen ? 'true' : 'false', 'aria-controls': inspector.id, 'data-key': `pick:${id}`,
-        'aria-label': `${part.name}: ${kindWords(part)}. Settings`, 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
-    }, icon, el('span', { class: 'ens-head-name', text: part.name }));
+        'aria-label': `${part.name}: ${kindWords(part)}.${heard ? '' : ' Not heard now.'} Settings`, 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
+    }, icon, el('span', { class: 'ens-head-words' }, el('span', { class: 'ens-head-name', text: part.name }), !heard && el('span', { class: 'ens-head-tag', text: 'Not heard' })));
     // Opened with the keyboard, the settings take the focus, at their first control: they are at the foot of the page,
     // every other lane's head away by Tab. Escape there brings the focus back to this head. A press of the mouse or a
     // finger leaves the focus on the head: on a phone, a box given the focus would bring the keyboard up over the lanes.
-    pick.addEventListener('click', (e) => choose(id, e.detail === 0 && chosen !== id ? `menu:${id}` : `pick:${id}`));
+    pick.addEventListener('click', (e) => { if (!secondPress(e)) choose(id, e.detail === 0 && chosen !== id ? `more:${id}` : `pick:${id}`); });
     // With the keyboard, a lane is moved from its head: Alt and an arrow up or down (and from its menu, in its settings).
     pick.addEventListener('keydown', (e) => {
         if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -538,10 +740,31 @@ document.addEventListener('pointerdown', (e) => {
 
 // ---- The inspector ----
 
+/** What is being heard, in a sentence: null where it is every part. */
+function hearingWords(arr: Arrangement): string | null {
+    if (hear === null) return null;
+    const name = arr.parts.find((p) => p.id === ('only' in hear! ? hear!.only : hear!.without))?.name;
+    if (name === undefined) return null;
+    return 'only' in hear ? `Hearing "${name}" alone.` : `Hearing the others, without "${name}".`;
+}
+
+/** Choose what is heard when the piece plays. It is no step: the piece is as it was, and it goes on playing, from the beat it had reached. */
+function listen(to: Hear, focus?: string): void {
+    const arr = piece();
+    if (!arr) return;
+    hear = to;
+    told = null;
+    say(hearingWords(arr) ?? 'Hearing all the parts.');
+    render(focus);
+    carryOn();
+}
+
 /**
- * The settings of the part chosen: its name, the beat it comes in on, what it does when its music ends, and how it is
- * shown. Each control is for the part by its id and asks for the piece when it is used (live): the control goes on
- * being the same one after a change, and a piece or a part kept from when it was made would be the one before.
+ * The settings of the part chosen: where it comes in, what it does when its music ends, and what is heard of it; and,
+ * one press away, its name, how it is shown and what plays it. Every one is words to choose from or a number to type:
+ * there is nothing here to mix. Each control is for the part by its id and asks for the piece when it is used (live):
+ * the control goes on being the same one after a change, and a piece or a part kept from when it was made would be the
+ * one before.
  */
 function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
     const id = part.id;
@@ -551,22 +774,62 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
         if (here) apply(id, renamePart(here.arr, id, taken(name)), (a) => `It is called "${a.parts[here.index].name}" now.`);
     });
 
-    // Counted as a teacher counts: the piece's first beat is beat 1. A part written in bars comes in on a bar's first beat.
-    const barred = part.music.bars && arr.time !== null;
-    const comes = el('input', { type: 'number', min: 1, step: barred ? arr.time! : 1, value: part.entry.at + 1, inputmode: 'numeric', 'data-key': `at:${id}` });
-    comes.addEventListener('change', () => {
-        const here = live(id);
-        if (!here) return;
-        const typed = taken(comes), value = Number(typed);
-        apply(id, typed.trim() !== '' && Number.isInteger(value) ? setEntry(here.arr, id, value - 1) : { ok: false, why: 'A part comes in on a whole beat, from beat 1.' },
-            (a) => (a.parts[here.index].entry.at === 0 ? `"${here.part.name}" comes in on the first beat.` : `"${here.part.name}" comes in on beat ${a.parts[here.index].entry.at + 1}.`));
-    });
+    // Where it comes in, counted as a teacher counts: the piece's first beat is beat 1, and in a piece with bars it is
+    // a bar and a beat of it. A part written in bars comes in on a bar's first beat, so only its bar is to choose.
+    let comes: HTMLElement;
+    if (arr.time === null) {
+        const box = el('input', { type: 'number', min: 1, step: 1, value: part.entry.at + 1, inputmode: 'numeric', 'data-key': `at:${id}` });
+        box.addEventListener('change', () => {
+            const here = live(id);
+            if (!here) return;
+            const typed = taken(box), value = Number(typed);
+            if (typed.trim() !== '' && Number.isInteger(value)) enter(here.arr, here.part, value - 1);
+            else apply(id, { ok: false, why: 'A part comes in on a whole beat, from beat 1.' }, () => '');
+        });
+        comes = field('Comes in on beat', box, 'ens-short');
+    } else {
+        const time = arr.time;
+        const barred = part.music.bars;
+        const bar = el('input', { type: 'number', min: 1, step: 1, value: Math.floor(part.entry.at / time) + 1, inputmode: 'numeric', 'data-key': `bar:${id}`, id: `ens-f-bar:${id}` });
+        const inBar = el('input', {
+            type: 'number', min: 1, max: time, step: 1, value: (part.entry.at % time) + 1, inputmode: 'numeric', 'data-key': `beat:${id}`, id: `ens-f-beat:${id}`,
+            disabled: barred, title: barred ? 'It is written in bars, so it comes in on the first beat of a bar.' : false,
+        });
+        const changed = (): void => {
+            const here = live(id);
+            if (!here || here.arr.time === null) return;
+            const bars = here.arr.time;
+            const typedBar = taken(bar), typedBeat = taken(inBar);
+            const b = Number(typedBar), k = Number(typedBeat);
+            if (typedBar.trim() === '' || typedBeat.trim() === '' || !Number.isInteger(b) || !Number.isInteger(k) || b < 1 || k < 1) {
+                apply(id, { ok: false, why: 'A part comes in on a whole bar and beat, from bar 1, beat 1.' }, () => '');
+            } else if (k > bars) apply(id, { ok: false, why: `A bar of this piece has ${bars} beats.` }, () => '');
+            else enter(here.arr, here.part, (b - 1) * bars + (k - 1));
+        };
+        bar.addEventListener('change', changed);
+        inBar.addEventListener('change', changed);
+        comes = el('div', { class: 'ens-field ens-entry', role: 'group', 'aria-labelledby': `ens-comes-${id}`, 'data-key': `field:at:${id}` },
+            el('span', { class: 'ens-field-name', id: `ens-comes-${id}`, text: 'Comes in on' }),
+            el('div', { class: 'ens-entry-boxes' },
+                el('label', { for: bar.id, text: 'bar' }), bar,
+                el('label', { for: inBar.id, text: 'beat' }), inBar,
+            ),
+        );
+    }
 
     const when = el('select', { 'data-key': `when:${id}` }, ...WHEN_WORDS.map((w) => el('option', { value: w.value, selected: part.entry.whenShorter === w.value, text: w.label })));
     when.addEventListener('change', () => {
         const here = live(id);
         const to = WHEN_WORDS.find((w) => w.value === (when.value as WhenShorter));
         if (here && to) apply(id, setWhenShorter(here.arr, id, to.value), () => `"${here.part.name}": ${to.label.toLowerCase()}.`);
+    });
+    // How many times, for a part that repeats: until the piece ends, or a number.
+    const repeats = part.entry.whenShorter === 'ostinato' ? choiceOf(`times:${id}`, timesChoices(part), part.entry.times ?? 0) : null;
+    repeats?.addEventListener('change', () => {
+        const here = live(id);
+        if (!here) return;
+        const n = Number(repeats.value);
+        apply(id, setTimes(here.arr, id, n === 0 ? null : n), () => (n === 0 ? `"${here.part.name}" repeats until the piece ends.` : `"${here.part.name}" is played ${n} times.`));
     });
 
     const choices = shownChoices(arr, part);
@@ -581,27 +844,98 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
         if (here && choice) apply(id, setShown(here.arr, id, choice.shown), () => `"${here.part.name}" is shown as ${choice.label.toLowerCase()}.`);
     });
 
+    // What plays it, and how loud: a rhythm on percussion, a tune on a sound that has its pitches.
+    const voice = choiceOf(`voice:${id}`, voiceChoices(part), part.sound.voice, 'Not a sound this version has');
+    voice.addEventListener('change', () => {
+        const here = live(id);
+        const to = here ? voiceChoices(here.part).find((v) => v.value === voice.value) : undefined;
+        if (here && to) apply(id, setVoice(here.arr, id, to.value), () => `"${here.part.name}" is played on: ${to.label}.`);
+    });
+    const loud = choiceOf(`loud:${id}`, LOUDNESS, loudnessOf(part));
+    // A part that is silent in the piece is still heard when it is listened to alone (it was asked for by name), at the
+    // level it had. "How loud" goes on saying what the piece has, and a line under the lists says why the part is
+    // heard, so that the two lists do not say two things. (Said in the list itself, the words were too long for
+    // the half of a phone's sheet a list has.)
+    const alone = hear !== null && 'only' in hear && hear.only === id;
+    const heardThough = alone && loudnessOf(part) === 'silent'
+        ? el('p', { class: 'ens-heard', 'data-key': `heard:${id}`, text: `"${part.name}" is silent in the piece. It is heard now because it is listened to alone.` })
+        : null;
+    loud.addEventListener('change', () => {
+        const here = live(id);
+        const to = LOUDNESS.find((l) => l.value === (loud.value as Loudness));
+        if (here && to) apply(id, setLoudness(here.arr, id, to.value), () => (to.value === 'silent' ? `"${here.part.name}" is silent. Its lane still shows what its group plays.` : `"${here.part.name}" is ${to.label.toLowerCase()}.`));
+    });
+
+    // What is heard when the piece plays: every part, this one alone, or the others without it. Where another part is
+    // being heard alone, or left out, that is what the list says, since that is what is heard. Each choice is short
+    // enough to be read whole in the list on a phone, where half the sheet's width is all it has ("The others,
+    // without this part" was cut to "The others, withc").
+    const mine = hear !== null && ('only' in hear ? hear.only : hear.without) === id;
+    const heardNow = hear === null ? 'all' : !mine ? 'other' : 'only' in hear ? 'only' : 'without';
+    const listenTo = choiceOf(`listen:${id}`, [
+        { value: 'all', label: 'All the parts' },
+        { value: 'only', label: 'This part alone' },
+        { value: 'without', label: 'The other parts' },
+    ], heardNow, hearingWords(arr)?.replace(/^Hearing /, '').replace(/\.$/, '').replace(/^./, (c) => c.toUpperCase()) ?? '');
+    listenTo.addEventListener('change', () => listen(listenTo.value === 'only' ? { only: id } : listenTo.value === 'without' ? { without: id } : null, `listen:${id}`));
+
+    // A tune's tonic: where it was made, or where another tune of the piece has its own. Only where there is a choice.
+    const tonics = tonicChoices(arr, part);
+    const tonicName = tonicLabel(part);
+    const tonic = tonicName !== null && tonics.length > 1 ? choiceOf(`tonic:${id}`, tonics, tonicOf(part) ?? 0) : null;
+    tonic?.addEventListener('change', () => {
+        const here = live(id);
+        if (!here) return;
+        apply(id, setTonic(here.arr, id, Number(tonic.value)), (a) => `"${here.part.name}": ${tonalSaid(a.parts[here.index]) ?? ''}. Its own music is not changed.`);
+    });
+
     // "Close", and whose: the name it is known by holds the word on it.
     const close = el('button', { type: 'button', class: 'small ens-close', text: 'Close', 'aria-label': `Close the settings of ${part.name}`, 'data-key': `close:${id}` });
     close.addEventListener('click', () => { if (chosen === id) choose(id, `pick:${id}`); });
+    // The settings a rehearsal changes are always there. The part's name, how it is shown and what plays it are one
+    // press away, and stay open once opened, from part to part. Where the part cannot be shown as it is set, they are
+    // opened: that is where it is mended, and they stay open once it has been.
+    const why = lanesOfPiece(arr, lengthOf(arr)).lanes[index].why;
+    if (why !== undefined) more = true;
+    const rest = el('button', { type: 'button', class: 'small ens-more', 'aria-expanded': more ? 'true' : 'false', text: 'Name, look, sound', 'data-key': `more:${id}` });
+    rest.addEventListener('click', () => {
+        const here = live(id);
+        more = !more;
+        told = null;
+        menuFor = null;
+        say(more && here ? `The name of "${here.part.name}", how it is shown and what plays it are open.` : 'Its name, look and sound are put away.');
+        render(`more:${id}`);
+        laneInSight();
+    });
     const swatch = el('span', { class: 'ens-swatch' });
     swatch.style.background = partHue(index);
-    const why = lanesOfPiece(arr, lengthOf(arr)).lanes[index].why;
-    const all: (HTMLElement | null)[] = [
+    const tonal = tonalSaid(part);
+    const all: (HTMLElement | null | false)[] = [
         el('div', { class: 'ens-insp-head' },
-            el('div', { class: 'ens-insp-who' }, swatch, el('h2', { text: part.name }), el('p', { class: 'ens-kind', text: [kindWords(part), fromWords(part)].filter(Boolean).join('. ') })),
-            el('div', { class: 'ens-insp-do' }, menuOf(part, index, arr.parts.length), close),
+            el('div', { class: 'ens-insp-who' }, swatch, el('h2', { text: part.name }),
+                el('p', { class: 'ens-kind', text: `${[`${kindWords(part)}${tonal ? `, ${tonal}` : ''}`, placementWords(arr, part).replace(/\.$/, ''), fromWords(part).replace(/\.$/, '')].filter(Boolean).join('. ')}.` })),
+            el('div', { class: 'ens-insp-do' }, rest, menuOf(part, index, arr.parts.length), close),
         ),
+        // Where it lies in the piece, and what is heard of it: what a rehearsal changes.
         el('div', { class: 'ens-insp-fields' },
-            field('Name', name),
-            field('Comes in on beat', comes, 'ens-short'),
+            comes,
             field('When its music ends', when),
+            repeats && field('How many times', repeats),
+            field('Listen to', listenTo),
+            field('How loud', loud),
+        ),
+        heardThough,
+        // What it is called, how it is shown and what plays it: set once, as a rule.
+        more && el('div', { class: 'ens-insp-fields ens-insp-more', 'data-key': `more-at:${id}` },
+            field('Name', name),
             field('Shown as', shown),
+            field('Sound', voice),
+            tonic && tonicName !== null && field(tonicName, tonic),
         ),
         toldAt(id),
         why !== undefined ? el('p', { class: 'ens-why', text: why }) : null,
     ];
-    return all.filter((n): n is HTMLElement => n !== null);
+    return all.filter((n): n is HTMLElement => n !== null && n !== false);
 }
 
 // ---- Showing the piece ----
@@ -614,6 +948,28 @@ const doing = (arr: Arrangement, part: Part): string => partAt(arr, part, beat, 
 
 /** What each part does on the beat on show, in a sentence each. */
 const beatWords = (arr: Arrangement): string => [`${beatLabel(arr)}.`, ...arr.parts.map((p) => `${p.name}: ${doing(arr, p)}.`)].join(' ');
+
+/**
+ * What changes with the beat on show, and nothing else: its words, the buttons that step from it, what each part does
+ * on it, and the lanes. It is all that is done on each beat while the piece plays, so a box being typed in keeps its
+ * place.
+ */
+function showBeat(arr: Arrangement): void {
+    where.textContent = counting ? `Count-in: ${counting.count} of ${counting.of}` : beatLabel(arr);
+    play.textContent = playing ? 'Pause' : 'Play';
+    setOff(first, beat < 0);
+    setOff(earlier, beat < 0);
+    setOff(later, beat >= lengthOf(arr) - 1);
+    morphKids(now, arr.parts.map((p) => el('li', { text: `${p.name}: ${doing(arr, p)}` })));
+    paint();
+}
+
+/** The choices of a list that is on the page for good, and the one the piece has. */
+function setChoices<T extends string | number>(select: HTMLSelectElement, choices: readonly { readonly value: T; readonly label: string }[], has: T): void {
+    morphKids(select, choices.map((c) => el('option', { value: c.value, selected: c.value === has, text: c.label })));
+    const index = choices.findIndex((c) => c.value === has);
+    if (select.selectedIndex !== index) select.selectedIndex = index;
+}
 
 /** Whether an element is on the page and in sight: not taken off it, and not in anything hidden. */
 const onPage = (node: Element): boolean => document.body.contains(node) && node.closest('[hidden]') === null;
@@ -636,6 +992,7 @@ function render(focus?: string): void {
     // A piece undone back to nothing can be done again: Undo and Redo stay while there is anything to redo.
     tools.hidden = arr === null && history.length === 1;
     addMore.hidden = arr === null;
+    pieceSet.hidden = arr === null;
     setOff(undo, at === 0);
     setOff(redo, at === history.length - 1);
 
@@ -644,6 +1001,8 @@ function render(focus?: string): void {
         beat = Math.max(-1, Math.min(beat, length - 1));
         if (chosen !== null && !arr.parts.some((p) => p.id === chosen)) chosen = null;
         if (menuFor !== null && menuFor !== chosen) menuFor = null;
+        // A part that was being heard alone, or left out, and is no longer in the piece: every part is heard.
+        if (hearingWords(arr) === null) hear = null;
 
         // The toolbar.
         setBox(title, arr.title);
@@ -651,7 +1010,7 @@ function render(focus?: string): void {
         const fixed = timeFixedBy(arr);
         if (fixed) {
             // Its bars are a part's own: said, and not to be chosen.
-            morphKids(metre, [el('p', { class: 'ens-metre-says' }, el('strong', { text: `${arr.time} beats in a bar` }), ` as "${fixed.name}" is written`)]);
+            morphKids(metre, [el('p', { class: 'ens-metre-says' }, el('strong', { text: `${arr.time} beats in a bar` }), ' ', el('span', { text: `as "${fixed.name}" is written` }))]);
         } else {
             const pick = el('select', { 'data-key': 'time' }, ...TIMES.map((t) => el('option', { value: t ?? 'none', selected: arr.time === t, text: t === null ? 'No bars' : String(t) })));
             pick.addEventListener('change', () => {
@@ -662,10 +1021,15 @@ function render(focus?: string): void {
             });
             morphKids(metre, [field('Beats in a bar', pick)]);
         }
-        where.textContent = beatLabel(arr);
-        setOff(first, beat < 0);
-        setOff(earlier, beat < 0);
-        setOff(later, beat >= length - 1);
+        // How it is counted in, whether the steady beat is under it, and where it ends: put away until they are asked for.
+        setChoices(countIn, countInChoices(arr), arr.countIn);
+        steady.value = arr.beat ? 'on' : 'off';
+        setChoices(ending, endChoices(arr), arr.ends ?? 0);
+        pieceSet.setAttribute('aria-expanded', pieceMore ? 'true' : 'false');
+        pieceSettings.hidden = !pieceMore;
+        const heard = hearingWords(arr);
+        hearing.hidden = heard === null;
+        hearingSays.textContent = heard ?? '';
         setOff(addMore, arr.parts.length >= PARTS_MOST);
         fit.setAttribute('aria-pressed', fitted ? 'true' : 'false');
 
@@ -675,7 +1039,8 @@ function render(focus?: string): void {
         bandShown = fitNow.band;
         const over = el('div', { class: 'ens-heads-ruler' });
         over.style.height = `${fitNow.ruler ?? 0}px`;
-        morphKids(heads, [over, ...arr.parts.map((p, i) => headOf(p, i, lanes[i].section, fitNow.band))]);
+        const levels = levelsOf(arr, hear);
+        morphKids(heads, [over, ...arr.parts.map((p, i) => headOf(p, i, lanes[i].section, fitNow.band, (levels.get(p.id) ?? 0) > 0))]);
 
         // The part chosen.
         const index = arr.parts.findIndex((p) => p.id === chosen);
@@ -683,12 +1048,34 @@ function render(focus?: string): void {
         morphKids(inspector, index < 0 ? [] : inspectorOf(arr, arr.parts[index], index));
         if (index >= 0) inspector.style.setProperty('--lane', partHue(index));
         main.classList.toggle('ens-inspecting', index >= 0);
+        // The room the inspector takes at the foot of a wide window: a lane brought into sight is brought clear of it.
+        main.style.setProperty('--sheet', `${index >= 0 ? inspector.offsetHeight + 24 : 0}px`);
 
-        // What each part does on the beat on show, for whoever cannot see the lanes; and what is worth knowing of the piece.
-        // (Nothing is heard on this page yet, so a note about the count-in would be about nothing here.)
-        morphKids(now, arr.parts.map((p) => el('li', { text: `${p.name}: ${doing(arr, p)}` })));
-        morphKids(notes, findingsOf(arr).filter((f) => f.code !== 'count-in-part-bar').map((f) => el('li', { text: f.message })));
-        paint();
+        // What is worth knowing of the piece. Where its tunes are not in one key, what may be tried is one press away,
+        // and no more than tried: nothing is moved until it is pressed, and it can be undone.
+        const proposals = tonalProposals(arr);
+        morphKids(notes, findingsOf(arr).map((f) => {
+            const item = el('li', { text: f.message });
+            if (f.code !== 'keys-differ') return item;
+            for (const offer of proposals) {
+                const part = offer.part;
+                const button = el('button', { type: 'button', class: 'small ens-try', text: offer.label, 'data-key': `try:${part}` });
+                button.addEventListener('click', () => {
+                    // What is offered for the piece as it is now: the button may have stood through a change.
+                    const now_ = piece();
+                    const offered = now_ ? tonalProposals(now_).find((o) => o.part === part) : undefined;
+                    if (!now_ || !offered) return;
+                    const edit = setTonic(now_, part, offered.tonic);
+                    if (edit.ok === false) { apply('piece', edit, () => ''); return; }
+                    const moved = edit.arr.parts.find((p) => p.id === part);
+                    commit(edit.arr, '', { where: 'piece', text: `"${moved?.name}" is now ${moved ? tonalSaid(moved) : ''}. Its own music is not changed, and Undo puts it back.`, refused: false }, 'undo');
+                });
+                item.append(' ', button);
+            }
+            return item;
+        }));
+        // What each part does on the beat on show, for whoever cannot see the lanes; and the lanes.
+        showBeat(arr);
         setOff(smaller, column <= COLUMN.least);
         setOff(larger, column >= COLUMN.most);
         // How much of the window the toolbar's second line keeps over the lanes: a lane brought into sight stops clear of it.
@@ -698,6 +1085,9 @@ function render(focus?: string): void {
         chosen = null;
         menuFor = null;
         drawn = null;
+        hear = null;
+        handle.hidden = true;
+        pieceSettings.hidden = true;
         heads.replaceChildren();
         inspector.replaceChildren();
         inspector.hidden = true;
@@ -721,6 +1111,118 @@ function render(focus?: string): void {
     else if (focus !== undefined || (active !== null && !onPage(active))) (arr === null ? addFirst : addMore).focus();
 }
 
+// ---- Hearing the piece ----
+
+/** Stop the piece where it is: the beat on show stays, and Play carries on from it. */
+function pause(): void {
+    if (!playing) return;
+    playing = false;
+    counting = null;
+    player.stop();
+}
+
+/**
+ * Play the piece from a beat (-1: from before its first, with its count-in), as it is now and with what is chosen to
+ * be heard. The sound is the piece mixed whole and played from part of the way in (playFrom), so nothing is struck
+ * again as one beat gives way to the next: a note held over a beat goes on sounding. The lanes follow what is heard,
+ * beat by beat, timed from when the sound really starts (the player allows for the device's delay).
+ *
+ * The mix is made here and now, of the piece on show: there is no mix on its way from an earlier piece to arrive late.
+ */
+function playNow(from: number): void {
+    sound((arr, mix) => playFrom(arr, mix, from), null);
+}
+
+/**
+ * Give the piece as it is now to be heard, as `planOf` says: from a beat (playNow), or, with a place to take over at
+ * (`over`), from where the sound playing has got to, which then gives way to it with no gap (carryOn). `pace` is the
+ * tempo of the sound playing over the piece's tempo now: 1, but after a change of tempo.
+ */
+function sound(planOf: (arr: Arrangement, mix: Mix) => Playing, over: TakeOver | null, pace = 1): void {
+    const arr = piece();
+    if (!arr) return;
+    let plan: Playing;
+    try {
+        if (mixer?.of !== arr) mixer = { of: arr, make: mixerOf(arr) };
+        plan = planOf(arr, mixer.make.mix(hear));
+    } catch (e) {
+        // A part whose sound this version has not got cannot be played: said, and nothing plays.
+        if (!(e instanceof PartError) && !(e instanceof ArrangementError)) throw e;
+        pause();
+        told = { where: 'piece', text: e.message, refused: true };
+        say(e.message);
+        render();
+        return;
+    }
+    playing = true;
+    // Taking over in the middle of the count-in, the count on show is still the one being counted.
+    if (!over || plan.from >= 0) counting = null;
+    beat = plan.from;
+    lastPlayed = { plan, hear, nth: (lastPlayed?.nth ?? 0) + 1, tempo: arr.tempo, countIn: arr.countIn };
+    // The count-in is counted as its bar is, up from one (never down, and never on past the bar): one to four twice
+    // for two bars of four, and "3, 1, 2, 3" for four beats before a piece of three, with the clicks.
+    const said = countedAs(arr);
+    const of = arr.time ?? arr.countIn;
+    const cues: Cue[] = [
+        ...plan.counts.map((c): Cue => ({ at: c.at, run: () => { counting = { count: said[c.count - 1], of }; showBeat(arr); } })),
+        ...plan.beats.map((b): Cue => ({ at: b.at, run: () => { counting = null; beat = b.beat; showBeat(arr); keepInView(); } })),
+        { at: plan.ends, run: () => ended(arr) },
+    ];
+    void player.play(plan.samples, cues, over, pace);
+}
+
+/** The piece has played to its end: it is back before its first beat, for Play to start it again. Its last sounds ring on. */
+function ended(arr: Arrangement): void {
+    if (piece() !== arr || !playing) return;
+    playing = false;
+    counting = null;
+    beat = -1;
+    say('The piece has ended.');
+    render();
+    keepInView();
+}
+
+/**
+ * After anything that changes what is heard while the piece plays: the piece as it now is carries on from where the
+ * sound has got to, part of the way through a beat or not. The beat is not begun again and nothing sounding is struck
+ * again: the pulse a class is playing to is unbroken, and a held note goes on (playOn). Where it has got to is kept in
+ * beats, so a new tempo is taken up from the same place in the music.
+ *
+ * Making the new mix takes time (more for a long piece, or on a slow tablet) and the sound plays on through it. The
+ * place to go on from is one the player keeps to on the audio's own clock: what the old sound has played by the time
+ * the new one is ready, the new one passes over (Player.play), so it is where the old one is, and not behind it by
+ * the making.
+ */
+function carryOn(): void {
+    if (!playing) return;
+    const arr = piece();
+    if (!arr) { pause(); return; }
+    const was = lastPlayed;
+    const over = was === null ? null : player.takeOver();
+    const at = was === null || over === null ? null : was.plan.into + (over.at * was.tempo) / 60;
+    // With no sound started yet, or with the count-in itself changed while it is being counted, there is no place in
+    // the sound to carry on from: the piece is played from the beat on show, as Play would.
+    if (at === null || (at < 0 && arr.countIn !== was?.countIn)) playNow(beat);
+    else sound((now, mix) => playOn(now, mix, at, true), over, was.tempo / arr.tempo);
+    showBeat(arr);
+}
+
+play.addEventListener('click', () => {
+    const arr = piece();
+    if (!arr) return;
+    told = null;
+    menuFor = null;
+    if (playing) {
+        pause();
+        say(`Paused: ${beatLabel(arr).toLowerCase()}.`);
+    } else {
+        playNow(beat);
+        if (playing) say([hearingWords(arr), beat < 0 && arr.countIn > 0 ? `Counting in: ${arr.countIn}.` : 'Playing.'].filter(Boolean).join(' '));
+    }
+    render('play');
+});
+hearAll.addEventListener('click', () => listen(null, 'play'));
+
 // ---- Changing the piece ----
 
 /** Say what was done, for a screen reader. The same words a second time are said a second time. */
@@ -735,7 +1237,11 @@ const sameAs = (a: Arrangement | null, b: Arrangement | null): boolean => a === 
  */
 function commit(next: Arrangement | null, words: string, tell: Told | null, focus?: string): void {
     // A piece that is the one on show already is no step: Undo would have nothing to show for it.
-    if (!sameAs(next, piece())) {
+    const changed = !sameAs(next, piece());
+    if (changed) {
+        // A piece whose ending has just come to be said (a step kept its length for it) shows where that is set: what
+        // is told of it names "The piece ends", which is put away until it is asked for or, as here, until it matters.
+        if (next?.ends !== undefined && piece()?.ends === undefined) pieceMore = true;
         history.splice(at + 1);
         history.push(next);
         at = history.length - 1;
@@ -744,6 +1250,8 @@ function commit(next: Arrangement | null, words: string, tell: Told | null, focu
     told = tell;
     say([words, tell?.text].filter(Boolean).join(' '));
     render(focus);
+    // What was changed while the piece plays is heard from the beat it had reached.
+    if (changed) carryOn();
 }
 
 /**
@@ -779,6 +1287,7 @@ function step(to: number, words: string): void {
     menuFor = null;
     say(words);
     render();
+    carryOn();
 }
 
 /** A button of the toolbar. Off, a press says why it does nothing; otherwise it does what it is for. */
@@ -793,12 +1302,44 @@ tempo.addEventListener('change', () => {
     const typed = taken(tempo);
     apply('piece', setTempo(arr, typed.trim() !== '' ? Number(typed) : NaN), (a) => `The tempo is ${a.tempo} beats a minute.`);
 });
+countIn.addEventListener('change', () => {
+    const arr = piece();
+    const n = Number(countIn.value);
+    if (arr) apply('piece', setCountIn(arr, n), () => (n === 0 ? 'The piece has no count-in.' : `The piece is counted in for ${n} beat${n === 1 ? '' : 's'}.`));
+});
+steady.addEventListener('change', () => {
+    const arr = piece();
+    if (arr) apply('piece', setBeat(arr, steady.value === 'on'), (a) => (a.beat ? 'The steady beat plays under the parts.' : 'The steady beat is off. The count-in is still heard.'));
+});
+ending.addEventListener('change', () => {
+    const arr = piece();
+    const n = Number(ending.value);
+    if (arr) apply('piece', setEnds(arr, n === 0 ? null : n), (a) => (n === 0 ? `The piece ends when its parts have finished: it is ${lengthOf(a)} beats long.` : `The piece is ${lengthOf(a)} beats long.`));
+});
+// What is set once for a piece is put away until it is asked for, and stays open once it has been.
+pieceSet.addEventListener('click', (e) => {
+    if (secondPress(e)) return;
+    pieceMore = !pieceMore;
+    told = null;
+    menuFor = null;
+    say(pieceMore ? 'The count-in, the steady beat and where the piece ends are open.' : 'The count-in, the steady beat and where the piece ends are put away.');
+    render();
+    laneInSight();
+});
 press(undo, 'There is nothing to undo.', () => step(at - 1, 'Undone.'));
 press(redo, 'There is nothing to do again.', () => step(at + 1, 'Done again.'));
+// A key held down presses a button once. Enter held a moment too long would otherwise press whatever the first press
+// gave the focus to: a tonic that is tried gives it to Undo, and the key's repeats would undo it, and then the steps
+// before it.
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.repeat && e.target instanceof HTMLButtonElement) e.preventDefault();
+}, true);
 document.addEventListener('keydown', (e) => {
     if (ask.open || e.defaultPrevented) return;
     const box = boxOf(e.target);
     if (e.key === 'Escape') {
+        // A part being slid by its handle is left where it was, and nothing else is put away by that Escape.
+        if (giveUpSlide()) { e.preventDefault(); return; }
         // In a box with something typed in it, Escape takes back what was typed, and does nothing else.
         if (box && typedIn(box)) {
             e.preventDefault();
@@ -845,6 +1386,8 @@ function show(to: number): void {
     beat = Math.max(-1, Math.min(to, lengthOf(arr) - 1));
     told = null;
     menuFor = null;
+    // While the piece plays, it plays on from the beat chosen.
+    if (playing) playNow(beat);
     render();
     keepInView();
     say(beatWords(arr));
@@ -881,10 +1424,15 @@ async function bringNow(files: readonly File[]): Promise<void> {
     const also: string[] = [];
     const not: string[] = [];
     for (const file of files) {
-        const arr = piece();
-        if (arr && arr.parts.length >= PARTS_MOST) { not.push(`"${file.name}" was not added: this page takes up to ${PARTS_MOST} parts in a piece.`); continue; }
+        const full = (): boolean => (piece()?.parts.length ?? 0) >= PARTS_MOST;
+        const noRoom = `"${file.name}" was not added: this page takes up to ${PARTS_MOST} parts in a piece.`;
+        // A piece that is full already is not read for: the file is left alone.
+        if (full()) { not.push(noRoom); continue; }
         const read = await readBoard(file);
         if (read.ok === false) { not.push(read.why); continue; }
+        // The room is counted again once the file is read: a copy made while it was being read may have taken the last
+        // place, and the part would have been a ninth.
+        if (full()) { not.push(noRoom); continue; }
         const edit = addPart(piece(), read.resource, { file: read.file, on: new Date().toISOString(), pieceId });
         if (edit.ok === false) { not.push(`"${file.name}" was not added. ${edit.why}`); continue; }
         added.push(`"${edit.arr.parts[edit.arr.parts.length - 1].name}" is added.`);
@@ -899,6 +1447,7 @@ async function bringNow(files: readonly File[]): Promise<void> {
     told = shown === '' ? null : { where: arr ? 'piece' : 'start', text: shown, refused: not.length > 0 };
     say([...added, shown].filter(Boolean).join(' '));
     render();
+    if (added.length > 0) carryOn();
 }
 
 /**
@@ -949,6 +1498,8 @@ let leaving = false;
 back.addEventListener('click', (e) => {
     if (piece() === null) return;
     e.preventDefault();
+    // The piece is not left playing under the question.
+    if (playing) { pause(); render(); }
     ask.returnValue = '';
     ask.showModal();
 });
@@ -977,6 +1528,32 @@ if (import.meta.env.MODE === 'test') {
             steps: () => ({ undo: at, redo: history.length - 1 - at }),
             /** Put an arrangement on the page as it is given: a piece no step here would make, to see what the page does with one. */
             put: (arr: Arrangement) => commit(arr, 'A piece is put on the page.', null),
+            /** Whether the piece is playing, and which count of its count-in it is on. */
+            playing: () => ({ playing, counting }),
+            /** What is heard when the piece plays: every part (null), one alone, or all but one. */
+            hear: () => hear,
+            /**
+             * What was last given to be heard: which giving it was (the first is 1), the beat it was from, where in
+             * the piece its sound starts (in beats: not a whole beat where it carried on from a change), what was
+             * chosen to be heard, how long it is, its very first sample, when its beats fall, and how loud it is in each
+             * beat of the piece from there (the largest sample in the beat; the count-in's beats first, numbered from
+             * minus the count-in).
+             */
+            played: () => {
+                if (!lastPlayed) return null;
+                const { plan, hear: heard, nth } = lastPlayed;
+                const rate = 44100;
+                const peak = (from: number, to: number): number => {
+                    let most = 0;
+                    for (let i = Math.max(0, Math.round(from * rate)); i < Math.min(plan.samples.length, Math.round(to * rate)); i++) most = Math.max(most, Math.abs(plan.samples[i]));
+                    return most;
+                };
+                const starts = [...plan.counts.map((c, i) => ({ beat: i - plan.counts.length, at: c.at })), ...plan.beats];
+                return {
+                    nth, from: plan.from, into: plan.into, hear: heard, seconds: plan.samples.length / rate, ends: plan.ends, first: plan.samples[0] ?? 0,
+                    beats: starts.map((b, i) => ({ beat: b.beat, at: b.at, peak: peak(b.at, i + 1 < starts.length ? starts[i + 1].at : plan.ends) })),
+                };
+            },
             /** Resolves once the pictures of the piece on show are in and it is drawn with them. */
             ready: () => pictures,
             /** Resolves once every file given to the page so far has been read. */

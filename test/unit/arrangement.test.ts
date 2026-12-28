@@ -177,7 +177,7 @@ describe('an arrangement is checked whole, as a file found on a disk has to be',
 
     it('a piece has an end: an ostinato does not give it one, and cannot come in after it', () => {
         expect(said(piece([part('drum', DRUM, 0, 'ostinato'), part('bells', BELLS, 2, 'ostinato')]))).toEqual([
-            'parts: must have a part that does not repeat: the piece ends where its longest such part does, and a piece of ostinatos alone would have no end.',
+            'parts: must have a part that does not repeat without end, or the piece must say how long it is (ends): the piece ends where its longest such part does, and a piece of ostinatos alone would have no end.',
         ]);
         expect(said(piece([part('drum', DRUM, 4, 'ostinato'), part('bells', BELLS)]))).toEqual([
             'parts[0].entry.at: is beat 4, and the piece has ended by then (it is 4 beats long): an ostinato does not make the piece longer.',

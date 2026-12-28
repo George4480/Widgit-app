@@ -382,9 +382,13 @@ describe('what the piece sounds like', () => {
         expect(at(soundOf(with_('drum', { muted: true })).sounds)).toEqual([3, 3.75, 5.25, 7.5, 6, 7.5]);
         expect(at(soundOf(with_('bells', { solo: true })).sounds)).toEqual([6, 7.5]);
         expect(at(soundOf(with_('bells', { volume: 0 })).sounds)).toHaveLength(12);
-        // The beat goes on under whatever is heard, and is left out where the piece has it off.
+        // The beat goes on under whatever is heard. Where the piece has it off the count-in is still heard, since it is
+        // what brings everyone in: its clicks and no other. A piece with neither has no click at all.
         expect(soundOf(BAND, { only: 'bells' }).clicks).toHaveLength(12);
-        expect(soundOf({ ...BAND, beat: false }).clicks).toEqual([]);
+        expect(soundOf({ ...BAND, beat: false }).clicks).toEqual(soundOf(BAND).clicks.slice(0, BAND.countIn));
+        expect(BAND.countIn).toBe(4);
+        expect(at(soundOf({ ...BAND, beat: false }).clicks)).toEqual([0, 0.75, 1.5, 2.25]);
+        expect(soundOf({ ...BAND, beat: false, countIn: 0 }).clicks).toEqual([]);
     });
 
     it('the mix is the sounds added, untouched where they stay under the ceiling', () => {
@@ -772,11 +776,19 @@ describe('what the piece sounds like: what the reading found', () => {
             mixOf({ ...LOUD, beat: false }),
         ];
         for (const m of others) expect([m.master, m.held, m.seconds]).toEqual([all.master, 1, all.seconds]);
-        // Five of the six organs are five sixths as loud as the six were: nothing was turned up to fill the room.
-        const raw = (hear: Parameters<typeof soundOf>[1], a = LOUD) => { const s = soundOf(a, hear); return mixHits(s.sounds, s.seconds); };
-        expect(apart(mixOf({ ...LOUD, beat: false }, { without: 'six' }).samples, raw({ without: 'six' }).map((v) => v * all.master))).toBe(0);
-        expect(peakOf(mixOf({ ...LOUD, beat: false }, { without: 'six' }).samples)).toBeCloseTo(peakOf(mixOf({ ...LOUD, beat: false }).samples) * 5 / 6, 6);
-        expect(peakOf(mixOf({ ...LOUD, beat: false }, { only: 'one' }).samples)).toBeCloseTo(peakOf(mixOf({ ...LOUD, beat: false }).samples) / 6, 6);
+        // Five of the six organs are five sixths as loud as the six were: nothing was turned up to fill the room. Heard
+        // with no click at all (the beat off and no count-in), so that the organs are all there is to measure.
+        const BARE: Arrangement = { ...LOUD, beat: false, countIn: 0 };
+        const bare = mixOf(BARE);
+        expect(bare.master).toBeCloseTo(all.master, 12);
+        const raw = (hear: Parameters<typeof soundOf>[1], a = BARE) => { const s = soundOf(a, hear); return mixHits(s.sounds, s.seconds); };
+        expect(apart(mixOf(BARE, { without: 'six' }).samples, raw({ without: 'six' }).map((v) => v * bare.master))).toBe(0);
+        expect(peakOf(mixOf(BARE, { without: 'six' }).samples)).toBeCloseTo(peakOf(bare.samples) * 5 / 6, 6);
+        expect(peakOf(mixOf(BARE, { only: 'one' }).samples)).toBeCloseTo(peakOf(bare.samples) / 6, 6);
+        // With the beat off and the count-in left, the count-in's clicks are in the mix and nothing else is added.
+        const counted = soundOf({ ...LOUD, beat: false }, { without: 'six' });
+        expect(counted.clicks).toHaveLength(LOUD.countIn);
+        expect(apart(mixOf({ ...LOUD, beat: false }, { without: 'six' }).samples, mixHits([...counted.clicks, ...counted.sounds], counted.seconds).map((v) => v * all.master))).toBeLessThan(1e-12);
     });
 
     it('the whole piece is never held, to the last bit: the one number brings it to the ceiling as nearly as numbers multiply', () => {
@@ -817,7 +829,9 @@ describe('what the piece sounds like: what the reading found', () => {
         expect(quiet.held).toBeCloseTo(MIX_CEILING / unheld, 12);
         expect(quiet.held).toBeLessThan(0.99);
         expect(peakOf(quiet.samples)).toBeCloseTo(MIX_CEILING, 9);
-        expect(apart(quiet.samples, mixHits(raw.sounds, raw.seconds).map((v) => v * all.master * quiet.held))).toBeLessThan(1e-12);
+        // What is held is the count-in's clicks and the parts: the beat under the parts is all that was left out.
+        expect(raw.clicks).toHaveLength(withBeat.countIn);
+        expect(apart(quiet.samples, mixHits([...raw.clicks, ...raw.sounds], raw.seconds).map((v) => v * all.master * quiet.held))).toBeLessThan(1e-12);
     });
 
     it('two notes of one pitch held for different lengths are two sounds: the organ holds each as long as its own card says', () => {
