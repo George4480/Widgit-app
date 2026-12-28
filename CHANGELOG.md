@@ -21,17 +21,20 @@ are as they were, and their 379 unit tests and their golden frames pass unchange
 
 **What the page is**
 - **A toolbar:** the piece's name, Undo and Redo, "Add a board"; the beat shown ("To the start", "Back a beat",
-  "Next beat"); the tempo; the beats in a bar; and how much of the piece is in view (−, Fit, +).
+  "Next beat"); the tempo; the beats in a bar; and how much of the piece is in view (Smaller, Fit, Larger). On a
+  wide window its second line stays at the top of the window while the lanes are scrolled under it.
 - **The piece across the page:** every part a lane, every beat a column down them all, under a ruler that numbers
-  the beats and names the bars. One playhead. At the left of each lane a head, with the picture of how the part is
-  shown and its name.
+  the beats and names the bars. One playhead, seen in every lane. At the left of each lane a head, with its name
+  and a picture of how the part is shown: one of the cards it is shown with, or Notation's picture for the stave.
 - **One inspector, for the part chosen and no other:** its name, the beat it comes in on, "Play once" / "Repeat" /
   "Play once, then show rests", how it is shown, and one small menu (Move up, Move down, Make a copy, Remove). On a
   window 700 pixels wide or less the lanes come first and the inspector is a sheet over the foot of the window.
 - **Each state is drawn as what it is:** waiting to come in (a muted ground with fine lines across it, the last
-  beats counted down, a mark on the beat the part comes in on); sounding; held; a rest written in its music;
-  finished (a dimmed, empty ground); starting again (a double line, with "2nd", "3rd"). None of these is written
-  into a part's music.
+  bar before it counted as a bar is counted, "1 2 3 4", and a mark on the beat the part comes in on); sounding;
+  held; a rest written in its music;
+  finished (a dimmed, empty ground, darker than any lane that is playing; on a stave, empty dimmed paper to the end
+  of the bar, with no rest written in it); starting again (a double line, with "2nd", "3rd"). None of these is
+  written into a part's music.
 - **Saved boards are brought in from their files,** one or several at once: a JSON file or a package, read with
   the project's own readers and never written to. The first starts the piece at its tempo. A tune written in bars
   keeps them and gives the piece its time, which the page says; a tune in another time is refused in both tunes'
@@ -64,14 +67,90 @@ are as they were, and their 379 unit tests and their golden frames pass unchange
   second rule for which parts may be shown on the stave, beside the one that decides it; and giving the focus back
   after "Stay here", which a dialog that closes does by itself.
 
+**Found by an independent reading of the stage, and mended here (28 December)**
+
+The stage was read by someone who had not written it, after its tests had passed. It found 25 things and showed 24
+of them with tests of its own; 22 of those failed on the stage as it stood. The lanes' geometry held. Most of what
+was wrong was in the page, and the tests had passed because they drove the page as a teacher would not: every box
+was left with Enter, the files' names were made up, and the phone's menu was never pressed.
+
+- **Leaving a box that had been changed lost the focus, or swallowed the next press.** Tab out of a part's name left
+  the focus on nothing; a press on another lane's head after typing only took the name. Every change made the heads,
+  the settings and the bars list again, so what the focus or the press was on its way to was gone. Nothing on the page
+  is made again now: what is still wanted is the same element, changed in place (`morphKids`), and every control asks
+  for the piece when it is used and keeps none.
+- **Undo by the keyboard did nothing straight after a change that was typed.** The keys were left to the box, which
+  had nothing of its own to take back. They are the piece's unless something is being typed.
+- **A button that switched itself off dropped the focus** (Next beat on the last beat, Undo back to nothing, and
+  the other six of the toolbar's). The toolbar's buttons are said to be off and stay where they can be reached; pressed, they say why.
+  "Add a board" at eight parts says so beside the toolbar, where it was a tooltip.
+- **Escape with something typed in the piece's name took the name, closed the settings and left the focus nowhere.**
+  It now takes back what was typed and nothing else. Escape again puts the settings away, and moves the focus only
+  when it was inside them.
+- **Parts were named from file names the app never writes.** Save writes `My_Syllable_board_project.json`, which
+  became a lane called "My_Syllable_board_project". A part is now named from the files the app does write, and by
+  the board's own title, as it was typed, where the file is named after it. No kind's usual title is a name.
+- **On a phone, three of the four choices of a part's menu were cut off:** the sheet scrolls what does not fit in it,
+  and so hid a list hung above it. The list is laid inside the sheet.
+- **A file dropped on the page was left to the browser,** which would open it in the tab and take the piece away. It
+  is taken as a board to add, wherever it is dropped. **The browser now asks before the page is left** by a reload,
+  a closed tab or its own Back, while a piece is on it: until the page can save, that is all that can be done.
+- **The playhead could not be seen down a stave** whose part was waiting, or had finished in that bar: the stave's
+  white paper lay over it. It is drawn over the paper there.
+- **On a stave, "Play once" wrote rests after the music had ended,** to fill its last bar, exactly as "Play once,
+  then show rests" does. That was my choice, as printed music has it, and it was not the owner's: "Part finished:
+  dimmed empty space", and finishing "must not modify the source phrase". The bar is now empty and dimmed, and a
+  part that rests is the only one with rests. A rest of a part's own music is written whole wherever the part comes
+  in; one that began a part coming in part-way through a bar had been lost with the wait before it.
+- **A step refused because of another part said so in words about the wrong one:** "Bring it in earlier", of a part
+  just brought in earlier. The words now name the part that is in the way and where it comes in. A part that could
+  not be taken out had its settings put away all the same; they stay open, with why.
+- **A step that changed nothing still gave a new piece,** in six of the seven steps, and the page said it had been
+  done ("It is called "Bells" now."). The page had been stopped from keeping such a piece for Undo before the stage
+  was pushed; the steps themselves had not. Each now gives back the piece it was given, and the page says nothing.
+- **Smaller:** "To the start" did not scroll back to the start; Fit was a pixel too wide (rounded up); between 701
+  and 743 pixels a part's last setting was outside the page; a piece of one part opened its menu with the focus on
+  "Add a board", and Escape did nothing there; a held note said in syllables was cut at beat eight on the timeline
+  of a piece with no bars, where only a page of a video ends its line; a stave card's length was written over its
+  clef; on a page of a video with one or two lanes the playhead began at the top of the frame; a copy of "Drum 2"
+  was "Drum 2 2"; two sets of files chosen at once could pass eight parts; a board whose music could not be read was
+  told it was not a board; a file's size was checked after it was read; the page's order on a phone was not the
+  order it was tabbed through; a head's name changed with its state; "Close" was not in Close's name; "−" and "+";
+  "Each beat is 160 wide."; a note about the count-in on a page with no count-in.
+- **Twelve comments said what the code did not do.** Each is now true, or gone with the code it was about.
+
+**The owner, on a picture of the mended page (28 December): "never count down".** A waiting lane counted the beats
+left before its part came in, "4 3 2 1". A wait is now counted as its bar is counted, from one up to the number of
+beats in the bar: the bar before an entry reads "1 2 3 4" (or "1 2 3" in three), each number on its own beat, with the
+one on the beat now the strong one. A part that comes in part-way through a bar has the bar's own numbers before it,
+over the bar line as counting goes ("3 4 1 2", and in on three). In a piece with no bars the last four beats before
+an entry are counted one to four. `countOn` in `src/lanes/draw.ts` is the rule, and a test holds that no count ever
+goes down, for every entry and every time.
+
+**Left as it is, and why**
+- Eight lanes are not all in sight on a laptop: a lane is 112 pixels high whatever their number. The toolbar's line
+  now stays in reach above them. Lower lanes for longer pieces is a change to weigh with a teacher at the page.
+- On a page of a video, eight lanes leave a card 18 pixels wide. The video is stage four, and how many lanes a page
+  of one may hold is to be decided there, with the owner.
+- The ruler's numbers are 13 pixels on a computer and 11 on a phone (they were 11 and 10). A phone fitted to its
+  window is an overview.
+
 **Decisions that are mine, for the owner** are listed in `docs/cohesion.md`: where the page is and why nothing links
 to it; eight parts on the page; what a lane's head carries; that a piece needs one part that does not repeat until
-it can be given an ending of its own.
+it can be given an ending of its own; and, from the reading, that the browser asks before the page is left, that a
+dropped file is a board to add, and that settings opened with the keyboard take the focus.
 
 **Tests**
-- New: `test/unit/lanes-parts.test.ts` (111), `arrangement-edit.test.ts` (55), `arrangement-demo.test.ts`
-  (21), `read-board.test.ts` (12); `test/e2e/ensemble.spec.ts` (19, four of them also in Firefox and
-  WebKit); one test in `test/e2e/build.spec.ts`.
+- New: `test/unit/lanes-parts.test.ts` (121), `arrangement-edit.test.ts` (67), `arrangement-demo.test.ts`
+  (21), `read-board.test.ts` (14); `test/e2e/ensemble.spec.ts` (41, five of them also in Firefox and
+  WebKit); one test in `test/e2e/build.spec.ts`. Of these, 9, 12, 2 and 22 came with the reading: each fault it
+  showed has a test of the suite's own, which drives the page as the reading did (a box left by Tab or by a press,
+  files under the names Save gives, the phone's menu pressed, a board made in Create and saved there). One more came
+  with the count that never goes down.
+- Deliberate faults after the mends, one at a time (`test/README.md`, "The Ensemble page"): 36 in the pure code, 35
+  failing a test at once and one showing a weak check, which was strengthened; 42 in the page and its styles, 37
+  failing at once and five showing a missing check, each added (given two sets of files in the same moment, a ninth
+  part got in: the page now reads one set at a time, and a test holds it to that). All 78 are caught.
 - `test/unit/lanes-draw.test.ts`: its recording canvas moved to `test/unit/recording-context.ts`, to be shared. No
   expectation of any existing test changed.
 - Faults put in one at a time: the pure code, 134: 118 failed a test at once, fourteen showed a missing check (each
