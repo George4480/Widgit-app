@@ -1382,7 +1382,7 @@ three views of one tune, or that the app can show all three at once. A person me
 - A person's checks: a phone and a tablet in the hand, Safari, a screen reader.
 - The section pages still do not say what the three make together.
 
-## One piece, several parts: the arrangement, as built so far (27 and 28 December 2026; a draft PR)
+## One piece, several parts: the arrangement, as built so far (27 and 28 December 2026; PR #135, on `main` since 28 December)
 
 The owner, 27 December, on a sketch of the lanes with a different part in each: develop it, "but distinguish between
 two fundamentally different uses of the lanes".
@@ -1555,7 +1555,7 @@ that brings them in names them apart).
   opening it again identical in a fresh session, with the boards unchanged and every older project opening as it
   does; its videos, for the whole band and for each group.
 
-## Ensemble, stage 1: the page, its timeline and one inspector (28 December 2026; a draft PR)
+## Ensemble, stage 1: the page, its timeline and one inspector (28 December 2026; PR #136, on `main` since 28 December)
 
 **Where this comes from.** The first page for a piece of several parts put a card of settings for every part down
 the right of the window. The owner, 28 December, on a picture of it: "this is overly complicated". A brief followed
@@ -1767,3 +1767,80 @@ the page stays on it", above.
 
 **What was tested** is in `test/README.md` ("The Ensemble page"), with the faults put in one at a time.
 
+## Ensemble, stage 2: a part placed where it lies, and the piece heard (28 December 2026; a draft PR)
+
+The second of the brief's four stages ("part editing and rehearsal second"). What changed on the page is listed in
+`CHANGELOG.md`. This is why it is as it is.
+
+**The rule, held to** (stage 1, above: the owner's, in my words). The page is not a multitrack editor; what grows
+is underneath. So this stage adds three things to what a piece can say (a number of repeats, an ending, a tonic for
+this piece) and puts each on the page as words to choose from. There is no fader, no meter, no row of small buttons
+down the lanes, and no second timeline.
+
+**What a rehearsal changes is in sight; what is set once is one press away.** A part's settings open on where it
+comes in, what it does when its music ends, how many times, what is listened to and how loud. Its name, how it is
+shown and what plays it are behind "Name, look, sound", which stays open once opened, from part to part. In the
+toolbar, Play and the beat shown are always there; the count-in, the steady beat and the ending are behind
+"Count-in, beat, ending". The toolbar is two lines on a computer, as it was.
+
+**One sound, played from where it is picked up.** A piece is mixed whole, once for each thing that can be heard of
+it (`mixerOf`), and Play plays that mix from a beat (`playFrom`). Nothing is struck again when the piece is paused,
+picked up, or moved to another beat: a note held over that beat is in the mix already and goes on. A change made
+while the piece plays is heard from the beat it had reached. The count-in and the steady beat are the app's click,
+which no part can be played on, so they are never taken for a part.
+
+**What is heard is the sitting's, not the piece's.** "This part alone" and "The other parts" are not steps: Undo
+does not take them back, they will not be saved, and a piece is the same piece whoever was listening to what. How
+loud a part is, and Silent, are the piece's: they are steps, and will be saved and made into the video's sound.
+
+**A tune is never moved by the page.** Where the tunes of a piece are not in one key, the page says where each is
+and that nothing has been moved; it does not call the piece wrong. What it offers is one tune's tonic put where
+another's is, where the tune can still be shown as it is from there. The place offered is the pitch of that name
+nearest to where the tune was made, so that it stays in its register. A press moves it, says what moved and from
+where, and leaves the focus on Undo. The tune's own music is not changed: the tonic is the piece's (`tonic`), and
+taking it away puts the tune back exactly. A rhythm has no pitch and is given none. Written pitches have no do, none
+is assumed, and nothing is offered for them.
+
+**A piece always has an ending, and nothing is cut off by it.** A piece ends when its parts that end by themselves
+have, or where a teacher says. An ending that is said is never before those parts have finished, and is whole bars
+where the piece has bars. When a step would leave the piece with nothing to say where it ends (the last part that
+ended by itself is set to repeat, or is taken out), the piece keeps the length it had, as an ending that is said,
+and the page says so. That is what lets every part repeat.
+
+**Decisions that are mine, for the owner to confirm**
+1. **Hearing is three words in a part's settings, not mute and solo buttons on every lane's head.** The brief asks
+   for the buttons on the head. A list of "All the parts", "This part alone", "The other parts" cannot say two
+   things at once, which a mute and a solo on each of eight lanes can, and stage 1's rule has "no letters on a lane
+   for mute and solo". The head says "Not heard" where its part is not. If the owner wants them on the head, the head has
+   room for one control, not two.
+2. **How loud is four words** (Loud, Medium, Quiet, Silent), not a slider. Silent is the brief's "mute its audio
+   without hiding its visual instructions".
+3. **A proposal is pressed and can be undone; it is not previewed and then accepted.** The brief's word is
+   "preview". One press, said, with Undo under the finger, is one state of the piece to understand, not two.
+4. **A part repeats until the piece ends, or two to eight times.** A number above eight is kept if a piece has it.
+5. **The piece ends when its parts have finished, or after one of the next sixteen bars** (beats, with no bars).
+6. **The count-in is none, one bar or two**, and is heard whether or not the steady beat is: it brings everyone in.
+7. **A part comes in on a whole beat.** A tune written in bars comes in on a bar line. A sound on a half beat waits
+   for stage F (the owner, 28 December: after this work, as its own draft).
+8. **"To the start" is off before the first beat**, during the count-in as well, and says why when pressed.
+9. **No loop over a range of beats** (the brief: "optional"). Not built: one more control on every sitting.
+10. **The model's version is still 1** with three things added, since no piece has been saved yet. Stage 3 fixes it.
+
+**What it is not yet, and which stage each belongs to**
+- Stage 3: "Use in Ensemble" on the Create pages; a part opened where it was made and brought up to date when a
+  teacher asks, never otherwise (the brief's third answer to keys that differ: "return to the original creator");
+  the piece saved as a versioned section of the project file and opened again identical; a draft kept against a
+  reload.
+- Stage 4: the videos and printed parts, from the same frames and the same mix.
+- After them, as its own draft: a note half a beat long (stage F).
+
+**Not as tidy as it could be**
+- On a phone a part's settings are a sheet over the foot of the window, and Play can be under it. The sheet is put
+  away, or the page scrolled. Play held above the sheet is the mend, and wants a phone in the hand to judge.
+- What plays is mixed again at each Play after a change, on the page's own thread. For eight parts and a piece of
+  two minutes that is a pause before the count-in; it was not measured on a slow tablet.
+- The page is one module, now of some 1,500 lines. The rules it applies are outside it and tested without it; what
+  is left in it is the half that only a browser can test.
+- A tune moved to another tonic is shown from there; that it sounds from there is tested in the mix, not by ear.
+
+**What was tested** is in `test/README.md` ("The Ensemble page"), with the faults put in one at a time.

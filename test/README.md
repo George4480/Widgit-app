@@ -2300,8 +2300,8 @@ hook, because a test machine cannot keep real taps steady:
 ## The Ensemble page
 
 One piece of several parts on a page of its own (`ensemble/`, `src/ensemble/`; `docs/cohesion.md`, "Ensemble, stage
-1"). This stage is the layout and the timeline: nothing is heard, saved or made into a video yet, so nothing here
-tests those. What is worth trusting is tested with no page: where things are drawn, on a context that records; every
+1" and "Ensemble, stage 2"). Stage 1 is the layout and the timeline; stage 2 places a part where it lies and plays
+the piece. Nothing is saved or made into a video yet, so nothing here tests those. What is worth trusting is tested with no page: where things are drawn, on a context that records; every
 change to a piece, as a step; the example piece, beat by beat. The browser tests then check that the page shows it,
 says it, and keeps every lane's beats under the same numbers.
 
@@ -2332,7 +2332,7 @@ lanes' own tests):
 | A card's length | On the cards that carry it in a corner (Notation's), at the top right; on the others, where it was |
 | Colours | The four lane colours start again at the fifth lane; the lit box is the sheet's over colours where a stave has its notes in colours |
 
-`test/unit/arrangement-edit.test.ts` (67) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
+`test/unit/arrangement-edit.test.ts` (68) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
 Create makes them:
 
 | What | How it is checked |
@@ -2349,6 +2349,26 @@ Create makes them:
 | The piece | Its name; its tempo, a whole number from 40 to 160; its time, 2, 3, 4 or none, the teacher's where no part is written in bars and that part's where one is |
 | Every step leaves what it was given as it was | Each step run on a frozen piece, and each part's music compared with what it was brought in with |
 
+`test/unit/arrangement-rehearsal.test.ts` (73) tests what stage 2 adds to a piece and to its steps, on the
+example and on boards made as Create makes them, with no page and no loudspeaker (what is heard is read from the
+mix's own samples, beat by beat):
+
+| What | How it is checked |
+|---|---|
+| A number of times | A part played three times is three times as long, heard that many times and no more, each time as the first; after its last it has finished and is not placed, drawn or heard again, in a piece that goes on after it too. The list offers until the piece ends, or two to eight times, and a number the piece already has. The model takes a number only from a part that repeats, and only two or more |
+| Where a part lies, in a sentence | A beat as a teacher counts it (a bar and a beat, or a beat with no bars); played once, repeating, a number of times, resting; a repeat the piece cuts short says how much of it is played |
+| Where the piece ends | When its parts have finished, or where a teacher says, never before a part that ends by itself has (the parts in the way are named); an ending that was said moves out, and says so, where a part brought in later would not have finished; every part may repeat, the piece keeping the length it had; whole bars where there are bars. The model refuses an ending before its parts' own |
+| The count-in and the steady beat | The count-ins offered, with and without bars, and the one the piece has; the count-in is heard with the steady beat off, and the beat is not; a count-in that is not a whole bar is counted up to the bar line |
+| What plays a part, how loud | A rhythm is offered the five percussion sounds and a tune the three that have its pitches; each refused the other's, in words; another sound changes what is heard of that part and of no other; quiet is quieter by its level; silent is muted and keeps its level to come back to; a silent part's lane holds what it did |
+| What is heard | Every part, one alone, or the others without it, each read from the mix; a silent part is heard when asked for alone; two tunes are each heard as its own board sounds, together and apart |
+| A tune's tonic for this piece | A rhythm has none and written pitches have no do: neither is offered any. Where it may be put: where it was made, and the nearest pitch of the name another tune has (of two as near, the higher). Put there, a stave is written from there and bells sound as their board would from there; the tune's own music is as it was; back where it was made, the piece is as it was. Nowhere the part cannot be shown from. What may be tried where the tunes differ: never done by itself, none where they agree, the place most tunes are at first, and the next where no tune can be shown from that one |
+| Playing from a beat | From before the first beat the count-in is counted one to four, then each beat when it is heard; from a beat, at once and with no count-in, as the same samples from part of the way in; a note held over that beat goes on sounding and is not struck again (the strike a beat earlier is more than three times what is still ringing) |
+| A step that changes nothing | Each gives back the very piece it was given: the sound it has, the loudness it is, a number of times, an ending, a count-in, a tonic |
+| Every step leaves what it was given as it was | Each run on a frozen example, and each part's music compared with what it was brought in with |
+
+`arrangement.test.ts`, `arrangement-parts.test.ts` and `arrangement-edit.test.ts` changed where stage 1's rule that a
+piece needs a part that does not repeat became "or says how long it is" (68 tests in `arrangement-edit.test.ts`).
+
 `test/unit/arrangement-demo.test.ts` (21) is the fixture: the model takes the example; its boards are the boards
 Create makes from the same cards, and its tune the release fixture; where each part lies; what each is doing on each
 of eight beats in state, in words and in sound (the drum's pattern twice and not a third time; the tied note struck
@@ -2360,7 +2380,7 @@ file's bytes are as they were; seven kinds of file that are not a board are each
 to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with the
 reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (41 browser tests; five also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (59 browser tests; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`:
 
 | What | How it is checked |
@@ -2380,6 +2400,19 @@ reader's own reason.
 | The timeline in the window | "To the start" scrolls the lanes back to the start. Fit leaves nothing to scroll at eight widths of window. The playhead is seen down a stave while its part waits and once it has finished. A window a little wider than a phone keeps a part's settings inside it. Eight lanes on a laptop: the beat buttons stay in the window while the lanes are scrolled under them, and a lane pressed while it is half behind the toolbar's line is brought down clear of it |
 | Files as a teacher has them | The names Save and Save all give, for a title of several words and one with an apostrophe. A board made in Create and saved there, both ways, brought in as the app wrote and named it. A file dropped anywhere on the page is a board to add, and is never left for the browser to open; something dragged that is not a file is left alone. Two sets of five given in the same moment are read one set at a time: eight parts and no more, and the other two told. With a piece on the page the browser is asked to check before the page is left; with none, and after "Leave", it is not. A note that is about hearing the piece is not shown where nothing is heard yet |
 | A narrow window, used | Every choice of a part's menu can be seen and pressed in the sheet. The page is read and tabbed through in the order it is seen, and put back when the window is made wide, the focus kept |
+| Playing | The words that say the beat are watched as they change: the count-in one to four, then beats one to eight, each about a beat after the last and the twelve in four and a half seconds at 160; then the page says the piece has ended and is before its first beat. What was given to be heard is read from the page's own player: every beat where the one tempo puts it, something sounding in each. Pause stops on the beat reached, Play goes on from it with no count-in, and a press on the ruler while it plays goes on from there |
+| The eight beats, heard | The owner's fixture, each part alone at 80: the drum sounds on the beats its lane shows and on no other; the fruit are silent from beat five; the bells for four beats; the tune's note held over the bar line is quieter on beat five than a third of its strike, and is there |
+| What is heard | Every part, one alone, the others without it: what the page's player was asked for; said beside Play; "Not heard" on the heads it is true of, and in their names; every lane's drawing as it was; no step for Undo. Chosen while the piece plays, it is heard from the beat reached |
+| A change while it plays | A change, a board brought in, and a step undone are each another giving of the piece to be heard (the page counts them for the test), from the beat it had reached; choosing a part is none. Nothing done while it plays is lost when it ends |
+| What plays a part, how loud | The lists a rhythm and a tune are offered; a silent part's lane is drawn as it was |
+| Tunes not in one key | What may be tried is one press, is said where it was pressed with the focus on Undo, and can be put back; nothing is moved without it. A proposal pressed after the piece has changed is the one it now says |
+| What is not known is not made up | Written pitches join a piece of tunes with no do assumed: no list of places, no proposal for them, and what is said of the keys names only the tunes that have one |
+| Where a part lies | Until the piece ends or a number of times; the ending when the parts have finished or where a teacher says; every part repeating; a bar and a beat typed, and a beat past the bar's last refused beside the box; one box in a piece with no bars |
+| The handle | Where the part comes in, as high as its lane and 44 pixels wide; slid, it says where the part would come in and brings it in there when put down; put down where it was, nothing is said; a slide the browser takes away changes nothing; the arrow keys, Home, and an arrow before the first beat explained; Alt and an arrow move nothing; a tune written in bars moves a bar at a time |
+| What is played is the piece as it now is | The bells alone, read beat by beat as Play gives them: silent for four beats; brought in on the first beat and played again, struck there and finished by the fifth; undone, waiting again. (A page that went on playing the first piece it had mixed passed every other test) |
+| What is set once for the piece | The count-in, the steady beat and the ending are each a step: undone one at a time, last first, each list shows what the piece has again; done again, what was chosen. A piece undone to nothing keeps Redo and offers nothing that is for a piece |
+| The smallest phone | At 320 wide, before a piece, with the example, with the piece's settings open and with a part's settings open: nothing scrolls sideways; each of the piece's three lists is inside the window, at least 44 pixels high, its chosen words read whole (the ending's longest choice is the one it opens on); so are five of a part's lists |
+| A rehearsal on a phone | The bells slid a beat later by their handle, set to repeat three times and listened to without the others, all from the sheet; every list shows its chosen words whole, and "Not heard" fits its head; with the sheet away the choice is still said beside Play; Undo and Redo count each step |
 | The production build | The page is in it; loads none of the app's script, a PDF reader or the board maker; has no test hook; opens its example |
 
 Deliberate faults, one at a time.
@@ -2402,6 +2435,23 @@ Deliberate faults, one at a time.
   made, and is not counted.
 - Every fault counted as caught failed on an expectation, or on a step a test needs done being refused; three in
   the pure code by the fault's own crash on a path a test runs. None failed by running out of time.
+
+**Stage 2's deliberate faults, one at a time.**
+
+- **The pure code** (the model's three new things, the steps, playing from a beat), each against the six unit files of
+  the arrangement: 82. 81 failed a test at once. One did not, because the condition it broke could never be false, and
+  the condition is gone.
+- **The page and its styles**, each against the page's browser tests: 67. 57 failed a test at once. Six did not, and
+  each showed a check that was missing: a list put back to what the piece has when a step is undone (two); the piece's
+  settings offered when a piece is undone to nothing; that what is played after a change is the piece as it now is (a
+  page that went on playing the first piece it had mixed passed every test); that a step undone while the piece plays
+  is given to be heard again; and how the piece's lists are laid on a small phone. Each was added and tried again: all
+  caught. Four more did not fail because what they broke did nothing (an argument that kept a focus the button never
+  lost, and three style rules), and those are gone. Measuring whether two of those rules did anything found a fault of
+  the page (`CHANGELOG.md`: a phone narrower than 390). A control, a fault that must fail (the count of givings stuck
+  at one), failed.
+- Every fault counted as caught failed an expectation. In two of them another test also waited out its time for a
+  button the fault had taken away. None failed by a build that would not start.
 
 **What the new checks found in the page itself:** with a part's menu open, a press on another lane's head, or on
 Close, only put the menu away. The page was made again under the press, so the button pressed was gone before the

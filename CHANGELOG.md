@@ -4,6 +4,112 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble, stage 2: a part is placed where it lies, and the piece is heard
+
+**Where this comes from:** the owner's brief of 28 December, the second of its four stages ("part editing and
+rehearsal second"), under the rule given with it, here in my words: the page is for a primary teacher, not for
+someone who produces recordings, and what grows is the music the model can hold, not the number of controls. The
+first stage (the page, its timeline and one inspector) is on `main`; this one sits on the small pull request that
+follows it.
+
+**The page is still at `/ensemble/` and nothing links to it.** It now plays a piece. It still saves nothing and
+makes no video (stages 3 and 4), so a piece is lost when the page is left, which is why it stays off the start menu.
+No other page changes. The video of one phrase in three representations is untouched: `drawLanes`, its layout, their
+unit tests and golden frames are as they were.
+
+**What is new on the page**
+- **Play.** One button, Play or Pause. From before the first beat the piece is counted in (the page counts with it,
+  up: "Count-in: 1 of 4"), then played to its end with every lane following, and the page is back before the first
+  beat. Pause stops on the beat reached; Play goes on from it with no count-in; a press on another beat while it
+  plays goes on from there. A note still sounding where the piece is picked up goes on sounding and is not struck
+  again: what plays is one mix of the whole piece, from part of the way in.
+- **What is heard is a choice of three**, in a part's settings ("Listen to"): all the parts, this part alone, the
+  other parts. Every lane goes on showing its part whatever is heard. What is being heard is said beside Play, with
+  "Hear all the parts" to end it, and a lane that is not heard says "Not heard" on its head. It is a choice for the
+  sitting and no part of the piece: it is not a step for Undo and will not be saved.
+- **How loud** a part is: Loud, Medium, Quiet or Silent. A silent part's lane is shown as it was.
+- **A handle where the part chosen comes in.** Slid along its lane, or moved with the arrow keys (Home for the first
+  beat), it brings the part in earlier or later a beat at a time, or a bar at a time for a tune written in bars.
+  While it is held the page says where the part would come in. **"Comes in on"** in the settings is a bar and a
+  beat, typed; in a piece with no bars, one box, a beat.
+- **"How many times"**, for a part that repeats: until the piece ends, or two to eight times, after which it has
+  finished. Its settings say where its music lies: the beats it takes, how many times it is played, and how long
+  that is in all.
+- **Set once for the piece**, one press away in the toolbar ("Count-in, beat, ending"): the count-in (none, a bar or
+  two bars; four beats or eight where the piece has no bars), the steady beat under the parts (on or off; the
+  count-in is heard either way), and where the piece ends (when its parts have finished, or after a bar a teacher
+  chooses). With an ending that is said, every part may repeat.
+- **"Name, look, sound"**, one press away in a part's settings: its name, how it is shown, and what plays it. A
+  rhythm is offered percussion (a clap, a wood block, claves, a hand drum, a shaker) and a tune a sound that has
+  its pitches (a bell, a xylophone, the soft organ). Neither is offered the other's: a wood block cannot play a tune.
+- **Where the tunes of a piece are not in one key**, the page says so as it did, and now offers what may be tried:
+  one tune's tonic put where another's is, in one press, said where it was pressed ("… is now do on C here (made do
+  on D). Its own music is not changed, and Undo puts it back."), with the focus on Undo. A tune's own list ("Do is
+  on", or "Key") offers the same places. Nothing is moved until a teacher presses; a tune's own music is never
+  changed; a piece whose tunes are in different keys is played as it is, and is not called wrong. Written pitches
+  have no do: none is assumed for them and nothing is offered to move them.
+
+**In the model** (`src/music/arrangement.ts`): three things a piece may now say, each left out where it does not.
+A part that repeats may say how many times (`entry.times`); a tune may be given a tonic for this piece (`tonic`),
+its own music unchanged; the piece may say how long it is (`ends`), never shorter than its parts that end by
+themselves take, and whole bars where it has bars. A piece made before them is valid as it was. The version is still
+1: no piece has been saved anywhere yet, so there is no file of the earlier shape to keep opening. Stage 3, which
+saves, fixes the shape.
+
+**In the code.** The steps are pure and tested without a page (`src/teach/arrangement-edit.ts`): `setTimes`,
+`setEnds`, `setCountIn`, `setBeat`, `setVoice`, `setLoudness`, `setTonic`, `tonalProposals`, and the lists a teacher
+chooses from. A step that would leave the piece with no ending keeps the length it had, as an ending that is said,
+and says so. A step that changes nothing gives back the piece it was given, so it is not a step for Undo.
+`playFrom` (`src/teach/arrangement.ts`) is the one mix played from a beat. The existing mixer, schedule and
+instruments are reused; no new sound is made.
+
+**Found while testing it, and mended here**
+- On a phone, "Not heard" was cut off beside the head's picture, and the choice "The others, without this part" was
+  cut to "The others, withc" in its list. Both were found by looking at pictures of the page, not by a test; each
+  now has a test that measures the words against the room they have.
+- On a phone narrower than 390 pixels the page scrolled sideways once "Count-in, beat, ending" was open: the three
+  lists stood beside their names in a row 374 pixels wide whatever the window (64 pixels off the side at 320). They
+  are now each under its name, the ending's on a line of its own. Found by measuring ten widths while asking why a
+  style rule could be removed without a test failing; the page's tests had only ever used a phone 390 wide. A test
+  now uses one of 320.
+- Choosing the instrument a part already has, or the loudness it already is, made a step for Undo that undid nothing.
+- With the tunes of a piece in three places, two apiece and one, the proposals named a place no tune could be shown
+  from and so offered nothing. Each place is now tried in turn, the one most tunes are at first.
+
+**Left as it is, and why**
+- **No loop over a range of beats.** The brief names it as optional. "This part alone" and "The other parts" with a
+  press on a beat cover the rehearsal it describes; a loop is another control on every sitting, so it waits for a
+  teacher to miss it.
+- **Hearing is chosen in a part's settings, not by two buttons on every lane's head.** The brief asks for mute and
+  solo controls on the head. Three words in one list say the same three things and cannot contradict each other, and
+  a row of small buttons down every lane is the look of the multitrack editor the page is not to become. The head
+  says "Not heard" where its part is not. This is my reading and the owner's to overrule.
+- **A proposal is tried and undone, not previewed and then accepted.** One press puts the tonic there, says what
+  moved and from where, and leaves the focus on Undo. A separate preview would be a second state of the piece to
+  explain.
+- **On a phone, a part's settings can lie over Play.** The sheet is put away, or the page scrolled, to reach it.
+- **A piece cannot be kept.** The browser asks before the page is left; nothing can be saved until stage 3.
+
+**Decisions that are mine, for the owner** are listed in `docs/cohesion.md` ("Ensemble, stage 2").
+
+**Tests**
+- New: `test/unit/arrangement-rehearsal.test.ts` (73): a number of times, where a part lies in a sentence, where
+  the piece ends, the count-in and the steady beat, what plays a part and how loud, what is heard, a tune's tonic for
+  this piece and what may be tried, playing from a beat, steps that change nothing, and every step on a frozen piece.
+- New in `test/e2e/ensemble.spec.ts` (now 59, six of them also in Firefox and WebKit): playing and pausing;
+  the owner's eight beats, heard, each part alone; what is heard; a change, a board brought in and a step undone
+  while the piece plays; what plays a part and how loud; keys that differ and what may be tried; written pitches;
+  a number of times and the ending; a bar and a beat typed; the handle; a rehearsal on a phone; and, from the
+  faults that passed: what is played after a change, the piece's settings undone, and a phone 320 wide.
+- Changed: `arrangement.test.ts`, `arrangement-parts.test.ts` and `arrangement-edit.test.ts`, where "a piece needs
+  a part that does not repeat" became "or says how long it is"; in the page's tests, the last part that ends by
+  itself may now be set to repeat (it was refused), the toolbar's order, and the settings that are now one press
+  away.
+- Deliberate faults, one at a time (`test/README.md`, "The Ensemble page"): 82 in the pure code, 81 failing a test at
+  once; 67 in the page and its styles, 57 failing a test at once. What did not fail showed six missing checks, each
+  added and then caught, and five things that did nothing, each removed.
+- On this tree: lint clean (1,211 browser tests tagged); 2,553 unit tests in 91 files.
+
 ## Unreleased — Ensemble, stage 1: one piece of several parts on a page of its own, with nothing heard or saved yet
 
 **Where this comes from:** the owner, 28 December, on the first page made for a piece of several parts, which put a
