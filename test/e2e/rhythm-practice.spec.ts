@@ -6,8 +6,11 @@ import { setAudio } from './support/audio';
 import { heard, observeAudio, soundPlays, tape } from './support/practice-audio';
 import { expect, test } from './support/test';
 
-const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the rhythm' });
+/** The panel's one Practise tile, which opens the rhythm (the way on to the pitches is pitch-practice.spec.ts's). */
+const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the tune' });
 const view = (page: Page) => page.getByRole('dialog', { name: 'Practise the rhythm' });
+/** One of the two ways to practise, in the view on show: the one that is on, and the way to the other. */
+const way = (page: Page, name: 'Rhythm' | 'Pitch') => page.locator('dialog[open]').getByRole('button', { name, exact: true });
 const key = (page: Page, name: string) => page.locator('#stave-keys').getByRole('button', { name, exact: true });
 /** The note of `beats` beats (1 to 4), chosen over the pitch keys before its pitch. */
 const noteLength = (page: Page, beats: 1 | 2 | 3 | 4) => page.getByRole('radiogroup', { name: 'Note length' })
@@ -117,7 +120,8 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     const originalUrl = page.url();
     await trigger(page).focus();
     await page.keyboard.press('Enter');
-    await expect(view(page).getByRole('heading', { level: 2 })).toBeFocused();
+    // The focus is on the first thing in the view, the way that is on, where its ring can be seen.
+    await expect(way(page, 'Rhythm')).toBeFocused();
     await expect(view(page).getByRole('list', { name: 'Bar 1' }).locator('strong')).toHaveText(['Strike', 'Strike', 'Hold', 'Strike']);
     await expect(view(page).getByRole('list', { name: 'Bar 2' }).locator('strong')).toHaveText(['Hold', 'Rest', 'Strike', 'Hold']);
     // The F sharp held over the barline says where it was struck; each bar is named once, by its heading.
@@ -125,14 +129,17 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await expect(view(page).locator('ol[aria-label]')).toHaveCount(0);
     await expect(view(page).getByRole('heading', { level: 3 })).toHaveText(['Bar 1', 'Bar 2']);
     // The tune's own metre, tempo, count-in and steady beat: nothing put in their place.
-    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText("Your tune's rhythm, without its pitches: 2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.");
+    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText('2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.');
     // A screen reader hears that line as the view opens: it describes the view.
-    await expect(view(page)).toHaveAccessibleDescription("Your tune's rhythm, without its pitches: 2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.");
+    await expect(view(page)).toHaveAccessibleDescription('2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.');
     await expect(steadyBeat(page)).toBeChecked();
     expect(page.url()).toBe(originalUrl);
     expect((await tape(page)).starts).toBe(0);
     await page.keyboard.press('Control+z');
     expect(await source(page)).toEqual(before);
+    // On past the way to the pitches, to Play.
+    await page.keyboard.press('Tab');
+    await expect(way(page, 'Pitch')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(view(page).getByRole('button', { name: 'Play rhythm' })).toBeFocused();
     // The focus can be seen: a ring around the button reached by the keyboard.
@@ -140,7 +147,12 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
         .toEqual(['solid', true]);
     await page.keyboard.press('Space');
     await expect(view(page).getByRole('status')).toHaveText('Count-in.');
+    // The count-in's picture is ringed as a beat is, so the wait is seen as well as heard.
+    const countIn = view(page).locator('[data-fact="count-in"]');
+    await expect(countIn).toHaveAttribute('aria-current', 'step');
+    expect(await countIn.locator('.pi').evaluate((pic) => { const s = getComputedStyle(pic); return `${s.outlineStyle} ${s.outlineWidth}`; })).toBe('solid 4px');
     await expect(view(page).getByRole('list', { name: 'Bar 1' }).locator('[aria-current=step]')).toContainText('Beat 1');
+    await expect(countIn).not.toHaveAttribute('aria-current');
     await expect(view(page).getByRole('status')).toHaveText('Playing rhythm.');
     // The beat being heard is ringed, a shape and not a colour alone; no other beat is.
     const rings = await view(page).locator('li[data-kind]').evaluateAll((cells) => cells.map((li) => {
@@ -183,7 +195,7 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await setAudio(page, { tempo: 100, beat: false });
     await page.locator('#back-to-sync-from-result').click();
     await trigger(page).click();
-    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText("Your tune's rhythm, without its pitches: 3 bars of 3/4 at 100 beats a minute, after a count-in of 3 beats.");
+    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText('3 bars of 3/4 at 100 beats a minute, after a count-in of 3 beats.');
     await expect(steadyBeat(page)).not.toBeChecked();
     const parts = await view(page).locator('li[data-kind]').evaluateAll((cells) => cells.map((cell) => (cell as HTMLElement).dataset.kind));
     // Eight beats of 3/4 end on beat 2 of bar 3: a rest fills it.
@@ -242,15 +254,15 @@ test.describe('touch and empty input', () => {
         await open(page);
         const empty = await source(page);
         await trigger(page).tap();
-        await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
+        await expect(page.locator('#stave-refused')).toHaveText('Write a note on the stave first.');
         await expect(view(page)).toHaveCount(0);
         expect(await source(page)).toEqual(empty);
         // A rest alone has no rhythm to practise either: it is said, and the tune is left as it is.
         await page.getByRole('button', { name: 'Rest', exact: true }).tap();
-        await expect(page.locator('#stave-said')).not.toHaveText('Write a note on the stave first.');
+        await expect(page.locator('#stave-refused')).toBeHidden();
         const rest = await source(page);
         await trigger(page).tap();
-        await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
+        await expect(page.locator('#stave-refused')).toHaveText('Write a note on the stave first.');
         await expect(view(page)).toHaveCount(0);
         expect(await source(page)).toEqual(rest);
         await key(page, 'G').tap();
@@ -336,18 +348,22 @@ test.describe('the steady beat and the bars', () => {
 });
 
 test.describe('in time with the sound', () => {
-    /** Record, on the page's clock, each change of the beat that is lit: its place among all the beats, or -1 for none. */
+    /**
+     * Record, on the page's clock, each change of what is lit in the view: a beat's place among all the beats, 'count-in'
+     * for the count-in's picture at the top, or -1 for nothing. More than one thing lit at once is told as all of them.
+     */
     const watchLights = (page: Page) => page.evaluate(() => {
-        const bars = document.querySelector('#rhythm-practice-bars')!;
-        const lights: { t: number; lit: number }[] = [];
+        const dialog = document.querySelector('#rhythm-practice')!, cells = [...dialog.querySelectorAll('li[data-kind]')];
+        const lights: { t: number; lit: number | string }[] = [];
         Object.assign(window, { practiceLights: lights });
         new MutationObserver(() => {
-            const lit = [...bars.querySelectorAll('li[data-kind]')].findIndex((cell) => cell.hasAttribute('aria-current'));
+            const on = [...dialog.querySelectorAll<HTMLElement>('[aria-current]')].map((lit) => lit.dataset.fact ?? cells.indexOf(lit));
+            const lit = on.length > 1 ? on.join(' and ') : on[0] ?? -1;
             if (lights.length === 0 || lights[lights.length - 1].lit !== lit) lights.push({ t: performance.now(), lit });
-        }).observe(bars, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+        }).observe(dialog, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
     });
 
-    test('each beat lights as it is heard, none in the count-in, and the last goes out as the tune ends', async ({ page }) => {
+    test('the count-in\'s own picture is lit while it is counted, then each beat as it is heard, and the last goes out as the tune ends', async ({ page }) => {
         await observeAudio(page);
         await open(page);
         await writeGateTune(page);
@@ -357,25 +373,40 @@ test.describe('in time with the sound', () => {
         await expect(view(page).getByRole('status')).toHaveText('Rhythm finished.', { timeout: 20_000 });
         const { heardAt, lights, kinds } = await page.evaluate(() => ({
             heardAt: (window as any).practiceAudio.starts[0].heardAt as number,
-            lights: (window as any).practiceLights as { t: number; lit: number }[],
+            lights: (window as any).practiceLights as { t: number; lit: number | string }[],
             kinds: [...document.querySelectorAll<HTMLElement>('#rhythm-practice-bars li[data-kind]')].map((cell) => cell.dataset.kind),
         }));
-        // Each of the 8 beats in turn, then none; nothing is lit while the count-in plays.
-        expect(lights.map(({ lit }) => lit)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, -1]);
+        // The count-in, which no beat of the tune is lit for; each of the 8 beats in turn; then none.
+        expect(lights.map(({ lit }) => lit)).toEqual(['count-in', 0, 1, 2, 3, 4, 5, 6, 7, -1]);
         // At 80 beats a minute a beat is 0.75 s and the count-in 3 s: beat b lights 3 + 0.75 b s after the sound is first
         // heard, never before, and within a few frames (0.1 s, past which a light would be seen to trail its sound); the
         // last goes out at 9 s, as the tune ends, not as its sound dies away.
-        const late = lights.map(({ t }, k) => t - heardAt - (4 + k) * 750);
+        const late = lights.map(({ t }, k) => t - heardAt - (k ? 3 + k : 0) * 750);
         for (const [k, ms] of late.entries()) {
-            const what = k < 8 ? `beat ${k + 1}` : 'the light going out';
+            const what = k === 0 ? 'the count-in' : k < 9 ? `beat ${k}` : 'the light going out';
             expect(ms, `${what}: ${ms.toFixed(1)} ms after it is heard`).toBeGreaterThanOrEqual(-1);
             expect(ms, `${what}: ${ms.toFixed(1)} ms after it is heard`).toBeLessThan(100);
         }
         // The brief's attacks after the count-in, at 0, 0.75, 2.25 and 4.5 s, are heard as struck beats light.
         const litAt = (s: number) => lights.find(({ t }) => Math.abs(t - heardAt - 3000 - s * 1000) < 100)!.lit;
-        expect([0, 0.75, 2.25, 4.5].map((s) => kinds[litAt(s)])).toEqual(['strike', 'strike', 'strike', 'strike']);
+        expect([0, 0.75, 2.25, 4.5].map((s) => kinds[litAt(s) as number])).toEqual(['strike', 'strike', 'strike', 'strike']);
         test.info().annotations.push({ type: 'lit after heard (ms)', description: late.map((ms) => ms.toFixed(1)).join(', ') });
     });
+
+    for (const scheme of ['light', 'dark'] as const) {
+        test(`forced colours (the ${scheme} page): the count-in is ringed in the text colour, as the beat being heard is`, async ({ page }) => {
+            await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+            await open(page);
+            await writeGateTune(page);
+            await trigger(page).click();
+            const ring = (what: Locator) => what.evaluate((el) => { const s = getComputedStyle(el); return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`; });
+            const text = await view(page).evaluate((el) => getComputedStyle(el).color);
+            await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+            // Its picture keeps its own colours, so its ring would keep the page's yellow, which cannot be seen on white.
+            expect(await ring(view(page).locator('[data-fact="count-in"][aria-current] .pi')), 'the count-in').toBe(`solid 4px ${text}`);
+            expect(await ring(view(page).locator('li[aria-current=step]').first()), 'a beat').toBe(`solid 4px ${text}`);
+        });
+    }
 });
 
 for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tablet', { width: 768, height: 1024 }]] as const) {
@@ -398,7 +429,7 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
             const play = view(page).getByRole('button', { name: 'Play rhythm' });
             const beatSwitch = view(page).locator('label[for="rhythm-practice-beat"]');
             const back = view(page).getByRole('button', { name: 'Back to the tune' });
-            for (const [name, target] of [['Practise the rhythm', trigger(page)], ['Play rhythm', play], ['the steady beat switch', beatSwitch], ['Back to the tune', back]] as const) {
+            for (const [name, target] of [['Practise', trigger(page)], ['Play rhythm', play], ['the steady beat switch', beatSwitch], ['Back to the tune', back]] as const) {
                 const size = (await target.boundingBox())!;
                 expect(Math.min(size.width, size.height), `${name}: ${size.width} x ${size.height} px`).toBeGreaterThanOrEqual(44);
             }

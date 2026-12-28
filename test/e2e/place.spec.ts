@@ -25,8 +25,8 @@ interface Version {
     guideTitle: string;
 }
 
-const PRESS = 'Press a card to put it in the next empty slot, then press Make my video.';
-const HELD = 'Choose how long the next card is held, press a card to put it in the next empty slot, then press Make my video.';
+const PRESS = 'Press a card to put it in the next empty slot, then press Video.';
+const HELD = 'Choose how long the next card is held, press a card to put it in the next empty slot, then press Video.';
 
 function createPage(id: string, section: 'rhythm' | 'pitch' | 'notation', name: string, helper: string | null, guide: 'cards' | 'stave'): Version {
     return {

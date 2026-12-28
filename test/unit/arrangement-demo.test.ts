@@ -60,7 +60,7 @@ describe('the example is a piece like any other', () => {
     it('its tunes are in two keys, which is said, and nothing is moved', () => {
         expect(findingsOf(EX)).toEqual([{
             code: 'keys-differ', parts: ['part-2', 'part-3'],
-            message: 'The tunes of this piece are not in one key: "Tune" is in G major; "Bells" has do on C. Nothing has been moved: each sounds where its own music puts it.',
+            message: 'Two keys: "Tune" is in G major; "Bells" has do on C.',
         }]);
     });
 });

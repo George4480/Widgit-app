@@ -7,7 +7,7 @@ import { Player, type Cue } from '../exercises/player';
 import { phraseTrack, SAMPLE_RATE } from '../exercises/sound';
 import { beatCellsOf, type BeatKind } from '../music/beat-cells';
 import { parseRhythm, schedule, type RhythmDefinition } from '../music/rhythm';
-import { practiceView } from './practice-view';
+import { practiceView, showFact, showPlay } from './practice-view';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -22,8 +22,11 @@ const KIND_LABEL: Record<BeatKind, string> = { strike: 'Strike', hold: 'Hold', r
 export type PractiseShown = { ok: true } | { ok: false; message: string };
 
 export function rhythmPractice(dialog: HTMLDialogElement) {
-    const title = dialog.querySelector<HTMLElement>('#rhythm-practice-title')!;
+    // The way on show, the first of the view's controls: a press on it does nothing, so a held key does nothing.
+    const from = dialog.querySelector<HTMLElement>('#rhythm-practice-as-rhythm')!;
     const summary = dialog.querySelector<HTMLElement>('#rhythm-practice-summary')!;
+    const facts = dialog.querySelector<HTMLElement>('#rhythm-practice-facts')!;
+    const countInFact = facts.querySelector<HTMLElement>('[data-fact="count-in"]')!;
     const bars = dialog.querySelector<HTMLElement>('#rhythm-practice-bars')!;
     const status = dialog.querySelector<HTMLElement>('#rhythm-practice-status')!;
     const play = dialog.querySelector<HTMLButtonElement>('#rhythm-practice-play')!;
@@ -41,11 +44,11 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
         active = undefined;
         status.textContent = message;
         playing = false;
-        play.textContent = 'Play rhythm';
+        showPlay(play, false, 'rhythm');
     };
 
     // The view on its own history entry, closed by the browser's Back, with the keys its own (practice-view.ts).
-    const view = practiceView(dialog, { mark: 'rhythmPractice', title, back, stop: () => stop(), clear: () => { run = undefined; bars.replaceChildren(); } });
+    const view = practiceView(dialog, { mark: 'rhythmPractice', from, back, stop: () => stop(), clear: () => { run = undefined; bars.replaceChildren(); } });
     play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
     beatSwitch.onchange = () => { if (playing) stop('Stopped. Play again to hear the change.'); };
 
@@ -71,7 +74,12 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
                 for (const { beat, kind, from } of beats) {
                     const cell = element('li');
                     cell.dataset.kind = kind;
-                    cell.append(element('span', `Beat ${beat}`), element('strong', KIND_LABEL[kind]));
+                    // Its number for the eye, and "Beat 1" for a reader.
+                    const number = element('span'), said = element('span', 'Beat ');
+                    number.className = 'practice-beat';
+                    said.className = 'vh';
+                    number.append(said, String(beat));
+                    cell.append(number, element('strong', KIND_LABEL[kind]));
                     // A note held over the barline says where it was struck, so the tie is read as well as seen.
                     if (kind === 'hold' && beat === 1 && from && from.bar !== n) {
                         const tie = element('span', `from bar ${from.bar}`);
@@ -87,8 +95,10 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
 
             stop();
             const barCount = shown.bars.length;
-            summary.textContent = `Your tune's rhythm, without its pitches: ${barCount} bar${barCount === 1 ? '' : 's'} of ${def.beatsPerBar}/4 at ${def.tempo} beats a minute, `
-                + (def.countIn ? `after a count-in of ${def.countIn} beat${def.countIn === 1 ? '' : 's'}.` : 'with no count-in.');
+            const counted = `a count-in of ${def.countIn} beat${def.countIn === 1 ? '' : 's'}`;
+            summary.textContent = `${barCount} bar${barCount === 1 ? '' : 's'} of ${def.beatsPerBar}/4 at ${def.tempo} beats a minute, ${def.countIn ? `after ${counted}` : 'with no count-in'}.`;
+            showFact(facts, 'tempo', def.tempo, `${def.tempo} beats a minute`);
+            showFact(facts, 'count-in', def.countIn || null, `After ${counted}`);
             beatSwitch.checked = steadyBeat;
             // Every beat as wide as in a whole bar, so a short last bar is short, not stretched.
             bars.style.setProperty('--beats', String(def.beatsPerBar));
@@ -102,16 +112,26 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
                     active = cell;
                     active?.setAttribute('aria-current', 'step');
                 };
+                // The bar a beat is in, and the one after it, are kept in sight.
+                const follow = (cell: HTMLElement) => {
+                    const bar = cell.closest('section')!;
+                    view.follow(bar.getBoundingClientRect(), (bar.nextElementSibling ?? bar).getBoundingClientRect());
+                };
                 const cues: Cue[] = timing.clicks.map(({ beat, at }) => ({ at, run: () => {
-                    light(cells[beat - def.countIn]);
+                    // The count-in is lit while it is counted, and then each beat.
+                    if (beat < def.countIn) { light(countInFact); return; }
+                    const cell = cells[beat - def.countIn];
+                    light(cell);
+                    follow(cell);
                     if (beat === def.countIn) status.textContent = 'Playing rhythm.';
                 } }));
                 // The last beat goes out as the tune ends; the sound's tail dies away before it is finished.
                 cues.push({ at: track.end, run: () => light(undefined) });
                 cues.push({ at: seconds, run: () => stop('Rhythm finished.') });
                 playing = true;
-                play.textContent = 'Stop rhythm';
+                showPlay(play, true, 'rhythm');
                 status.textContent = def.countIn ? 'Count-in.' : 'Playing rhythm.';
+                follow(cells[0]);
                 void player.play(track.samples, cues);
             };
             view.show();

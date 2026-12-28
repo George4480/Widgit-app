@@ -3,6 +3,11 @@
 > Phase 1 of the owner's brief "See Song — Unified Musical Phrase Architecture" (20 December 2026): "Four environments.
 > One musical language. No compulsory workflow." Phase 0 (the audit) is the matrix below. Phases 2 to 7 are a roadmap:
 > nothing here builds them, and their constraints are recorded at the end.
+>
+> Since 28 December the buttons named here are pictures. Under the stave there is one, Practise, which opens this view;
+> its way on to the pitches is at its top. In the view: Play (Stop while it sounds), Beat and Close. The names used
+> below are what a screen reader is told, but for two: the first is now "Practise the tune", and the last "Close: back to
+> the tune".
 
 ## What a teacher can do
 

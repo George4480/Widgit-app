@@ -8,7 +8,8 @@
 //
 // While a view is on show the keys are its own. A key pressed in it goes no further than its dialog, and a key pressed
 // with the focus nowhere (it can fall to the page under a dialog) goes nowhere: no key reaches the stave, the board or
-// the page's shortcuts from a view that only shows the tune.
+// the page's shortcuts from a view that only shows the tune. Nor does the second half of a double press on Close, which
+// comes when the view has gone, to whatever lies under it: the stave and its keys, where it wrote a note in the tune.
 
 /** The view's history entry is the one the browser is on. */
 let entry = false;
@@ -19,6 +20,12 @@ let entry = false;
 let stepping = false;
 /** The view on show: its dialog, the mark its history entry carries, and how it is shut. */
 let shown: { readonly dialog: HTMLDialogElement; readonly mark: string; shut(stepBack: boolean): void } | undefined;
+/** Where and when a view was last shut by a press on its Close (not by a key, which is nowhere on the page). */
+let closedAt: { readonly x: number; readonly y: number; readonly time: number } | undefined;
+/** How long the rest of a double press may take, in milliseconds, and how far from the first it may land, in pixels. */
+const DOUBLE = { time: 500, reach: 30 } as const;
+/** What stands between the view's edges and what it has been moved to show, in pixels. */
+const CLEAR = 8;
 let wired = false;
 
 const addEntry = (mark: string) => { history.pushState({ [mark]: true }, ''); entry = true; };
@@ -39,22 +46,64 @@ function wire() {
     window.addEventListener('keydown', (event) => {
         if (shown?.dialog.open && !(event.target instanceof Node && shown.dialog.contains(event.target))) event.stopPropagation();
     }, true);
+    // The rest of a double press on Close: it is for the view that has gone, and not for what was under it. (Both events
+    // of it: the first would take the focus from the tile the view was opened with, the second would press.)
+    for (const type of ['mousedown', 'click'] as const) {
+        window.addEventListener(type, (event) => {
+            if (!closedAt || event.timeStamp - closedAt.time > DOUBLE.time || Math.hypot(event.clientX - closedAt.x, event.clientY - closedAt.y) > DOUBLE.reach) return;
+            event.preventDefault();
+            event.stopPropagation();
+        }, true);
+    }
 }
 
+/**
+ * A view's Play as it stands: its picture and its one word, and its whole name, for a reader and under the pointer.
+ * `what` is what it plays ("rhythm").
+ */
+export function showPlay(play: HTMLButtonElement, sounding: boolean, what: string): void {
+    const word = sounding ? 'Stop' : 'Play', name = `${word} ${what}`;
+    play.querySelector('use')!.setAttribute('href', sounding ? '#pi-stop' : '#pi-play');
+    play.querySelector('span')!.textContent = word;
+    play.setAttribute('aria-label', name);
+    play.title = name;
+}
+
+/**
+ * One of the facts at the end of a view's first line, for the eye: `value` beside its picture, with what it is under the
+ * pointer; or none of it, where there is nothing to show (`null`). A reader has them in the view's summary.
+ */
+export function showFact(facts: HTMLElement, fact: 'tempo' | 'count-in', value: number | null, title = ''): void {
+    const at = facts.querySelector<HTMLElement>(`[data-fact="${fact}"]`)!;
+    at.hidden = value === null;
+    at.title = title;
+    at.querySelector('b')!.textContent = value === null ? '' : String(value);
+}
+
+/** From where to where something stands in the window, in pixels from its top. */
+export interface Band { readonly top: number; readonly bottom: number }
+
 export interface PracticeView {
-    /** Show the view on a history entry of its own, with the focus on its title. */
+    /** Show the view on a history entry of its own, with the focus where it starts. */
     show(): void;
+    /**
+     * Move the view so that what is heard is in sight, and what comes after it too: down as far as what comes after needs,
+     * and never so far that what is heard goes under the view's head.
+     */
+    follow(heard: Band, after?: Band): void;
     /** Close the view, stop its sound and take its history entry away. */
     close(): void;
 }
 
 /**
- * A practice view in `dialog`. `mark` names its history entry (the entry's state is `{ [mark]: true }`). `stop` stops
- * its sound and takes its lit step away; `clear` empties what it shows, once it is closed.
+ * A practice view in `dialog`. `mark` names its history entry (the entry's state is `{ [mark]: true }`). `from` is what
+ * has the focus as it opens: the first thing in it, and in sight, so that whoever came by the keyboard sees where they
+ * are and Tab goes on from there through the whole of it. `stop` stops its sound and takes its lit step away; `clear`
+ * empties what it shows, once it is closed.
  */
 export function practiceView(dialog: HTMLDialogElement, own: {
     readonly mark: string;
-    readonly title: HTMLElement;
+    readonly from: HTMLElement;
     readonly back: HTMLButtonElement;
     stop(): void;
     clear(): void;
@@ -71,7 +120,15 @@ export function practiceView(dialog: HTMLDialogElement, own: {
         if (entry && stepBack) { stepping = true; history.back(); }
         entry = false;
     };
-    own.back.onclick = () => shut(true);
+    // The view's head stays at its top as it scrolls, so Stop and Close are always in reach. Where it would take half the
+    // view or more (a low window, much larger text) it goes with the rest, and the view is not moved as it plays: whoever
+    // went back up to stop it would be taken away from Stop on the next beat.
+    const head = dialog.querySelector<HTMLElement>('.practice-head');
+    if (head) new ResizeObserver(() => head.classList.toggle('stays', head.offsetHeight * 2 <= dialog.clientHeight)).observe(dialog);
+    own.back.onclick = (event) => {
+        if (event.detail > 0) closedAt = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+        shut(true);
+    };
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); shut(true); });
     // The view's keys go no further than the view.
     dialog.addEventListener('keydown', (event) => event.stopPropagation());
@@ -81,10 +138,18 @@ export function practiceView(dialog: HTMLDialogElement, own: {
     document.addEventListener('visibilitychange', () => { if (document.hidden && dialog.open) own.stop(); });
     return {
         show() {
+            // A press from here on is this view's: the one that shut the last is over.
+            closedAt = undefined;
             dialog.showModal();
             shown = { dialog, mark: own.mark, shut };
             if (!stepping) addEntry(own.mark);
-            own.title.focus();
+            own.from.focus();
+        },
+        follow(heard, after = heard) {
+            if (!head?.classList.contains('stays')) return;
+            const top = head.getBoundingClientRect().bottom + CLEAR, foot = dialog.getBoundingClientRect().bottom - CLEAR;
+            const by = heard.top < top ? heard.top - top : Math.max(0, Math.min(after.bottom - foot, heard.top - top));
+            if (by !== 0) dialog.scrollTop += by;
         },
         close: () => shut(true),
     };

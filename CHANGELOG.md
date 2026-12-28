@@ -4,6 +4,316 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble, stage 3, second part: a board goes straight from Create to a piece; and pictures before words, on the Create pages, in practice and on the Ensemble page
+
+**Where this comes from:** the owner's brief of 28 December ("Use in Ensemble" on the Rhythm, Pitch and Notation
+Create pages, a copy that changes nothing where it came from); three things the owner said of the buttons the same
+day: order and lay them out by what each does and where it comes in the app; no "the rhythm", "the pitch"; and
+pictures before words; and eight pictures the owner supplied for them that day.
+
+**A board goes straight to a piece**
+- **Ensemble**, on every Create page: at the end of the strip under the cards, and among the tiles under Notation's
+  stave. One press puts a copy of the board's music on the Ensemble page, which opens beside the Create page in a tab
+  of its own (the same tab however many boards are sent). There it is one part: of a new piece, or added to the piece
+  on show, as one step that Undo takes back.
+- **A copy, and no more.** The board is not changed, saved or left. Changing it later changes no piece. What goes is
+  the music the board's own saved file holds: a part sent and the same board saved and added by hand are the same
+  music, and are known as the same board.
+- **A saved board's file is still the way in** for a board made on another device: the copy waits in this browser's
+  own storage, and only the Ensemble page in the same browser can take it.
+- **Said, never guessed.** An empty board or stave says so and opens nothing. A browser that stops the tab says so,
+  and the board waits for the Ensemble page to be opened by hand. A device that keeps nothing says so, with what to
+  do instead. On the Ensemble page a board that cannot be used, a piece that is full, or text that is no board is
+  refused in words, and is not tried again each time the page opens. Pictures of a teacher's own on the board are no
+  part of its music: how many did not come is said.
+
+**The owner's eight pictures, and where each is**
+
+| Picture | Where |
+|---|---|
+| Three people with quavers, in the logo's frame | Ensemble: the buttons that lead there, and the page's own header |
+| A drum with three rising notes, in the frame | Practise |
+| A video camera, in the frame | Video |
+| Three people | All the parts heard, and "Listen to" |
+| A metronome | The tempo, on the Ensemble page and in practice |
+| Crossed sticks over four beats, the first the largest | The beats in a bar |
+| Sliders | Settings: the piece's, and a part's |
+| Two arrows in a circle | Repeat, and the head of a part that repeats |
+
+Every other picture is the app's own. Six ideas have none of the owner's yet, and are drawn here to stand in: a new
+piece, Fit, the count-in, the steady beat, Copy, and "not heard". Three more drawn here are signs that need no logo:
+Stop's square, More's three dots, and an eye for "Shown as" (as the Resources pages' settings have).
+
+One picture has one meaning, but for two, which were so before: the orange cross is Close here and Clear on the cards'
+pages, and the arrow to the left goes back a beat here and off the page on See Song's. See Song's own buttons for a video
+(Full Video, Backing Video, Export) still have the clapperboard, where the buttons that lead to them have the camera.
+
+**What a board is for, the same on every Create page: pictures, in the order the work goes**
+- **Notation:** four picture tiles on one line, where four rows of words were: Practise | Video, PDF | Ensemble. Each
+  is a picture and one word, over a full touch target; for a screen reader and under the pointer each keeps its whole
+  name. The list of keys that stood under them is in Help, every key of it. The panel is 465 px tall (it was 646), and
+  no longer scrolls in a 1024 x 768 window.
+- **Cards (Rhythm, Pitch):** at the strip's end, Video and then Ensemble, with the same two pictures.
+- **From an upright tablet up the strip is one line,** so the page under it is no shorter for the second button. Where
+  the strip has not the room, the words of Prev pg and Next pg give way (768 to 1109 px wide; to 1259 px in a window
+  less than 760 px tall, on a board whose strip holds a note's length too), and Add page's (900 to 959 px). Each keeps
+  its picture and its name. On a phone Ensemble has a line of its own: the strip is 198 px tall there (it was 153).
+- **Renamed.** "Make my video" is "Video" on its button and in the line under a Create page's heading ("then press
+  Video"); to a reader it is still "Make my video". Notation's "Download PDF" is "PDF", and "Make a PDF" to a reader.
+- **Shorter.** Under the stave: "Choose a note's length, then a pitch. ◀ ▶ move the blue box."
+- **A press that comes to nothing says why where it was pressed:** "Write a note on the stave first.", under the tiles.
+  It was said only on the stave's own line, which on a phone is out of sight above. A tile is off while it works (the
+  video, the PDF) and keeps the keyboard: it used to let the next letter typed write a note.
+- **In larger text the panel scrolls.** At twice the size Key lay under Bell colours.
+- **The guides** (Help) list the steps in the new order, by the new words.
+
+**Practise: one tile, and two ways to do it**
+- **One Practise,** where there were two buttons. It opens the tune's rhythm. At the top of the view are the two
+  ways, Rhythm and Pitch, in their sections' own pictures, the one on show ringed. A press on the other shows it, with
+  the two in the same place.
+- **The view in pictures.** Play (Stop while it sounds), Beat for the steady beat, Do with its bell and its pitch,
+  Close; and the tempo and the count-in as a picture and a number. What was a heading, a sentence and three buttons of
+  words is told to a reader, in fewer words, and not drawn. A beat is its number and one word: Strike, Hold, Rest.
+- **Four bars are in sight whole,** on a computer, a tablet and most phones: all of that is on one line, or two on a
+  phone. In a tune longer than its view, what is heard is kept in sight with what comes next, and that line stays at
+  the top, so Stop is under the hand. (Where the line would take half the view, on a phone in larger text, it goes with
+  the rest, and nothing is moved for whoever is reading.)
+- **The count-in's picture is ringed while it is counted.** Nothing on the view showed it.
+- **The steady beat stays as it was left** when a teacher goes to the pitches and back.
+- **A double press on Close closes the view and does no more.** Its second half used to land on the stave under it: at
+  nine of twelve window sizes tried it wrote a note, moved the blue box or changed the note's length. The older views'
+  "Back to the tune" let it through as well. Enter held down on Close does not open the view again.
+- **Video in Notation's Help is what it makes:** the tune in lanes, and its sheet by Style. Help had gone on saying
+  that a tune's video opens as its sheet, which it has not done since 23 December.
+
+**The Ensemble page in pictures**
+- **Every button is a picture and one word,** as on the app's other pages, in groups by what they do: the way back;
+  Undo, Redo; Save, Open, New; Add; then Play, Rewind, Back, Next; Smaller, Fit, Larger; the tempo, the beats in a
+  bar, Settings. A list or a box shows a word or two of its name ("Repeat", "How loud"), all but three with a picture.
+  A reader, and the pointer, are given the whole name of each.
+- **Settings** (it was "Count-in, beat, ending") opens straight under its own button at every width.
+- **Repeat** is one picture and one word over both its lists: what a part does when its music ends, and how many times.
+  They were two settings of two names.
+- **A part's head** shows, in two small pictures, that the part repeats and that it is not heard now. That a part
+  repeats could be seen only along its lane, and was not said in the head's name.
+- **What is heard,** where that is not every part, is a picture and the part's name beside the beat. The sentence is
+  read out, and is under the pointer. The lanes stay where they are as it comes and goes, where they used to move.
+- **A part's menu** (More, three dots) is a row of four tiles: Up, Down, Copy, Remove. Left and Right go along it, as Up
+  and Down did and do. What is seldom changed (its name, its look, its sound) is under the part's own Settings.
+- **The first screen** is headed "Start a piece" (it was "Start with a saved board"): Add, Open, Example, one line on
+  what a piece is made of, and the three places a board is made.
+- **What is told is one short sentence or two.** "Two keys: "Tune" is in G major; "Bells" has do on C." "The piece goes
+  on to the end of bar 2: "Drum" ends 2 beats before." "A count-in of 2 beats is counted "3, 4". The piece starts on the
+  next 1." That tunes in two keys need sound wrong together is still not said, since it is not so. What is told stays
+  until the piece is changed again: Play and Next leave it. What Add tells is told where Add is, in sight on a phone.
+- **A piece put away is kept.** New, Open and Undo take the piece on show off the page. The last eight put away are now
+  kept on the device beside it, and Undo brings them back, the last first, on another day as well. They were lost with
+  the page, and nothing asked. The same piece put away twice is kept once.
+- **On a phone** Play is where it was when it becomes Pause, so a second tap pauses. In a short window (a phone on its
+  side, a small laptop) the toolbar and a part's settings go with the page, so that Close and all of More can be reached;
+  and nothing the keyboard comes to is hidden under either.
+
+**How many words are seen,** counted on the page at 1280 x 800, every word of a list's choice counted:
+
+| | Was | Now |
+|---|---|---|
+| The Ensemble page's first screen | 77 | 31 |
+| A piece open | 81 | 45 |
+| Its settings open too | 95 | 57 |
+| One part's settings (the Bells') | 46 | 24 |
+| Notation's panel | 79 | 31 |
+| Practising a rhythm of one bar | 48 | 17 |
+
+**Not as tidy as it could be**
+- The board waits in the browser's storage, so it reaches only the Ensemble page of the same browser on the same
+  device, and not a private window that keeps its storage apart.
+- The Ensemble tab is loaded again for each board sent: the piece is as it was, but its earlier steps of Undo are
+  gone. An Ensemble page open in some other tab does not hear of the board until it is loaded again.
+- Under about 1260 px the ways between pages stand left of the strip's middle, since its end holds two buttons: by 132 px
+  on an upright tablet (it was 100), and by 88 px at most from 900 px up (it was 148).
+- Pictures take more height than words, so the lanes of a piece start lower than they did in some windows, and higher in
+  others: 47 px lower from 1180 px wide (171 px down, from 124), 16 px lower on an upright tablet and 43 px lower from 520
+  to 700 px; 61 px higher on a tablet on its side (910 to 1030 px) and 9 px higher on a phone, where the bar takes a line
+  less.
+- In a window 910 to about 1090 px wide the lanes still go down, by 77 px, while one part is heard alone or left out: the
+  piece's settings have not the room beside it. With a long name that is so up to about 1200 px.
+- Practising the pitches is one press further than it was.
+- The keys that write on the stave are not in sight beside it. Whoever uses them finds them in Help.
+- Over the pitches, a crotchet and "each" say that each is played for one beat. That the tune's rests are left out is told
+  to a reader and under the pointer: no picture here says it.
+- Words with no picture yet: a part's Name, Sound and "Do is on"; on Notation's panel Time, Key, Bell colours and Show the
+  pitch; and each beat's Strike, Hold and Rest.
+- The page open in two windows keeps one piece between them, the one changed last, as before.
+- The eight pictures are in the app cut to 560 and 256 px. The files they are cut from, 2048 px square, are not in the
+  repository.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `make-layout.spec.ts`, the strip as drawn | the ways between pages in the strip's middle at 1280 px; Make my video at its end | in the middle from 1280 px, against the end at 1120 px; Make my video then Use in Ensemble at the end | a second button at the strip's end |
+| `make-layout.spec.ts`, the strip on a phone | Make my video the strip's last line | Make my video, then Use in Ensemble under it, each as wide as the strip | the same |
+| `rhythm-make.spec.ts`, the first page | the strip ends with Make my video; `#make-pages > #btn-make-video` | it ends with Make my video and Use in Ensemble; the button is inside the strip's last group | the same |
+| `notation-make.spec.ts`, every control is named | "➜ Make my video", "Download PDF", then the two practice buttons | "Practise the tune", "Make my video", "Make a PDF", "Use in Ensemble" | the order the work goes; one Practise; one more |
+| `notation-make.spec.ts`, eight places | a button named "Download PDF" | "Make a PDF" | renamed |
+| `notation-make.spec.ts`, the stave as a reader is told it | "… then press a pitch to write it in the blue box …" | "… then a pitch. ◀ ▶ move the blue box. Keys: …" | shorter |
+| `notation-make.spec.ts`, the practice row | two buttons on one row, 44 px each way | checked with the other tiles in the new tests | one tile now |
+| `rhythm-practice.spec.ts`, `pitch-practice.spec.ts` | a button for each view; the view's sentence begins "Your tune's rhythm, without its pitches:" | one button, "Practise the tune", then Rhythm or Pitch in the view; the sentence begins with the bars, or the notes | one Practise, two ways; shorter |
+| `place.spec.ts`, `place.test.ts` | "…then press Make my video." | "…then press Video." | the button's word |
+| `ensemble.spec.ts`, wherever a control is pressed by its name | "See an example piece", "To the start: …", "Count-in, beat, ending", "Hear all the parts", "Move up" and the rest, as words | the names as they now are, and the word on each tile | pictures and one word |
+| `ensemble.spec.ts`, the order of the page | the piece's settings under its name on a wide window, before the zoom on a narrow one | straight after their own button on both | one order at every width |
+| `ensemble.spec.ts`, `ensemble-send.spec.ts`, `arrangement*.test.ts`: what is told | the sentences as they were | the shorter ones | fewer words, the same facts |
+| `build.spec.ts`, the example piece | "See an example piece" | "Example: see a piece of four parts" | renamed |
+| `ensemble.spec.ts`, leaving after New or Open | the browser asks, where the piece put away was not saved | it does not: the piece is kept; it asks where the device could not keep it | pieces put away are kept |
+| `exercises.test.ts`, no pattern that looks behind | the Resources pages' code | all of the app's own code | an older tablet reads one as an error in the whole page, wherever it is |
+
+## Unreleased — Ensemble, stage 3, first part: a piece is saved as a file of its own, opens anywhere, and is kept on the device as it is changed
+
+**Where this comes from:** the owner's brief of 28 December, the third of its four stages ("direct transfer and
+persistence third"). This is the persistence half, on its own: saving, opening, and not losing a piece. Sending a
+board straight from a Create page, and opening a part where it was made, are the next parts of the stage.
+
+**What is new on the page**
+- **Save**, in the bar beside the piece's name. The device is given a file named after the piece
+  ("Autumn song.seesong-piece.json"). It holds the whole piece: each part's music as it was brought in, where it comes
+  in, what it does when its music ends, how it is shown and heard, where it came from; the tempo, the time, the
+  count-in, the steady beat and the ending. Ctrl+S saves too, where the browser would have saved the page itself.
+- **Open**, beside it, and "Open a saved piece" on the empty page. The piece opens on any device, with none of the
+  boards its parts came from. Opened in place of a piece on show, it is a step: Undo brings the other back.
+- **New**, beside them: the piece is put away and the page is as it is before any board is added. Undo brings it back.
+- **The piece is kept on this device as it is changed.** A page loaded again, or come back to another day, has the
+  piece as it was left, and says so. So the page no longer asks before it is left: there is nothing to lose. (That is so
+  of a piece put away by New or Open too since the second part: until then it was lost with the page.) Where a device
+  will not keep it (its storage full, or switched off), the page says so for as long as that is so, and asks before it
+  is left unless the piece is as it was last saved.
+
+**A piece is a file of its own kind, not a board's.** A board's file is a project: pages of cards, pictures, a song.
+A piece has no pages, and every build that reads projects refuses a project with none; and a build older than the
+piece would drop a part of a project it did not know when it next saved. A piece kept inside a project could
+therefore be lost by being opened. So it is its own file, which a build that does not know it leaves alone. Board
+files are read exactly as before, and none is ever written here.
+
+**Nothing is made up, and nothing is left out in silence**
+- A file that is not a piece this page can show is not opened in part. It is told what it is: a board ("Add it with
+  Add a board"); a piece saved by a newer version; a piece that has been changed and is no longer one, with what is
+  wrong; a piece of more parts than the page shows. The piece on show is as it was.
+- Anything a file holds that this version does not know is left out and said.
+- A saved piece given where a board is wanted is not read as a board: it is said to be a piece, with what to do.
+  Dropped alone on the empty page, it is opened.
+- A piece kept on the device that this version cannot read is said, and left where it is for the version that can.
+- **A board's own pictures.** A part is a board's music, shown with its cards: pictures a teacher put on the board
+  were never brought in, and nothing said so. It is said now, as the board is added.
+
+**Tests whose expectations changed** (`ensemble.spec.ts`): the three that leave the page with a piece on it now run
+on a device that keeps nothing, where the page still asks. Each opening of the page in a test is a first visit
+unless the test says it is coming back. `read-board.test.ts`: a board read gives the count of its own pictures.
+
+**Open, the owner's**
+- The page is still at `/ensemble/` with nothing linking to it. It stayed off the start menu because a piece was lost
+  when the page was left. That reason is gone.
+- A phone's bar is a line taller for New, Open and Save.
+
+**Not done, and said so**
+- Two tabs of the page on one device keep one piece between them: the last to change it is the one found next time.
+- What a device keeps is that browser's own storage. Clearing the browser's data clears it; a private window keeps
+  it only until the window is closed. Save is the copy that lasts.
+- Whether a download reached the device is not something a page is told. "Saved as ..." says the file was given.
+- On a computer several people use, the next to open the page in the same browser finds the piece. New takes it off
+  the page; since the second part it is still kept, and Undo brings it back. Clearing the browser's data takes it off the
+  device.
+
+## Unreleased — Resources: an activity opens on its start, with what to do and one button
+
+**Where this comes from:** the owner, 28 December 2026, of "Tap the rhythm" opened at Level 1 on a phone: "it's not
+clean enough of a start point for the user".
+
+**What was there.** A level opened on its first round's own screen, with nothing begun: "Round 1 of 4" and
+"Score 0"; four dots that meant nothing yet; the round's cards; a small button with one of four names (Listen, Go,
+Play or Show me, by the activity); what to do, in a line under that button; and in the three tapping activities a
+round Tap pad several times the button's size, which started the round as well. Two things to press, the larger of
+them not the one the words named, and the words below both.
+
+**What is there now.** A level opens on a start, and nothing of the round is on the page:
+- the activity's name and its level, as before;
+- what to do, in the words of the activity's own list, large, a sentence to a line;
+- what the level holds, in the words of its level card;
+- one button, **Start**, large and in the middle;
+- how many rounds there are (4 of tapping, 8 of anything else).
+
+Start begins round 1 at once: the count-in, the sound or the note. Next, Try again, Play again and Try Level N
+already began their rounds at once, and still do. It is so in all ten activities of Rhythm, Pitch and Notation.
+
+**With it:**
+- The way back reads "Back" until Start is pressed, when nothing has begun to be stopped, and "Stop" after it.
+- Start is described by the words over it for someone who is read the page, and is the next stop after the title.
+- The first button has one name. After the first round the buttons are as they were ("Hear it again" and the rest).
+- The pad no longer starts a round, and a card can no longer be pressed before the sound to start it: neither is on
+  the page until the round has begun. The lines that said how to begin ("Press Listen. Hear the rhythm, then tap
+  it." and its like) are gone with what they explained.
+- The cards to answer with come onto the page as Start is pressed, and one may be where the button was. The rest of
+  a double click on Start is not an answer (a click says whether it is the second of two). A card pressed once is an
+  answer at once, however soon.
+- A press that lands on the pad in that moment is heard as a knock and is not counted. Taps made before the rhythm
+  begins never were.
+- "Tap the rhythm" is described in two sentences where it was one with a semicolon: "See the cards and hear the
+  rhythm, then tap it. Hold the long notes." On its list as well.
+
+**Not changed:** the rounds, the scoring, the levels, the sounds and their timing, the Teaching settings, the score
+screen, and every round after the first.
+
+**Tests whose expectations changed** (`resources.spec.ts`, `rhythm-activities.spec.ts`): the first button's name
+(Start, for "Show me" and "Listen"); the way back pressed before a level is begun ("Back"); "a card pressed before
+the sound plays the sound" (there is no card to press: the round is not on the page); the double click, which is
+now on Start. `enter()` takes a level to be open when its first round is made, 4 rounds or 8.
+
+**New tests** ("an activity opens on its start: what to do, and one button", seven): every activity's start, what
+is on it and what is not, and Start by the keyboard; that only a level opened is a start; the double click in a
+tapping round; and the start whole in the window on a small phone, a phone, a phone on its side and a computer.
+
+**A fault of this work, found before it was sent.** The sentences were first told apart by a pattern that looks
+behind. Safari before 16.4, which older tablets cannot be taken past, reads such a pattern as an error in the page's
+whole script: none of the Resources pages would have loaded there. Nothing here runs that Safari, so no check
+showed it. The pattern is gone, and a unit test now refuses one anywhere in the app's own code.
+
+**Checked:** 206 browser tests in the twelve files that use the Resources pages, the whole unit suite and
+lint. 37 deliberate faults, some of them the same fault tried again as the code changed. 33 were caught at first by
+a failed expectation. Two got through and showed checks too slack (Start's height in a short window, the width of
+the words' column): made exact, the checks catch both. Two more got through because the step each took out did
+nothing (a trim, and a space matched for no reason): both steps were taken out.
+
+**Not checked:** on a phone or a tablet in the hand, in Firefox or WebKit here (GitHub's checks run their marked
+tests there), or with a pupil.
+
+**Open, the owner's:** the start is words and one button. The activity's own picture from its list is not on it.
+
+## Unreleased — Teaching settings: the page is drawn again once for each time they are opened, whenever the browser says they have shut
+
+**Where this comes from:** one of `main`'s checks failed on 28 December, after the other-browsers work was merged:
+`resources.spec.ts` "the teaching settings and the keyboard", at "shut by Done, in the same turn". The settings had
+shut and the page under them had not been drawn again. It passed on the same code before the merge, and passes here.
+
+**The cause, which was the page's and not the check's.** What the settings change is drawn as they shut, and once:
+the page kept a mark from the moment it drew until it heard from the browser that the dialog had shut. Chromium sends
+that news with its next picture of the page, not at once: measured here, between 1,386 and 2,276 other pieces of the
+page's work ran first. Settings opened and shut again before the news of the last shutting found the mark still up,
+and nothing was drawn: a changed setting would have been left showing as it was until the page was next drawn. A
+person is not that quick. A check is, on a machine whose next picture comes late, which is why it failed there
+once and has not failed here.
+
+**The mend.** The page counts the times the settings are opened, and draws once for each: nothing is kept from one
+shutting to the next, so it no longer matters when the news comes. News heard while the settings are open again is
+of the earlier shutting and draws nothing under them; the page is drawn when those are shut. Nothing a person sees
+or does is changed.
+
+**The check that was missing.** "the teaching settings shut, opened and shut again before the page hears of the
+first shutting" does it inside one turn of the page, so the news cannot have come: three shuttings (Done, Escape,
+Done), each drawn; no fourth drawing when the news comes; and news that arrives with the settings open again draws
+nothing under them. It waits for the news itself and for no length of time. On `main`'s code it fails every time,
+on its first expectation (the second and third shuttings are not drawn).
+
+**Checked:** the eight tests of the teaching settings pass. Seven deliberate faults, the first of them `main`'s code
+as it was: each is caught by a failed expectation. Not run on GitHub's machines until this is pushed.
+
 ## Unreleased — Firefox: the note's length is in sight on a Create page of cards; WebKit: a choice reached by an arrow key is ringed; more journeys run in Firefox and WebKit
 
 **Where this comes from:** the tests that also run in Firefox and WebKit were 14 of 1,150. 22 more were given the

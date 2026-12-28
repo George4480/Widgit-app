@@ -60,7 +60,7 @@ export function staveView(dialog: HTMLDialogElement) {
     new ResizeObserver(paintSoon).observe(paper);
 
     // The view on its own history entry, closed by the browser's Back, with the keys its own (practice-view.ts).
-    const view = practiceView(dialog, { mark: 'staveView', title, back, stop: () => {}, clear: () => { read = undefined; list.replaceChildren(); } });
+    const view = practiceView(dialog, { mark: 'staveView', from: title, back, stop: () => {}, clear: () => { read = undefined; list.replaceChildren(); } });
 
     return {
         close: () => view.close(),

@@ -189,12 +189,15 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(t.y + t.height, 'the tray over the strip').toBeLessThanOrEqual(strip.y + 1);
         expect(strip.y + strip.height, 'the strip over the page').toBeLessThanOrEqual(c.y + 1);
         expect(c.y + c.height, 'the page inside the window').toBeLessThanOrEqual(COMPUTER.height);
-        // The strip: the page on show between the ways to the one before and after, a new page, and Make my video last.
+        // The strip: the page on show between the ways to the one before and after, a new page, and then what the board
+        // is for, in the order the work goes: Make my video, and Use in Ensemble last.
         const inStrip = await page.locator('#make-pages').locator('button, #make-page-count').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.id));
-        expect(inStrip).toEqual(['make-prev', 'make-page-count', 'make-next', 'make-add-page', 'btn-make-video']);
+        expect(inStrip).toEqual(['make-prev', 'make-page-count', 'make-next', 'make-add-page', 'btn-make-video', 'btn-make-ensemble']);
         await expect(page.locator('#make-page-count')).toHaveText('Page 1 / 1');
-        const go = await boxOf('#btn-make-video');
-        expect(strip.x + strip.width - (go.x + go.width), 'Make my video at the strip\'s end').toBeLessThan(20);
+        const go = await boxOf('#btn-make-video'), send = await boxOf('#btn-make-ensemble');
+        expect(strip.x + strip.width - (send.x + send.width), 'Use in Ensemble at the strip\'s end').toBeLessThan(20);
+        expect(send.x - (go.x + go.width), 'Make my video beside it, before it').toBeGreaterThanOrEqual(6);
+        expect(send.x - (go.x + go.width), 'the two together').toBeLessThanOrEqual(14);
         // Measured to a tenth of a pixel, as make-layout.spec.ts measures the same buttons: a box that is 44 px tall can
         // come back as 43.99998 when its edges fall between pixels, and that is not a smaller target.
         for (const id of inStrip.filter((i) => i !== 'make-page-count')) {
@@ -331,7 +334,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await startMaking(page);
         // The way on is the last thing in the strip of pages, under the tray.
         await expect(page.locator('#make-pages')).toBeVisible();
-        await expect(page.locator('#make-pages > #btn-make-video')).toBeVisible();
+        await expect(page.locator('#make-pages #btn-make-video')).toBeVisible();
         await expect(page.locator('#make-tempo')).toHaveCount(0);
         await expect(page.locator('#make-instrument')).toHaveCount(0);
         await expect(page.locator('#btn-goto-order')).toBeHidden();

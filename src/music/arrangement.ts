@@ -197,7 +197,7 @@ const ENTRY_KEYS = ['at', 'whenShorter', 'times'];
 const SOUND_KEYS = ['voice', 'volume', 'muted', 'solo'];
 const SOURCE_KEYS = ['set', 'title', 'digest', 'on', 'file'];
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** A number of beats made up to whole bars. */
 const wholeBars = (beats: number, time: number): number => Math.ceil(beats / time) * time;
@@ -634,11 +634,16 @@ const tonalWords = (part: Part): string | null => {
     return part.music.tonal === 'key' ? `"${part.name}" is in ${keyName(tonic)} major${here}` : `"${part.name}" has do on ${keyName(tonic)}${here}`;
 };
 
+/** How many keys the tunes of a piece are in, in words: two at the least where it is said, and twelve are all there are. */
+const KEYS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'] as const;
+
 /**
- * What a teacher should be told of an arrangement, in the order of its parts.
+ * What a teacher should be told of an arrangement, in the order of its parts. Each is one short sentence or two, of what
+ * is so and no more: it stands on a page of pictures (the owner, 28 December 2026: pictures before words).
  *
  * - Its tunes are not in one key. Each is said, and none is moved: a part sounds where its own music puts it, and only
- *   the teacher can change that. A rhythm has no key, and written pitches have no do, so neither is counted.
+ *   the teacher can change that. That they sound ill together is not said, since it need not be so. A rhythm has no
+ *   key, and written pitches have no do, so neither is counted.
  * - A piece in bars whose last part finishes part of the way through a bar goes on to the end of that bar.
  * - A count-in that is not whole bars starts part of the way through one: how it will be counted is said.
  * - An ostinato is longer than the rest of the piece, so it is never played once through.
@@ -651,7 +656,7 @@ export function findingsOf(arr: Pick<Arrangement, 'countIn'> & Timeline): Findin
     if (classes.size > 1) {
         out.push({
             code: 'keys-differ', parts: keyed.map((p) => p.id),
-            message: `The tunes of this piece are not in one key: ${keyed.map((p) => tonalWords(p)).join('; ')}. ${keyed.some((p) => p.tonic !== undefined) ? 'No other has been moved.' : 'Nothing has been moved: each sounds where its own music puts it.'}`,
+            message: `${KEYS[classes.size]} keys: ${keyed.map((p) => tonalWords(p)).join('; ')}.`,
         });
     }
     const end = lengthOf(arr);
@@ -662,13 +667,13 @@ export function findingsOf(arr: Pick<Arrangement, 'countIn'> & Timeline): Findin
             const longest = arr.parts.filter((p) => endsBy(p) === last);
             out.push({
                 code: 'ends-with-its-bar', parts: longest.map((p) => p.id),
-                message: `${longest.map((p) => `"${p.name}"`).join(' and ')} ${longest.length === 1 ? 'ends' : 'end'} ${plural(end - last, 'beat')} before the end of bar ${end / arr.time}. The piece goes on to the end of that bar, so it is ${plural(end, 'beat')} long: ${plural(end / arr.time, 'bar')} of ${arr.time}.`,
+                message: `The piece goes on to the end of bar ${end / arr.time}: ${longest.map((p) => `"${p.name}"`).join(' and ')} ${longest.length === 1 ? 'ends' : 'end'} ${plural(end - last, 'beat')} before.`,
             });
         }
         if (arr.countIn % arr.time !== 0) {
             out.push({
                 code: 'count-in-part-bar', parts: [],
-                message: `The count-in is ${plural(arr.countIn, 'beat')} and the piece has ${arr.time} beats in a bar, so it is counted "${countedAs(arr).join(', ')}" and the piece starts on the next 1.`,
+                message: `A count-in of ${plural(arr.countIn, 'beat')} is counted "${countedAs(arr).join(', ')}". The piece starts on the next 1.`,
             });
         }
     }
@@ -679,9 +684,9 @@ export function findingsOf(arr: Pick<Arrangement, 'countIn'> & Timeline): Findin
         const room = end - p.entry.at;
         if (own === 0 || room <= 0) continue;
         if (room < own) {
-            out.push({ code: 'ostinato-cut-short', parts: [p.id], message: `"${p.name}" is ${plural(own, 'beat')} long and has ${plural(room, 'beat')} before the piece ends, so it stops before it has been played once through.` });
+            out.push({ code: 'ostinato-cut-short', parts: [p.id], message: `"${p.name}" is ${plural(own, 'beat')} long and has only ${room} before the piece ends.` });
         } else if (room % own !== 0) {
-            out.push({ code: 'ostinato-ends-part-way', parts: [p.id], message: `"${p.name}" is ${plural(room % own, 'beat')} into its pattern when the piece ends, and stops there with the others.` });
+            out.push({ code: 'ostinato-ends-part-way', parts: [p.id], message: `"${p.name}" stops ${plural(room % own, 'beat')} into its pattern, as the piece ends.` });
         }
     }
     return out;

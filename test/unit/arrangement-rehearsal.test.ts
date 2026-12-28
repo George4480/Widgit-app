@@ -295,7 +295,7 @@ describe('where the piece ends', () => {
         let all = done(setWhenShorter(EXAMPLE, TUNE, 'ostinato'));
         all = done(setWhenShorter(all, FRUIT, 'ostinato'));
         const last = setWhenShorter(all, BELLS, 'ostinato');
-        expect(noteOf(last)).toBe('Every part repeats now, so the piece still ends after bar 2. You can change that under "The piece ends".');
+        expect(noteOf(last)).toBe('Every part repeats now, so the piece still ends after bar 2. You can change that in the piece\'s Settings, under "Ends".');
         const every = done(last);
         expect(every.parts.map((p) => p.entry.whenShorter)).toEqual(['ostinato', 'ostinato', 'ostinato', 'ostinato']);
         expect([every.ends, lengthOf(every)]).toEqual([8, 8]);
@@ -320,7 +320,7 @@ describe('where the piece ends', () => {
         const three = done(removePart(EXAMPLE, BELLS));
         expect([three.ends, lengthOf(three)]).toEqual([undefined, 8]);
         const edit = setWhenShorter(three, TUNE, 'ostinato');
-        expect(noteOf(edit)).toBe('The piece still ends after bar 2: "Tune" repeating does not make it shorter. You can change that under "The piece ends".');
+        expect(noteOf(edit)).toBe('The piece still ends after bar 2: "Tune" repeating does not make it shorter. You can change that in the piece\'s Settings, under "Ends".');
         const after = done(edit);
         expect([after.ends, lengthOf(after)]).toEqual([8, 8]);
         // Every beat of the tune is still played.
@@ -416,7 +416,7 @@ describe('the count-in, and the steady beat under the parts', () => {
 
     it('a count-in that is not a whole bar is counted up to the bar line, and the model says how', () => {
         const two = done(setCountIn(EXAMPLE, 2));
-        expect(findingsOf(two).find((f) => f.code === 'count-in-part-bar')?.message).toBe('The count-in is 2 beats and the piece has 4 beats in a bar, so it is counted "3, 4" and the piece starts on the next 1.');
+        expect(findingsOf(two).find((f) => f.code === 'count-in-part-bar')?.message).toBe('A count-in of 2 beats is counted "3, 4". The piece starts on the next 1.');
         expect(findingsOf(EXAMPLE).some((f) => f.code === 'count-in-part-bar')).toBe(false);
     });
 });
@@ -518,7 +518,7 @@ describe('what is heard at a rehearsal is a choice for the sitting, and no part 
         expect(apart(mixHits(soundOf(EXAMPLE, { only: TUNE }).sounds, seconds), mixHits(ownTune, seconds))).toBe(0);
         expect(apart(mixHits(soundOf(EXAMPLE, { only: BELLS }).sounds, seconds), mixHits(ownBells, seconds))).toBe(0);
         // That they are not in one key is said, and nothing is claimed of how they sound together.
-        expect(findingsOf(EXAMPLE).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['The tunes of this piece are not in one key: "Tune" is in G major; "Bells" has do on C. Nothing has been moved: each sounds where its own music puts it.']);
+        expect(findingsOf(EXAMPLE).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['Two keys: "Tune" is in G major; "Bells" has do on C.']);
     });
 });
 
@@ -538,7 +538,7 @@ describe('a tune\'s tonic for this piece', () => {
         expect(whyNot(setTonic(EXAMPLE, DRUM, 60))).toBe('"Drum" is a rhythm: it has no pitch to move.');
         expect(whyNot(setTonic(withNotes, notes.id, 62))).toBe('"notes" is written pitches, which have no do to put anywhere else. To change its notes, change its board where it was made and add it again.');
         // A piece with written pitches in it says only what it knows: the two tunes that have a tonic are not in one key.
-        expect(findingsOf(withNotes).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['The tunes of this piece are not in one key: "Tune" is in G major; "Bells" has do on C. Nothing has been moved: each sounds where its own music puts it.']);
+        expect(findingsOf(withNotes).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['Two keys: "Tune" is in G major; "Bells" has do on C.']);
     });
 
     it('where it may be put: where it was made, and where another tune of the piece has its own', () => {
@@ -640,12 +640,12 @@ describe('a tune\'s tonic for this piece', () => {
         expect(tonicChoices(low, part(low, BELLS))).toEqual([{ value: 60, label: 'C, as it was made' }, { value: 67, label: 'G, as "Tune" has' }, { value: 55, label: 'G' }]);
     });
 
-    it('where one tune has been moved and the tunes are still not in one key, the note says which is where it is "here", and that no other has been moved', () => {
+    it('where one tune has been moved and the tunes are still not in one key, the note says which is where it is "here"', () => {
         const onD = cardBoard('high.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board', tonic: 62 }).music;
         const three = done(addPart(EXAMPLE, onD, { file: 'high.json' }));
         const one = done(setTonic(three, BELLS, 55));
         expect(findingsOf(one).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual([
-            'The tunes of this piece are not in one key: "Tune" is in G major; "Bells" has do on G here; "high" has do on D. No other has been moved.',
+            'Two keys: "Tune" is in G major; "Bells" has do on G here; "high" has do on D.',
         ]);
     });
 

@@ -64,11 +64,11 @@ describe('placeOf: a Create page', () => {
 
     it('says how a board is begun: by pressing a card, after choosing a length where a card is held, or on the stave', () => {
         const helpers = Object.fromEntries(RESOURCE_SETS.map((s) => [s.id, placeOf(s.id).helper]));
-        const press = 'Press a card to put it in the next empty slot, then press Make my video.';
-        const held = 'Choose how long the next card is held, press a card to put it in the next empty slot, then press Make my video.';
+        const press = 'Press a card to put it in the next empty slot, then press Video.';
+        const held = 'Choose how long the next card is held, press a card to put it in the next empty slot, then press Video.';
         expect(helpers).toEqual({
             rhythm: press, syllables: press, pitch: held, handsigns: held, pitches: held,
-            notation: 'Write your tune on the stave, then press Make my video.',
+            notation: 'Write your tune on the stave, then press Video.',
         });
         // Only a set whose cards are held is told to choose a length; the stave has its own way.
         for (const s of RESOURCE_SETS) expect(/how long/.test(placeOf(s.id).helper!), s.id).toBe(s.timing === 'held' && s.id !== 'notation');

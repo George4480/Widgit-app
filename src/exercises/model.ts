@@ -85,7 +85,7 @@ export interface Activity {
 export const ACTIVITIES: Record<Area, readonly Activity[]> = {
     rhythm: [
         { kind: 'pulse', title: 'Keep the beat', about: 'Tap along with the beat, then keep it going on your own.', looks: ['beat'] },
-        { kind: 'tap', title: 'Tap the rhythm', about: 'See the cards and hear the rhythm, then tap it; hold the long notes.', looks: ['characters', 'syllables'] },
+        { kind: 'tap', title: 'Tap the rhythm', about: 'See the cards and hear the rhythm, then tap it. Hold the long notes.', looks: ['characters', 'syllables'] },
         { kind: 'echo', title: 'Echo it back', about: 'Hear a rhythm with no cards, then tap it back.', looks: ['characters', 'syllables'] },
         { kind: 'perception', title: 'Aural perception', about: 'See and hear the first beat. Hear the next one: which card is it?', looks: ['characters', 'syllables'] },
         { kind: 'dictation', title: 'Rhythmic dictation', about: 'Hear a rhythm. The first card is shown: build the rest.', looks: ['characters', 'syllables'] },

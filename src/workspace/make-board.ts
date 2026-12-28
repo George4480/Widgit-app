@@ -27,6 +27,7 @@ import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, outsi
 import { CARD_FILES } from './card-art';
 import { openMade, type SetOpenResult } from './open-made';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
+import { sendToEnsemble } from './send-board';
 import { staveView } from './stave-view';
 
 /** A blob as a data URL. A picture held that way is saved into undo snapshots as it is; one loaded from a file address would be drawn out and re-encoded each time. */
@@ -363,6 +364,36 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
         go.disabled = true;
         try { await inTurn(() => build(door, set, false)); } finally { go.disabled = false; }
     };
+    // The board's music, sent to the Ensemble page as a part: timed as its video would be, with the pictures left
+    // as they are (they do not go). Done in the press, with nothing waited for (send-board.ts).
+    const send = byId<HTMLButtonElement>('btn-make-ensemble');
+    if (send) {
+        send.hidden = false;
+        send.onclick = (e) => {
+            if (e.detail > 1) return;                                                           // the rest of a double click sends nothing more
+            const pages: BoardPage[] = door.snapshot().map((p) => ({ width: p.width, height: p.height, tiles: p.tiles.map((t) => cardOf(t, set)) }));
+            let music: BoardResource | undefined;
+            try {
+                music = compileBoard({
+                    title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', set: set.id, pages, tempo: audio.tempo,
+                    instrument: audio.instrument, sound: audio.sound, beat: audio.beat, countIn: audio.countIn, ...(inAKey(set) ? { tonic: audio.tonic } : {}),
+                }).project.resources?.[0];
+            } catch (error) {
+                door.tell(error instanceof BoardError ? error.message : 'The board could not be timed.');
+                if (!(error instanceof BoardError)) console.error(error);
+                return;
+            }
+            if (!music) { door.tell('The board could not be timed.'); return; }
+            door.tell(sendToEnsemble(music, pages.reduce((count, p) => count + p.tiles.filter((t) => t.card === undefined).length, 0)).says);
+        };
+    }
+}
+
+/** A tile of the board as the compiler takes it: the card it is, and how long it is held, where it is one of this board's cards. */
+function cardOf<T extends { readonly picture: string }>(tile: T, set: ResourceSet): T & { card?: string; beats?: number } {
+    const known = cardBySrc.get(tile.picture);
+    if (known === undefined || !set.cards.some((c) => c.id === known.card)) return tile;
+    return { ...tile, card: known.card, ...(known.beats === undefined ? {} : { beats: known.beats }) };
 }
 
 /** What the audio is chosen to be. It is set on the Result view (the Audio button, below Style) and is what the board is made with: these are the first choices. */
@@ -477,8 +508,8 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
             width: p.width, height: p.height,
             tiles: await Promise.all(p.tiles.map(async (t) => {
                 const known = cardBySrc.get(t.picture);
-                if (known === undefined || !set.cards.some((c) => c.id === known.card)) return t;
-                const base = { ...t, card: known.card, ...(known.beats === undefined ? {} : { beats: known.beats }) };
+                const base = cardOf(t, set);
+                if (known === undefined || base.card === undefined) return t;
                 if (known.beats === undefined || known.note) return base;
                 return { ...base, picture: (await heldPicture(known.card, known.beats, known.bare ?? false, true)).src };
             })),

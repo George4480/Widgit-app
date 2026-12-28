@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     ACTIVITIES, KEY_RANGE, REST, ROUNDS, SCALES, TAP_ROUNDS, balanced, keysOf, levelNameOf, levelsOf, mostFor, outcomeOf, passMark, pictureId, pointsFor, roundsFor, roundsOf,
@@ -32,6 +34,24 @@ const ALL: { area: Area; kind: Kind; look: Look; level: Level; index: number; la
 const SEEDS = Array.from({ length: 60 }, (_, i) => i * 7919 + 1);
 
 describe('the activities and their levels', () => {
+    // An activity's start (src/exercises/page.ts) says what to do in these words, a sentence to a line.
+    it('what an activity says to do is whole sentences, each ended by a full stop or a question mark; Tap the rhythm is two', () => {
+        const all = (Object.keys(ACTIVITIES) as Area[]).flatMap((area) => ACTIVITIES[area]);
+        expect(all).toHaveLength(10);
+        for (const a of all) expect(a.about, a.title).toMatch(/^[A-Z][^.?!;]*[.?](?: [A-Z][^.?!;]*[.?])*$/);
+        expect(ACTIVITIES.rhythm.find((a) => a.kind === 'tap')!.about).toBe('See the cards and hear the rhythm, then tap it. Hold the long notes.');
+    });
+
+    // Sentences are told apart without a pattern that looks behind, there and everywhere in the app. Safari before 16.4,
+    // which older tablets cannot be taken past, reads such a pattern as an error in the page's whole script, and nothing
+    // of the page would load.
+    it('no pattern in the app looks behind', () => {
+        const root = path.resolve(__dirname, '../..');
+        const files = ['index.tsx', ...(fs.readdirSync(path.join(root, 'src'), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => `src/${f}`)];
+        expect(files).toEqual(expect.arrayContaining(['index.tsx', 'src/exercises/page.ts', 'src/ensemble/page.ts', 'src/workspace/stave-maker.ts']));
+        expect(files.flatMap((f) => fs.readFileSync(path.join(root, f), 'utf8').split('\n').flatMap((line, i) => (/\(\?<[=!]/.test(line) ? [`${f}:${i + 1}`] : [])))).toEqual([]);
+    });
+
     it('each area offers its activities, each with levels in every look it offers', () => {
         expect(ACTIVITIES.rhythm.map((a) => a.kind)).toEqual(['pulse', 'tap', 'echo', 'perception', 'dictation']);
         expect(ACTIVITIES.pitch.map((a) => a.kind)).toEqual(['perception', 'dictation']);
