@@ -1266,6 +1266,80 @@ test.describe('ready-made activities @resources', () => {
         await expect(dialog.getByRole('button', { name: 'Check the tap timing' }), 'the check shut: the focus is back on its button').toBeFocused();
     });
 
+    test('the teaching settings are fitted to the width the window has as they open and as it changes size, whether or not the browser has yet said that it changed', async ({ page }) => {
+        // A browser tells a page that its width changed a moment after it did, and a query the page kept from before
+        // is not brought up to date until then. WebKit opened the settings in that moment, straight after a window was
+        // narrowed, as a wide screen's: on a group's name that was no button, with every group open. Here the page is
+        // never told: a query answers with the width at the time it was asked, the test's, and no news follows it.
+        await page.addInitScript(() => {
+            const real = window.matchMedia.bind(window);
+            (window as any).phone = false;
+            window.matchMedia = (query: string) => {
+                if (query !== '(max-width: 700px)') return real(query);
+                const asked = (window as any).phone as boolean;
+                return { media: query, matches: asked, addEventListener() { /* no news */ }, removeEventListener() { /* none to end */ } } as unknown as MediaQueryList;
+            };
+        });
+        await open(page, '#pitch/perception/bells');
+        const opener = page.getByRole('button', { name: 'Teaching settings', exact: true });
+        const dialog = page.locator('dialog.settings:not(.check)');
+        const state = () => dialog.evaluate((d) => {
+            const at = document.activeElement as HTMLElement;
+            return {
+                open: [...d.querySelectorAll<HTMLDetailsElement>('details.group')].map((g) => g.open),
+                names: [...d.querySelectorAll('details.group > summary')].map((n) => `${n.getAttribute('tabindex')} ${n.getAttribute('aria-hidden')}`),
+                focus: `${at.tagName} ${(at.closest('label')?.textContent ?? at.textContent ?? '').trim().slice(0, 28)}`,
+            };
+        });
+        const width = (phone: boolean, told: boolean) => page.evaluate(([p, t]) => { (window as any).phone = p; if (t) window.dispatchEvent(new Event('resize')); }, [phone, told]);
+        const pressName = (i: number) => dialog.evaluate((d, n) => d.querySelectorAll<HTMLElement>('details.group > summary')[n].click(), i);
+        const WIDE = { open: [true, true, true, true], names: Array(4).fill('-1 true'), focus: 'INPUT Light each card as it sounds' };
+        const PHONE = { open: [true, false, false, false], names: Array(4).fill('null null') };
+
+        await opener.click();
+        expect(await state(), 'a wide screen: every group open, no name a button, the focus on the first setting').toEqual(WIDE);
+        await page.keyboard.press('Escape');
+
+        // The window is a phone's width now, and nothing has said so: the settings open as a phone's.
+        await width(true, false);
+        await opener.click();
+        expect(await state(), 'opened at a phone\'s width: one drawer open, each name a button, the first of them where the dialog opens').toEqual({ ...PHONE, focus: 'SUMMARY What is seen' });
+        // A name is a button there: pressed, its drawer opens and the other shuts.
+        await pressName(1);
+        await expect.poll(async () => (await state()).open, 'a press on a name opens its drawer and shuts the other').toEqual([false, true, false, false]);
+        await page.keyboard.press('Escape');
+
+        // And the other way: wide again, and nothing has said so. They open as a wide screen's. (Fitted at opening
+        // only where the window was narrow, they opened as the phone's they were last: this was not tried.)
+        await width(false, false);
+        await opener.click();
+        expect(await state(), 'opened at a wide screen\'s width after a phone\'s').toEqual(WIDE);
+        await page.keyboard.press('Escape');
+        await width(true, false);
+
+        // Wide again while they are open, and the page told only that the window changed size.
+        await opener.click();
+        await width(false, true);
+        expect(await state(), 'made wide while open').toEqual(WIDE);
+        // A name is no button there: pressed, nothing shuts.
+        await pressName(1);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+        expect((await state()).open, 'a press on a name does nothing on a wide screen').toEqual([true, true, true, true]);
+        // And a phone's width again while open: the drawer left open is the one the focus is in.
+        await width(true, true);
+        expect(await state(), 'made narrow while open').toEqual({ ...PHONE, focus: WIDE.focus });
+        // A change of size that leaves the width a phone's fits nothing again: the drawer a person opened stays open,
+        // though the focus is in another. (Fitted again at every change of size, a phone turned or a keyboard coming
+        // up shut the drawer that was open and opened the first: this was not tried.) Told of a change, and then a
+        // real one, of the window's height alone.
+        await pressName(3);
+        await expect.poll(async () => (await state()).open, 'the last drawer opened by its name').toEqual([false, false, false, true]);
+        await width(true, true);
+        await page.setViewportSize({ width: 1280, height: 956 });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))));
+        expect(await state(), 'the window changed size and is still a phone\'s width: the drawer opened stays open').toMatchObject({ ...PHONE, open: [false, false, false, true] });
+    });
+
     test('the teaching settings with a tap delay measured: its longer words take two lines beside the button, and the dialog is no taller', async ({ page }) => {
         // "Tap delay: 120 ms, allowed for" is some 50 px longer than "Tap delay: not checked". In a window 1000 to 1027
         // px wide the button dropped under the words; the dialog was then taller than a window 600 px tall shows, and
