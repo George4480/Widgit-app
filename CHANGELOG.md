@@ -29,8 +29,8 @@ are as they were, and their 379 unit tests and their golden frames pass unchange
 - **One inspector, for the part chosen and no other:** its name, the beat it comes in on, "Play once" / "Repeat" /
   "Play once, then show rests", how it is shown, and one small menu (Move up, Move down, Make a copy, Remove). On a
   window 700 pixels wide or less the lanes come first and the inspector is a sheet over the foot of the window.
-- **Each state is drawn as what it is:** waiting to come in (a muted ground with fine lines across it, the last
-  bar before it counted as a bar is counted, "1 2 3 4", and a mark on the beat the part comes in on); sounding;
+- **Each state is drawn as what it is:** waiting to come in (a muted ground with fine lines across it, every beat
+  of the wait counted as its bar is counted, "1 2 3 4", and a mark on the beat the part comes in on); sounding;
   held; a rest written in its music;
   finished (a dimmed, empty ground, darker than any lane that is playing; on a stave, empty dimmed paper to the end
   of the bar, with no rest written in it); starting again (a double line, with "2nd", "3rd"). None of these is
@@ -119,13 +119,35 @@ was left with Enter, the files' names were made up, and the phone's menu was nev
   "Each beat is 160 wide."; a note about the count-in on a page with no count-in.
 - **Twelve comments said what the code did not do.** Each is now true, or gone with the code it was about.
 
-**The owner, on a picture of the mended page (28 December): "never count down".** A waiting lane counted the beats
-left before its part came in, "4 3 2 1". A wait is now counted as its bar is counted, from one up to the number of
-beats in the bar: the bar before an entry reads "1 2 3 4" (or "1 2 3" in three), each number on its own beat, with the
-one on the beat now the strong one. A part that comes in part-way through a bar has the bar's own numbers before it,
-over the bar line as counting goes ("3 4 1 2", and in on three). In a piece with no bars the last four beats before
-an entry are counted one to four. `countOn` in `src/lanes/draw.ts` is the rule, and a test holds that no count ever
-goes down, for every entry and every time.
+**The owner, on a picture of the mended page (28 December): "never count down, its from the start to the bar
+duration length".** A waiting lane counted the beats left before its part came in, "4 3 2 1". A wait is now counted
+as its bar is counted, from one on the bar's first beat up to the number of beats in the bar: a bar's wait reads
+"1 2 3 4" (or "1 2 3" in three), each number on its own beat, with the one on the beat now the strong one.
+
+- **Every beat of a wait is counted, and the count starts where the bar does.** The first mend counted only the last
+  four beats before an entry, a window kept from the countdown. A part that came in on the second beat of the second
+  bar then read blank, "2 3 4", "1": a count that began on a two, which is not "from the start". Two bars of waiting
+  read a blank bar and then "1 2 3 4". Now such a part reads "1 2 3 4, 1" and comes in on two, and two bars read
+  "1 2 3 4, 1 2 3 4".
+- **A piece with no bars is given no bar.** The window counted four beats there, which is a bar of four made up for
+  music that has none. Each beat of a wait now has its number in the piece, from the piece's first beat: the numbers
+  the ruler has over them.
+- `countOn` in `src/lanes/draw.ts` is the rule. Tests hold, for every time from none to six and every entry up to
+  beat twenty, that every beat of a wait is counted, that a count is one more than the one before it or is a one, that
+  a one falls on a bar's first beat and nowhere else, and that no count passes the bar's length.
+
+**A fault on `main`, met in this branch's checks (28 December).** It is not the Ensemble page's. The teaching settings
+of the Resources pages were fitted to a phone's width when the browser said that the width had changed, and a browser
+says so a moment after it has. A press that opened them in that moment opened them as a wide screen's: the focus on
+the first group's name, which is hidden from a screen reader there and is no stop for Tab. The other-browsers branch
+(PR #134) found this in WebKit and mends it: the settings are fitted as they open and as the window changes size,
+wherever the width is not the one they were last fitted to. In GitHub's checks the same thing happened in Chromium
+three times on one tree, at the phone step of "the teaching settings and the keyboard": twice on this stage's pull
+request, and again on `main` once the stage was merged, which left `main`'s checks failing. It did not happen in 136
+runs of that test here. That mend and its own test are brought across word for word (`src/exercises/page.ts`;
+"the teaching settings are fitted to the width the window has as they open…" in `test/e2e/resources.spec.ts`), so
+that the two branches change those lines in the same way. Taken out, the test fails; with it, the six tests of the
+teaching settings pass. PR #134 is as it was.
 
 **Left as it is, and why**
 - Eight lanes are not all in sight on a laptop: a lane is 112 pixels high whatever their number. The toolbar's line
@@ -141,7 +163,7 @@ it can be given an ending of its own; and, from the reading, that the browser as
 dropped file is a board to add, and that settings opened with the keyboard take the focus.
 
 **Tests**
-- New: `test/unit/lanes-parts.test.ts` (121), `arrangement-edit.test.ts` (67), `arrangement-demo.test.ts`
+- New: `test/unit/lanes-parts.test.ts` (122), `arrangement-edit.test.ts` (67), `arrangement-demo.test.ts`
   (21), `read-board.test.ts` (14); `test/e2e/ensemble.spec.ts` (41, five of them also in Firefox and
   WebKit); one test in `test/e2e/build.spec.ts`. Of these, 9, 12, 2 and 22 came with the reading: each fault it
   showed has a test of the suite's own, which drives the page as the reading did (a box left by Tab or by a press,

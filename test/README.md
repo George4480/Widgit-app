@@ -2309,7 +2309,7 @@ The piece most of these run on is the example an empty page offers (`src/teach/a
 fixture the owner set (28 December 2026): eight beats in two bars of four; a drum's four beats repeat exactly once;
 fruit finish after beat four; bells wait until beat five; a tune's note struck on beat four is held over the bar line.
 
-`test/unit/lanes-parts.test.ts` (121 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
+`test/unit/lanes-parts.test.ts` (122 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
 draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
 lanes' own tests):
 
@@ -2324,7 +2324,7 @@ lanes' own tests):
 | One playhead | One rectangle, from one beat's boundary to the next, from under the ruler to the foot of the last lane; none before the first beat; the stave's own box lit on that beat and no card lane's. Over the paper of a stave whose part waits or has finished it is drawn again, inside the paper's corners, since the paper would cover it. On a video's page of one or two lanes it starts where the lanes do |
 | The lines through the lanes | A line at the bar line where the stave's own is; fainter lines between the other beats; a double line where the piece ends. All under the music |
 | Each state as what it is | Waiting: the muted ground to the beat it comes in on, fine lines right across it and nowhere else, a line and a flag on the entry beat, and no card and no rest. Finished: the dimmed ground, dimmer than a lane that plays or waits, and nothing drawn. Repeating: the double line and "2nd", "3rd", "4th". A rest of its own music: its rest card |
-| A wait is counted up, never down | The owner, 28 December 2026, on a picture of a lane counted "4 3 2 1": "never count down". The bar before an entry reads 1, 2, 3, 4 from left to right, each number over its own beat, and the number on the beat now is the strong one; in three, 1, 2, 3. The rule by itself (`countOn`): a whole bar before an entry in 4, 3 and 2; an entry part-way through a bar, counted by each beat's own number in its bar ("3, 4, 1, 2"); with no bars, the last four beats numbered from one; and, for every time from none to six and every entry up to beat twenty, no count ever followed by a smaller one except a new bar's 1 |
+| A wait is counted up, never down, from where the bar starts | The owner, 28 December 2026, on a picture of a lane counted "4 3 2 1": "never count down, its from the start to the bar duration length". A bar's wait reads 1, 2, 3, 4 from left to right, each number over its own beat, and the number on the beat now is the strong one; in three, 1, 2, 3. Drawn: two bars of waiting are both counted, neither left blank; a part in on the second beat of the second bar reads 1, 2, 3, 4, 1 and not a count that begins on a two; a piece with no bars has each beat's number in the piece and no bar of four made up; a page a part waits all through is counted all through, and the page it comes in on has no count. The rule by itself (`countOn`), for every time from none to six and every entry up to beat twenty: every beat of the wait is counted; a count is one more than the one before or is a one; a one is on a bar's first beat and nowhere else; no count passes the bar's length; a beat that is no beat of the wait has none |
 | A stave whose part waits or has finished | Its paper veiled to the entry beat, no rest written there, no box lit. Finished: its paper veiled from its last beat, and the rest of its bar left empty, with no rest written after a part that stops ("Part finished: dimmed empty space"), while a part that rests to the end has its rests. A part that comes in part-way through a bar has the rests of its own beats and none before them |
 | Zoom and size | The same twelve cards under the same numbers at four sizes, each inside the lines either side of its beat, and the stave's boxes under the same numbers |
 | A page of a video | The same lanes with their names and pictures and no ruler; a longer piece paged in whole bars, with the piece's end where it falls. A part that comes in or starts again on a page's first beat is marked on that page, at its first column's edge. A long name fits its label |
@@ -2406,6 +2406,17 @@ Deliberate faults, one at a time.
 **What the new checks found in the page itself:** with a part's menu open, a press on another lane's head, or on
 Close, only put the menu away. The page was made again under the press, so the button pressed was gone before the
 press was over. The menu is now taken off the page where it stands.
+
+**A failed check that was not this page's (28 December).** One of the three Chromium shards failed twice on one
+commit of this stage, and again on `main` once the stage was merged, at the phone step of `resources.spec.ts` "the
+teaching settings and the keyboard": the settings
+had opened as a wide screen's straight after the window was narrowed. The page fitted them only when the browser said
+the width had changed, which is a moment after it has, and the test's press came first. It did not happen in 136 runs
+here (40 four at a time, 96 sixteen at a time), so no number of local runs would have shown it. The mend and its test
+are PR #134's, brought across word for word: "the teaching settings are fitted to the width the window has as they
+open and as it changes size, whether or not the browser has yet said that it changed" never tells the page of a
+change at all, so it does not depend on which comes first. With the mend taken out it fails on its first expectation
+at a phone's width.
 
 **What an independent reading found, and why these tests had not (28 December).** A reader given the stage as it was
 pushed, and told to use the page as a teacher would, reported 25 findings with 24 demonstrations; 22 of the 24 failed
