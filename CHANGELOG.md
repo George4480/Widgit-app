@@ -26,8 +26,10 @@ unit tests and golden frames are as they were.
   piece, from part of the way in, and what was already sounding there comes in over a hundredth of a second.
 - **A change made while the piece plays** (how loud, what is listened to, the tempo, a board added, a step undone)
   is heard from where the sound has got to, part of the way through a beat or not. The beat is not begun again, the
-  next comes when it was due, a held note goes on, and the old sound gives way to the new with no gap. A new tempo
-  is taken up from the same place in the music.
+  next comes when it was due, a held note goes on, and the old sound gives way as the new one comes in, with no gap
+  and never louder together than either alone. In the last beat too: that beat is not begun again, and the piece
+  ends when it was due. However long the new sound takes to make (a long piece, a slow tablet), it starts where the
+  old one has got to by then, and not behind it. A new tempo is taken up from the same place in the music.
 - **What is heard is a choice of three**, in a part's settings ("Listen to"): all the parts, this part alone, the
   other parts. Every lane goes on showing its part whatever is heard. What is being heard is said beside Play, with
   "Hear all the parts" to end it, and a lane that is not heard says "Not heard" on its head. It is a choice for the
@@ -71,7 +73,9 @@ and says so. A step that changes nothing gives back the piece it was given, so i
 `playFrom` (`src/teach/arrangement.ts`) is the one mix played from a beat, and `playOn` the same mix from any place
 in it: a mix can say what was already sounding at one of its samples (`carried`), which is what comes in gently and
 is not struck again. The player the activities and the practice dialogs use (`src/exercises/player.ts`) can now be
-given a sound that takes over from the one playing: the old one plays on until the new one starts. `countedAs`
+given a sound that takes over from the one playing, at a place it keeps on the audio's own clock (`takeOver`): the
+old one plays on until the new one starts, the two levels cross over a hundredth of a second and add up to one all
+the way, and what the old one played while the new was being made is passed over in the new. `countedAs`
 (`src/music/arrangement.ts`) is how a count-in is counted; `doOn` is the one pitch do is put on for a name. The
 existing mixer, schedule and instruments are reused; no new sound is made.
 
@@ -149,6 +153,30 @@ was run again here, and failed as the reader said, before anything was changed.
 had measured only the choice each list opens on. Every choice of every list in a part's settings is now measured at
 320 and 390 wide, and the ones that are too long are named in the test, so that another fails it.
 
+**Found by the automated review of the pull request, and mended (28 December).** Three faults, all in the way a
+change made while the piece plays is handed from the old sound to the new: the mend of the second reading's first
+finding. Each was written as a test first and failed on the code as it stood.
+- **A change in the last beat began that beat again.** Where a piece could be picked up was kept no later than the
+  start of its last beat, so six tenths of the way through beat 8 the sound went back to the top of it: its notes
+  were struck a second time and the piece ended that much late. Any place in the last beat is now a place like any
+  other, and so is the ringing on after it (a change in the last moments of the piece lands there): no beat is
+  begun, and the piece has ended.
+- **A note struck during the hand-over sounded in both sounds.** The old sound faded over a hundredth of a second
+  while the new one was at its full level from the start; only what was already sounding was made to come in. A
+  note struck in that hundredth of a second was in both: half as loud again half-way through, and over the ceiling
+  the mix is kept under. The new sound now comes in as the old one gives way, by the player's two levels, which add
+  up to one all the way; the sound it is given is the mix itself, with nothing made to come in a second time.
+- **The time the new sound took to make was not allowed for.** Where the old sound had got to was read before the
+  new mix was made, and the new sound was started after: the old one had played on meanwhile, so the new one was
+  behind it by the making. A fifth of a second to make put the music a fifth of a second late, at every change;
+  on a laptop with the example piece it is a few thousandths, which is why it was not seen. The place is now a
+  time on the audio's own clock. The new sound starts as soon as it can and passes over what the old one has played
+  since, as so much music: at a new tempo, so many beats and not so many seconds.
+
+Of these, my own tests asserted two as the design: "the new one is at its own full level throughout", and a place
+"no further on than the start of the piece's last" beat. The third was tested on a clock on which no time passed
+between asking where the sound was and starting the new one.
+
 **Not mended, of what that reading and those pictures found**
 - **On a phone, some choices are too long for the half of the sheet a list has**, and are cut short in the closed
   list once chosen. At 390 wide: the owner's "Play once, then show rests" and, behind "Name, look, sound", "Written
@@ -179,15 +207,17 @@ had measured only the choice each list opens on. Every choice of every list in a
 **Decisions that are mine, for the owner** are listed in `docs/cohesion.md` ("Ensemble, stage 2").
 
 **Tests**
-- New: `test/unit/arrangement-rehearsal.test.ts` (81): a number of times, where a part lies in a sentence, where
+- New: `test/unit/arrangement-rehearsal.test.ts` (84): a number of times, where a part lies in a sentence, where
   the piece ends, the count-in and the steady beat, what plays a part and how loud, what is heard, a tune's tonic for
   this piece and what may be tried, playing from a beat and from any place, steps that change nothing, and every
   step on a frozen piece.
-- New: `test/unit/player.test.ts` (7): the player on an audio clock of the test's own. When a sound is started and
-  stopped; that a sound which takes over leaves the old one playing until it starts, at its full level, and silent a
-  hundredth of a second after; where the new one has to begin; and that no old sound is left playing where the new
-  one cannot start.
-- New in `test/e2e/ensemble.spec.ts` (now 78, six of them also in Firefox and WebKit): playing and pausing;
+- New: `test/unit/player.test.ts` (13): the player on an audio clock of the test's own. When a sound is started and
+  stopped; the place to take over at, read off the audio's clock and not the page's; that the old sound plays on
+  until the new one starts and the two levels add up to one all the way through the hand-over; that a sound which
+  took time to make passes over what the old one played meanwhile, and at another tempo passes it over as so much
+  music; that its cues are timed from the place; and what happens to a place in a sound since replaced, in audio
+  that had to be woken, and where nothing was sounding.
+- New in `test/e2e/ensemble.spec.ts` (now 80, six of them also in Firefox and WebKit): playing and pausing;
   the owner's eight beats, heard, each part alone; what is heard; a change, a board brought in and a step undone
   while the piece plays; what plays a part and how loud; keys that differ and what may be tried; written pitches;
   a number of times and the ending; a bar and a beat typed; the handle; a rehearsal on a phone; and, from the
@@ -201,14 +231,23 @@ had measured only the choice each list opens on. Every choice of every list in a
   count-in is counted; "Repeat" for the longest part; every part repeating in three orders; every list after Undo;
   one sound for a tonic however the lane is drawn; Escape with the handle held; Enter held; a silent part listened
   to alone; a double press; a small laptop; and five widths of phone.
+- From the automated review, two browser tests: a change a third of the way through the last beat (the piece ends
+  a beat after that beat began); and a change whose sound is slow to make, in which the test makes the browser's
+  audio take a fifth of a second to get a sound ready and writes down what is asked of it. Read off the audio's own
+  clock, the new sound starts within a thousandth of a second of where the old one is, and within two thousandths
+  of a beat when the tempo is changed as well; the old level goes down and the new one up over the same hundredth
+  of a second.
 - Deliberate faults, one at a time (`test/README.md`, "The Ensemble page"): 82 in the pure code, 81 failing a test at
   once; 67 in the page and its styles, 57 failing a test at once. What did not fail showed six missing checks, each
   added and then caught, and five things that did nothing, each removed. On the second reading's mends: 30 in the
   rules, the sound and the player, 26 failing at once; 22 in the page and its styles, 19 failing at once. What did
   not fail showed three missing checks, each added and then caught; two things that could never matter, each
   removed; one fault that changes nothing; and one that is not caught and is said (`test/README.md`). Four more on
-  the two things found in pictures afterwards, all failing at once.
-- On this tree: lint clean (1,230 browser tests tagged); 2,568 unit tests in 92 files.
+  the two things found in pictures afterwards, all failing at once. On the automated review's three mends: 18 in
+  the rule and the player, 17 failing at once (the other showed a test that did not reach the case it was written
+  for; mended, and caught); 7 in the page, the player and the rule against the browser tests, 6 failing at
+  once (the other showed a check too weak to tell the mix itself from a copy of it made to come in a second time: the check asked only that the sound's first sample was not nothing, and such a copy starts on what is left of a sum taken away from itself, which is nothing to sixteen places and not exactly; the check now asks for more, and the fault is caught).
+- On this tree: lint clean (1,232 browser tests tagged); 2,577 unit tests in 92 files.
 
 ## Unreleased — Ensemble, stage 1: one piece of several parts on a page of its own, with nothing heard or saved yet
 

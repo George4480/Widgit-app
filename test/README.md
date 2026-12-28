@@ -2367,15 +2367,21 @@ mix's own samples, beat by beat):
 | Every step leaves what it was given as it was | Each run on a frozen example, and each part's music compared with what it was brought in with |
 | "Repeat" and the ending | The longest part set to repeat keeps the piece its length, said; put back to play once, the ending is no longer said, and a part moved out and back leaves the piece as long; an ending a teacher chose stays; a number of times taken away hands the ending back; endings are offered to sixteen past where the piece ends now and never past the longest a piece may be; an ending moved to a bar line says so |
 | One pitch for a name | Do on each of twelve names; the tune's own do in G read from what it sounds; one proposal, one tonic and one sound with the bells drawn three ways; the app's own F and not the nearer one below; not offered, and no other octave, where the stave has no line for it |
-| Picked up anywhere | What was sounding is told apart from what is struck on the sample, to the sample, against the note's own samples; the start comes in from nothing in a straight line and is the mix from then on; part of the way through a beat the beat is not begun again and the held note is under half its struck level; in the count-in the count it is in comes first; kept within the track |
+| Picked up anywhere | What was sounding is told apart from what is struck on the sample, to the sample, against the note's own samples; the start comes in from nothing in a straight line and is the mix from then on; part of the way through a beat the beat is not begun again and the held note is under half its struck level; in the count-in the count it is in comes first; kept within the track. Part of the way through the last beat that beat is not begun again and the piece ends when it was due; after it, in the ringing on, no beat is begun and the piece has ended. For a player that brings it in, the sound is the mix itself and no copy: with the old sound at one level and it at the rest, a note struck in the hand-over is heard once |
 | How a count-in is counted | Whole bars, two bars, not whole bars ("3, 1, 2, 3"), no bars, none; the page's note says the same count |
 
-`test/unit/player.test.ts` (7) runs the player on an audio clock of the test's own (no browser, nothing heard): a
-sound is started a moment ahead through a level of its own and its cues run when it is heard; a new sound ends the
-one before at once; stop drops the cues; with no audio the cues still run. A sound that takes over: where it has to
-begin; the old one at its full level until the new one starts and silent a hundredth of a second after, then taken
-off the audio; its cues dropped at once; no old sound left playing where the new one cannot start, or is itself
-overtaken while the audio wakes.
+`test/unit/player.test.ts` (13) runs the player on an audio clock of the test's own (no browser, nothing heard): a
+sound is started a moment ahead through a level of its own, from its own beginning and at its full level, and its
+cues run when it is heard; a new sound ends the one before at once; stop drops the cues; with no audio the cues
+still run, and a sound that goes on from a place is timed from the place. A sound that takes over: the place, read
+off the audio's clock where the page's has run differently; the old one at its full level until the new one
+starts, the new one coming in as it gives way, the two levels adding up to one at seven times through the
+hand-over; then the old one taken off the audio, its cues dropped at once. A sound a fifth of a second in the
+making starts a fifth of a second into itself, where the old one is, with its cues timed from the place; at
+another tempo what has gone by is passed over as so much music, and the cues are moved by the difference; ready in
+good time, nothing is passed over. A place in a sound since replaced is not gone on from; audio that had to be
+woken, or that woke late with nothing sounding, times the sound from its own start. No old sound is left playing
+where the new one cannot start, or is itself overtaken while the audio wakes.
 
 `arrangement.test.ts`, `arrangement-parts.test.ts` and `arrangement-edit.test.ts` changed where stage 1's rule that a
 piece needs a part that does not repeat became "or says how long it is" (68 tests in `arrangement-edit.test.ts`).
@@ -2391,7 +2397,7 @@ file's bytes are as they were; seven kinds of file that are not a board are each
 to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with the
 reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (78 browser tests; six also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (80 browser tests; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`:
 
 | What | How it is checked |
@@ -2426,6 +2432,8 @@ reader's own reason.
 | The smallest phone | At 320 wide, before a piece, with the example, with the piece's settings open and with a part's settings open: nothing scrolls sideways; each of the piece's three lists is inside the window, at least 44 pixels high, its chosen words read whole (the ending's longest choice is the one it opens on); so are five of a part's lists |
 | A rehearsal on a phone | The bells slid a beat later by their handle, set to repeat three times and listened to without the others, all from the sheet; every list shows its chosen words whole, and "Not heard" fits its head; with the sheet away the choice is still said beside Play; Undo and Redo count each step |
 | A change part of the way through a beat | At 40, the tune alone, "How loud" changed six tenths of a second into the beat its held note is struck on: the sound given starts part of the way through that beat; the note is under three tenths of its struck level; the next beat's words come 1.2 to 1.85 seconds after the last (a beat is 1.5); the beat shown never goes back. A new tempo is taken up from the same place in the beat |
+| A change in the last beat | At 40, the drum made quieter a third of the way through beat 8: the sound given starts part of the way through that beat, with under 1.15 seconds of the piece left (a beat is 1.5); what the label shows next comes 1.2 to 1.85 seconds after "Beat 8 of 8" did |
+| A change whose sound is slow to make | The test writes down what is asked of the browser's audio (each start, each level) and makes a sound take a fifth of a second to get ready. On the audio's own clock: the new sound passes over more than 0.15 s of itself, and starts within a thousandth of a second of where the old one is in the piece; the old level is set to 1 and goes to 0, the new is set to 0 and goes to 1, over the same hundredth of a second, and nothing else is asked of a level; the sound given starts on a sample that is not silence. Then the tempo is changed from 60 to 120, as slow to make: the third sound starts within two thousandths of a beat of where the second is |
 | A change in the count-in | The count goes on from where it was, with nothing else shown between two counts; the count-in itself changed, the piece is counted in again from the new one's start |
 | How the count-in is counted | The words watched as they change: one to four twice for two bars; "3, 1, 2, 3" for four beats before a tune in three, with the strongest click on "1" and the page's note saying the same |
 | "Repeat" and the order of the lists | The longest part set to repeat: the piece as long, said in its settings, no refusal; put back, the ending no longer said. Three orders of setting three parts to repeat give one piece |
@@ -2498,6 +2506,21 @@ Deliberate faults, one at a time.
   and at 320 wide, and name the ones known to be too long for half the sheet (one at 390 with the lists a rehearsal
   uses; seven at 320 with "Name, look, sound" open): a choice added that is cut as well fails them.
 - Every fault counted as caught failed an expectation; none by a build that would not start.
+
+**The automated review's three mends, with deliberate faults one at a time (28 December).**
+
+- **The rule and the player**, each against the unit tests: 18. 17 failed a test at once. One did not: a place
+  where nothing was sounding, kept to once there is sound. The test written for it woke the audio through the
+  player's own asking, which drops the place by another line; it now has the audio wake late by itself, and the
+  fault is caught.
+- **The page, the player and the rule**, each against the browser tests: 7. 6 failed a test at once (the other showed a check too weak to tell the mix itself from a copy of it made to come in a second time: the check asked only that the sound's first sample was not nothing, and such a copy starts on what is left of a sum taken away from itself, which is nothing to sixteen places and not exactly; the check now asks for more, and the fault is caught).
+- Every fault counted as caught failed an expectation; none by a build that would not start.
+
+**What the automated review showed of the tests.** Two of its three faults were asserted by tests as the design:
+the player's test said of the new sound "at its own full level throughout", and the rule's test said a place is "no
+further on than the start of the piece's last" beat. The third passed because the test's clock did not move between
+asking where the sound was and starting the new one, and the browser test of a change allowed a beat to be a third
+of a second late. The browser's audio is now made slow by the test and read on its own clock.
 
 **What the second reading showed of the tests.** Each of these passed with the behaviour broken, and why: a change
 while the piece plays (the test read which beat the new sound started from, never when); a tonic's octave (the test

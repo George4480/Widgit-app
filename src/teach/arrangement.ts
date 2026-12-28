@@ -337,7 +337,8 @@ export interface Playing {
     readonly into: number;
     /**
      * The sound from there to the end of the track: a part of the mix, which is not copied, but where something was
-     * already sounding there: then a copy, in which that comes in over a moment (RISE_SECONDS).
+     * already sounding there and nothing is playing for it to take over from: then a copy, in which that comes in over
+     * a moment (RISE_SECONDS).
      */
     readonly samples: Float64Array;
     /**
@@ -348,7 +349,10 @@ export interface Playing {
     readonly counts: readonly { readonly count: number; readonly at: number }[];
     /** Each beat of the piece from `from` on, and when it begins: before the start (below 0) for a beat picked up part of the way through. */
     readonly beats: readonly { readonly beat: number; readonly at: number }[];
-    /** When the piece's last beat ends: what is heard after that is the last sounds ringing on. */
+    /**
+     * When the piece's last beat ends: what is heard after that is the last sounds ringing on. Not after the start (0
+     * or below) where the piece is picked up in that ringing on.
+     */
     readonly ends: number;
 }
 
@@ -382,22 +386,28 @@ function pickedUp(mix: Pick<Mix, 'samples' | 'carried'>, first: number): Float64
  * while the piece plays can be heard from where the sound is, with the pulse unbroken.
  *
  * Every time is worked out from the whole beats before it, as the mix's own are. `at` is kept within the track: no
- * earlier than the count-in's first beat, and no later than the start of the piece's last.
+ * earlier than the count-in's first beat, and no later than the end of the last sound ringing on. Any place in the
+ * last beat is a place like any other, and after it the piece's beats are over: the last one is still the beat it is
+ * in, and only the ringing on is left to hear.
+ *
+ * With `takesOver` the sound is for a player that brings it in as the sound before it gives way (Player.play, with a
+ * place to take over at): the two together are one sound's worth, so nothing is made to come in here.
  */
-export function playOn(arr: Arrangement, mix: Pick<Mix, 'samples' | 'carried'>, at: number): Playing {
+export function playOn(arr: Arrangement, mix: Pick<Mix, 'samples' | 'carried'>, at: number, takesOver = false): Playing {
     const length = lengthOf(arr);
     const beatSeconds = 60 / arr.tempo;
-    const into = Math.min(Math.max(Number.isFinite(at) ? at : -arr.countIn, -arr.countIn), length - 1);
+    const trackBeats = mix.samples.length / SAMPLE_RATE / beatSeconds - arr.countIn;
+    const into = Math.min(Math.max(Number.isFinite(at) ? at : -arr.countIn, -arr.countIn), Math.max(trackBeats, length - 1));
     const first = Math.min(mix.samples.length, Math.round((arr.countIn + into) * beatSeconds * SAMPLE_RATE));
     const zero = first / SAMPLE_RATE;
     const when = (wholeBeats: number): number => wholeBeats * beatSeconds - zero;
-    // The beat it is in: below 0 in the count-in, where -1 is the count-in's last beat.
-    const reached = Math.floor(into);
+    // The beat it is in: below 0 in the count-in, where -1 is the count-in's last beat; the last beat, once that is over.
+    const reached = Math.min(Math.floor(into), length - 1);
     const from = Math.max(reached, 0);
     return {
         from: reached < 0 ? -1 : reached,
         into,
-        samples: pickedUp(mix, first),
+        samples: takesOver ? mix.samples.subarray(first) : pickedUp(mix, first),
         counts: Array.from({ length: Math.max(-reached, 0) }, (_, i) => ({ count: arr.countIn + reached + i + 1, at: when(arr.countIn + reached + i) })),
         beats: Array.from({ length: length - from }, (_, i) => ({ beat: from + i, at: when(arr.countIn + from + i) })),
         ends: when(arr.countIn + length),

@@ -48,7 +48,7 @@ import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { drawParts, partHue, partsGeometryOf, partsShapeOf, type PartsFrame } from '../lanes/draw';
 import { BAND, beatAt, boundaryOf, cardRectOf, columnOf, partsSizeFor, type PartsFit, type PartsShape } from '../lanes/layout';
 import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../lanes/pictures';
-import { Player, type Cue } from '../exercises/player';
+import { Player, type Cue, type TakeOver } from '../exercises/player';
 import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, lengthOf, levelsOf, tonicOf, type Arrangement, type Hear, type Part, type WhenShorter } from '../music/arrangement';
 import { resourceSetFor } from '../teach/resource-sets';
 import { CARD_FILES } from '../workspace/card-art';
@@ -1130,14 +1130,15 @@ function pause(): void {
  * The mix is made here and now, of the piece on show: there is no mix on its way from an earlier piece to arrive late.
  */
 function playNow(from: number): void {
-    sound((arr, mix) => playFrom(arr, mix, from), false);
+    sound((arr, mix) => playFrom(arr, mix, from), null);
 }
 
 /**
- * Give the piece as it is now to be heard, as `plan` says: from a beat (playNow), or, with `takeOver`, from where the
- * sound playing has got to, which then gives way to it with no gap (carryOn).
+ * Give the piece as it is now to be heard, as `planOf` says: from a beat (playNow), or, with a place to take over at
+ * (`over`), from where the sound playing has got to, which then gives way to it with no gap (carryOn). `pace` is the
+ * tempo of the sound playing over the piece's tempo now: 1, but after a change of tempo.
  */
-function sound(planOf: (arr: Arrangement, mix: Mix) => Playing, takeOver: boolean): void {
+function sound(planOf: (arr: Arrangement, mix: Mix) => Playing, over: TakeOver | null, pace = 1): void {
     const arr = piece();
     if (!arr) return;
     let plan: Playing;
@@ -1155,7 +1156,7 @@ function sound(planOf: (arr: Arrangement, mix: Mix) => Playing, takeOver: boolea
     }
     playing = true;
     // Taking over in the middle of the count-in, the count on show is still the one being counted.
-    if (!takeOver || plan.from >= 0) counting = null;
+    if (!over || plan.from >= 0) counting = null;
     beat = plan.from;
     lastPlayed = { plan, hear, nth: (lastPlayed?.nth ?? 0) + 1, tempo: arr.tempo, countIn: arr.countIn };
     // The count-in is counted as its bar is, up from one (never down, and never on past the bar): one to four twice
@@ -1167,7 +1168,7 @@ function sound(planOf: (arr: Arrangement, mix: Mix) => Playing, takeOver: boolea
         ...plan.beats.map((b): Cue => ({ at: b.at, run: () => { counting = null; beat = b.beat; showBeat(arr); keepInView(); } })),
         { at: plan.ends, run: () => ended(arr) },
     ];
-    void player.play(plan.samples, cues, takeOver);
+    void player.play(plan.samples, cues, over, pace);
 }
 
 /** The piece has played to its end: it is back before its first beat, for Play to start it again. Its last sounds ring on. */
@@ -1186,18 +1187,23 @@ function ended(arr: Arrangement): void {
  * sound has got to, part of the way through a beat or not. The beat is not begun again and nothing sounding is struck
  * again: the pulse a class is playing to is unbroken, and a held note goes on (playOn). Where it has got to is kept in
  * beats, so a new tempo is taken up from the same place in the music.
+ *
+ * Making the new mix takes time (more for a long piece, or on a slow tablet) and the sound plays on through it. The
+ * place to go on from is one the player keeps to on the audio's own clock: what the old sound has played by the time
+ * the new one is ready, the new one passes over (Player.play), so it is where the old one is, and not behind it by
+ * the making.
  */
 function carryOn(): void {
     if (!playing) return;
     const arr = piece();
     if (!arr) { pause(); return; }
     const was = lastPlayed;
-    const heard = player.takeOverAt();
-    const at = was === null || heard === null ? null : was.plan.into + (heard * was.tempo) / 60;
+    const over = was === null ? null : player.takeOver();
+    const at = was === null || over === null ? null : was.plan.into + (over.at * was.tempo) / 60;
     // With no sound started yet, or with the count-in itself changed while it is being counted, there is no place in
     // the sound to carry on from: the piece is played from the beat on show, as Play would.
     if (at === null || (at < 0 && arr.countIn !== was?.countIn)) playNow(beat);
-    else sound((now, mix) => playOn(now, mix, at), true);
+    else sound((now, mix) => playOn(now, mix, at, true), over, was.tempo / arr.tempo);
     showBeat(arr);
 }
 
@@ -1529,8 +1535,9 @@ if (import.meta.env.MODE === 'test') {
             /**
              * What was last given to be heard: which giving it was (the first is 1), the beat it was from, where in
              * the piece its sound starts (in beats: not a whole beat where it carried on from a change), what was
-             * chosen to be heard, how long it is, when its beats fall, and how loud it is in each beat of the piece from
-             * there (the largest sample in the beat; the count-in's beats first, numbered from minus the count-in).
+             * chosen to be heard, how long it is, its very first sample, when its beats fall, and how loud it is in each
+             * beat of the piece from there (the largest sample in the beat; the count-in's beats first, numbered from
+             * minus the count-in).
              */
             played: () => {
                 if (!lastPlayed) return null;
@@ -1543,7 +1550,7 @@ if (import.meta.env.MODE === 'test') {
                 };
                 const starts = [...plan.counts.map((c, i) => ({ beat: i - plan.counts.length, at: c.at })), ...plan.beats];
                 return {
-                    nth, from: plan.from, into: plan.into, hear: heard, seconds: plan.samples.length / rate, ends: plan.ends,
+                    nth, from: plan.from, into: plan.into, hear: heard, seconds: plan.samples.length / rate, ends: plan.ends, first: plan.samples[0] ?? 0,
                     beats: starts.map((b, i) => ({ beat: b.beat, at: b.at, peak: peak(b.at, i + 1 < starts.length ? starts[i + 1].at : plan.ends) })),
                 };
             },

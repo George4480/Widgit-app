@@ -1788,9 +1788,15 @@ it (`mixerOf`), and Play plays that mix from a beat (`playFrom`). Nothing is str
 picked up, or moved to another beat: a note held over that beat is in the mix already and goes on, coming in over a
 hundredth of a second so that the loudspeaker is not asked to start in the middle of a wave. A change made while the
 piece plays is heard from where the sound has got to, part of the way through a beat or not (`playOn`): the beat is
-not begun again, and the old sound plays on until the new one takes over from it. A class playing along is not
-thrown by a teacher turning a part down. (As first built, such a change began the beat again and struck a held note
-a second time, and this section said it did neither: the second reading, in `CHANGELOG.md`.) The count-in and the
+not begun again, the last beat no more than any other, and the old sound plays on until the new one takes over
+from it. The two cross over a hundredth of a second, their levels adding up to one, so a note struck in that moment
+is heard once and the two are never louder together than either alone. Where the sound has got to is kept as a time
+on the audio's own clock (`Player.takeOver`): the new mix takes time to make, the old sound plays on through it, and
+the new one passes over what was played meanwhile, so it is never behind by the making. A class playing along is
+not thrown by a teacher turning a part down. (As first built, such a change began the beat again and struck a held
+note a second time, and this section said it did neither: the second reading, in `CHANGELOG.md`. As mended then, it
+still began the last beat again, doubled a note struck in the hand-over, and fell behind by the time the mix took:
+the automated review, in the same place.) The count-in and the
 steady beat are the app's click, which no part can be played on, so they are never taken for a part. The count-in
 is counted as its bar is, up from one, by the page as by the clicks.
 
@@ -1866,12 +1872,15 @@ the parts do, so the piece goes back to being as long as its parts.
 - On a phone a part's settings are a sheet over the foot of the window, and Play can be under it. The sheet is put
   away, or the page scrolled. Play held above the sheet is the mend, and wants a phone in the hand to judge.
 - What plays is mixed again at each Play after a change, on the page's own thread. For eight parts and a piece of
-  two minutes that is a pause before the count-in; it was not measured on a slow tablet.
+  two minutes that is a pause before the count-in; it was not measured on a slow tablet. A change made while the
+  piece plays is heard that much later, and no longer puts the music behind.
 - The page is one module, now of some 1,500 lines. The rules it applies are outside it and tested without it; what
   is left in it is the half that only a browser can test.
 - A tune moved to another tonic is shown from there; that it sounds from there is tested in the mix, not by ear.
-- A sound that takes over from the one playing is tested on a clock of the test's own and by what the page was
-  given to play. That nothing is heard twice or left out is not tested by ear, on any device.
+- A sound that takes over from the one playing is tested on a clock of the test's own, by what the page was given
+  to play, and in Chromium by what was asked of the browser's audio on its own clock, with that audio made slow by
+  the test. That nothing is heard twice or left out is not tested by ear, on any device, nor measured in Firefox or
+  WebKit.
 - Pause and then Play goes on from the top of the beat on show.
 - Bars chosen and taken away again can leave an ending a beat or more later than it was said.
 - On a phone, long names that begin alike read the same on the lanes' heads, and the lanes do not scroll while the

@@ -35,7 +35,7 @@ interface Shown {
     time: number | null; tempo: number; title: string; countIn: number; beat: boolean; ends?: number;
 }
 /** What was last given to be heard (the page's test hook): each beat it holds, when it starts, and the largest sample in it. */
-interface Played { nth: number; from: number; into: number; hear: { only: string } | { without: string } | null; seconds: number; ends: number; beats: { beat: number; at: number; peak: number }[] }
+interface Played { nth: number; from: number; into: number; hear: { only: string } | { without: string } | null; seconds: number; ends: number; first: number; beats: { beat: number; at: number; peak: number }[] }
 
 async function open(page: Page): Promise<void> {
     await page.goto(ENSEMBLE);
@@ -2881,6 +2881,127 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         // The label never went back to a beat it had left.
         const beats = seen.map((b) => Number(/^Beat (\d+) of/.exec(b.text)?.[1])).filter((n) => !Number.isNaN(n));
         expect(beats).toEqual([...beats].sort((a, b) => a - b));
+    });
+
+    test('a change made in the last beat does not begin that beat again: the piece ends when it was due', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await page.getByLabel('Tempo').fill('40');
+        await page.getByLabel('Tempo').press('Enter');
+        await openPiece(page);
+        await steadyList(page).selectOption({ label: 'Off' });
+        await countInList(page).selectOption({ label: 'None' });
+        await headOf(page, 'Drum').click();
+        await watchBeat(page);
+        await playButton(page).click();
+        await expect(beatLabel(page)).toHaveText('Beat 8 of 8', { timeout: 20_000 });
+        const before = (await played(page))!;
+        // A third of the way through the last beat (a beat is a second and a half), the drum is made quieter.
+        await page.waitForTimeout(500);
+        await field(page, 'How loud').selectOption({ label: 'Medium' });
+        const after = (await played(page))!;
+        // The sound given after the change goes on from part of the way through beat 8: it is not at that beat's start again.
+        expect(after.nth).toBe(before.nth + 1);
+        expect(after.from).toBe(7);
+        expect(after.into).toBeGreaterThan(7.25);
+        expect(after.into).toBeLessThan(8);
+        expect(after.beats.map((b) => b.beat)).toEqual([7]);
+        expect(after.beats[0].at).toBeLessThan(-0.35);
+        // What is left of the piece is the rest of that beat, and not a whole beat more.
+        expect(after.ends).toBeGreaterThan(0);
+        expect(after.ends).toBeLessThan(1.15);
+        // And the piece ends a beat after beat 8 began, not a beat after the change.
+        await expect(beatLabel(page)).not.toHaveText('Beat 8 of 8', { timeout: 10_000 });
+        const seen = await seenBeats(page);
+        const at = seen.findIndex((b) => b.text === 'Beat 8 of 8');
+        expect(at).toBeGreaterThan(-1);
+        expect(seen[at + 1], 'what the label showed after beat 8').toBeTruthy();
+        expect(seen[at + 1].at - seen[at].at, 'milliseconds from beat 8 to the end (a beat is 1500)').toBeGreaterThan(1200);
+        expect(seen[at + 1].at - seen[at].at, 'milliseconds from beat 8 to the end (a beat is 1500)').toBeLessThan(1850);
+    });
+
+    test('a change whose sound takes time to make is heard from where the old sound has got to by then, and the two give way to each other', async ({ page }) => {
+        // What is asked of the browser's audio is written down as it is asked: each sound's start (when, and how far
+        // into itself), and each level set. And making a sound can be made slow, as it is on a slow tablet.
+        await page.addInitScript(() => {
+            const w = window as never as { __audio: { starts: { when: number; passed: number; asked: number }[]; levels: { how: string; value: number; at: number }[]; slow: number } };
+            w.__audio = { starts: [], levels: [], slow: 0 };
+            const start = AudioBufferSourceNode.prototype.start;
+            AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, when?: number, passed?: number, ...rest: number[]) {
+                w.__audio.starts.push({ when: when ?? -1, passed: passed ?? 0, asked: this.context.currentTime });
+                return start.call(this, when, passed, ...rest);
+            };
+            for (const how of ['setValueAtTime', 'linearRampToValueAtTime'] as const) {
+                const real = AudioParam.prototype[how];
+                AudioParam.prototype[how] = function (this: AudioParam, value: number, at: number) {
+                    w.__audio.levels.push({ how, value, at });
+                    return real.call(this, value, at);
+                };
+            }
+            const make = AudioContext.prototype.createBuffer;
+            AudioContext.prototype.createBuffer = function (this: AudioContext, ...args: [number, number, number]) {
+                const until = performance.now() + w.__audio.slow;
+                while (performance.now() < until) { /* busy, as a slow device is */ }
+                return make.apply(this, args);
+            };
+        });
+        const audio = () => page.evaluate(() => (window as never as { __audio: { starts: { when: number; passed: number; asked: number }[]; levels: { how: string; value: number; at: number }[] } }).__audio);
+        await open(page);
+        await example(page);
+        // At 60, a beat is a second.
+        await page.getByLabel('Tempo').fill('60');
+        await page.getByLabel('Tempo').press('Enter');
+        await openPiece(page);
+        await countInList(page).selectOption({ label: 'None' });
+        await headOf(page, 'Drum').click();
+        await playButton(page).click();
+        await expect(beatLabel(page)).toHaveText('Beat 2 of 8');
+        const first = (await audio()).starts;
+        // Without sound from the browser there is nothing to measure here: the audio must be running.
+        expect(first, 'sounds started by the browser').toHaveLength(1);
+        expect(first[0].passed).toBe(0);
+        // Now every sound takes a fifth of a second to get ready, and the drum is made quieter as the piece plays.
+        await page.evaluate(() => { (window as never as { __audio: { slow: number } }).__audio.slow = 200; });
+        await field(page, 'How loud').selectOption({ label: 'Medium' });
+        const after = (await played(page))!;
+        const { starts, levels } = await audio();
+        expect(starts).toHaveLength(2);
+        const [old, next] = starts;
+        // The new sound passes over what the old one played while it was being got ready...
+        expect(next.passed, 'seconds of the new sound passed over').toBeGreaterThan(0.15);
+        expect(next.passed).toBeLessThan(0.6);
+        // ...so that when it starts, it is at the place in the piece the old one has reached: to within a thousandth
+        // of a second, on the audio's own clock. (The old sound began at the piece's first beat.)
+        const oldIsAt = next.when - old.when;
+        const newIsAt = after.into + next.passed;
+        expect(Math.abs(newIsAt - oldIsAt), `the old sound is ${oldIsAt} s into the piece, the new one ${newIsAt} s`).toBeLessThan(0.001);
+        // It was started ahead of time, not asked for late.
+        expect(next.when).toBeGreaterThan(next.asked);
+        // And over a hundredth of a second from that start the old sound gives way as the new one comes in.
+        const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+        const at = (how: string, value: number, when: number): number => levels.filter((l) => l.how === how && l.value === value && near(l.at, when)).length;
+        expect([at('setValueAtTime', 1, next.when), at('linearRampToValueAtTime', 0, next.when + 0.01)], 'the old sound gives way').toEqual([1, 1]);
+        expect([at('setValueAtTime', 0, next.when), at('linearRampToValueAtTime', 1, next.when + 0.01)], 'the new sound comes in').toEqual([1, 1]);
+        expect(levels).toHaveLength(4);
+        // The bringing in is the player's alone. The sound it is given is the piece as it is there, the tune's held
+        // note sounding: not a copy made to come in from nothing as well, which would dip as the two crossed. (Such a
+        // copy starts on what is left of a sum taken away from itself: nothing, to some sixteen places.)
+        expect(Math.abs(after.first), 'the first sample of the sound that took over').toBeGreaterThan(1e-9);
+
+        // A new tempo, as slow to make: the place in the piece is kept, though the two sounds run at different speeds.
+        // What the old one played while the new was being got ready is passed over as so much music, not so much time.
+        await page.getByLabel('Tempo').fill('120');
+        await page.getByLabel('Tempo').press('Enter');
+        const faster = (await played(page))!;
+        const third = (await audio()).starts;
+        expect(third).toHaveLength(3);
+        const quick = third[2];
+        // Where the second sound is in the piece when the third starts, in beats (it is at 60: a second a beat); and the third (at 120: half a second).
+        const secondIsAt = after.into + next.passed + (quick.when - next.when);
+        const thirdIsAt = faster.into + quick.passed / 0.5;
+        expect(quick.passed, 'seconds of the third sound passed over').toBeGreaterThan(0.1);
+        expect(Math.abs(thirdIsAt - secondIsAt), `the second sound is ${secondIsAt} beats into the piece, the third ${thirdIsAt}`).toBeLessThan(0.002);
+        await playButton(page).click();
     });
 
     test('a new tempo while the piece plays is taken up from the same place in the music', async ({ page }) => {

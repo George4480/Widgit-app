@@ -839,12 +839,77 @@ describe('playing the piece from a beat', () => {
         [-0.5, 0.5, 1.5].forEach((beats, i) => expect(Math.abs(plan.counts[i].at - beats * BEAT)).toBeLessThan(0.6 / SAMPLE_RATE));
         expect(plan.beats).toHaveLength(8);
         expect(Math.abs(plan.beats[0].at - 2.5 * BEAT)).toBeLessThan(0.6 / SAMPLE_RATE);
-        // No further back than the count-in's first beat, and no further on than the start of the piece's last.
+        // No further back than the count-in's first beat, and no further on than the end of the track.
         const before = playOn(EXAMPLE, mix, -99);
         expect([before.from, before.into, before.counts.length, before.samples.length]).toEqual([-1, -4, 4, mix.samples.length]);
         const after = playOn(EXAMPLE, mix, 99);
-        expect([after.from, after.into, after.beats.length]).toEqual([7, 7, 1]);
+        expect([after.from, after.beats.length, after.samples.length]).toEqual([7, 1, 0]);
+        expect(after.into).toBeCloseTo(mix.samples.length / SAMPLE_RATE / BEAT - 4, 9);
         expect(playOn(EXAMPLE, mix, Number.NaN).into).toBe(-4);
+    });
+
+    it('picked up part of the way through the last beat: that beat is not begun again either, and the piece ends when it was due', () => {
+        // Six tenths of the way through the eighth beat: four tenths of a beat are left, not the whole of it.
+        const plan = playOn(EXAMPLE, mix, 7.6);
+        expect([plan.from, plan.into]).toEqual([7, 7.6]);
+        expect(plan.beats.map((b) => b.beat)).toEqual([7]);
+        expect(plan.beats[0].at).toBeCloseTo(-0.6 * BEAT, 4);
+        expect(plan.ends).toBeCloseTo(0.4 * BEAT, 4);
+        const first = Math.round(11.6 * BEAT * SAMPLE_RATE);
+        expect(plan.samples.length).toBe(mix.samples.length - first);
+        // What is struck on that beat is not heard again: the loudest thing left is far quieter than the beat's own start.
+        const loudest = (samples: ArrayLike<number>, from: number, to: number): number => {
+            let most = 0;
+            for (let i = from; i < to; i++) most = Math.max(most, Math.abs(samples[i]));
+            return most;
+        };
+        const on = Math.round(11 * BEAT * SAMPLE_RATE);
+        expect(loudest(plan.samples, 0, plan.samples.length)).toBeLessThan(loudest(mix.samples, on, on + Math.round(0.1 * BEAT * SAMPLE_RATE)) / 2);
+        // The very end of the last beat is a place too: nothing of the beat is left, and the piece ends there.
+        const edge = playOn(EXAMPLE, mix, 7.999);
+        expect([edge.from, edge.beats.length]).toEqual([7, 1]);
+        expect(edge.ends).toBeCloseTo(0.001 * BEAT, 4);
+    });
+
+    it('picked up after the last beat, in the last sounds ringing on: no beat is begun, and the piece has ended', () => {
+        // A twentieth of a beat past the end: where a change made in the last moments of the last beat is heard from.
+        const plan = playOn(EXAMPLE, mix, 8.05);
+        // The last beat is still the one it is in, begun well before; the end is not after the start.
+        expect([plan.from, plan.into]).toEqual([7, 8.05]);
+        expect(plan.beats).toEqual([{ beat: 7, at: expect.closeTo(-1.05 * BEAT, 4) }]);
+        expect(plan.ends).toBeCloseTo(-0.05 * BEAT, 4);
+        expect(plan.counts).toEqual([]);
+        // What is left to hear is the track from there on, and nothing else.
+        const first = Math.round(12.05 * BEAT * SAMPLE_RATE);
+        expect(plan.samples.length).toBe(mix.samples.length - first);
+        expect(plan.samples.length).toBeGreaterThan(0);
+        for (const i of [441, 2000]) expect(plan.samples[i]).toBe(mix.samples[first + i]);
+    });
+
+    it('for a player that brings it in as the old sound gives way, the sound is the mix itself: nothing is made to come in twice', () => {
+        const quiet = done(setBeat(EXAMPLE, false));
+        const alone = mixOf(quiet, { only: TUNE });
+        const first = Math.round(5.6 * BEAT * SAMPLE_RATE);
+        // Played from there with nothing before it, the held note comes in from nothing over a hundredth of a second...
+        const fresh = playOn(quiet, alone, 1.6);
+        expect(fresh.samples[0]).toBe(0);
+        expect(Math.abs(alone.samples[first])).toBeGreaterThan(0);
+        // ...and to take over from the sound already playing it is the mix, sample for sample, and no copy of it: the
+        // player's two levels do the bringing in, and add up to one (test/unit/player.test.ts).
+        const over = playOn(quiet, alone, 1.6, true);
+        expect(over.samples.length).toBe(fresh.samples.length);
+        expect(over.samples.buffer).toBe(alone.samples.buffer);
+        for (const i of [0, 1, 220, 441, 4410]) expect(over.samples[i]).toBe(alone.samples[first + i]);
+        // Everything else about it is the same: the place, the beats and the end.
+        expect({ ...over, samples: null }).toEqual({ ...fresh, samples: null });
+        // So through the hand-over, with the old sound at (1 - k) and this at k, what is heard is the mix itself: a
+        // note struck in that hundredth of a second is heard once, at its own level.
+        const on = Math.round(5 * BEAT * SAMPLE_RATE);
+        const struck = playOn(quiet, alone, 1, true);
+        for (const i of [0, 100, 220, 440]) {
+            const k = i / 441;
+            expect(alone.samples[on + i] * (1 - k) + struck.samples[i] * k).toBeCloseTo(alone.samples[on + i], 12);
+        }
     });
 
     it('the count-in is counted as its bar is, up from one: never down, and never on past the bar', () => {
