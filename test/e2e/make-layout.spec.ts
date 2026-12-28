@@ -237,9 +237,7 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         await open(page, 'pitch', { width: 1280, height: 720 });
         await expect.poll(() => arrangement(page)).toEqual({ ...IN_THE_BAR });
         m = await measured(page);
-        expect(offMiddle(m), '1280 px: left of the middle').toBeGreaterThan(1);
-        expect(offMiddle(m), '1280 px: by less than half of what stands at the end').toBeLessThan(m.go.width / 2);
-        expect(m.go.left - m.turn.right, '1280 px: against the end').toBeLessThanOrEqual(16);
+        expect(Math.abs(offMiddle(m)), '1280 px: in the strip\'s middle').toBeLessThanOrEqual(1);
         atTheEnd(m, '1280 px');
         await expect(page.locator('.make-pages-go')).toHaveRole('group');
         await expect(page.locator('.make-pages-go')).toHaveAccessibleName('What to do with the board');
@@ -254,21 +252,33 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         expect(await page.evaluate(() => document.getElementById('make-pages')!.firstElementChild!.id)).toBe('make-beats-field');
         // And there, where the two ends have the room to be as wide as each other, the ways keep the middle.
         expect(Math.abs(offMiddle(m)), '1280 x 800, with the note\'s length in the strip: the ways keep the middle').toBeLessThanOrEqual(1);
+
+        // A narrower window: the end needs more than a third of the strip, and the ways stand against it.
+        await open(page, 'rhythm', { width: 1120, height: 720 });
+        m = await measured(page);
+        expect(offMiddle(m), '1120 px: left of the middle').toBeGreaterThan(1);
+        expect(offMiddle(m), '1120 px: by less than half of what stands at the end').toBeLessThan(m.go.width / 2);
+        expect(m.go.left - m.turn.right, '1120 px: against the end').toBeLessThanOrEqual(16);
+        atTheEnd(m, '1120 px');
     });
 
     // The strip's end holds two buttons, and the page is not to be shorter for them: where the strip has not the room
     // for every word on one line the pages' words give way, first the two ways' and then Add page's. A button without
     // its word is its picture, a full touch target, with the same name for a reader and under the pointer. The sizes
     // are each side of the two widths where a word goes, with the side tools in one column and in two (a short window),
-    // where the strip is at its narrowest for its window.
+    // where the strip is at its narrowest for its window; and then those where the note's length stands in the strip as
+    // well, which in a short window has room for the two ways' words only from 1260 px. (Before that rule the strip took
+    // two lines there, 1180 to 1220 px wide, and the page was 48 px shorter.)
     test('where the strip has not the room for every word, the pages\' words give way before the page is made shorter: each button keeps its picture and its name, and the strip stays one line', async ({ page }) => {
         const word = (id: string) => page.locator(`#${id} .make-pages-word`);
-        for (const [section, width, height, ways, add] of [
+        for (const [section, width, height, ways, add, length] of [
             ['rhythm', 1280, 720, true, true], ['pitch', 1110, 800, true, true], ['pitch', 1110, 540, true, true], ['pitch', 1109, 800, false, true], ['rhythm', 1024, 768, false, true],
             ['pitch', 1000, 600, false, true], ['pitch', 960, 768, false, true], ['rhythm', 960, 640, false, true], ['pitch', 959, 900, false, false], ['rhythm', 900, 700, false, false], ['pitch', 900, 640, false, false],
-        ] as const) {
+            ['pitch', 1180, 561, false, true, 'make-pages'], ['pitch', 1200, 720, false, true, 'make-pages'], ['pitch', 1259, 758, false, true, 'make-pages'], ['pitch', 1260, 758, true, true, 'make-pages'], ['pitch', 1210, 760, true, true, 'make-pages'],
+        ] as readonly (readonly ['rhythm' | 'pitch', number, number, boolean, boolean, string?])[]) {
             const size = `${section} at ${width} x ${height}`;
             await open(page, section, { width, height });
+            if (length) await expect.poll(async () => (await arrangement(page)).length, `${size}: the note's length stands in the strip`).toBe(length);
             for (const id of ['make-prev', 'make-next']) await expect(word(id), `${size}: the word of ${id}`).toBeVisible({ visible: ways });
             await expect(word('make-add-page'), `${size}: the word of Add page`).toBeVisible({ visible: add });
             for (const [id, name, title] of [['make-prev', 'Previous page', 'Previous page'], ['make-next', 'Next page', 'Next page'], ['make-add-page', 'Add page', 'Add a blank page']] as const) {
@@ -279,7 +289,7 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
             for (const id of ['btn-make-video', 'btn-make-ensemble']) await expect(page.locator(`#${id} .tile-label`), `${size}: ${id} keeps its words`).toBeVisible();
             const m = await measured(page);
             expect(m.strip.height, `${size}: the strip is one line`).toBeLessThanOrEqual(56);
-            const inOrder = [m.pager[0], m.pager[1], m.pager[2], m.stripButtons[2], m.stripButtons[3], m.stripButtons[4]];
+            const inOrder = [...(length ? [m.length] : []), m.pager[0], m.pager[1], m.pager[2], m.stripButtons[2], m.stripButtons[3], m.stripButtons[4]];
             for (let i = 1; i < inOrder.length; i++) expect(inOrder[i].left, `${size}: nothing run into the one before it (${i})`).toBeGreaterThanOrEqual(inOrder[i - 1].right - 0.5);
             for (const b of m.stripButtons) {
                 expect(Math.round(b.width * 10) / 10, `${size}: 44 px wide at least`).toBeGreaterThanOrEqual(44);
@@ -287,8 +297,9 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
             }
             expect(m.strip.right - m.stripButtons[4].right, `${size}: nothing past the strip's end`).toBeGreaterThanOrEqual(0);
             // Room to spare, for a browser whose letters are a little wider than this one's: what is free before the
-            // ways between pages and between them and the strip's end, less the strip's own edge and its one gap.
-            expect((m.turn.left - m.strip.left - 14) + (m.go.left - m.turn.right - 14), `${size}: 25 px to spare on the line`).toBeGreaterThanOrEqual(25);
+            // ways between pages (after the note's length, where it stands here) and between them and the strip's end,
+            // less the strip's own edge and its one gap.
+            expect((m.turn.left - (length ? m.length.right : m.strip.left) - 14) + (m.go.left - m.turn.right - 14), `${size}: 25 px to spare on the line`).toBeGreaterThanOrEqual(25);
             expect(m.pageScrolls.across, `${size}: nothing wider than the window`).toBeLessThanOrEqual(0);
         }
     });

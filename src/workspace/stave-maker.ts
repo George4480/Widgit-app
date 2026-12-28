@@ -29,7 +29,7 @@ import { printedPage } from '../runtime/paper';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
 import { openMade, type SetDoor } from './open-made';
 import { pitchPractice } from './pitch-practice';
-import { rhythmPractice } from './rhythm-practice';
+import { rhythmPractice, type PractiseShown } from './rhythm-practice';
 import { sendToEnsemble } from './send-board';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -108,22 +108,40 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         ? staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn })
         : null);
 
+    // Practise: the tune in one of two views, over the stave. Its rhythm, beat by beat, without its pitches; or its
+    // pitches in order, without its rhythm, in the sound its video is made with. The panel's one tile opens the rhythm;
+    // each view has the way to the other, which shows the same tune (the first is shut before the second opens, so there
+    // is one view on show and one history entry: practice-view.ts).
+    const rhythmDialog = byId<HTMLDialogElement>('rhythm-practice'), pitchDialog = byId<HTMLDialogElement>('pitch-practice');
+    const practice = rhythmDialog && rhythmPractice(rhythmDialog), pitches = pitchDialog && pitchPractice(pitchDialog);
+    /** Show the tune as `open` shows it, or say why it cannot be. */
+    const practise = (open: (tune: PitchDefinition) => PractiseShown, cannot: string) => {
+        try {
+            const board = music(editor.state.tune);
+            if (!board) { say('Write a note on the stave first.'); return; }
+            const shown = open(board.definition as PitchDefinition);
+            if (shown.ok === false) say(shown.message);
+        } catch (error) {
+            say(error instanceof BoardError ? error.message : cannot);
+        }
+    };
     const trigger = byId<HTMLButtonElement>('btn-stave-practise');
-    const dialog = byId<HTMLDialogElement>('rhythm-practice');
-    const practice = dialog && rhythmPractice(dialog);
-    if (trigger && dialog && practice) {
-        trigger.onclick = () => {
-            try {
-                const board = music(editor.state.tune);
-                if (!board) { say('Write a note on the stave first.'); return; }
-                const shown = practice.open(toRhythm(board.definition as PitchDefinition), shared.audio.beat);
-                if (shown.ok === false) say(shown.message);
-            } catch (error) {
-                say(error instanceof BoardError ? error.message : 'This tune cannot be shown as a rhythm here.');
-            }
-        };
+    if (trigger && practice && pitches) {
+        const steady = rhythmDialog!.querySelector<HTMLInputElement>('#rhythm-practice-beat');
+        const asRhythm = (beat: boolean) => practise((tune) => practice.open(toRhythm(tune), beat), 'This tune cannot be shown as a rhythm here.');
+        const asPitch = () => practise((tune) => pitches.open(tune, shared.audio.sound), 'This tune\'s pitches cannot be shown here.');
+        // Opened from the panel, the steady beat is as the tune's Audio setting is; come back to from the pitches, it is as
+        // it was left.
+        let beatLeft = shared.audio.beat;
+        trigger.onclick = () => asRhythm(shared.audio.beat);
+        const toPitch = byId<HTMLButtonElement>('rhythm-practice-as-pitch'), toRhythmView = byId<HTMLButtonElement>('pitch-practice-as-rhythm');
+        if (toPitch) toPitch.onclick = () => { beatLeft = steady?.checked ?? shared.audio.beat; practice.close(); asPitch(); };
+        if (toRhythmView) toRhythmView.onclick = () => { pitches.close(); asRhythm(beatLeft); };
+        // The stave taken off the page (its video opened, another project loaded) takes the view over it with it.
         new MutationObserver(() => {
-            if (view.style.display === 'none' && dialog.open) practice.close();
+            if (view.style.display !== 'none') return;
+            if (rhythmDialog!.open) practice.close();
+            if (pitchDialog!.open) pitches.close();
         }).observe(view, { attributes: true, attributeFilter: ['style'] });
     }
 
@@ -140,26 +158,6 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
                 say(error instanceof BoardError ? error.message : 'This tune cannot be used in a piece as it is.');
             }
         };
-    }
-
-    // Practise the pitch: the same tune's pitches without its rhythm, in the sound the tune's video is made with.
-    const pitchTrigger = byId<HTMLButtonElement>('btn-stave-pitch');
-    const pitchDialog = byId<HTMLDialogElement>('pitch-practice');
-    const pitches = pitchDialog && pitchPractice(pitchDialog);
-    if (pitchTrigger && pitchDialog && pitches) {
-        pitchTrigger.onclick = () => {
-            try {
-                const board = music(editor.state.tune);
-                if (!board) { say('Write a note on the stave first.'); return; }
-                const shown = pitches.open(board.definition as PitchDefinition, shared.audio.sound);
-                if (shown.ok === false) say(shown.message);
-            } catch (error) {
-                say(error instanceof BoardError ? error.message : 'This tune\'s pitches cannot be shown here.');
-            }
-        };
-        new MutationObserver(() => {
-            if (view.style.display === 'none' && pitchDialog.open) pitches.close();
-        }).observe(view, { attributes: true, attributeFilter: ['style'] });
     }
 
     // ---- Drawing the board ----
@@ -364,7 +362,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             return make(tune, { openDoor, ...(settings ? { settings } : {}), marks });
         },
         opened(opened) {
-            if (dialog?.open) practice?.close();
+            if (rhythmDialog?.open) practice?.close();
             if (pitchDialog?.open) pitches?.close();
             const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;
             // The video this page has just made: the board is as it was.
@@ -516,7 +514,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
 
     // The editing surface: the stave, and the controls that write on it or move about it. A key reaches the tune only
     // from there, or from nowhere (no control has the focus). Every other control keeps its keys to itself, in the
-    // maker as outside it: with the focus on Make my video, Make a PDF or Practise the rhythm, a letter wrote a note
+    // maker as outside it: with the focus on Make my video, Make a PDF or Practise, a letter wrote a note
     // and Delete took one away. (The owner, 22 December 2026: "Scope destructive editing shortcuts to the editing
     // surface; unrelated controls must never alter the tune.")
     const surface: readonly HTMLElement[] = [frame, pagesRow, lengths, keys, back, on, rest];

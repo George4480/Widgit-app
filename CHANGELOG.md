@@ -4,12 +4,12 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Ensemble, stage 3, second part: a board goes straight from Create to a piece; and what a board is for is shown as pictures, in the order the work goes
+## Unreleased — Ensemble, stage 3, second part: a board goes straight from Create to a piece; and pictures before words, on the Create pages, in practice and on the Ensemble page
 
 **Where this comes from:** the owner's brief of 28 December ("Use in Ensemble" on the Rhythm, Pitch and Notation
-Create pages, a copy that changes nothing where it came from), and three things the owner said of its buttons the
-same day: order and lay them out by what each does and where it comes in the app; no "the rhythm", "the pitch"; and
-pictures before words.
+Create pages, a copy that changes nothing where it came from); three things the owner said of the buttons the same
+day: order and lay them out by what each does and where it comes in the app; no "the rhythm", "the pitch"; and
+pictures before words; and eight pictures the owner drew for them that day.
 
 **A board goes straight to a piece**
 - **Ensemble**, on every Create page: at the end of the strip under the cards, and among the tiles under Notation's
@@ -27,45 +27,103 @@ pictures before words.
   refused in words, and is not tried again each time the page opens. Pictures of a teacher's own on the board are no
   part of its music: how many did not come is said.
 
+**The owner's eight pictures, and where each is**
+
+| Picture | Where |
+|---|---|
+| Three people with quavers, in the logo's frame | Ensemble: the buttons that lead there, and the page's own header |
+| A drum with three rising notes, in the frame | Practise |
+| A video camera, in the frame | Video |
+| Three people | All the parts heard, and "Listen to" |
+| A metronome | The tempo, on the Ensemble page and in practice |
+| Crossed sticks over four beats, the first the largest | The beats in a bar |
+| Sliders | Settings |
+| Two arrows in a circle | "When its music ends", and the head of a part that repeats |
+
+Every other picture is the app's own, the same one for the same idea wherever it is met. Six have none of the owner's
+yet and are drawn here to stand in: a new piece, Fit, the steady beat, Move, Copy, and "not heard".
+
 **What a board is for, the same on every Create page: pictures, in the order the work goes**
-- **Notation:** five picture tiles under a line, where four rows of words were: Rhythm, Pitch | Video, PDF |
-  Ensemble. Practise it, make it, use it in a piece. Each is a picture and one word, a full touch target; for a
-  screen reader and under the pointer each keeps its whole name. The panel is 79 px shorter for it: in a 1024 x 768
-  window it no longer scrolls (it scrolled by 32 px, with the foot of its list of keys cut off).
+- **Notation:** four picture tiles on one line, where four rows of words were: Practise | Video, PDF | Ensemble. Each
+  is a picture and one word, over a full touch target; for a screen reader and under the pointer each keeps its whole
+  name. The list of keys that stood under them is in Help, every key of it. The panel is 465 px tall (it was 646), and
+  no longer scrolls in a 1024 x 768 window.
 - **Cards (Rhythm, Pitch):** at the strip's end, Video and then Ensemble, with the same two pictures.
 - **The page under the strip is no shorter for the second button.** Where the strip has not the room, the words of
-  Prev pg and Next pg give way (under 1110 px), then Add page's (under 960 px); each keeps its picture and its name.
+  Prev pg and Next pg give way (under 1110 px; under 1260 px in a window less than 760 px tall, on a board whose
+  strip holds a note's length too), then Add page's (under 960 px). Each keeps its picture and its name.
 - **Renamed.** "Make my video" is "Video" on its button and in the line under a Create page's heading ("then press
   Video"); to a reader it is still "Make my video". Notation's "Download PDF" is "PDF", and "Make a PDF" to a reader.
-  "Practise the rhythm" and "Practise the pitch" are "Rhythm" and "Pitch", with their names unchanged for a reader.
-- **Pictures.** Rhythm and Pitch carry their sections' own pictures. Video is the clapperboard the app already had
-  (it was an arrow). Ensemble is new, drawn here: three players. The clapperboard and the players are stand-ins
-  until the owner's own pictures replace them; each is one line to change.
+- **Shorter.** Under the stave: "Choose a note's length, then a pitch. ◀ ▶ move the blue box."
 - **The guides** (Help) list the steps in the new order, by the new words.
-- **The Ensemble page's first screen** is headed "Start a piece" (it was "Start with a saved board"), and for a
-  teacher with no board says "Make one, and press Ensemble there".
+
+**Practise: one tile, and two ways to do it**
+- **One Practise,** where there were two buttons. It opens the tune's rhythm. At the top of the view are the two
+  ways, Rhythm and Pitch, in their sections' own pictures, the one on show ringed. A press on the other shows it, with
+  the two in the same place.
+- **The view in pictures.** Play (Stop while it sounds), Steady for the steady beat, Do with its bell and its pitch,
+  Close; and the tempo and the count-in as a picture and a number. What was a heading, a sentence and three buttons of
+  words is read out to a reader as it was, and not drawn. A beat is its number and one word: Strike, Hold, Rest.
+- **The steady beat stays as it was left** when a teacher goes to the pitches and back.
+
+**The Ensemble page in pictures**
+- **Every control is a picture and one word,** as on the app's other pages, in groups by what they do: the way back;
+  Undo, Redo; Save, Open, New; Add; then Play, Rewind, Back, Next; Smaller, Fit, Larger; the tempo, the beats in a
+  bar, Settings. A reader, and the pointer, are given the whole name, which has the word in it.
+- **Settings** (it was "Count-in, beat, ending") opens straight under its own button at every width.
+- **A part's head** shows, in two small pictures, that the part repeats and that it is not heard now. That a part
+  repeats could be seen only along its lane, and was not said in the head's name.
+- **A part's menu** (Move) is a row of four tiles: Up, Down, Copy, Remove. Left and Right go along it, as Up and Down
+  did and do.
+- **The first screen** is headed "Start a piece" (it was "Start with a saved board"): Add, Open, Example, one line on
+  what a piece is made of, and the three places a board is made.
+- **What is told is one short sentence or two.** "Two keys: "Tune" is in G major; "Bells" has do on C." "The piece goes
+  on to the end of bar 2: "Drum" ends 2 beats before." "A count-in of 2 beats is counted "3, 4". The piece starts on the
+  next 1." That tunes in two keys need sound wrong together is still not said, since it is not so.
+
+**How many words are seen,** counted on the page at 1280 x 800, a list's choice as one:
+
+| | Was | Now |
+|---|---|---|
+| The Ensemble page's first screen | 77 | 31 |
+| A piece open | 81 | 45 |
+| Its settings open too | 95 | 56 |
+| One part's settings | 46 | 24 |
+| Notation's panel | 79 | 31 |
+| Practising a rhythm of one bar | 48 | 17 |
 
 **Not as tidy as it could be**
 - The board waits in the browser's storage, so it reaches only the Ensemble page of the same browser on the same
   device, and not a private window that keeps its storage apart.
 - The Ensemble tab is loaded again for each board sent: the piece is as it was, but its earlier steps of Undo are
   gone. An Ensemble page open in some other tab does not hear of the board until it is loaded again.
-- Under 1280 px the ways between pages stand left of the strip's middle, by up to 64 px: its end holds two buttons.
-- Rhythm's and Pitch's tiles carry a place's picture for a thing done here. They are the app's pictures for rhythm
-  and for pitch; a picture of practising would say more.
+- Under 1280 px the ways between pages stand left of the strip's middle, by up to 88 px: its end holds two buttons.
+- Pictures take more height than words. In a window 1280 px wide the lanes of a piece start 47 px lower than they
+  did (171 px down, from 124). At 1024 px they start 61 px higher and on a phone 9 px higher, since the bar takes a
+  line less.
+- Practising the pitches is one press further than it was.
+- The keys that write on the stave are not in sight beside it. Whoever uses them finds them in Help.
+- "1 beat each, no rests", over the pitches, is still words: no picture here says it.
+- The eight pictures are in the app at the sizes it draws them. The files they are cut from, 2048 px square, are not
+  in the repository.
 
 **Tests whose expectations changed**
 
 | Test | Was | Now | Why |
 |---|---|---|---|
-| `make-layout.spec.ts`, the strip as drawn | the ways between pages in the strip's middle at 1280 px; Make my video at its end | in the middle from 1440 px and at 1280 x 800, against the end at 1280 x 720; Make my video then Use in Ensemble at the end | a second button at the strip's end |
+| `make-layout.spec.ts`, the strip as drawn | the ways between pages in the strip's middle at 1280 px; Make my video at its end | in the middle from 1280 px, against the end at 1120 px; Make my video then Use in Ensemble at the end | a second button at the strip's end |
 | `make-layout.spec.ts`, the strip on a phone | Make my video the strip's last line | Make my video, then Use in Ensemble under it, each as wide as the strip | the same |
 | `rhythm-make.spec.ts`, the first page | the strip ends with Make my video; `#make-pages > #btn-make-video` | it ends with Make my video and Use in Ensemble; the button is inside the strip's last group | the same |
-| `notation-make.spec.ts`, every control is named | "➜ Make my video", "Download PDF", then the two practice buttons | the two practice buttons, "Make my video", "Make a PDF", "Use in Ensemble" | the order the work goes; one more |
+| `notation-make.spec.ts`, every control is named | "➜ Make my video", "Download PDF", then the two practice buttons | "Practise the tune", "Make my video", "Make a PDF", "Use in Ensemble" | the order the work goes; one Practise; one more |
 | `notation-make.spec.ts`, eight places | a button named "Download PDF" | "Make a PDF" | renamed |
-| `notation-make.spec.ts`, the practice row | two buttons on one row, 44 px each way | checked with the other three in the new tests | they are tiles now |
+| `notation-make.spec.ts`, the stave as a reader is told it | "… then press a pitch to write it in the blue box …" | "… then a pitch. ◀ ▶ move the blue box. Keys: …" | shorter |
+| `notation-make.spec.ts`, the practice row | two buttons on one row, 44 px each way | checked with the other tiles in the new tests | one tile now |
+| `rhythm-practice.spec.ts`, `pitch-practice.spec.ts` | a button for each view; the view's sentence begins "Your tune's rhythm, without its pitches:" | one button, "Practise the tune", then Rhythm or Pitch in the view; the sentence begins with the bars, or the notes | one Practise, two ways; shorter |
 | `place.spec.ts`, `place.test.ts` | "…then press Make my video." | "…then press Video." | the button's word |
-| `ensemble.spec.ts`, eleven places | "Start with a saved board"; "No saved board yet? Make one, save it, and come back:" | "Start a piece"; "No board yet? Make one, and press Ensemble there:" | a board need not be saved first |
+| `ensemble.spec.ts`, wherever a control is pressed by its name | "See an example piece", "To the start: …", "Count-in, beat, ending", "Hear all the parts", "Move up" and the rest, as words | the names as they now are, and the word on each tile | pictures and one word |
+| `ensemble.spec.ts`, the order of the page | the piece's settings under its name on a wide window, before the zoom on a narrow one | straight after their own button on both | one order at every width |
+| `ensemble.spec.ts`, `ensemble-send.spec.ts`, `arrangement*.test.ts`: what is told | the sentences as they were | the shorter ones | fewer words, the same facts |
+| `build.spec.ts`, the example piece | "See an example piece" | "Example: see a piece of four parts" | renamed |
 
 ## Unreleased — Ensemble, stage 3, first part: a piece is saved as a file of its own, opens anywhere, and is kept on the device as it is changed
 

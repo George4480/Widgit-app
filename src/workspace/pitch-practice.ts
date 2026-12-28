@@ -14,7 +14,7 @@ import { tuneOf } from '../notation/stave-board';
 import { moveWords, pitchRowOf } from '../teach/pitch-row';
 import { DEFAULT_PITCH_SOUND, pitchSoundFor } from '../teach/pitch-sounds';
 import { CARD_FILES } from './card-art';
-import { practiceView } from './practice-view';
+import { practiceView, showFact, showPlay } from './practice-view';
 import type { PractiseShown } from './rhythm-practice';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
@@ -26,6 +26,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): 
 export function pitchPractice(dialog: HTMLDialogElement) {
     const title = dialog.querySelector<HTMLElement>('#pitch-practice-title')!;
     const summary = dialog.querySelector<HTMLElement>('#pitch-practice-summary')!;
+    const facts = dialog.querySelector<HTMLElement>('#pitch-practice-facts')!;
     const list = dialog.querySelector<HTMLElement>('#pitch-practice-notes')!;
     const status = dialog.querySelector<HTMLElement>('#pitch-practice-status')!;
     const play = dialog.querySelector<HTMLButtonElement>('#pitch-practice-play')!;
@@ -43,7 +44,7 @@ export function pitchPractice(dialog: HTMLDialogElement) {
         active = undefined;
         status.textContent = message;
         playing = false;
-        play.textContent = 'Play pitches';
+        showPlay(play, false, 'pitches');
     };
 
     // The view on its own history entry, closed by the browser's Back, with the keys its own (practice-view.ts).
@@ -89,8 +90,12 @@ export function pitchPractice(dialog: HTMLDialogElement) {
 
             stop();
             const count = row.notes.length;
-            summary.textContent = `Your tune's pitches in order, without its rhythm: ${count} note${count === 1 ? '' : 's'}, with do on ${row.do.spoken}. `
-                + `Play sounds each for one beat at ${def.tempo} beats a minute, and leaves out the rests.`;
+            summary.textContent = `${count} note${count === 1 ? '' : 's'}, with do on ${row.do.spoken}. One beat each, at ${def.tempo} beats a minute, with no rests.`;
+            showFact(facts, 'tempo', def.tempo, `${def.tempo} beats a minute`);
+            // Do's bell, and the pitch it is on in this key.
+            playDo.querySelector('span')!.textContent = `Do: ${row.do.written}`;
+            playDo.setAttribute('aria-label', `Play do: ${row.do.spoken}`);
+            playDo.title = `Play do: ${row.do.written}`;
             // The row is as tall as the tune is wide in pitch: from its lowest line or space to its highest.
             const steps = row.notes.map((n) => n.step);
             list.style.setProperty('--low', String(Math.min(...steps)));
@@ -110,7 +115,7 @@ export function pitchPractice(dialog: HTMLDialogElement) {
                 cues.push({ at: track.end, run: () => light(undefined) });
                 cues.push({ at: seconds, run: () => stop('Pitches finished.') });
                 playing = true;
-                play.textContent = 'Stop pitches';
+                showPlay(play, true, 'pitches');
                 status.textContent = 'Playing the pitches.';
                 void player.play(track.samples, cues);
             };

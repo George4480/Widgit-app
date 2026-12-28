@@ -41,6 +41,29 @@ function wire() {
     }, true);
 }
 
+/**
+ * A view's Play as it stands: its picture and its one word, and its whole name, for a reader and under the pointer.
+ * `what` is what it plays ("rhythm").
+ */
+export function showPlay(play: HTMLButtonElement, sounding: boolean, what: string): void {
+    const word = sounding ? 'Stop' : 'Play', name = `${word} ${what}`;
+    play.querySelector('use')!.setAttribute('href', sounding ? '#pi-stop' : '#pi-play');
+    play.querySelector('span')!.textContent = word;
+    play.setAttribute('aria-label', name);
+    play.title = name;
+}
+
+/**
+ * One of the facts at the end of a view's first line, for the eye: `value` beside its picture, with what it is under the
+ * pointer; or none of it, where there is nothing to show (`null`). A reader has them in the view's summary.
+ */
+export function showFact(facts: HTMLElement, fact: 'tempo' | 'count-in', value: number | null, title = ''): void {
+    const at = facts.querySelector<HTMLElement>(`[data-fact="${fact}"]`)!;
+    at.hidden = value === null;
+    at.title = title;
+    at.querySelector('b')!.textContent = value === null ? '' : String(value);
+}
+
 export interface PracticeView {
     /** Show the view on a history entry of its own, with the focus on its title. */
     show(): void;

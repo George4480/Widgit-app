@@ -193,7 +193,7 @@ describe('the band\'s piece: three boards as three parts', () => {
 
     it('says that its tunes are in two keys, and moves neither', () => {
         expect(findingsOf(BAND).map((f) => f.message)).toEqual([
-            'The tunes of this piece are not in one key: "Tune" is in G major; "Bells" has do on C. Nothing has been moved: each sounds where its own music puts it.',
+            'Two keys: "Tune" is in G major; "Bells" has do on C.',
         ]);
     });
 
@@ -732,7 +732,7 @@ describe('a piece in bars, on the stave: what the reading found', () => {
         const a = piece([drum, tune]);
         expect(validateArrangement(a)).toEqual([]);
         expect(lengthOf(a)).toBe(8);
-        expect(findingsOf(a).map((f) => f.message)).toEqual(['"Drum" ends 2 beats before the end of bar 2. The piece goes on to the end of that bar, so it is 8 beats long: 2 bars of 4.']);
+        expect(findingsOf(a).map((f) => f.message)).toEqual(['The piece goes on to the end of bar 2: "Drum" ends 2 beats before.']);
         const drawn = staveNotes(a, 'tune') as StaveTune;
         expect(barEndOf(drawn)).toBe(8);
         // Its second bar is a bar of rest, and the piece plays the whole of it.

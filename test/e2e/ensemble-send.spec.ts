@@ -90,7 +90,7 @@ test.describe('Use in Ensemble: a board goes straight from a Create page to a pi
         expect(new URL(tab.url()).pathname).toBe(ENSEMBLE);
         await expect(heads(tab)).toHaveCount(1);
         expect(await names(tab)).toEqual(['Fruit']);
-        await expect(told(tab)).toHaveText('"Fruit" added from Create, in a new piece. It is a copy: changing the board changes nothing here.');
+        await expect(told(tab)).toHaveText('"Fruit" is added: a copy of your board.');
         // What waited on the device is taken off it, and the piece is kept as any piece is.
         expect(await waiting(tab), 'nothing left waiting').toBeNull();
         const sent = (await kept(tab))!.parts[0];
@@ -128,7 +128,7 @@ test.describe('Use in Ensemble: a board goes straight from a Create page to a pi
         await ready(tab);
         await expect(heads(tab)).toHaveCount(2);
         expect(await names(tab)).toEqual(['Fruit', 'Fruit 2']);
-        await expect(told(tab)).toHaveText('"Fruit 2" added from Create. It is a copy: changing the board changes nothing here.');
+        await expect(told(tab)).toHaveText('"Fruit 2" is added: a copy of your board.');
         const [one, two] = (await kept(tab))!.parts;
         expect(two.from!.digest, 'a different board from the first').not.toBe(one.from!.digest);
         expect(await waiting(tab)).toBeNull();
@@ -221,7 +221,7 @@ test.describe('Use in Ensemble: a board goes straight from a Create page to a pi
         await (await chooser).setFiles([{ name: 'mine.png', mimeType: 'image/png', buffer: makePng(120, 120, () => [200, 60, 60]) }]);
         await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles.length).toBe(2);
         const tab = await pressForTab(context, () => sendFromCards(page).click());
-        await expect(told(tab)).toHaveText('"Fruit" added from Create, in a new piece. It is a copy: changing the board changes nothing here. Your own picture on it is not in the piece.');
+        await expect(told(tab)).toHaveText('"Fruit" is added: a copy of your board. Your own picture on it is not in the piece.');
         await expect(heads(tab)).toHaveCount(1);
     });
 });
@@ -260,12 +260,13 @@ test.describe('the Ensemble page takes what was sent, once, and trusts none of i
 
     test('a board with pictures of the teacher\'s own says how many did not come; when it was sent is kept with the part', async ({ page }) => {
         await ensemble(page, { sent: sentText(2) });
-        await expect(told(page)).toHaveText('"Fruit" added from Create, in a new piece. It is a copy: changing the board changes nothing here. Your 2 own pictures on it are not in the piece.');
+        await expect(told(page)).toHaveText('"Fruit" is added: a copy of your board. Your 2 own pictures on it are not in the piece.');
         expect((await kept(page))!.parts[0].from).toMatchObject({ set: 'rhythm', on: WHEN });
         // It was a step. Undone, the start's words for a teacher with no board yet point at the same button.
         await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
         await page.getByRole('button', { name: 'Undo', exact: true }).click();
-        await expect(page.locator('.ens-makers-says')).toHaveText('No board yet? Make one, and press Ensemble there:');
+        await expect(page.locator('.ens-makers-says')).toHaveText('No board yet? Make one, and press');
+        await expect(page.locator('.ens-makers-says').getByRole('img', { name: 'Ensemble' })).toBeVisible();
     });
 });
 
@@ -275,12 +276,18 @@ test.describe('what a board is for, the same on every Create page: pictures, in 
             await create(page, section);
             const group = page.locator('.make-pages-go');
             await expect(sendFromCards(page)).toBeVisible();
-            expect(await group.getByRole('button').evaluateAll((all) => all.map((b) => ({
-                id: b.id, name: b.getAttribute('aria-label'), title: (b as HTMLElement).title, word: b.querySelector('.tile-label')!.textContent, picture: b.querySelector('use')!.getAttribute('href'),
-                drawn: !!document.querySelector(b.querySelector('use')!.getAttribute('href')!),
-            }))), section).toEqual([
-                { id: 'btn-make-video', name: 'Make my video', title: 'Make my video', word: 'Video', picture: '#pi-film', drawn: true },
-                { id: 'btn-make-ensemble', name: 'Use in Ensemble', title: 'Use in Ensemble', word: 'Ensemble', picture: '#pi-ensemble', drawn: true },
+            expect(await group.getByRole('button').evaluateAll(async (all) => {
+                await Promise.all(all.map((b) => b.querySelector('img')!.decode().catch(() => undefined)));
+                return all.map((b) => {
+                    const img = b.querySelector('img')!;
+                    return {
+                        id: b.id, name: b.getAttribute('aria-label'), title: (b as HTMLElement).title, word: b.querySelector('.tile-label')!.textContent, picture: /\/(\w+)[^/]*\.png$/.exec(new URL(img.src).pathname)?.[1],
+                        alt: img.getAttribute('alt'), drawn: img.complete && img.naturalWidth > 0, large: Math.min(img.getBoundingClientRect().width, img.getBoundingClientRect().height) >= 32,
+                    };
+                });
+            }), section).toEqual([
+                { id: 'btn-make-video', name: 'Make my video', title: 'Make my video', word: 'Video', picture: 'video', alt: '', drawn: true, large: true },
+                { id: 'btn-make-ensemble', name: 'Use in Ensemble', title: 'Use in Ensemble', word: 'Ensemble', picture: 'ensemble', alt: '', drawn: true, large: true },
             ]);
         }
     });

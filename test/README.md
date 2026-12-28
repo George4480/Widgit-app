@@ -1670,13 +1670,16 @@ so in the report ("no sound"):
   delay is not measured;
 - by touch: at 375 x 667, an empty stave and a rest alone each said, the tune unchanged, then a short tune shown with no
   sideways scrolling and nothing played; at 390 x 800 and 768 x 1024, the brief's tune written by taps, the view on the
-  screen with no sideways scrolling, Practise the rhythm, Play, the switch and Back each at least 44 px, and the tune
+  screen with no sideways scrolling, Practise, Play, the switch and Close each at least 44 px, and the tune
   played, stopped by the switch and closed by taps, the focus back on the button that opened it;
 - leaving: the browser's Back while it plays (the view shut and emptied, the sound stopped, the page, its address, the
   tune and its undo kept); Back to the tune, Escape and the browser's Back each taking the view's history entry away; a
   view opened again before the last one's step back lands; the page hidden, then left and kept, each stopping the sound
   and keeping the view on its own entry, so Back closes it (simulated: headless Chromium neither hides a page nor keeps
   one in its back-forward cache); a file dropped on the open view refused, no alert and nothing changed.
+
+(Since 28 December the view's controls are pictures. "Back to the tune", "Play rhythm" and "Play the steady beat" are the
+names a screen reader is told, by which the tests press them; what is seen is Close, Play and Steady.)
 
 ## Notation: Practise the pitch
 
@@ -1725,8 +1728,7 @@ and whether this browser can play a sound at all. Its first case is `@smoke`:
 - no key reaching the tune while the view is up: twelve keys with the focus on the view's title, then with the focus
   nowhere; the tune, the blue box and the note length as they were; and the keys the stave's again once it has gone;
 - by touch at 390 x 800 and 768 x 1024: the view on the screen with no sideways scrolling, every bell inside it;
-  Practise the pitch, Play pitches, Play do and Back to the tune each at least 44 px; played, do sounded and closed by
-  taps;
+  Practise, the way to the pitches, Play, Do and Close each at least 44 px; played, do sounded and closed by taps;
 - leaving: the browser's Back while it plays; Escape and Back to the tune each taking the view's history entry away;
   the view emptied as it closes; the two views together, one closed and the other opened before the step back lands,
   each way round, the one opened keeping its own entry and Back closing it and not the page; the page hidden
@@ -1734,6 +1736,21 @@ and whether this browser can play a sound at all. Its first case is `@smoke`:
 
 Two lines of the views' code are not reached from the page, so no test reaches them: the view's own refusal of a row
 with no notes (the maker refuses such a tune first), and closing a view that is not the one on show.
+
+**One Practise, two ways, and the views as pictures (28 December).** In the same file:
+- Practise opens the rhythm. Rhythm and Pitch are at the top of both views, in the same place in the window, at
+  1280 x 720, 390 x 800 and 320 x 640; a press on the other shuts the view on show and stops its sound, and one step
+  Back closes whichever is open; a press on the one on show changes nothing. The steady beat is as it was left when the
+  rhythm is come back to, and as the tune has it when Practise is pressed afresh;
+- every control of both views is a picture and one word in one card, at the same three sizes: each with its whole name
+  for a reader and under the pointer, 44 px or more, a picture of 32 px or more that is there to be drawn, a word that
+  can be read on its card (4.5 to 1) and is not cut off, the tools on one line with Close at its end. Play is Stop while
+  it sounds; Steady is ringed while it is on, and answers a press anywhere on its card;
+- every word that is seen in each view, as a list, so a sentence that comes back is seen to;
+- what is said to a reader and not drawn: the title, and the sentence with the bars, the tempo and the count-in. Beside
+  their pictures: the tempo, and the count-in only where there is one;
+- in forced colours, light and dark: every card has an edge, what is on has a thick one inside a card of the same size,
+  and the outline is left to the focus.
 
 ## See Song: a tune in lanes
 
@@ -2689,16 +2706,31 @@ browser, the second opened by the press as a teacher's is:
   it was sent kept with the part;
 - the cards' pages: the video's picture and Ensemble's at the strip's end, one word each, with their whole names.
 
-**What a board is for, as pictures (the same part).** `test/e2e/notation-make.spec.ts`, "what the tune is for" (6
-tests): at 1280 x 720, 1024 x 768, 390 x 800, 360 x 740 and 320 x 640 the five tiles are in the order the work goes,
-in three named groups with a line between; each is a picture that is there to be drawn and one word under its
-middle, 44 px or more each way, with its whole name for a reader and under the pointer; the video's tile is yellow;
-no word runs into the next or out of the panel, and each can be read on it (4.5 to 1); one line of tiles, two at
-320 px. And each tile does what its name says. `test/e2e/make-layout.spec.ts` has the strip's end (the two buttons
-together at the end, in the middle where there is room and against the end where there is not, with the note's
-length in the strip) and one new test at eleven window sizes each side of the two widths where a word gives way,
-with the side tools in one column and in two: the word shown or not, the button's name, its name under the pointer
-and its picture kept, every button 44 px, nothing run into its neighbour, the strip one line with 25 px to spare.
+**What a board is for, as pictures (the same part).** `test/e2e/notation-make.spec.ts`, "what the tune is for": at
+1280 x 720, 1024 x 768, 390 x 800, 360 x 740 and 320 x 640 the four tiles are on one line in the order the work goes, in
+three groups with a line between; each is a picture that is there to be drawn and one word under its middle, 44 px or
+more each way, with its whole name for a reader and under the pointer; the video's tile is yellow; no word runs into the
+next or out of the panel, and each can be read on it (4.5 to 1). Each tile does what its name says. The tiles are the
+last thing on the panel, which has no more than 24 words of its own on it; the keys that write on the stave are in Help,
+every one of them, and are told to a reader at the stave. `test/e2e/make-layout.spec.ts` has the strip's end (the two
+buttons together at the end, with the ways between pages in the middle where there is room and against the end where
+there is not) and one new test at sixteen window sizes each side of the widths where a word gives way, with the side
+tools in one column and in two, and with a note's length in the strip and without: the word shown or not, the button's
+name, its name under the pointer and its picture kept, every button 44 px, nothing run into its neighbour, the strip one
+line with 25 px to spare. That test had missed a band of windows (1180 to 1220 px wide, under 760 px tall) where the
+strip took two lines. A count by hand at 1,980 sizes, 900 to 1,500 px wide and 545 to 1,080 px tall, found it; after its mend none has two.
+
+**The Ensemble page in pictures (the same part).** `test/e2e/ensemble.spec.ts`, "pictures before words", at 1280 x 800,
+1024 x 768, 390 x 844, 360 x 740 and 320 x 640, on the first screen, with a piece, with its settings open, with a part's
+settings and its menu open, and with one part heard: every control is a picture inside its card, 32 px or more, not read
+out, and one word that is in its whole name; the whole name is under the pointer; what can be pressed is 44 px or more;
+each is whole in the window and its word can be read (4.5 to 1); no word runs into the next; the controls are in one
+order at every size. The page's words are pinned as whole sentences wherever one is told.
+`test/unit/ensemble-pictures.test.ts` (5 tests) is the set of pictures, with no page: each picture the page shares with
+the rest of the app is the app's own drawing, line for line; each drawn here is like no other; the six that are the
+owner's are each a file of its own; none has a script, a link or a word in it; the tile's colours are the other pages'.
+What is told of a piece (`test/unit/arrangement*.test.ts`) has the new sentences, and one new test of how many keys are
+said in words, two to twelve.
 
 **Its deliberate faults, one at a time (41, and four more runs).** Seven in the rule for what waits, ten on the
 Create pages, eight on the Ensemble page, seven in the strip, nine in Notation's tiles. 39 were caught at first by

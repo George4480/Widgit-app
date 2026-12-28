@@ -1,18 +1,34 @@
 // Practise the pitch (Notation's Create): a tune's pitches in a row, without its rhythm, over the stave it is written on.
 // The brief's phase 3: "Notation → Practise the pitch using the same melodic sequence", with written note names and,
 // where a tonic is defined, movable do; its gate, "One known-key phrase gives correct written names and scale degrees".
+//
+// Since 28 December 2026 the panel has one Practise tile (the owner's logo for it is one picture of rhythm and pitch
+// together). It opens the tune's rhythm, and at the top of either view, in the two sections' own logos, is the way to
+// the other: how the two are joined is tested here, at the end of the file.
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { bell, mixHits, organ, SAMPLE_RATE, type Hit, type Voice } from '../../src/audio/synth';
 import { clamp } from '../../src/exercises/sound';
 import type { PitchDefinition } from '../../src/music/pitch';
 import { hook } from './support/app';
 import { setAudio } from './support/audio';
+import { contrastRatio, parseColour } from './support/colour';
 import { heard, observeAudio, soundPlays, tape } from './support/practice-audio';
 import { noteLength, pitchKey, startMaking, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 
-const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the pitch' });
+const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the tune' });
 const view = (page: Page) => page.getByRole('dialog', { name: 'Practise the pitch' });
+const rhythmView = (page: Page) => page.getByRole('dialog', { name: 'Practise the rhythm' });
+/** The two ways to practise, at the top of whichever view is on show. */
+const way = (page: Page, to: 'Rhythm' | 'Pitch') => page.locator('dialog[open]').getByRole('group', { name: 'Practise' }).getByRole('button', { name: to, exact: true });
+/** Open the view as a teacher does: Practise, then Pitch. */
+async function openPitch(page: Page, by: 'click' | 'tap' = 'click') {
+    await trigger(page)[by]();
+    await expect(rhythmView(page)).toBeVisible();
+    await way(page, 'Pitch')[by]();
+    await expect(view(page)).toBeVisible();
+}
 const cells = (page: Page) => view(page).getByRole('listitem');
 const play = (page: Page) => view(page).getByRole('button', { name: 'Play pitches' });
 const playDo = (page: Page) => view(page).getByRole('button', { name: 'Play do' });
@@ -69,6 +85,11 @@ test('the brief\'s tune in G: its four pitches in a row, each with its bell, its
 
     await trigger(page).focus();
     await page.keyboard.press('Enter');
+    // The rhythm's view, with the way to this one a Tab back from its title: the same tune, its other way.
+    await expect(rhythmView(page).getByRole('heading', { level: 2 })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(way(page, 'Pitch')).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(view(page).getByRole('heading', { level: 2 })).toBeFocused();
     // The gate: a phrase in a known key gives the written names and the scale points. G major: do, re, ti, do.
     await expect(view(page).getByRole('list', { name: 'The tune\'s pitches, in order' })).toBeVisible();
@@ -93,7 +114,7 @@ test('the brief\'s tune in G: its four pitches in a row, each with its bell, its
     const cellBox = (await cells(page).first().boundingBox())!;
     expect(Math.abs(rowBox.height - (cellBox.height + (f - a)))).toBeLessThan(1.5);
     // What is hidden is said, and nothing is put in its place: the tune's own key and tempo.
-    const says = "Your tune's pitches in order, without its rhythm: 4 notes, with do on G. Play sounds each for one beat at 80 beats a minute, and leaves out the rests.";
+    const says = '4 notes, with do on G. One beat each, at 80 beats a minute, with no rests.';
     await expect(view(page).locator('#pitch-practice-summary')).toHaveText(says);
     await expect(view(page)).toHaveAccessibleDescription(says);
     expect(page.url()).toBe(address);
@@ -150,7 +171,7 @@ test('each pitch lights as it is heard, a beat after the one before, and the las
     await observeAudio(page);
     await startMaking(page);
     await writeTheFixture(page);
-    await trigger(page).click();
+    await openPitch(page);
     await page.evaluate(() => {
         const list = document.querySelector('#pitch-practice-notes')!;
         const lights: { t: number; lit: number }[] = [];
@@ -183,7 +204,7 @@ test('one sound at a time: Stop stops the pitches, Play do takes their place, an
     await observeAudio(page);
     await startMaking(page);
     await writeTheFixture(page);
-    await trigger(page).click();
+    await openPitch(page);
     await play(page).click();
     await expect.poll(async () => (await tape(page)).active).toBe(1);
     await view(page).getByRole('button', { name: 'Stop pitches' }).click();
@@ -219,7 +240,7 @@ test('do is the key\'s own: in C the two Cs are do and the crowned high do; in B
     await pitchKey(page, 'C').click();
     await pitchKey(page, 'High C').click();
     await pitchKey(page, 'E').click();
-    await trigger(page).click();
+    await openPitch(page);
     expect(await bells(page)).toEqual(['do', 'do-high', 'mi']);
     expect(await cells(page).locator('img').evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).alt))).toEqual(['Do', 'High do', 'Mi']);
     expect(await written(page)).toEqual(['C', 'C', 'E']);
@@ -242,7 +263,7 @@ test('do is the key\'s own: in C the two Cs are do and the crowned high do; in B
 
     // The same three notes in B flat: the lines and spaces are the same, the key moves two of them.
     await page.locator('#stave-key').selectOption({ label: 'B♭' });
-    await trigger(page).click();
+    await openPitch(page);
     expect(await written(page)).toEqual(['C', 'C', 'E♭']);
     await expect(cells(page).locator('.vh')).toHaveText(['C, the first pitch', 'C, 7 steps higher', 'E flat, 5 steps lower']);
     // Scale points 2 and 4 of B flat major: re twice, an octave apart, and fa. One bell names both res; their places differ.
@@ -270,8 +291,8 @@ test('the pitches sound as the tune\'s video does: its own pitched sound and its
     await page.locator('#back-to-sync-from-result').click();
     const before = await source(page);
     expect(before[0].sound.sound).toBe('organ');
-    await trigger(page).click();
-    await expect(view(page).locator('#pitch-practice-summary')).toHaveText("Your tune's pitches in order, without its rhythm: 2 notes, with do on C. Play sounds each for one beat at 120 beats a minute, and leaves out the rests.");
+    await openPitch(page);
+    await expect(view(page).locator('#pitch-practice-summary')).toHaveText('2 notes, with do on C. One beat each, at 120 beats a minute, with no rests.');
     await play(page).click();
     await expect.poll(async () => (await tape(page)).starts).toBe(1);
     // A held sound, each note for 0.88 of its beat, so the second is heard to start; the dotted minim is no longer than the crotchet.
@@ -285,13 +306,13 @@ test('an empty stave, or one of rests alone, is explained and opens no view', as
     await startMaking(page);
     await trigger(page).click();
     await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
-    await expect(view(page)).toHaveCount(0);
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await trigger(page).click();
     await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
-    await expect(view(page)).toHaveCount(0);
-    expect(await page.evaluate(() => history.state?.pitchPractice === true)).toBe(false);
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    expect(await page.evaluate(() => history.state?.pitchPractice === true || history.state?.rhythmPractice === true)).toBe(false);
     expect((await tape(page)).starts).toBe(0);
 });
 
@@ -305,7 +326,7 @@ test('no key pressed while the view is up reaches the tune, wherever the focus i
     const cursor = await stave.getAttribute('aria-label');
     const length = () => page.getByRole('radiogroup', { name: 'Note length' }).getByRole('radio', { checked: true }).getAttribute('aria-label');
     const chosen = await length();
-    await trigger(page).click();
+    await openPitch(page);
     const KEYS = ['c', 'd', 'Shift+C', 'r', '1', '3', 'Delete', 'Backspace', 'ArrowLeft', 'ArrowUp', 'Home', 'Control+z'];
     // With the focus in the view, on its title.
     for (const key of KEYS) await page.keyboard.press(key);
@@ -338,7 +359,7 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
             await startMaking(page);
             await writeTheFixture(page, 'tap');
             const before = await source(page);
-            await trigger(page).tap();
+            await openPitch(page, 'tap');
             await expect(view(page)).toBeVisible();
             await expect(cells(page)).toHaveCount(4);
             await picturesIn(page);
@@ -353,7 +374,7 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
                 expect(b.x).toBeGreaterThanOrEqual(box.x);
                 expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
             }
-            for (const [name, target] of [['Practise the pitch', trigger(page)], ['Play pitches', play(page)], ['Play do', playDo(page)], ['Back to the tune', back(page)]] as const) {
+            for (const [name, target] of [['Practise', trigger(page)], ['the way to the rhythm', way(page, 'Rhythm')], ['the way on show', way(page, 'Pitch')], ['Play pitches', play(page)], ['Play do', playDo(page)], ['Back to the tune', back(page)]] as const) {
                 const size = (await target.boundingBox())!;
                 expect(Math.min(size.width, size.height), `${name}: ${size.width} x ${size.height} px`).toBeGreaterThanOrEqual(44);
             }
@@ -374,8 +395,6 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
 test.describe('leaving the view', () => {
     /** The history entry the page is on is this view's own, or the rhythm view's. */
     const onEntry = (page: Page, mark: 'pitchPractice' | 'rhythmPractice' = 'pitchPractice') => page.evaluate((m) => history.state?.[m] === true, mark);
-    const rhythmTrigger = (page: Page) => page.getByRole('button', { name: 'Practise the rhythm' });
-    const rhythmView = (page: Page) => page.getByRole('dialog', { name: 'Practise the rhythm' });
 
     test('browser Back closes the view and stops its sound; the page, its address and the tune stay; closed another way, it takes its history entry with it', async ({ page }) => {
         await observeAudio(page);
@@ -386,9 +405,8 @@ test.describe('leaving the view', () => {
         const address = page.url();
         // A mark on this page: were Back to leave it, or load it again, the mark would be gone.
         await page.evaluate(() => { (window as any).practiseMark = true; });
-        await trigger(page).click();
-        await expect(view(page)).toBeVisible();
-        expect(await onEntry(page)).toBe(true);
+        await openPitch(page);
+        await expect.poll(() => onEntry(page)).toBe(true);
         await play(page).click();
         await expect.poll(async () => (await tape(page)).active).toBe(1);
 
@@ -402,12 +420,12 @@ test.describe('leaving the view', () => {
         // The view is emptied as it closes.
         await expect(page.locator('#pitch-practice-notes li')).toHaveCount(0);
 
-        await trigger(page).click();
-        expect(await onEntry(page)).toBe(true);
+        await openPitch(page);
+        await expect.poll(() => onEntry(page)).toBe(true);
         await page.keyboard.press('Escape');
         await expect(view(page)).toHaveCount(0);
         await expect.poll(() => onEntry(page)).toBe(false);
-        await trigger(page).click();
+        await openPitch(page);
         await back(page).click();
         await expect(view(page)).toHaveCount(0);
         await expect.poll(() => onEntry(page)).toBe(false);
@@ -415,42 +433,40 @@ test.describe('leaving the view', () => {
         expect(await page.evaluate(() => (window as any).practiseMark)).toBe(true);
     });
 
-    test('the two practice views share one way out: one opened before the other\'s step back lands keeps its own entry, and Back closes it and not the page', async ({ page }) => {
+    test('from one view to the other and out: each has a history entry of its own and never two, so Back closes the view on show and leaves the page', async ({ page }) => {
         await startMaking(page);
         await pitchKey(page, 'C').click();
         const address = page.url();
         await page.evaluate(() => { (window as any).practiseMark = true; });
-        // The rhythm closed and the pitch opened in one go, before the browser has stepped back for the rhythm.
-        await rhythmTrigger(page).click();
+        const entries = () => page.evaluate(() => history.length);
+        await trigger(page).click();
         await expect(rhythmView(page)).toBeVisible();
         expect(await onEntry(page, 'rhythmPractice')).toBe(true);
-        await page.evaluate(() => {
-            (document.querySelector('#rhythm-practice-back') as HTMLButtonElement).click();
-            (document.querySelector('#btn-stave-pitch') as HTMLButtonElement).click();
-        });
+        const one = await entries();
+        // The rhythm closed and the pitches opened in one go, before the browser has stepped back for the rhythm.
+        await way(page, 'Pitch').click();
         await expect.poll(() => onEntry(page)).toBe(true);
         await expect(view(page)).toBeVisible();
         await expect(rhythmView(page)).toHaveCount(0);
         expect(await onEntry(page, 'rhythmPractice')).toBe(false);
-        await page.goBack();
-        await expect(view(page)).toHaveCount(0);
-        expect(await onEntry(page)).toBe(false);
-        expect(page.url()).toBe(address);
-        expect(await page.evaluate(() => (window as any).practiseMark)).toBe(true);
-
         // And the other way round.
-        await trigger(page).click();
-        await expect(view(page)).toBeVisible();
-        await page.evaluate(() => {
-            (document.querySelector('#pitch-practice-back') as HTMLButtonElement).click();
-            (document.querySelector('#btn-stave-practise') as HTMLButtonElement).click();
-        });
+        await way(page, 'Rhythm').click();
         await expect.poll(() => onEntry(page, 'rhythmPractice')).toBe(true);
         await expect(rhythmView(page)).toBeVisible();
         await expect(view(page)).toHaveCount(0);
+        expect(await onEntry(page)).toBe(false);
+        expect(await entries(), 'one entry, however often the view changes').toBe(one);
         await page.goBack();
-        await expect(rhythmView(page)).toHaveCount(0);
+        await expect(page.locator('dialog[open]')).toHaveCount(0);
         expect(await onEntry(page, 'rhythmPractice')).toBe(false);
+        expect(page.url()).toBe(address);
+        expect(await page.evaluate(() => (window as any).practiseMark)).toBe(true);
+        // Out of the second view by Back too.
+        await openPitch(page);
+        await expect.poll(() => onEntry(page)).toBe(true);
+        await page.goBack();
+        await expect(page.locator('dialog[open]')).toHaveCount(0);
+        expect(await onEntry(page)).toBe(false);
         expect(page.url()).toBe(address);
         expect(await page.evaluate(() => (window as any).practiseMark)).toBe(true);
         await expect(trigger(page)).toBeVisible();
@@ -461,7 +477,7 @@ test.describe('leaving the view', () => {
         await observeAudio(page);
         await startMaking(page);
         await writeTheFixture(page);
-        await trigger(page).click();
+        await openPitch(page);
         await play(page).click();
         await expect.poll(async () => (await tape(page)).active).toBe(1);
         await page.evaluate(() => {
@@ -486,7 +502,7 @@ test.describe('leaving the view', () => {
         const alerts: string[] = [];
         page.on('dialog', (d) => { alerts.push(d.message()); void d.dismiss(); });
         const before = await source(page);
-        await trigger(page).click();
+        await openPitch(page);
         const outcome = await page.evaluate(() => {
             const data = new DataTransfer();
             data.items.add(new File(['not a board'], 'notes.txt', { type: 'text/plain' }));
@@ -506,5 +522,260 @@ test.describe('leaving the view', () => {
         await expect(page.locator('.warning-modal-overlay:visible')).toHaveCount(0);
         await expect(view(page)).toBeVisible();
         expect(await source(page)).toEqual(before);
+    });
+});
+
+test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a press apart', () => {
+    /** The two ways as they are drawn, in the view on show: where, how marked, and with which picture. */
+    const waysNow = (page: Page) => page.locator('dialog[open] .practice-ways button').evaluateAll(async (all) => {
+        await Promise.all(all.map((b) => b.querySelector('img')!.decode().catch(() => undefined)));
+        return all.map((b) => {
+            const r = b.getBoundingClientRect(), img = b.querySelector('img')!, s = getComputedStyle(b);
+            return {
+                word: b.textContent!.trim(), pressed: b.getAttribute('aria-pressed'), picture: /\/(rhythm|pitch)[^/]*\.png$/.exec(new URL(img.src).pathname)?.[1], alt: img.getAttribute('alt'),
+                drawn: img.complete && img.naturalWidth > 0, box: [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2), ink: s.color, ground: s.backgroundColor,
+                ring: s.boxShadow.includes('rgb(255, 228, 92)'), outline: s.outlineStyle,
+            };
+        });
+    });
+
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 768, height: 1024 }, { width: 390, height: 800 }, { width: 320, height: 640 }]) {
+        test(`in the two sections' own logos, one word each, the one on show ringed; they do not move from under the finger as the view changes (${viewport.width} x ${viewport.height})`, async ({ page }) => {
+            await page.setViewportSize(viewport);
+            await startMaking(page);
+            // A tune of many bars, whose rhythm is far taller than its row of pitches: two views of one height would prove
+            // nothing of where the buttons go. In a small window each view is longer than it, and scrolls inside it.
+            for (const name of ['C', 'E', 'G', 'E', 'C', 'E', 'G', 'E', 'C', 'E', 'G', 'E'] as const) await pitchKey(page, name).click();
+            await trigger(page).click();
+            await expect(rhythmView(page)).toBeVisible();
+            const rhythmBox = (await rhythmView(page).boundingBox())!;
+            const inRhythm = await waysNow(page);
+            await way(page, 'Pitch').click();
+            await expect(view(page)).toBeVisible();
+            await picturesIn(page);
+            const pitchBox = (await view(page).boundingBox())!;
+            if (viewport.width >= 700) expect(Math.abs(pitchBox.height - rhythmBox.height), 'the two views are not of one height').toBeGreaterThan(20);
+            for (const [name, box] of [['rhythm', rhythmBox], ['pitch', pitchBox]] as const) {
+                expect(box.y, `the ${name}'s view starts in the window`).toBeGreaterThanOrEqual(8);
+                expect(box.y + box.height, `the ${name}'s view ends in the window`).toBeLessThanOrEqual(viewport.height - 8);
+            }
+            const inPitch = await waysNow(page);
+            const shape = (ways: typeof inPitch) => ways.map(({ word, pressed, picture, alt, drawn, ring }) => ({ word, pressed, picture, alt, drawn, ring }));
+            expect(shape(inRhythm)).toEqual([
+                { word: 'Rhythm', pressed: 'true', picture: 'rhythm', alt: '', drawn: true, ring: true },
+                { word: 'Pitch', pressed: 'false', picture: 'pitch', alt: '', drawn: true, ring: false },
+            ]);
+            expect(shape(inPitch)).toEqual([
+                { word: 'Rhythm', pressed: 'false', picture: 'rhythm', alt: '', drawn: true, ring: false },
+                { word: 'Pitch', pressed: 'true', picture: 'pitch', alt: '', drawn: true, ring: true },
+            ]);
+            expect(inPitch.map((w) => w.box), 'where each is, in both views').toEqual(inRhythm.map((w) => w.box));
+            for (const w of inPitch) {
+                expect(Math.min(w.box[2], w.box[3]), `${w.word}: a full touch target`).toBeGreaterThanOrEqual(44);
+                expect(contrastRatio(parseColour(w.ink), parseColour(w.ground)), `${w.word}: its word can be read`).toBeGreaterThanOrEqual(4.5);
+            }
+            // The one on show is a statement and not a way anywhere: pressed again, as by the second half of a double press, it does nothing.
+            await way(page, 'Rhythm').dblclick();
+            await expect(rhythmView(page)).toBeVisible();
+            await way(page, 'Rhythm').click();
+            await expect(rhythmView(page)).toBeVisible();
+            await expect(view(page)).toHaveCount(0);
+        });
+    }
+
+    test('in the system\'s own colours, where no shadow is drawn, every tile has an edge and what is on a thick one, in a card of the same size; the outline is the focus\'s alone', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        /** Each tile of the view on show: its edge, its outline and its size; the steady beat by its own box, which is what is on or off. */
+        const edges = () => page.locator('dialog[open] :is(.practice-ways, .practice-tools) .practice-tile').evaluateAll((all) => Object.fromEntries(all.map((t) => {
+            const s = getComputedStyle(t.querySelector('input') ?? t), r = t.getBoundingClientRect();
+            return [t.querySelector('span')!.textContent, { edge: `${s.borderTopStyle} ${s.borderTopWidth}`, outline: s.outlineStyle, size: `${Math.round(r.width)} x ${Math.round(r.height)}` }];
+        })));
+        await page.emulateMedia({ forcedColors: 'active' });
+        await trigger(page).click();
+        await expect(rhythmView(page).getByRole('heading', { level: 2 })).toBeFocused();
+        // The pictures of the tempo and the count-in are drawn in a dark ink: they keep their light ground, on a dark page too.
+        expect(await rhythmView(page).locator('.practice-facts .pi').evaluateAll((all) => all.map((pic) => getComputedStyle(pic).backgroundColor))).toEqual(['rgb(199, 195, 255)', 'rgb(199, 195, 255)']);
+        const inRhythm = await edges();
+        expect(inRhythm).toMatchObject({ Rhythm: { edge: 'solid 5px', outline: 'none' }, Pitch: { edge: 'solid 2px', outline: 'none' }, Play: { edge: 'solid 2px', outline: 'none' }, Steady: { edge: 'solid 5px', outline: 'none' }, Close: { edge: 'solid 2px', outline: 'none' } });
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        expect((await edges()).Steady, 'on, and with the focus').toMatchObject({ edge: 'solid 5px', outline: 'solid' });
+        await page.keyboard.press('Space');
+        expect((await edges()).Steady, 'off, and with the focus: no thick edge').toMatchObject({ outline: 'solid', edge: expect.not.stringContaining('5px') });
+        await way(page, 'Pitch').click();
+        await expect(view(page)).toBeVisible();
+        const inPitch = await edges();
+        expect(inPitch).toMatchObject({ Rhythm: { edge: 'solid 2px' }, Pitch: { edge: 'solid 5px' } });
+        expect([inPitch.Rhythm.size, inPitch.Pitch.size], 'on or not, a card is one size').toEqual([inRhythm.Rhythm.size, inRhythm.Pitch.size]);
+    });
+
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 800 }, { width: 320, height: 640 }]) {
+        test(`pictures before words: every control a picture and one word in one card, its whole name for a reader and under the pointer; the tempo and the count-in a picture and a number (${viewport.width} x ${viewport.height})`, async ({ page }) => {
+            await page.setViewportSize(viewport);
+            await startMaking(page);
+            await writeTheFixture(page);
+            const metronome = (await readFile('src/ensemble/pictures/tempo.png')).toString('base64');
+            /** The view on show as it is drawn: its tools, its facts, and every word of it outside the tune. */
+            const drawn = () => page.locator('dialog[open]').evaluate(async (view) => {
+                await Promise.all([...view.querySelectorAll('img')].map((i) => i.decode().catch(() => undefined)));
+                const frame = view.getBoundingClientRect();
+                const shown = (pic: Element) => (pic instanceof HTMLImageElement ? pic.complete && pic.naturalWidth > 0 : !!document.querySelector(pic.querySelector('use')!.getAttribute('href')!));
+                const from = (pic: Element) => (pic instanceof HTMLImageElement ? new URL(pic.src).pathname.replace(/^.*\/([a-z]+)-[^/]*(\.\w+)$/, '$1$2') : pic.querySelector('use')!.getAttribute('href')!);
+                const base64 = async (img: HTMLImageElement) => { const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer()); let text = ''; for (const b of bytes) text += String.fromCharCode(b); return btoa(text); };
+                const copy = view.cloneNode(true) as HTMLElement;
+                for (const gone of copy.querySelectorAll('.vh, [hidden], [role="status"], #rhythm-practice-bars, #pitch-practice-notes')) gone.remove();
+                return {
+                    words: copy.textContent!.split(/\s+/).filter(Boolean),
+                    tools: [...view.querySelectorAll<HTMLElement>('.practice-tools > *')].map((tool) => {
+                        const control = tool instanceof HTMLLabelElement ? tool.control! : tool, pic = tool.querySelector('.pi')!, word = tool.querySelector('span')!;
+                        const r = tool.getBoundingClientRect(), p = pic.getBoundingClientRect(), w = word.getBoundingClientRect(), hit = control.getBoundingClientRect(), s = getComputedStyle(tool);
+                        return {
+                            says: { word: word.textContent, name: control.getAttribute('aria-label'), title: tool.title, picture: from(pic) },
+                            drawn: shown(pic), readOut: !(pic.getAttribute('aria-hidden') === 'true' || pic.getAttribute('alt') === ''),
+                            width: r.width, height: r.height, picture: Math.min(p.width, p.height), ink: s.color, ground: s.backgroundColor,
+                            whole: hit.width >= r.width - 1 && hit.height >= r.height - 1,
+                            inCard: [p, w].every((b) => b.left >= r.left && b.right <= r.right && b.top >= r.top && b.bottom <= r.bottom) && p.bottom <= w.top + 1,
+                            inView: r.left >= frame.left && r.right <= frame.right,
+                        };
+                    }),
+                    line: new Set([...view.querySelectorAll('.practice-tools > *')].map((t) => Math.round(t.getBoundingClientRect().top))).size,
+                    closeToEnd: view.querySelector('.practice-tools')!.getBoundingClientRect().right - view.querySelector('.practice-tools > :last-child')!.getBoundingClientRect().right,
+                    facts: await Promise.all([...view.querySelectorAll<HTMLElement>('.practice-facts > [data-fact]')].map(async (f) => {
+                        const pic = f.querySelector('.pi')!;
+                        return { fact: f.dataset.fact, value: f.querySelector('b')!.textContent, title: f.title, seen: f.checkVisibility(), drawn: shown(pic), picture: pic instanceof HTMLImageElement ? await base64(pic) : from(pic) };
+                    })),
+                    factsReadOut: view.querySelector('.practice-facts')!.getAttribute('aria-hidden') !== 'true',
+                    title: view.querySelector('h2')!.getBoundingClientRect().width,
+                };
+            });
+            const check = (seen: Awaited<ReturnType<typeof drawn>>, where: string) => {
+                for (const t of seen.tools) {
+                    const what = `${where}, ${t.says.word}`;
+                    expect(t, what).toMatchObject({ drawn: true, readOut: false, whole: true, inCard: true, inView: true });
+                    expect(Math.min(t.width, t.height), `${what}: a full touch target`).toBeGreaterThanOrEqual(44);
+                    expect(t.picture, `${what}: its picture`).toBeGreaterThanOrEqual(32);
+                    expect(contrastRatio(parseColour(t.ink), parseColour(t.ground)), `${what}: its word can be read`).toBeGreaterThanOrEqual(4.5);
+                }
+                expect(seen.line, `${where}: its tools on one line`).toBe(1);
+                expect(Math.abs(seen.closeToEnd), `${where}: Close by itself, at the line's end`).toBeLessThanOrEqual(1);
+                expect(seen.title, `${where}: its name is read and not drawn`).toBeLessThanOrEqual(1);
+                expect(seen.factsReadOut, `${where}: a reader has the facts once, in the summary`).toBe(false);
+            };
+
+            await trigger(page).click();
+            await expect(rhythmView(page)).toBeVisible();
+            const rhythm = await drawn();
+            check(rhythm, 'the rhythm');
+            expect(rhythm.tools.map((t) => t.says)).toEqual([
+                { word: 'Play', name: 'Play rhythm', title: 'Play rhythm', picture: '#pi-play' },
+                { word: 'Steady', name: 'Play the steady beat', title: 'Play the steady beat', picture: '#pi-steady' },
+                { word: 'Close', name: 'Close: back to the tune', title: 'Close: back to the tune', picture: '#pi-clear' },
+            ]);
+            expect(rhythm.facts).toEqual([
+                { fact: 'tempo', value: '80', title: '80 beats a minute', seen: true, drawn: true, picture: metronome },
+                { fact: 'count-in', value: '4', title: 'After a count-in of 4 beats', seen: true, drawn: true, picture: '#pi-steps-order' },
+            ]);
+            expect(rhythm.words, 'every word of the view, the tune\'s beats apart').toEqual(['Rhythm', 'Pitch', '80', '4', 'Play', 'Steady', 'Close']);
+            // Each beat of the tune: its number and one word; a reader has "Beat 1".
+            await expect(rhythmView(page).locator('li[data-kind]').first()).toHaveText('Beat 1Strike');
+            expect(await rhythmView(page).locator('li[data-kind] .vh').evaluateAll((all) => all.map((s) => s.textContent))).toEqual(Array(8).fill('Beat '));
+
+            // Play is Stop while it sounds, its picture with it, and Play again once it is stopped.
+            const played = () => rhythmView(page).locator('#rhythm-practice-play').evaluate((b) => [b.querySelector('use')!.getAttribute('href'), b.querySelector('span')!.textContent, b.getAttribute('aria-label'), (b as HTMLElement).title]);
+            await rhythmView(page).getByRole('button', { name: 'Play rhythm' }).click();
+            expect(await played()).toEqual(['#pi-stop', 'Stop', 'Stop rhythm', 'Stop rhythm']);
+            await rhythmView(page).getByRole('button', { name: 'Stop rhythm' }).click();
+            expect(await played()).toEqual(['#pi-play', 'Play', 'Play rhythm', 'Play rhythm']);
+
+            // The steady beat is on where its card is ringed. A press anywhere on the card is a press on it.
+            const steady = rhythmView(page).getByRole('switch', { name: 'Play the steady beat' });
+            const ringed = () => steady.evaluate((box) => getComputedStyle(box).boxShadow.includes('rgb(255, 228, 92)'));
+            await expect(steady).toBeChecked();
+            expect(await ringed()).toBe(true);
+            const card = (await rhythmView(page).locator('label[for="rhythm-practice-beat"]').boundingBox())!;
+            await page.mouse.click(card.x + card.width / 2, card.y + card.height * 0.3);
+            await expect(steady, 'pressed on its picture').not.toBeChecked();
+            expect(await ringed()).toBe(false);
+            await page.mouse.click(card.x + card.width / 2, card.y + card.height * 0.8);
+            await expect(steady, 'pressed on its word').toBeChecked();
+
+            await way(page, 'Pitch').click();
+            await expect(view(page)).toBeVisible();
+            const pitch = await drawn();
+            check(pitch, 'the pitch');
+            expect(pitch.tools.map((t) => t.says)).toEqual([
+                { word: 'Play', name: 'Play pitches', title: 'Play pitches', picture: '#pi-play' },
+                { word: 'Do: G', name: 'Play do: G', title: 'Play do: G', picture: 'do.jpg' },
+                { word: 'Close', name: 'Close: back to the tune', title: 'Close: back to the tune', picture: '#pi-clear' },
+            ]);
+            expect(pitch.facts).toEqual([{ fact: 'tempo', value: '80', title: '80 beats a minute', seen: true, drawn: true, picture: metronome }]);
+            // That each pitch is given one beat, and not its own length, is said: it is not the tune's.
+            expect(pitch.words).toEqual(['Rhythm', 'Pitch', '80', '1', 'beat', 'each,', 'no', 'rests', 'Play', 'Do:', 'G', 'Close']);
+        });
+    }
+
+    test('the facts are the tune\'s own: with no count-in there is none to show, and a flat do is written with its flat and said as one', async ({ page }) => {
+        await startMaking(page);
+        await page.locator('#stave-key').selectOption({ label: 'B♭' });
+        await pitchKey(page, 'G').click();
+        await page.locator('#btn-stave-video').click();
+        await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
+        await setAudio(page, { tempo: 100, countIn: 0 });
+        await page.locator('#back-to-sync-from-result').click();
+        await trigger(page).click();
+        await expect(rhythmView(page).locator('[data-fact="tempo"]')).toHaveText('100');
+        await expect(rhythmView(page).locator('[data-fact="count-in"]')).toBeHidden();
+        await expect(rhythmView(page)).toHaveAccessibleDescription('1 bar of 4/4 at 100 beats a minute, with no count-in.');
+        await way(page, 'Pitch').click();
+        await expect(view(page).locator('#pitch-practice-do')).toHaveText('Do: B♭');
+        await expect(view(page).locator('#pitch-practice-do')).toHaveAccessibleName('Play do: B flat');
+    });
+
+    test('the view left behind stops as the other opens, and nothing plays until it is asked for', async ({ page }) => {
+        await observeAudio(page);
+        await startMaking(page);
+        await writeTheFixture(page);
+        const before = await source(page);
+        await trigger(page).click();
+        await rhythmView(page).getByRole('button', { name: 'Play rhythm' }).click();
+        await expect.poll(async () => (await tape(page)).active).toBe(1);
+        await way(page, 'Pitch').click();
+        await expect(cells(page)).toHaveCount(4);
+        await expect.poll(async () => tape(page)).toMatchObject({ active: 0, starts: 1, stops: 1 });
+        await expect(status(page)).toHaveText('');
+        await play(page).click();
+        await expect.poll(async () => (await tape(page)).active).toBe(1);
+        await way(page, 'Rhythm').click();
+        await expect(rhythmView(page).locator('li[data-kind]')).toHaveCount(8);
+        await expect.poll(async () => tape(page)).toMatchObject({ active: 0, starts: 2, stops: 2, max: 1 });
+        await expect(rhythmView(page).getByRole('status')).toHaveText('');
+        expect(await source(page)).toEqual(before);
+        // The view emptied behind it leaves no bell of the tune in the page.
+        await expect(page.locator('#pitch-practice-notes li')).toHaveCount(0);
+    });
+
+    test('the steady beat is as it was left when the rhythm is come back to, and as the tune has it when Practise is pressed again', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        const steady = rhythmView(page).getByRole('switch', { name: 'Play the steady beat' });
+        await trigger(page).click();
+        await expect(steady).toBeChecked();
+        await steady.click();
+        await expect(steady).not.toBeChecked();
+        await way(page, 'Pitch').click();
+        await way(page, 'Rhythm').click();
+        await expect(rhythmView(page)).toBeVisible();
+        await expect(steady, 'as it was left').not.toBeChecked();
+        await steady.click();
+        await way(page, 'Pitch').click();
+        await way(page, 'Rhythm').click();
+        await expect(steady, 'and turned on again, on').toBeChecked();
+        await steady.click();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('dialog[open]')).toHaveCount(0);
+        await trigger(page).click();
+        await expect(steady, 'as the tune\'s Audio has it').toBeChecked();
+        expect(await page.locator('#audio-beat').evaluate((box) => (box as HTMLInputElement).checked)).toBe(true);
     });
 });

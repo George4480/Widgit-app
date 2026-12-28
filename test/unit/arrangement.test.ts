@@ -350,11 +350,19 @@ describe('what a teacher is told', () => {
     it('that the tunes are not in one key, each said, and nothing moved', () => {
         expect(findingsOf(BAND)).toEqual([{
             code: 'keys-differ', parts: ['tune', 'bells'],
-            message: 'The tunes of this piece are not in one key: "Tune" is in G major; "Bells" has do on C. Nothing has been moved: each sounds where its own music puts it.',
+            message: 'Two keys: "Tune" is in G major; "Bells" has do on C.',
         }]);
         // The parts are as they were: G is still G, and C still C.
         expect((BAND.parts[1].music.definition as PitchDefinition).tonic).toBe(55);
         expect((BAND.parts[2].music.definition as PitchDefinition).tonic).toBe(60);
+    });
+
+    it('how many keys, in words, up to every one there is', () => {
+        const at = (...tonics: number[]) => findingsOf(piece(tonics.map((t, i) => part(`p-${i}`, bells(t, [[1, 0, 4]]))))).map((f) => f.message.split(':')[0]);
+        expect(at(60, 62, 64)).toEqual(['Three keys']);
+        // Counted once however many tunes are in it, and in whatever octave.
+        expect(at(60, 62, 72, 62)).toEqual(['Two keys']);
+        expect(at(60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71)).toEqual(['Twelve keys']);
     });
 
     it('nothing where they agree: the same key in another octave is the same key', () => {
@@ -372,10 +380,10 @@ describe('what a teacher is told', () => {
     it('that an ostinato is part of the way through its pattern at the end, or never gets through it once', () => {
         const three = rhythm([[1, ON], [2, ON]]);
         expect(findingsOf(piece([part('bells', bells(60, [[1, 0, 4], [5, 0, 4]])), part('drum', three, 0, 'ostinato')]))).toEqual([
-            { code: 'ostinato-ends-part-way', parts: ['drum'], message: '"Drum" is 2 beats into its pattern when the piece ends, and stops there with the others.' },
+            { code: 'ostinato-ends-part-way', parts: ['drum'], message: '"Drum" stops 2 beats into its pattern, as the piece ends.' },
         ]);
         expect(findingsOf(piece([part('bells', BELLS), part('drum', rhythm([[4, ON], [4, ON]]), 0, 'ostinato')]))).toEqual([
-            { code: 'ostinato-cut-short', parts: ['drum'], message: '"Drum" is 8 beats long and has 4 beats before the piece ends, so it stops before it has been played once through.' },
+            { code: 'ostinato-cut-short', parts: ['drum'], message: '"Drum" is 8 beats long and has only 4 before the piece ends.' },
         ]);
         expect(findingsOf(piece([part('bells', BELLS), part('drum', rhythm([[1, ON]]), 3, 'ostinato')]))).toEqual([]);
         expect(findingsOf(piece([part('tune', TUNE), part('drum', DRUM, 0, 'ostinato')], { time: 4 }))).toEqual([]);
@@ -483,12 +491,12 @@ describe('a piece in bars is whole bars long', () => {
     it('the teacher is told where that is past the last part\'s end, and nothing where the parts end on a bar line', () => {
         expect(findingsOf(on('once'))).toEqual([{
             code: 'ends-with-its-bar', parts: ['drum'],
-            message: '"Drum" ends 2 beats before the end of bar 2. The piece goes on to the end of that bar, so it is 8 beats long: 2 bars of 4.',
+            message: 'The piece goes on to the end of bar 2: "Drum" ends 2 beats before.',
         }]);
         const two = piece([part('drum', rhythm([[1, ON], [2, ON]])), part('more', rhythm([[2, ON], [1, ON]]))], { time: 4, countIn: 4 });
         expect(findingsOf(two)).toEqual([{
             code: 'ends-with-its-bar', parts: ['drum', 'more'],
-            message: '"Drum" and "More" end 1 beat before the end of bar 1. The piece goes on to the end of that bar, so it is 4 beats long: 1 bar of 4.',
+            message: 'The piece goes on to the end of bar 1: "Drum" and "More" end 1 beat before.',
         }]);
         expect(findingsOf(on('once', null))).toEqual([]);
         // Six beats are two whole bars of three: nothing is said of where the piece ends (its count-in of four is another matter).
@@ -524,9 +532,9 @@ describe('the count-in and the bars', () => {
         expect(three(3)).toEqual([]);
         expect(three(6)).toEqual([]);
         expect(three(0)).toEqual([]);
-        expect(three(4)).toEqual([{ code: 'count-in-part-bar', parts: [], message: 'The count-in is 4 beats and the piece has 3 beats in a bar, so it is counted "3, 1, 2, 3" and the piece starts on the next 1.' }]);
-        expect(findingsOf({ ...BAND, countIn: 2 }).filter((f) => f.code === 'count-in-part-bar').map((f) => f.message)).toEqual(['The count-in is 2 beats and the piece has 4 beats in a bar, so it is counted "3, 4" and the piece starts on the next 1.']);
-        expect(findingsOf({ ...BAND, countIn: 1 }).filter((f) => f.code === 'count-in-part-bar').map((f) => f.message)).toEqual(['The count-in is 1 beat and the piece has 4 beats in a bar, so it is counted "4" and the piece starts on the next 1.']);
+        expect(three(4)).toEqual([{ code: 'count-in-part-bar', parts: [], message: 'A count-in of 4 beats is counted "3, 1, 2, 3". The piece starts on the next 1.' }]);
+        expect(findingsOf({ ...BAND, countIn: 2 }).filter((f) => f.code === 'count-in-part-bar').map((f) => f.message)).toEqual(['A count-in of 2 beats is counted "3, 4". The piece starts on the next 1.']);
+        expect(findingsOf({ ...BAND, countIn: 1 }).filter((f) => f.code === 'count-in-part-bar').map((f) => f.message)).toEqual(['A count-in of 1 beat is counted "4". The piece starts on the next 1.']);
         // A piece with no bars has no bar for its count to be part of.
         expect(findingsOf(piece([part('drum', DRUM), part('bells', BELLS)], { countIn: 3 }))).toEqual([]);
     });

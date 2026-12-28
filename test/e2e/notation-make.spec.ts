@@ -462,8 +462,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
 
     // The owner, 22 December 2026: "Scope destructive editing shortcuts to the editing surface; unrelated controls must
     // never alter the tune." The maker took its keys from anywhere inside it, so with the focus on Make my video,
-    // Make a PDF or Practise the rhythm a pitch key wrote a note and Delete took one out. Practise the pitch came after.
-    test('the keys reach the tune only from the stave and its own controls: not from Make my video, Make a PDF, either practice button or a setting, and Delete and Backspace not from nowhere', async ({ page }) => {
+    // Make a PDF or Practise a pitch key wrote a note and Delete took one out.
+    test('the keys reach the tune only from the stave and its own controls: not from Make my video, Make a PDF, Practise, Use in Ensemble or a setting, and Delete and Backspace not from nowhere', async ({ page }) => {
         await startMaking(page);
         await stave(page).focus();
         for (const key of ['c', 'd', 'e']) await page.keyboard.press(key);
@@ -479,7 +479,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         // Every key the stave knows, typed on each control of the maker that is not the stave's: none is taken, and
         // nothing changes. (Enter and Space press the button itself, so they are not among them.)
         const KEYS = ['c', 'r', '2', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Home', 'End', 'PageUp', 'PageDown'];
-        for (const id of ['btn-stave-video', 'btn-stave-pdf', 'btn-stave-practise', 'btn-stave-pitch', 'btn-stave-ensemble']) {
+        for (const id of ['btn-stave-video', 'btn-stave-pdf', 'btn-stave-practise', 'btn-stave-ensemble']) {
             await page.locator(`#${id}`).focus();
             for (const key of KEYS) expect(await prevented(page, key), `${key} on #${id} is left to the page`).toBe(false);
             await page.keyboard.press('Shift+C');
@@ -1423,13 +1423,13 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await startMaking(page);
         const maker = page.locator('#stave-maker');
         expect(await maker.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())))
-            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', 'Practise the rhythm', 'Practise the pitch', 'Make my video', 'Make a PDF', 'Use in Ensemble']);
+            .toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'High C', 'Move the blue box back a beat', 'Move the blue box on a beat', 'Rest', 'Practise the tune', 'Make my video', 'Make a PDF', 'Use in Ensemble']);
         for (const name of ['Time', 'Key']) await expect(maker.getByRole('combobox', { name })).toBeVisible();
         await expect(maker.getByRole('combobox')).toHaveCount(2);
         for (const name of NOTE_LENGTHS) await expect(lengths(page).getByRole('radio', { name, exact: true })).toBeVisible();
         await expect(maker.getByRole('switch', { name: 'Bell colours' })).toBeVisible();
         await expect(maker.getByRole('checkbox', { name: 'Show the pitch' })).toBeVisible();
-        await expect(maker.getByRole('application')).toHaveAccessibleDescription(/Choose a note's length, then press a pitch to write it in the blue box/);
+        await expect(maker.getByRole('application')).toHaveAccessibleDescription(/^Choose a note's length, then a pitch\. ◀ ▶ move the blue box\. Keys: /);
         // A switch or a box is pressed by its whole row, its label too.
         const targets = maker.locator('button:visible, select:visible, label:has(input):visible');
         // The panel scrolls inside its own frame where it is too tall for it: a control under the frame's foot, or past a
@@ -1462,20 +1462,35 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
 });
 
 // What the tune is for (the owner, 28 December 2026: ordered and laid out by what each does and where it comes in the
-// app; pictures before words; and of "the rhythm", "the pitch": no). Five picture tiles under a line, in the order the
-// work goes and in three groups: practise it (its rhythm, its pitches), make it (its video, its printed page), use it
-// in a piece. Each is a picture and one word, as the page's other tools are.
+// app; pictures before words; and of "the rhythm", "the pitch": no). Four picture tiles under a line, in the order the
+// work goes and in three groups: practise it; make it (its video, its printed page); use it in a piece. Each is a
+// picture and one word, as the page's other tools are, and three carry the owner's own logos for them.
 test.describe('Notation Create: what the tune is for @notation-make', () => {
+    // A group is named where it has more than one tile: round one alone, the name would say the tile's over again.
     const TILES = [
-        { id: 'btn-stave-practise', name: 'Practise the rhythm', word: 'Rhythm', group: 'Practise', picture: /\/rhythm[^/]*\.png$/ },
-        { id: 'btn-stave-pitch', name: 'Practise the pitch', word: 'Pitch', group: 'Practise', picture: /\/pitch[^/]*\.png$/ },
-        { id: 'btn-stave-video', name: 'Make my video', word: 'Video', group: 'Make', picture: /^#pi-film$/ },
+        { id: 'btn-stave-practise', name: 'Practise the tune', word: 'Practise', group: null, picture: /\/practise[^/]*\.png$/ },
+        { id: 'btn-stave-video', name: 'Make my video', word: 'Video', group: 'Make', picture: /\/video[^/]*\.png$/ },
         { id: 'btn-stave-pdf', name: 'Make a PDF', word: 'PDF', group: 'Make', picture: /^#pi-pdf$/ },
-        { id: 'btn-stave-ensemble', name: 'Use in Ensemble', word: 'Ensemble', group: 'Use in a piece', picture: /^#pi-ensemble$/ },
+        { id: 'btn-stave-ensemble', name: 'Use in Ensemble', word: 'Ensemble', group: null, picture: /\/ensemble[^/]*\.png$/ },
     ] as const;
 
-    for (const [width, height, lines] of [[1280, 720, 1], [1024, 768, 1], [390, 800, 1], [360, 740, 1], [320, 640, 2]] as const) {
-        test(`at ${width} x ${height}: five picture tiles in the order the work goes, in three groups with a line between, ${lines === 1 ? 'on one line' : 'on two lines'}; each a picture and one word, a full touch target, with its whole name for a reader and under the pointer`, async ({ page }) => {
+    test('the tiles are the last thing on the panel; the keys that write on the stave are in Help, every one of them, and a reader is told them at the stave', async ({ page }) => {
+        await startMaking(page);
+        const panel = page.locator('.stave-panel');
+        const under = await panel.evaluate((p) => { const uses = p.querySelector('.stave-uses')!.getBoundingClientRect(); return p.getBoundingClientRect().bottom - uses.bottom; });
+        expect(under, 'under the tiles, the panel\'s own edge and no more').toBeLessThanOrEqual(16);
+        const words = await panel.evaluate((p) => (p as HTMLElement).innerText.split(/\s+/).filter((w) => /[a-z]{2}/i.test(w)).length);
+        expect(words, 'a panel of pictures: how many words are on it').toBeLessThanOrEqual(24);
+        await expect(page.locator('#stave-maker').getByRole('application')).toHaveAccessibleDescription(/Keys: 1 2 3 4 choose a note's length in beats\. .*Ctrl\+Z undoes\.$/);
+        await page.locator('#btn-global-help').click();
+        const guide = page.locator('.guide[data-guide="stave"]');
+        await expect(guide).toBeVisible();
+        const keys = guide.locator('code');
+        await expect(keys).toHaveText(['1', '2', '3', '4', 'C', 'D', 'E', 'F', 'G', 'A', 'B', 'Shift+C', 'R', '←', '→', '↑', '↓', 'Delete', 'Ctrl+Z', 'Ctrl+Y']);
+    });
+
+    for (const [width, height] of [[1280, 720], [1024, 768], [390, 800], [360, 740], [320, 640]] as const) {
+        test(`at ${width} x ${height}: four picture tiles on one line, in the order the work goes, in three groups with a line between; each a picture and one word, a full touch target, with its whole name for a reader and under the pointer`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await startMaking(page);
             const uses = page.locator('.stave-uses');
@@ -1492,6 +1507,7 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
                         const pic = b.querySelector('.pi')!, word = b.querySelector('.rail-lbl')!, use = pic.querySelector('use')?.getAttribute('href');
                         return {
                             id: b.id, name: b.getAttribute('aria-label'), title: b.title, word: word.textContent, group: b.parentElement!.getAttribute('aria-label'), groupRole: b.parentElement!.getAttribute('role'),
+                            use: [...root.children].indexOf(b.parentElement!),
                             box: box(b), pic: box(pic), wordBox: box(word), tile: getComputedStyle(b).backgroundColor, ink: getComputedStyle(word).color,
                             picture: pic instanceof HTMLImageElement ? new URL(pic.src).pathname : use!,
                             drawn: pic instanceof HTMLImageElement ? pic.complete && pic.naturalWidth > 0 : !!document.querySelector(use!),
@@ -1500,13 +1516,14 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
                 };
             });
             expect(seen.tiles.map(({ id, name, title, word, group, groupRole }) => ({ id, name, title, word, group, groupRole })))
-                .toEqual(TILES.map(({ id, name, word, group }) => ({ id, name, title: name, word, group, groupRole: 'group' })));
+                .toEqual(TILES.map(({ id, name, word, group }) => ({ id, name, title: name, word, group, groupRole: group === null ? null : 'group' })));
+            expect(seen.tiles.map((t) => t.use), 'the groups they are in').toEqual([0, 1, 1, 2]);
             expect(seen.line, 'a line parts them from the writing of the tune').toBe('2px');
             seen.tiles.forEach((t, i) => {
                 expect(t.picture, `${t.word}: its picture`).toMatch(TILES[i].picture);
                 expect(t.drawn, `${t.word}: the picture is there to be drawn`).toBe(true);
                 expect(Math.round(Math.min(t.box.width, t.box.height) * 10) / 10, `${t.word}: a full touch target`).toBeGreaterThanOrEqual(44);
-                expect(Math.min(t.pic.width, t.pic.height), `${t.word}: a picture large enough to read`).toBeGreaterThanOrEqual(28);
+                expect(Math.min(t.pic.width, t.pic.height), `${t.word}: a picture large enough to read`).toBeGreaterThanOrEqual(38);
                 expect(t.pic.left >= t.box.left && t.pic.right <= t.box.right && t.pic.top >= t.box.top && t.pic.bottom <= t.box.bottom, `${t.word}: the picture inside its tile`).toBe(true);
                 expect(t.wordBox.top, `${t.word}: its word under its tile`).toBeGreaterThanOrEqual(t.box.bottom);
                 expect(Math.abs((t.wordBox.left + t.wordBox.right) / 2 - (t.box.left + t.box.right) / 2), `${t.word}: its word under its middle`).toBeLessThanOrEqual(1);
@@ -1518,29 +1535,25 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
             });
             // In reading order they are in the page's order, and no word runs into the next on its line.
             const rows = [...new Set(seen.tiles.map((t) => Math.round(t.box.top)))];
-            expect(rows, 'the lines they take').toHaveLength(lines);
+            expect(rows, 'the lines they take').toHaveLength(1);
             const read = [...seen.tiles].sort((a, b) => Math.round(a.box.top) - Math.round(b.box.top) || a.box.left - b.box.left);
             expect(read.map((t) => t.id), 'read across and down, the order the work goes').toEqual(TILES.map((t) => t.id));
             for (let i = 1; i < read.length; i++) {
-                if (Math.round(read[i].box.top) !== Math.round(read[i - 1].box.top)) continue;
                 expect(read[i].wordBox.left, `${read[i].word}: its word clear of ${read[i - 1].word}'s`).toBeGreaterThanOrEqual(read[i - 1].wordBox.right + 2);
                 // A group is parted from the one before it by more than its own tiles are from each other: a line stands between.
                 const gap = read[i].box.left - read[i - 1].box.right;
-                if (read[i].group === read[i - 1].group) expect(gap, `${read[i - 1].word} and ${read[i].word}: side by side`).toBeLessThanOrEqual(8);
+                if (read[i].use === read[i - 1].use) expect(gap, `${read[i - 1].word} and ${read[i].word}: side by side`).toBeLessThanOrEqual(8);
                 else expect(gap, `${read[i - 1].word} | ${read[i].word}: a line between the groups`).toBeGreaterThanOrEqual(14);
             }
             expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing wider than the window').toBeLessThanOrEqual(0);
         });
     }
 
-    test('each tile does what its name says: the rhythm and the pitch open here, the PDF is made, and the video opens', async ({ page }) => {
+    test('each tile does what its name says: the tune is practised here, the PDF is made, and the video opens', async ({ page }) => {
         await startMaking(page);
         for (const name of ['C', 'E', 'G']) await pitchKey(page, name).click();
-        await page.getByRole('button', { name: 'Practise the rhythm', exact: true }).click();
+        await page.getByRole('button', { name: 'Practise the tune', exact: true }).click();
         await expect(page.locator('#rhythm-practice')).toBeVisible();
-        await page.keyboard.press('Escape');
-        await page.getByRole('button', { name: 'Practise the pitch', exact: true }).click();
-        await expect(page.locator('#pitch-practice')).toBeVisible();
         await page.keyboard.press('Escape');
         const pdf = await captureDownload(page, () => page.getByRole('button', { name: 'Make a PDF', exact: true }).click());
         expect(pdf.name).toMatch(/\.pdf$/);

@@ -6,7 +6,8 @@ import { setAudio } from './support/audio';
 import { heard, observeAudio, soundPlays, tape } from './support/practice-audio';
 import { expect, test } from './support/test';
 
-const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the rhythm' });
+/** The panel's one Practise tile, which opens the rhythm (the way on to the pitches is pitch-practice.spec.ts's). */
+const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the tune' });
 const view = (page: Page) => page.getByRole('dialog', { name: 'Practise the rhythm' });
 const key = (page: Page, name: string) => page.locator('#stave-keys').getByRole('button', { name, exact: true });
 /** The note of `beats` beats (1 to 4), chosen over the pitch keys before its pitch. */
@@ -125,9 +126,9 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await expect(view(page).locator('ol[aria-label]')).toHaveCount(0);
     await expect(view(page).getByRole('heading', { level: 3 })).toHaveText(['Bar 1', 'Bar 2']);
     // The tune's own metre, tempo, count-in and steady beat: nothing put in their place.
-    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText("Your tune's rhythm, without its pitches: 2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.");
+    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText('2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.');
     // A screen reader hears that line as the view opens: it describes the view.
-    await expect(view(page)).toHaveAccessibleDescription("Your tune's rhythm, without its pitches: 2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.");
+    await expect(view(page)).toHaveAccessibleDescription('2 bars of 4/4 at 80 beats a minute, after a count-in of 4 beats.');
     await expect(steadyBeat(page)).toBeChecked();
     expect(page.url()).toBe(originalUrl);
     expect((await tape(page)).starts).toBe(0);
@@ -183,7 +184,7 @@ test('authored G-major phrase keeps its cross-bar hold, silence, cursor, spellin
     await setAudio(page, { tempo: 100, beat: false });
     await page.locator('#back-to-sync-from-result').click();
     await trigger(page).click();
-    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText("Your tune's rhythm, without its pitches: 3 bars of 3/4 at 100 beats a minute, after a count-in of 3 beats.");
+    await expect(view(page).locator('#rhythm-practice-summary')).toHaveText('3 bars of 3/4 at 100 beats a minute, after a count-in of 3 beats.');
     await expect(steadyBeat(page)).not.toBeChecked();
     const parts = await view(page).locator('li[data-kind]').evaluateAll((cells) => cells.map((cell) => (cell as HTMLElement).dataset.kind));
     // Eight beats of 3/4 end on beat 2 of bar 3: a rest fills it.
@@ -398,7 +399,7 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
             const play = view(page).getByRole('button', { name: 'Play rhythm' });
             const beatSwitch = view(page).locator('label[for="rhythm-practice-beat"]');
             const back = view(page).getByRole('button', { name: 'Back to the tune' });
-            for (const [name, target] of [['Practise the rhythm', trigger(page)], ['Play rhythm', play], ['the steady beat switch', beatSwitch], ['Back to the tune', back]] as const) {
+            for (const [name, target] of [['Practise', trigger(page)], ['Play rhythm', play], ['the steady beat switch', beatSwitch], ['Back to the tune', back]] as const) {
                 const size = (await target.boundingBox())!;
                 expect(Math.min(size.width, size.height), `${name}: ${size.width} x ${size.height} px`).toBeGreaterThanOrEqual(44);
             }

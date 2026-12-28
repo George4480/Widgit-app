@@ -194,7 +194,7 @@ test.describe('production build @build', () => {
         page.on('pageerror', (e) => errors.push(String(e)));
         await page.goto(`${ORIGIN}/ensemble/`);
         await expect(page.getByRole('heading', { level: 1, name: 'Ensemble' })).toBeVisible();
-        await page.getByRole('button', { name: 'See an example piece' }).click();
+        await page.getByRole('button', { name: 'Example: see a piece of four parts' }).click();
         await expect(page.locator('.ens-head-name')).toHaveText(['Drum', 'Tune', 'Bells', 'Fruit']);
         await page.getByRole('button', { name: 'Next beat' }).click();
         await expect(page.locator('#ens-beat')).toHaveText('Beat 1 of 8');
