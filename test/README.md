@@ -1450,8 +1450,12 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   setting, ringed (it was on the first group's name, hidden from a screen reader on a wide screen, or on the scrolling
   box of the columns); shut by Escape or by Done, the focus is back on the button that opened them (it was left on the
   page's title), and the page is drawn again in the turn that shuts them, read inside one turn of the page for Done
-  and for what Escape sends, and when the page hears of it for a shutting by script; where the columns scroll they
-  open at their top; every stop of Tab, forwards and back, at 900 x 600 and 1280 x 560, is in view whole with room for
+  and for what Escape sends, and when the page hears of it for a shutting by script; opened and shut three times
+  inside one turn of the page, before the browser has said that the first shut, the page is drawn each time, not
+  again when that news comes, and not under settings that are open again when it comes (the page kept a mark until
+  the news; Chromium sends it with its next picture of the page, and a check on a machine that drew late failed on
+  `main` on 28 December; this test waits for the news itself, and fails every time on that code); where the columns
+  scroll they open at their top; every stop of Tab, forwards and back, at 900 x 600 and 1280 x 560, is in view whole with room for
   its ring and nothing over it, and the scrolling box is no stop; in a wide window 336 to 360 px tall the columns
   scroll and the dialog cannot; on a phone the first drawer's name has the focus and the page's 4 px ring (yellow with
   more contrast); at 320 x 480 and 320 x 256 no stop in the open drawer is under the foot, its words too; a switch
