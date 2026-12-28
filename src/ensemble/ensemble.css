@@ -40,6 +40,9 @@ input[type="text"], input[type="number"], select {
 .ens-start { align-self: center; width: min(640px, 100%); padding: 22px 24px; background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-lg);
     box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; line-height: 1.45; }
 .ens-makers, .ens-start-do { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Where boards are made: last, under a line, and said for what it is. It is not a choice of what goes in the lanes. */
+.ens-makers { align-items: center; padding-top: 14px; border-top: 2px solid var(--border); }
+.ens-makers-says { flex: 1 1 100%; color: var(--text-muted); }
 .ens-start-do { justify-content: center; gap: 12px; }
 .ens-start-do button { min-height: 52px; padding: 0 22px; }
 

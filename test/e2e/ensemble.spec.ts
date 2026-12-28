@@ -166,11 +166,24 @@ test.describe('Ensemble: the empty page', () => {
         await open(page);
         await expect(page.getByRole('heading', { level: 1, name: 'Ensemble' })).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: 'Start with a saved board' })).toBeVisible();
+        // What a board becomes, and that a piece is not one of each kind: said before anything is pressed.
+        await expect(page.locator('.ens-start-says')).toHaveText('Each board you add is one group\'s part, in a lane of its own. Add up to 8, of any kind, and as many of one kind as you like: three rhythms and two tunes, say. The boards themselves are not changed.');
         const makers = page.locator('.ens-makers a');
         await expect(makers).toHaveText(['Rhythm: Create', 'Pitch: Create', 'Notation: Create']);
         for (const href of await makers.evaluateAll((all) => all.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/resource-creator-[a-z]+\/$/);
         await expect(page.getByRole('button', { name: 'Add a board' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'See an example piece' })).toBeVisible();
+        // The links to where boards are made come last, under words that say what they are: they are not what goes in
+        // the lanes, and stood where they were read as that.
+        await expect(page.locator('.ens-makers-says')).toHaveText('No saved board yet? Make one, save it, and come back:');
+        const add = (await page.getByRole('button', { name: 'Add a board' }).boundingBox())!;
+        const says = (await page.locator('.ens-makers-says').boundingBox())!;
+        expect(add.y + add.height).toBeLessThanOrEqual(says.y);
+        for (const link of await makers.all()) {
+            const box = (await link.boundingBox())!;
+            expect(box.y).toBeGreaterThanOrEqual(says.y + says.height);
+            expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        }
         // Nothing of a piece is on the page yet: no lanes, no toolbar for one.
         await expect(page.locator('.ens-work')).toBeHidden();
         await expect(page.getByLabel('Name of the piece')).toBeHidden();

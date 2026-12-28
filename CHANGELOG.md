@@ -136,6 +136,15 @@ as its bar is counted, from one on the bar's first beat up to the number of beat
   beat twenty, that every beat of a wait is counted, that a count is one more than the one before it or is a one, that
   a one falls on a bar's first beat and nowhere else, and that no count passes the bar's length.
 
+**The first screen says what a board becomes (28 December).** The owner, on a picture of the page before a piece,
+with the links to Rhythm's and Pitch's Create circled: "What if you want more than one of these same ones in the
+lanes". A piece may have several parts of one kind and always could: each board added is a lane, whatever it is, and
+a part can be copied. The screen did not say so. It said to make a board "in Rhythm, Pitch or Notation", and its
+three links to where boards are made stood in a row over "Add a board", where they read as the three lanes. It now
+says that each board added is one group's part in a lane of its own, up to eight, of any kind and as many of one
+kind as wanted; the two things to press come next; and the links come last, under a line and the words "No saved
+board yet? Make one, save it, and come back:".
+
 **A fault on `main`, met in this branch's checks (28 December).** It is not the Ensemble page's. The teaching settings
 of the Resources pages were fitted to a phone's width when the browser said that the width had changed, and a browser
 says so a moment after it has. A press that opened them in that moment opened them as a wide screen's: the focus on

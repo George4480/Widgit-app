@@ -1612,8 +1612,10 @@ head with the keyboard take the focus (they are at the foot of the page, every o
 gives it back to the head; a press of the mouse or a finger leaves it on the head, so that a phone's keyboard does
 not come up over the lanes.
 
-With no piece, the page says what a piece is made of, links to where boards are made, takes saved boards (one or
-several files at once), and offers an example piece of four parts to look at.
+With no piece, the page says what a board becomes here (one group's part, in a lane of its own; up to eight, of any
+kind and as many of one kind as wanted), takes saved boards (one or several files at once), offers an example piece
+of four parts to look at, and, last, links to where boards are made. The links are last and are said for what they
+are because, first and unexplained, they were read as the lanes themselves (the owner, 28 December 2026).
 
 **The timeline is the piece as its video will draw it** (`src/lanes/draw.ts`, `drawParts`; `src/lanes/layout.ts`,
 `partsGeometry`). One function draws a page of a video and the timeline; they differ in how the lanes are fitted in
