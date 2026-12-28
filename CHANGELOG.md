@@ -72,9 +72,21 @@ instruments are reused; no new sound is made.
   are now each under its name, the ending's on a line of its own. Found by measuring ten widths while asking why a
   style rule could be removed without a test failing; the page's tests had only ever used a phone 390 wide. A test
   now uses one of 320.
+- On a phone, what "Count-in, beat, ending" opened came after the three buttons for how much is in view, on the
+  screen and in the order of Tab. It now opens straight under its own button. Seen in a picture of the page.
 - Choosing the instrument a part already has, or the loudness it already is, made a step for Undo that undid nothing.
 - With the tunes of a piece in three places, two apiece and one, the proposals named a place no tune could be shown
   from and so offered nothing. Each place is now tried in turn, the one most tunes are at first.
+
+**Found by the automated reviewer on stage 1, after it was merged**
+- **Mended here.** A copy of a part made while a board's file was still being read could take the eighth place, and
+  the board then came in as a ninth part: the room was counted before the file was read and not after. It is now
+  counted both times. The test holds a file while it is read and makes the copy.
+- **Left, and said.** Where a part repeats and the piece ends part of the way through one of its held notes, the lane
+  shows that note's own card (a "ta-a" on the last beat, held for one). The page already says so in words ("… is 1
+  beat into its pattern when the piece ends, and stops there with the others"). Showing a shorter card there would
+  be rewriting the part's music, which the page does not do; an ending where the pattern is whole is one choice in
+  "The piece ends".
 
 **Left as it is, and why**
 - **No loop over a range of beats.** The brief names it as optional. "This part alone" and "The other parts" with a

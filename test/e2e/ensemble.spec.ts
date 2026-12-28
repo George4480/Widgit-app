@@ -1725,9 +1725,16 @@ test.describe('Ensemble: bringing saved boards in', () => {
 
     test('the page takes eight parts, and says so at the ninth; a piece undone to nothing can be done again', async ({ page }) => {
         await open(page);
+        // How many of the files given are read is counted: one that the piece has no room for is left unread.
+        await page.evaluate(() => {
+            const read = File.prototype.arrayBuffer;
+            (window as any).__filesRead = 0;
+            File.prototype.arrayBuffer = function (this: File) { (window as any).__filesRead++; return read.call(this); };
+        });
         await bring(page, ...Array.from({ length: 9 }, () => BELLS));
         await expect(heads(page)).toHaveCount(8);
         await expect(told(page)).toHaveText('"My Pitch board.json" was not added: this page takes up to 8 parts in a piece.');
+        expect(await page.evaluate(() => (window as any).__filesRead)).toBe(8);
         const add = page.getByRole('button', { name: 'Add a board' });
         // Off, and still there to be reached: pressed, it says why in sight, and no file is asked for.
         await expect(add).toBeDisabled();
@@ -2450,6 +2457,34 @@ test.describe('Ensemble: files as a teacher has them', () => {
         expect(await dragOutcome(page, 'body', { text: 'some words' })).toEqual({ over: false, drop: false });
     });
 
+    test('a copy made while a board is still being read takes the last place: the board is told there is no room, and the piece stays at eight', async ({ page }) => {
+        const LATE = cardBoard('late.json', 'syllables', [['ta'], ['ta']], { title: 'My Syllable board' });
+        await open(page);
+        await bring(page, ...Array.from({ length: 7 }, () => BELLS));
+        await expect(heads(page)).toHaveCount(7);
+        await api(page, 'brought');
+        // The next file is held as it is read, as a large one on a slow disk would be, until the test lets it go.
+        await page.evaluate(() => {
+            const read = File.prototype.arrayBuffer;
+            let go: () => void = () => {};
+            const held = new Promise<void>((done) => { go = done; });
+            (window as any).__letGo = go;
+            File.prototype.arrayBuffer = function (this: File) { return held.then(() => read.call(this)); };
+        });
+        await bring(page, LATE);
+        // While it is read, a copy of a part takes the eighth place.
+        await heads(page).first().locator('.ens-head-pick').click();
+        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await page.getByRole('menuitem', { name: 'Make a copy' }).click();
+        await expect(heads(page)).toHaveCount(8);
+        await page.evaluate(() => (window as any).__letGo());
+        await api(page, 'brought');
+        await expect(heads(page)).toHaveCount(8);
+        expect((await piece(page))!.parts).toHaveLength(8);
+        await expect(told(page)).toHaveText('"late.json" was not added: this page takes up to 8 parts in a piece.');
+        await expect(told(page)).toHaveClass(/refused/);
+    });
+
     test('two sets of boards given one straight after the other are read one set at a time: the piece takes eight, and each of the others is told', async ({ page }) => {
         await open(page);
         const five = Array.from({ length: 5 }, (_, i) => ({ name: savedName(`Group ${i + 1}`), text: BELLS.text }));
@@ -2728,12 +2763,19 @@ test.describe('Ensemble: a narrow window, used', () => {
         await expect(countInList(page)).toBeVisible();
         expect(await below(countInList(page))).toBeGreaterThan(await below(pieceMore(page)));
         expect(await below(countInList(page))).toBeGreaterThan(lanesFoot);
-        await page.keyboard.press('Tab');
-        await expect(page.getByRole('button', { name: 'Smaller: more of the piece in the window' })).toBeFocused();
-        await page.keyboard.press('Tab');
-        await page.keyboard.press('Tab');
+        // What the press opened is the next thing seen and the next thing tabbed to: its three lists come before the
+        // buttons for how much of the piece is in view, on the screen and in the order of Tab.
+        const smaller = page.getByRole('button', { name: 'Smaller: more of the piece in the window' });
+        expect(await below(endsList(page))).toBeLessThan(await below(smaller));
         await page.keyboard.press('Tab');
         await expect(countInList(page)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(steadyList(page)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(endsList(page)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(smaller).toBeFocused();
+        await countInList(page).focus();
         // A window made wide: the toolbar's line is over the lanes again, in the page as on the screen, and what had the
         // focus has it. What is set once for the piece is beside the piece's name, still open, under that line.
         await pieceMore(page).focus();

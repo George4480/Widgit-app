@@ -324,7 +324,9 @@ let lanesFirst = false;
 /**
  * Put the lanes and the toolbar's second line in the page in the order the window shows them. What is set once for the
  * piece is beside the piece's name on a wide window, and opens under it; on a narrow one it is with the piece's other
- * settings, under the lanes, so that nothing more stands over them. What has the focus keeps it.
+ * settings, under the lanes, so that nothing more stands over them, and opens straight under its own button, before
+ * the buttons for how much is in view: what a press opens is the next thing seen and the next thing tabbed to. What
+ * has the focus keeps it.
  */
 function arrange(): void {
     if (narrow() === lanesFirst) return;
@@ -333,7 +335,7 @@ function arrange(): void {
     if (lanesFirst) {
         work.prepend(timeline, now);
         settingsBox.insertBefore(pieceSet, zoomBox);
-        controls.append(pieceSettings);
+        settingsBox.insertBefore(pieceSettings, zoomBox);
     } else {
         work.prepend(controls, toldPiece);
         tools.prepend(pieceSet);
@@ -1341,10 +1343,15 @@ async function bringNow(files: readonly File[]): Promise<void> {
     const also: string[] = [];
     const not: string[] = [];
     for (const file of files) {
-        const arr = piece();
-        if (arr && arr.parts.length >= PARTS_MOST) { not.push(`"${file.name}" was not added: this page takes up to ${PARTS_MOST} parts in a piece.`); continue; }
+        const full = (): boolean => (piece()?.parts.length ?? 0) >= PARTS_MOST;
+        const noRoom = `"${file.name}" was not added: this page takes up to ${PARTS_MOST} parts in a piece.`;
+        // A piece that is full already is not read for: the file is left alone.
+        if (full()) { not.push(noRoom); continue; }
         const read = await readBoard(file);
         if (read.ok === false) { not.push(read.why); continue; }
+        // The room is counted again once the file is read: a copy made while it was being read may have taken the last
+        // place, and the part would have been a ninth.
+        if (full()) { not.push(noRoom); continue; }
         const edit = addPart(piece(), read.resource, { file: read.file, on: new Date().toISOString(), pieceId });
         if (edit.ok === false) { not.push(`"${file.name}" was not added. ${edit.why}`); continue; }
         added.push(`"${edit.arr.parts[edit.arr.parts.length - 1].name}" is added.`);

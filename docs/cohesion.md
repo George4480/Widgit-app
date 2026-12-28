@@ -1781,7 +1781,7 @@ down the lanes, and no second timeline.
 comes in, what it does when its music ends, how many times, what is listened to and how loud. Its name, how it is
 shown and what plays it are behind "Name, look, sound", which stays open once opened, from part to part. In the
 toolbar, Play and the beat shown are always there; the count-in, the steady beat and the ending are behind
-"Count-in, beat, ending". The toolbar is two lines on a computer, as it was.
+"Count-in, beat, ending". The toolbar is two lines on a computer, as it was, while every part is heard.
 
 **One sound, played from where it is picked up.** A piece is mixed whole, once for each thing that can be heard of
 it (`mixerOf`), and Play plays that mix from a beat (`playFrom`). Nothing is struck again when the piece is paused,
@@ -1835,6 +1835,8 @@ and the page says so. That is what lets every part repeat.
 - After them, as its own draft: a note half a beat long (stage F).
 
 **Not as tidy as it could be**
+- A part heard alone, or left out, is said beside Play. At 1,280 wide that takes a third line of the toolbar, so
+  the lanes move down by a line when it is chosen and back when every part is heard again.
 - On a phone a part's settings are a sheet over the foot of the window, and Play can be under it. The sheet is put
   away, or the page scrolled. Play held above the sheet is the mend, and wants a phone in the hand to judge.
 - What plays is mixed again at each Play after a change, on the page's own thread. For eight parts and a piece of
