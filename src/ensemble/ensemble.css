@@ -1,0 +1,149 @@
+/* The Ensemble page (ensemble/index.html): one piece of several parts. Colours, radii and shadows are the tokens in
+   src/ui/tokens.css, as every page's are. Three places: a toolbar; the timeline, across the page, a head at the left of
+   each lane; and one inspector for the part chosen, at the foot (a sheet over the foot of a narrow window). */
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; padding: 12px 16px 24px; font-family: var(--font-ui); background: var(--bg); color: var(--text); }
+main { width: min(1440px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 1.2rem; }
+[hidden] { display: none !important; }
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, .ens-scroll:focus-visible { outline: 4px solid var(--primary); outline-offset: 3px; }
+
+button, .ens-button, select, input[type="text"], input[type="number"] { font: inherit; color: inherit; }
+button, .ens-button {
+    min-height: 44px; padding: 0 16px; font-weight: 700; border-radius: var(--radius); background: var(--surface-2);
+    border: 2px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled), .ens-button:hover { background: var(--surface-3); }
+button:disabled { cursor: default; opacity: 0.5; }
+button.primary { background: var(--btn-primary); color: var(--on-primary); border-color: var(--primary-edge); }
+button.primary:hover:not(:disabled) { background: var(--btn-primary-hover); }
+button.small { padding: 0 12px; font-size: 0.95rem; border-radius: var(--radius-sm); }
+input[type="text"], input[type="number"], select {
+    min-height: 44px; padding: 0 12px; font-size: 1rem; border-radius: var(--radius-sm); background: var(--bg); border: 2px solid var(--border-strong); width: 100%;
+}
+
+/* The toolbar's first line: the way back, the piece's name, Undo and Redo, and adding a board. */
+.ens-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.ens-bar h1 { flex: 1 1 auto; font-size: clamp(1.25rem, 2.6vw, 1.9rem); text-align: center; }
+.ens-bar h1:focus { outline: none; }
+.ens-title { flex: 1 1 12em; min-width: 8em; font-weight: 700; font-size: 1.1rem; }
+.ens-tools { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ens-undo { display: flex; gap: 8px; }
+
+/* Before there is a piece: where a board comes from, and what can be done. */
+.ens-start { align-self: center; width: min(640px, 100%); padding: 22px 24px; background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; line-height: 1.45; }
+.ens-makers, .ens-start-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.ens-start-do { justify-content: center; gap: 12px; }
+.ens-start-do button { min-height: 52px; padding: 0 22px; }
+
+.ens-work { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* The toolbar's second line: the beat shown, the tempo, the bars, and how much of the piece is in view. */
+.ens-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.ens-settings { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.ens-transport, .ens-zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ens-zoom { margin-left: auto; }
+.ens-zoom button { min-width: 44px; }
+.ens-zoom button[aria-pressed="true"] { background: var(--btn-primary); color: var(--on-primary); border-color: var(--primary-edge); }
+.ens-beat { min-width: 9.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ens-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ens-field > label { font-weight: 700; font-size: 0.95rem; color: var(--text-muted); }
+/* In the toolbar a control's name is beside it, so the line is one control high. */
+.ens-controls .ens-field { flex-direction: row; align-items: center; gap: 8px; }
+.ens-controls .ens-field > label { white-space: nowrap; }
+.ens-tempo input { width: 5.5em; }
+.ens-metre select { width: auto; }
+.ens-metre-says { color: var(--text-muted); }
+.ens-metre-says strong { color: var(--text); }
+
+/* What has nothing else to show for it: why a step was not done, or what else changed with one that was. It stands
+   beside what was used, until the next thing is done. */
+.ens-told { padding: 10px 14px; font-weight: 700; line-height: 1.4; background: var(--surface-3); border: 2px solid var(--border-strong);
+    border-radius: var(--radius-sm); text-wrap: pretty; }
+.ens-told.refused { color: var(--warn); border-color: var(--warn-edge); }
+
+/* The timeline: a head for each lane, and the lanes, which scroll under one ruler. The lanes are drawn (a canvas the
+   window's width that stays in it while what it shows is scrolled), so a long piece is no wider a drawing than a short one. */
+.ens-timeline { --heads: 184px; display: grid; grid-template-columns: var(--heads) minmax(0, 1fr); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ens-heads { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius) 0 0 var(--radius); }
+.ens-heads-ruler { flex: none; }
+.ens-head { flex: none; display: flex; align-items: stretch; border-left: 10px solid var(--lane, var(--border-strong)); border-top: 2px solid var(--border);
+    scroll-margin: 60px 0 var(--sheet, 230px); }
+.ens-head.chosen { background: var(--surface-3); }
+.ens-head-pick { flex: 1 1 auto; min-width: 0; justify-content: flex-start; gap: 10px; padding: 0 10px; background: none; border: 0; border-radius: 0;
+    text-align: left; white-space: normal; }
+.ens-head-pick:hover:not(:disabled) { background: var(--surface-2); }
+.ens-head-pick[aria-pressed="true"] { background: none; }
+/* The section's picture in a circle: its dark frame is cut off at the drawing, as the lanes' own labels cut it. */
+.ens-head-icon { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #fff; clip-path: circle(46%); object-fit: cover; }
+.ens-head-name { min-width: 0; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* A part's menu, in its inspector: the list opens upwards, over the lanes, since the inspector is at the foot of the window. */
+.ens-menu-at { position: relative; }
+.ens-menu { position: absolute; z-index: 6; bottom: calc(100% + 6px); right: 0; min-width: 11em; padding: 6px; display: flex; flex-direction: column; gap: 4px;
+    background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+.ens-menu-item { justify-content: flex-start; border-radius: var(--radius-sm); }
+.ens-scroll { min-width: 0; overflow-x: auto; overflow-y: hidden; background: #fff; border-radius: 0 var(--radius) var(--radius) 0; }
+.ens-sizer { position: relative; }
+.ens-canvas { position: sticky; left: 0; display: block; cursor: pointer; }
+/* The lane of the part chosen: a ring the whole length of it. It is what is being changed; the playhead is what sounds. */
+.ens-lane-ring { position: absolute; left: 0; right: 0; pointer-events: none; border: 3px solid var(--primary-edge, #4b3fd6); border-radius: 4px; }
+
+.ens-notes { margin: 0; padding: 0 0 0 1.2em; color: var(--text-muted); display: flex; flex-direction: column; gap: 6px; line-height: 1.4; }
+.ens-notes:empty { display: none; }
+
+/* The inspector: the settings of the part chosen, and of no other. It stays at the foot of the window. */
+.ens-inspector { position: sticky; bottom: 8px; z-index: 4; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface);
+    border: 2px solid var(--border-strong); border-left: 10px solid var(--lane, var(--border-strong)); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+.ens-insp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.ens-insp-do { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.ens-insp-who { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ens-insp-who h2 { overflow-wrap: anywhere; }
+.ens-swatch { flex: none; align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--text); }
+.ens-kind { color: var(--text-muted); font-size: 0.95rem; }
+.ens-insp-fields { display: grid; grid-template-columns: minmax(10em, 1.2fr) minmax(8em, 0.7fr) minmax(12em, 1.3fr) minmax(10em, 1fr); gap: 10px 14px; align-items: end; }
+.ens-why { color: var(--warn); font-size: 0.95rem; line-height: 1.4; }
+.ens-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* A narrow window: lower lanes with narrower heads, and the inspector a sheet over the foot of the window. */
+@media (max-width: 700px) {
+    body { padding: 10px 10px 20px; }
+    /* The lanes come first, over the controls: the beat shown, then the piece's settings, with what is told of them. */
+    .ens-controls { display: contents; }
+    .ens-timeline { order: 1; --heads: 104px; }
+    .ens-transport { order: 2; }
+    .ens-settings { order: 3; }
+    .ens-head { --sheet: 66vh; }
+    .ens-work > .ens-told { order: 4; }
+    .ens-notes { order: 5; }
+    .ens-inspector { order: 6; }
+    .ens-transport button { padding: 0 10px; }
+    .ens-beat { min-width: 0; }
+    .ens-head-icon { width: 28px; height: 28px; }
+    .ens-head-pick { gap: 6px; padding: 0 6px; font-size: 0.95rem; }
+    .ens-head { border-left-width: 6px; }
+    .ens-zoom { margin-left: 0; }
+    .ens-inspector { position: fixed; left: 0; right: 0; bottom: 0; max-height: 64vh; max-height: 64dvh; overflow-y: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        border-left-width: 2px; border-top: 8px solid var(--lane, var(--border-strong)); }
+    .ens-insp-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    /* Room under the page for the sheet, so what it covers can be scrolled up into sight. */
+    main.ens-inspecting { padding-bottom: 60vh; }
+}
+
+/* Leaving with a piece on the page. */
+dialog.ens-ask { max-width: min(30rem, calc(100vw - 32px)); padding: 20px 22px; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+dialog.ens-ask::backdrop { background: rgba(10, 8, 40, 0.6); }
+dialog.ens-ask form { display: flex; flex-direction: column; gap: 14px; }
+dialog.ens-ask .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+
+@media (forced-colors: active) {
+    .ens-lane-ring { border-color: Highlight; }
+    .ens-head, .ens-inspector { border-left-color: CanvasText; }
+    .ens-head.chosen { outline: 3px solid Highlight; outline-offset: -3px; }
+    .ens-zoom button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+}
