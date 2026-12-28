@@ -205,13 +205,16 @@ const example = el('button', { type: 'button', class: 'ens-example', text: 'See 
 
 const start = el('section', { class: 'ens-start', 'aria-labelledby': 'ens-start-h' },
     el('h2', { id: 'ens-start-h', text: 'Start with a saved board' }),
-    el('p', { text: 'Make a board in Rhythm, Pitch or Notation and save it. Add it here, then add another for each group. The boards themselves are not changed.' }),
-    el('p', { class: 'ens-makers' }, ...(['rhythm', 'pitch', 'notation'] as const).map((s) => {
+    // What a board becomes here, and that a piece is not one board of each kind. The links to where boards are made
+    // stood first, three in a row over "Add a board", and were read as the lanes themselves (the owner, 28 December
+    // 2026: "What if you want more than one of these same ones in the lanes"). They come last now, under what they are.
+    el('p', { class: 'ens-start-says', text: `Each board you add is one group's part, in a lane of its own. Add up to ${PARTS_MOST}, of any kind, and as many of one kind as you like: three rhythms and two tunes, say. The boards themselves are not changed.` }),
+    el('div', { class: 'ens-start-do' }, addFirst, example),
+    toldAt('start'),
+    el('p', { class: 'ens-makers' }, el('span', { class: 'ens-makers-says', text: 'No saved board yet? Make one, save it, and come back:' }), ...(['rhythm', 'pitch', 'notation'] as const).map((s) => {
         const link = createOf(s);
         return el('a', { class: 'ens-button small', href: link.href, text: link.says });
     })),
-    toldAt('start'),
-    el('div', { class: 'ens-start-do' }, addFirst, example),
 );
 
 // The beat shown, the tempo, the bars, and the zoom.

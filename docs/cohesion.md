@@ -1612,8 +1612,10 @@ head with the keyboard take the focus (they are at the foot of the page, every o
 gives it back to the head; a press of the mouse or a finger leaves it on the head, so that a phone's keyboard does
 not come up over the lanes.
 
-With no piece, the page says what a piece is made of, links to where boards are made, takes saved boards (one or
-several files at once), and offers an example piece of four parts to look at.
+With no piece, the page says what a board becomes here (one group's part, in a lane of its own; up to eight, of any
+kind and as many of one kind as wanted), takes saved boards (one or several files at once), offers an example piece
+of four parts to look at, and, last, links to where boards are made. The links are last and are said for what they
+are because, first and unexplained, they were read as the lanes themselves (the owner, 28 December 2026).
 
 **The timeline is the piece as its video will draw it** (`src/lanes/draw.ts`, `drawParts`; `src/lanes/layout.ts`,
 `partsGeometry`). One function draws a page of a video and the timeline; they differ in how the lanes are fitted in
@@ -1635,12 +1637,14 @@ line, lanes of a height of their own, a ruler, and the names beside it in the pa
 - **Fit, zoom and scroll.** Fitted, the whole piece is as wide as the window and not a pixel wider (a column is
   never narrower than 36 pixels, so a long piece scrolls). The drawing is the window's width however long the piece
   is: what it shows is moved under it as the lanes are scrolled. "To the start" scrolls back to the start.
-- **Each state is drawn as what it is.** Waiting to come in: a muted ground with fine lines across it, the last
-  beats before the entry counted (a bar's, or four with no bars), and a mark on the beat the part comes in on. The
-  count goes up, as a bar is counted, and never down: the owner, 28 December, on a picture of a lane counted
-  "4 3 2 1", "never count down". The bar before an entry reads "1 2 3 4", each number on its own beat of the bar;
-  a part that comes in part-way through a bar has the bar's own numbers before it ("3 4 1 2", and in on three);
-  with no bars the beats counted are numbered from one (`countOn`).
+- **Each state is drawn as what it is.** Waiting to come in: a muted ground with fine lines across it, every beat
+  of the wait counted, and a mark on the beat the part comes in on. The count goes up, as a bar is counted, and
+  never down: the owner, 28 December, on a picture of a lane counted "4 3 2 1", "never count down, its from the
+  start to the bar duration length". Each beat has its number in its bar, from one on the bar's first beat to the
+  number of beats in the bar: a bar's wait reads "1 2 3 4", two bars read it twice, and a part that comes in on the
+  second beat of the second bar reads "1 2 3 4, 1". The count starts where the bar does: it is not a window of the
+  last few beats, which began part-way through a bar. A piece with no bars is given none: each beat of a wait has its
+  number in the piece (`countOn`).
   Sounding: its card ringed, or its box lit on the stave. Held: the bar along the card's beats. A rest written in
   its music: a rest's card, or a rest on the stave. Finished: a dimmed, empty ground, darker than any lane that is
   playing. A stave is drawn in whole bars, so its paper goes on to the end of the bar its part finished in: that
