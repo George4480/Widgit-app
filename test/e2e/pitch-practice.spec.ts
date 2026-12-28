@@ -6,7 +6,7 @@
 // together). It opens the tune's rhythm, and at the top of either view, in the two sections' own logos, is the way to
 // the other: how the two are joined is tested here, at the end of the file.
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { bell, mixHits, organ, SAMPLE_RATE, type Hit, type Voice } from '../../src/audio/synth';
 import { clamp } from '../../src/exercises/sound';
 import type { PitchDefinition } from '../../src/music/pitch';
@@ -70,6 +70,26 @@ async function expectRow(page: Page, index: number, midis: readonly number[], bp
     expect(worst, `each note at its own pitch (the largest difference is at ${(where / SAMPLE_RATE).toFixed(3)} s)`).toBeLessThan(1e-6);
 }
 
+/**
+ * The ring round what has the keyboard's focus: that it is drawn, and that all of it is, clear of the view's own edges and
+ * of everything else in the view that is seen. (A ring half under the next line, or cut by the view's edge, is hard to find.)
+ * And that it is outside the ring that says its card is on, where there is one: drawn over that, neither can be told.
+ */
+const ringOf = (target: Locator) => target.evaluate((el) => {
+    const s = getComputedStyle(el), out = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset), r = el.getBoundingClientRect();
+    const ring = { left: r.left - out, top: r.top - out, right: r.right + out, bottom: r.bottom + out };
+    const view = el.closest('dialog')!, v = view.getBoundingClientRect();
+    const others = [...view.querySelectorAll<HTMLElement>('.practice-tile, .practice-facts > *, li')].filter((o) => o !== el && o.checkVisibility()).map((o) => o.getBoundingClientRect());
+    // The rings a card has of its own are shadows with a spread and nothing else: "colour 0px 0px 0px 7px".
+    const own = s.boxShadow.split(/,(?![^(]*\))/).map((one) => (one.match(/-?[\d.]+px/g) ?? []).map(parseFloat)).filter(([x, y, blur]) => x === 0 && y === 0 && blur === 0).map((n) => n[3]);
+    return {
+        style: s.outlineStyle,
+        on: own.length > 0,
+        apart: parseFloat(s.outlineOffset) >= Math.max(0, ...own),
+        clear: ring.left >= v.left && ring.top >= v.top && ring.right <= v.right && others.every((o) => o.right <= ring.left || o.left >= ring.right || o.bottom <= ring.top || o.top >= ring.bottom),
+    };
+});
+
 /** Where each bell stands on the screen: its top, in CSS pixels. */
 const tops = (page: Page) => cells(page).evaluateAll((items) => items.map((li) => li.getBoundingClientRect().top));
 
@@ -86,12 +106,17 @@ test('the brief\'s tune in G: its four pitches in a row, each with its bell, its
 
     await trigger(page).focus();
     await page.keyboard.press('Enter');
-    // The rhythm's view, with the way to this one a Tab back from its title: the same tune, its other way.
-    await expect(rhythmView(page).getByRole('heading', { level: 2 })).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
+    // The rhythm's view, with the focus on the first thing in it, where it can be seen; and the way to this one the next
+    // thing after it: the same tune, its other way.
+    await expect(rhythmView(page)).toBeVisible();
+    await expect(way(page, 'Rhythm')).toBeFocused();
+    expect(await ringOf(way(page, 'Rhythm'))).toEqual({ style: 'solid', on: true, apart: true, clear: true });
+    await page.keyboard.press('Tab');
     await expect(way(page, 'Pitch')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(view(page).getByRole('heading', { level: 2 })).toBeFocused();
+    await expect(view(page)).toBeVisible();
+    await expect(way(page, 'Pitch')).toBeFocused();
+    expect(await ringOf(way(page, 'Pitch'))).toEqual({ style: 'solid', on: true, apart: true, clear: true });
     // The gate: a phrase in a known key gives the written names and the scale points. G major: do, re, ti, do.
     await expect(view(page).getByRole('list', { name: 'The tune\'s pitches, in order' })).toBeVisible();
     await expect(cells(page)).toHaveCount(4);
@@ -306,12 +331,13 @@ test('an empty stave, or one of rests alone, is explained and opens no view', as
     await observeAudio(page);
     await startMaking(page);
     await trigger(page).click();
-    await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
+    await expect(page.locator('#stave-refused')).toHaveText('Write a note on the stave first.');
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
+    await expect(page.locator('#stave-refused')).toBeHidden();
     await page.getByRole('button', { name: 'Rest', exact: true }).click();
     await trigger(page).click();
-    await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
+    await expect(page.locator('#stave-refused')).toHaveText('Write a note on the stave first.');
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     expect(await page.evaluate(() => history.state?.pitchPractice === true || history.state?.rhythmPractice === true)).toBe(false);
     expect((await tape(page)).starts).toBe(0);
@@ -329,7 +355,7 @@ test('no key pressed while the view is up reaches the tune, wherever the focus i
     const chosen = await length();
     await openPitch(page);
     const KEYS = ['c', 'd', 'Shift+C', 'r', '1', '3', 'Delete', 'Backspace', 'ArrowLeft', 'ArrowUp', 'Home', 'Control+z'];
-    // With the focus in the view, on its title.
+    // With the focus in the view, where it starts.
     for (const key of KEYS) await page.keyboard.press(key);
     // With the focus nowhere: fallen out of the view to the page under it.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -395,40 +421,102 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
 
 test.describe('a double press on Close', () => {
     test.use({ hasTouch: true });
-    // By a mouse on the stave, by a finger on a tablet's keys, and by a finger on a phone's note lengths: `over` is the
-    // views whose Close has something of the stave under it at that size.
+    // By a mouse and by a finger over the stave itself, and by a finger over a phone's keys. The page is first scrolled so
+    // that what is named will be under Close (on a computer the page is all in its window, and it is the board that is
+    // scrolled in its own place, as it is in a tune of many bars). Just what of it lies there goes with the fonts of the
+    // machine this runs on, so it is asked of the page itself: a moment later the same press in the same place has to do
+    // something. Where it does nothing there was nothing there to press, the test has proved nothing, and it tries again a
+    // little further on.
     for (const { by, width, height, over } of [
-        { by: 'mouse', width: 1440, height: 900, over: ['Rhythm', 'Pitch'] },
-        { by: 'finger', width: 1024, height: 768, over: ['Rhythm', 'Pitch'] },
-        { by: 'finger', width: 390, height: 844, over: ['Pitch'] },
+        { by: 'mouse', width: 1440, height: 900, over: '#stave-board' },
+        { by: 'finger', width: 820, height: 1180, over: '#stave-board' },
+        { by: 'finger', width: 390, height: 700, over: '#stave-keys' },
     ] as const) {
-        test(`closes the view and does no more: its second half presses nothing of the stave under it (a ${by}, ${width} x ${height})`, async ({ page }) => {
+        test(`closes the view and does no more: its second half presses nothing of the stave under it, and a press there a moment later does (a ${by} over ${over}, ${width} wide)`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await startMaking(page);
             for (const name of ['C', 'E', 'G']) await pitchKey(page, name).click();
             const tune = async () => [await page.locator('#stave-said').textContent(), await page.locator('#stave-board').getAttribute('aria-label'), await page.locator('#stave-lengths input:checked').getAttribute('value')];
-            const before = await tune();
             const press = (x: number, y: number, nth: number) => (by === 'finger' ? page.touchscreen.tap(x, y) : page.mouse.click(x, y, { clickCount: nth }));
+            const settled = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
             for (const to of ['Rhythm', 'Pitch'] as const) {
-                await trigger(page).click();
-                if (to === 'Pitch') await way(page, 'Pitch').click();
-                const box = (await page.locator('dialog[open]').getByRole('button', { name: 'Back to the tune' }).boundingBox())!;
-                const x = box.x + box.width / 2, y = box.y + box.height / 2;
-                await press(x, y, 1);
+                /** Open the view by the keyboard, so that the page is not scrolled to its tile, and see where its Close is. */
+                const open = async () => {
+                    await trigger(page).evaluate((tile: HTMLElement) => tile.focus({ preventScroll: true }));
+                    await page.keyboard.press('Enter');
+                    if (to === 'Pitch') await way(page, 'Pitch').click();
+                    const box = (await page.locator('dialog[open]').getByRole('button', { name: 'Close: back to the tune' }).boundingBox())!;
+                    return [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] as const;
+                };
+                const [x, y] = await open();
+                await page.keyboard.press('Escape');
                 await expect(page.locator('dialog[open]')).toHaveCount(0);
-                if ((over as readonly string[]).includes(to)) expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#stave-board, #stave-keys, #stave-lengths'), [x, y]), `${to}: there is something of the stave to press there`).toBe(true);
-                await press(x, y, 2);
-                await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-                expect(await tune(), `${to}: the tune, the blue box and the note's length are as they were`).toEqual(before);
-                await expect(trigger(page), `${to}: the focus is on the tile the view was opened with`).toBeFocused();
+                let proved = false;
+                for (let i = 0; i < 12 && !proved; i++) {
+                    // A note more, so that the blue box is not where the last press left it.
+                    await pitchKey(page, 'C').click();
+                    // The middle of it, then 20 px before that, 20 px after, 40 before, and so on.
+                    await page.evaluate(([y, over, shift, by]) => {
+                        const what = document.querySelector(over)!, r = what.getBoundingClientRect();
+                        if (by === 'mouse') what.scrollTop = 140 + shift; else window.scrollBy(0, (r.top + r.bottom) / 2 + shift - y);
+                    }, [y, over, (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 20, by] as const);
+                    expect(await open(), `${to}: Close is where it was`).toEqual([x, y]);
+                    const before = await tune();
+                    await press(x, y, 1);
+                    await expect(page.locator('dialog[open]')).toHaveCount(0);
+                    await press(x, y, 2);
+                    await settled();
+                    expect(await tune(), `${to}: the tune, the blue box and the note's length are as they were`).toEqual(before);
+                    await expect(trigger(page), `${to}: the focus is on the tile the view was opened with`).toBeFocused();
+                    // It is the rest of one press that is let go, and no more.
+                    await page.waitForTimeout(550);
+                    const under = await page.evaluate(([x, y, over]) => !!document.elementFromPoint(x, y)?.closest(over), [x, y, over] as const);
+                    await press(x, y, 1);
+                    await settled();
+                    proved = under && (await tune()).join() !== before.join();
+                }
+                expect(proved, `${to}: somewhere near the middle of ${over} there is something of it under Close to press`).toBe(true);
             }
-            // It is the rest of one press that is let go, and no more: a press there a moment later does what it is for.
-            const box = (await page.locator('#stave-keys').getByRole('button', { name: 'C', exact: true }).boundingBox())!;
-            await page.waitForTimeout(550);
-            await press(box.x + box.width / 2, box.y + box.height / 2, 1);
-            await expect(page.locator('#stave-said')).toHaveText('C in bar 1, beat 4.');
         });
     }
+
+    test('a view opened again at once can be closed at once, by a press in the same place: only the rest of the press that closed the last one is let go', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await trigger(page).click();
+        await expect(rhythmView(page)).toBeVisible();
+        // All in one go, so that it is well inside the half second in which the rest of a double press is let go.
+        const open = await page.evaluate(() => {
+            const view = document.querySelector<HTMLDialogElement>('#rhythm-practice')!, close = view.querySelector<HTMLElement>('[aria-label="Close: back to the tune"]')!;
+            const r = close.getBoundingClientRect(), at = { bubbles: true, cancelable: true, detail: 1, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
+            const press = () => { for (const type of ['mousedown', 'mouseup', 'click']) close.dispatchEvent(new MouseEvent(type, at)); };
+            const seen = [view.open];
+            press();
+            seen.push(view.open);
+            document.querySelector<HTMLElement>('#btn-stave-practise')!.click();
+            seen.push(view.open);
+            press();
+            seen.push(view.open);
+            return seen;
+        });
+        expect(open, 'open; closed; open again; and closed again').toEqual([true, false, true, false]);
+    });
+
+    test('Enter held on Close, which gives the focus back to Practise, does not open the view again', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        await trigger(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(rhythmView(page)).toBeVisible();
+        await rhythmView(page).getByRole('button', { name: 'Close: back to the tune' }).focus();
+        // The key goes down once and repeats, as a held key does; let go, it is a key like any other.
+        for (let i = 0; i < 6; i++) await page.keyboard.down('Enter');
+        await expect(page.locator('dialog[open]')).toHaveCount(0);
+        await expect(trigger(page)).toBeFocused();
+        await page.keyboard.up('Enter');
+        await page.keyboard.press('Enter');
+        await expect(rhythmView(page)).toBeVisible();
+    });
 });
 
 test.describe('leaving the view', () => {
@@ -632,16 +720,15 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
         })));
         await page.emulateMedia({ forcedColors: 'active' });
         await trigger(page).click();
-        await expect(rhythmView(page).getByRole('heading', { level: 2 })).toBeFocused();
+        await expect(way(page, 'Rhythm')).toBeFocused();
         // The pictures of the tempo and the count-in are drawn in a dark ink: they keep their light ground, on a dark page too.
         expect(await rhythmView(page).locator('.practice-facts .pi').evaluateAll((all) => all.map((pic) => getComputedStyle(pic).backgroundColor))).toEqual(['rgb(199, 195, 255)', 'rgb(199, 195, 255)']);
         const inRhythm = await edges();
-        expect(inRhythm).toMatchObject({ Rhythm: { edge: 'solid 5px', outline: 'none' }, Pitch: { edge: 'solid 2px', outline: 'none' }, Play: { edge: 'solid 2px', outline: 'none' }, Steady: { edge: 'solid 5px', outline: 'none' }, Close: { edge: 'solid 2px', outline: 'none' } });
-        await page.keyboard.press('Tab');
-        await page.keyboard.press('Tab');
-        expect((await edges()).Steady, 'on, and with the focus').toMatchObject({ edge: 'solid 5px', outline: 'solid' });
+        expect(inRhythm).toMatchObject({ Rhythm: { edge: 'solid 5px', outline: 'none' }, Pitch: { edge: 'solid 2px', outline: 'none' }, Play: { edge: 'solid 2px', outline: 'none' }, Beat: { edge: 'solid 5px', outline: 'none' }, Close: { edge: 'solid 2px', outline: 'none' } });
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+        expect((await edges()).Beat, 'on, and with the focus').toMatchObject({ edge: 'solid 5px', outline: 'solid' });
         await page.keyboard.press('Space');
-        expect((await edges()).Steady, 'off, and with the focus: no thick edge').toMatchObject({ outline: 'solid', edge: expect.not.stringContaining('5px') });
+        expect((await edges()).Beat, 'off, and with the focus: no thick edge').toMatchObject({ outline: 'solid', edge: expect.not.stringContaining('5px') });
         await way(page, 'Pitch').click();
         await expect(view(page)).toBeVisible();
         const inPitch = await edges();
@@ -659,8 +746,11 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
             const drawn = () => page.locator('dialog[open]').evaluate(async (view) => {
                 await Promise.all([...view.querySelectorAll('img')].map((i) => i.decode().catch(() => undefined)));
                 const frame = view.getBoundingClientRect();
-                const shown = (pic: Element) => (pic instanceof HTMLImageElement ? pic.complete && pic.naturalWidth > 0 : !!document.querySelector(pic.querySelector('use')!.getAttribute('href')!));
-                const from = (pic: Element) => (pic instanceof HTMLImageElement ? new URL(pic.src).pathname.replace(/^.*\/([a-z]+)-[^/]*(\.\w+)$/, '$1$2') : pic.querySelector('use')!.getAttribute('href')!);
+                // A picture is a file, a drawing of the page's own by its name, or a note drawn there. Its name is no proof
+                // that there is anything to see: a drawing that is not in the page leaves its card empty.
+                const use = (pic: Element) => pic.querySelector('use')?.getAttribute('href') ?? null;
+                const shown = (pic: Element) => (pic instanceof HTMLImageElement ? pic.complete && pic.naturalWidth > 0 : (use(pic) ? document.querySelector(use(pic)!) : pic)?.querySelector('path, rect, circle, text') != null);
+                const from = (pic: Element) => (pic instanceof HTMLImageElement ? new URL(pic.src).pathname.replace(/^.*\/([a-z]+)-[^/]*(\.\w+)$/, '$1$2') : use(pic) ?? `a ${(pic as SVGElement).dataset.kind}`);
                 const base64 = async (img: HTMLImageElement) => { const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer()); let text = ''; for (const b of bytes) text += String.fromCharCode(b); return btoa(text); };
                 const copy = view.cloneNode(true) as HTMLElement;
                 for (const gone of copy.querySelectorAll('.vh, [hidden], [role="status"], #rhythm-practice-bars, #pitch-practice-notes')) gone.remove();
@@ -682,7 +772,7 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
                     closeToEnd: view.querySelector('.practice-tools')!.getBoundingClientRect().right - view.querySelector('.practice-tools > :last-child')!.getBoundingClientRect().right,
                     facts: await Promise.all([...view.querySelectorAll<HTMLElement>('.practice-facts > [data-fact]')].map(async (f) => {
                         const pic = f.querySelector('.pi')!;
-                        return { fact: f.dataset.fact, value: f.querySelector('b')!.textContent, title: f.title, seen: f.checkVisibility(), drawn: shown(pic), picture: pic instanceof HTMLImageElement ? await base64(pic) : from(pic) };
+                        return { fact: f.dataset.fact, value: f.textContent!.trim(), title: f.title, seen: f.checkVisibility(), drawn: shown(pic), picture: pic instanceof HTMLImageElement ? await base64(pic) : from(pic) };
                     })),
                     factsReadOut: view.querySelector('.practice-facts')!.getAttribute('aria-hidden') !== 'true',
                     title: view.querySelector('h2')!.getBoundingClientRect().width,
@@ -710,24 +800,24 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
             check(rhythm, 'the rhythm');
             expect(rhythm.tools.map((t) => t.says)).toEqual([
                 { word: 'Play', name: 'Play rhythm', title: 'Play rhythm', picture: '#pi-play' },
-                { word: 'Steady', name: 'Play the steady beat', title: 'Play the steady beat', picture: '#pi-steady' },
+                { word: 'Beat', name: 'Play the steady beat', title: 'Play the steady beat', picture: '#pi-steady' },
                 { word: 'Close', name: 'Close: back to the tune', title: 'Close: back to the tune', picture: '#pi-clear' },
             ]);
             expect(rhythm.facts).toEqual([
                 { fact: 'tempo', value: '80', title: '80 beats a minute', seen: true, drawn: true, picture: metronome },
-                { fact: 'count-in', value: '4', title: 'After a count-in of 4 beats', seen: true, drawn: true, picture: '#pi-steps-order' },
+                { fact: 'count-in', value: '4', title: 'After a count-in of 4 beats', seen: true, drawn: true, picture: '#pi-count-in' },
             ]);
-            expect(rhythm.words, 'every word of the view, the tune\'s beats apart').toEqual(['Rhythm', 'Pitch', '80', '4', 'Play', 'Steady', 'Close']);
+            expect(rhythm.words, 'every word of the view, the tune\'s beats apart').toEqual(['Rhythm', 'Pitch', '80', '4', 'Play', 'Beat', 'Close']);
             // Each beat of the tune: its number and one word; a reader has "Beat 1".
             await expect(rhythmView(page).locator('li[data-kind]').first()).toHaveText('Beat 1Strike');
             expect(await rhythmView(page).locator('li[data-kind] .vh').evaluateAll((all) => all.map((s) => s.textContent))).toEqual(Array(8).fill('Beat '));
 
             // Play is Stop while it sounds, its picture with it, and Play again once it is stopped.
-            const played = () => rhythmView(page).locator('#rhythm-practice-play').evaluate((b) => [b.querySelector('use')!.getAttribute('href'), b.querySelector('span')!.textContent, b.getAttribute('aria-label'), (b as HTMLElement).title]);
+            const played = async () => { const seen = await drawn(); check(seen, 'the rhythm, played and stopped'); return seen.tools[0].says; };
             await rhythmView(page).getByRole('button', { name: 'Play rhythm' }).click();
-            expect(await played()).toEqual(['#pi-stop', 'Stop', 'Stop rhythm', 'Stop rhythm']);
+            expect(await played()).toEqual({ word: 'Stop', name: 'Stop rhythm', title: 'Stop rhythm', picture: '#pi-stop' });
             await rhythmView(page).getByRole('button', { name: 'Stop rhythm' }).click();
-            expect(await played()).toEqual(['#pi-play', 'Play', 'Play rhythm', 'Play rhythm']);
+            expect(await played()).toEqual({ word: 'Play', name: 'Play rhythm', title: 'Play rhythm', picture: '#pi-play' });
 
             // The steady beat is on where its card is ringed. A press anywhere on the card is a press on it.
             const steady = rhythmView(page).getByRole('switch', { name: 'Play the steady beat' });
@@ -750,11 +840,146 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
                 { word: 'Do: G', name: 'Play do: G', title: 'Play do: G', picture: 'do.jpg' },
                 { word: 'Close', name: 'Close: back to the tune', title: 'Close: back to the tune', picture: '#pi-clear' },
             ]);
-            expect(pitch.facts).toEqual([{ fact: 'tempo', value: '80', title: '80 beats a minute', seen: true, drawn: true, picture: metronome }]);
-            // That each pitch is given one beat, and not its own length, is said: it is not the tune's.
-            expect(pitch.words).toEqual(['Rhythm', 'Pitch', '80', '1', 'beat', 'each,', 'no', 'rests', 'Play', 'Do:', 'G', 'Close']);
+            // That each pitch is given one beat, and not its own length, is shown by a crotchet: it is not the tune's.
+            expect(pitch.facts).toEqual([
+                { fact: 'tempo', value: '80', title: '80 beats a minute', seen: true, drawn: true, picture: metronome },
+                { fact: 'each', value: 'each', title: '1 beat each, no rests', seen: true, drawn: true, picture: 'a crotchet' },
+            ]);
+            expect(pitch.words).toEqual(['Rhythm', 'Pitch', '80', 'each', 'Play', 'Do:', 'G', 'Close']);
         });
     }
+
+    /** Write `bars` bars of four crotchets, by the keys. */
+    async function writeBars(page: Page, bars: number) {
+        await page.locator('#stave-board').focus();
+        for (let i = 0; i < bars; i++) for (const letter of ['c', 'e', 'g', 'b']) await page.keyboard.press(letter);
+        await expect(page.locator('#stave-said')).toHaveText(`B in bar ${bars}, beat 4.`);
+    }
+
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
+        test(`four bars of four beats are in sight whole, without a scroll (${viewport.width} x ${viewport.height})`, async ({ page }) => {
+            await page.setViewportSize(viewport);
+            await startMaking(page);
+            await writeBars(page, 4);
+            await trigger(page).click();
+            await expect(rhythmView(page).locator('li[data-kind]')).toHaveCount(16);
+            const { foot, last, end } = await rhythmView(page).evaluate((dialog) => ({ foot: dialog.getBoundingClientRect().bottom, last: [...dialog.querySelectorAll('li')].pop()!.getBoundingClientRect().bottom, end: dialog.scrollHeight - dialog.clientHeight }));
+            expect(last, 'the last beat ends in the view').toBeLessThanOrEqual(foot);
+            expect(foot, 'and the view in the window').toBeLessThanOrEqual(viewport.height);
+            expect(end, 'nothing of it is below').toBeLessThanOrEqual(0);
+        });
+    }
+
+    test.describe('a tune longer than its view', () => {
+        /**
+         * The page's clock, hurried, so that eight bars are over in seconds. What is tested here is where the view is as
+         * each beat lights and not when it does, which is tested on the page's own clock.
+         */
+        const hurry = (page: Page) => page.addInitScript(() => {
+            const real = performance.now.bind(performance), from = real();
+            performance.now = () => from + (real() - from) * 6;
+        });
+        /** Watch the view on show as it plays: at each beat, what of it is out of sight, and whether Stop can be pressed. */
+        const watch = (page: Page) => page.locator('dialog[open]').evaluate((dialog) => {
+            const head = dialog.querySelector<HTMLElement>('.practice-head')!, stop = dialog.querySelector<HTMLElement>('.practice-tools > button')!;
+            const cells = [...dialog.querySelectorAll<HTMLElement>('li')];
+            // What a beat is part of: in the rhythm its bar, with the bar's name; in the pitch its line, which a note stands
+            // in as high as it does on the stave, with room over it. And what comes after that: the next bar, or the next line.
+            const partOf = (cell: HTMLElement) => { const bar = cell.closest('section'); return bar ? bar.getBoundingClientRect().top : cell.getBoundingClientRect().top - parseFloat(getComputedStyle(cell).marginTop); };
+            const after = (cell: HTMLElement) => { const bar = cell.closest('section'); return bar ? bar.nextElementSibling : cells.slice(cells.indexOf(cell) + 1).find((c) => c.offsetLeft <= cell.offsetLeft); };
+            const seen = { lit: [] as number[], hidden: [] as string[], afterHidden: [] as string[], low: [] as string[], stopHidden: [] as string[], overHead: [] as string[], places: [dialog.scrollTop] };
+            Object.assign(window, { practiceSeen: seen });
+            let last: Element | null = null;
+            new MutationObserver(() => {
+                const cell = dialog.querySelector<HTMLElement>('li[aria-current]');
+                if (!cell || cell === last) return;
+                last = cell;
+                const view = dialog.getBoundingClientRect(), i = cells.indexOf(cell) + 1;
+                const top = getComputedStyle(head).position === 'sticky' ? head.getBoundingClientRect().bottom : view.top;
+                // With its ring, 5 px outside it.
+                const { top: from, bottom: to } = cell.getBoundingClientRect(), next = after(cell)?.getBoundingClientRect();
+                seen.lit.push(i);
+                if (from - 5 < top || to + 5 > view.bottom) seen.hidden.push(`beat ${i}`);
+                if (next && next.bottom > view.bottom) {
+                    seen.afterHidden.push(`after beat ${i}`);
+                    // Then as much of it as there is room for: what is heard is as high as it goes, right under the head.
+                    if (partOf(cell) - top > 9) seen.low.push(`beat ${i}, by ${Math.round(partOf(cell) - top)} px`);
+                }
+                // A head that stays is the first thing in the view: over it, the tune going by would show.
+                const edge = view.top + dialog.clientTop + 2;
+                if (getComputedStyle(head).position === 'sticky' && ![0.1, 0.3, 0.5, 0.7, 0.9].every((x) => head.contains(document.elementFromPoint(view.left + view.width * x, edge)))) seen.overHead.push(`at beat ${i}`);
+                const s = stop.getBoundingClientRect();
+                if (!stop.contains(document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2))) seen.stopHidden.push(`at beat ${i}`);
+                if (Math.abs(dialog.scrollTop - seen.places[seen.places.length - 1]) > 1) seen.places.push(Math.round(dialog.scrollTop));
+            }).observe(dialog, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+        });
+        interface Seen { lit: number[]; hidden: string[]; afterHidden: string[]; low: string[]; stopHidden: string[]; overHead: string[]; places: number[] }
+        const seen = (page: Page): Promise<Seen> => page.evaluate(() => (window as any).practiceSeen);
+        const scrolled = (page: Page) => page.locator('dialog[open]').evaluate((d) => d.scrollTop);
+
+        /** Whether the first of the tune, with its bar's name, is in sight under the view's head. */
+        const startInSight = (page: Page) => page.locator('dialog[open]').evaluate((dialog) => {
+            const first = (dialog.querySelector('section') ?? dialog.querySelector('li')!).getBoundingClientRect(), head = dialog.querySelector('.practice-head')!.getBoundingClientRect();
+            return first.top >= head.bottom && first.bottom <= dialog.getBoundingClientRect().bottom;
+        });
+
+        // On a phone on its side the head is a third of the view. A bar and the next still have room under it; a line of the
+        // pitches is taller, and there is room for one and most of the next.
+        for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 844, height: 340 }]) {
+            for (const [word, sounds, finished] of [['Rhythm', 'rhythm', 'Rhythm finished.'], ['Pitch', 'pitches', 'Pitches finished.']] as const) {
+                const roomForTwo = !(word === 'Pitch' && viewport.height < 400);
+                test(`${word}: played from its foot it goes back to its start; each beat is in sight as it is heard, clear of the head, with ${roomForTwo ? 'what comes after it' : 'as much as there is room for of what comes after it'}; Stop can be pressed at every beat (${viewport.width} x ${viewport.height})`, async ({ page }) => {
+                    await hurry(page);
+                    await page.setViewportSize(viewport);
+                    await startMaking(page);
+                    // Longer than the view, whichever it is: a line of the pitches on a computer has twelve of them.
+                    await writeBars(page, 12);
+                    await trigger(page).click();
+                    await way(page, word).click();
+                    const dialog = page.locator('dialog[open]');
+                    // Read to its end first, as a class would, so the start is out of sight.
+                    await dialog.evaluate((d) => { d.scrollTop = d.scrollHeight; });
+                    expect(await scrolled(page), 'the view is longer than its window').toBeGreaterThan(40);
+                    expect(await startInSight(page)).toBe(false);
+                    await watch(page);
+                    await dialog.getByRole('button', { name: `Play ${sounds}` }).click();
+                    expect(await startInSight(page), 'back at its start').toBe(true);
+                    await expect(dialog.getByRole('status')).toHaveText(finished, { timeout: 20_000 });
+                    const { lit, hidden, afterHidden, low, stopHidden, overHead, places } = await seen(page);
+                    // A machine that is busy may miss a beat of a clock as fast as this one; not many, and never the end.
+                    expect(lit.length, 'beats seen to light').toBeGreaterThan(36);
+                    expect(lit[lit.length - 1], 'to the end').toBeGreaterThan(44);
+                    expect(hidden, 'heard and not in sight').toEqual([]);
+                    if (roomForTwo) expect(afterHidden, 'what comes next out of sight').toEqual([]);
+                    expect(low, 'what comes next out of sight, with room over what is heard').toEqual([]);
+                    expect(stopHidden, 'Stop not to be pressed').toEqual([]);
+                    expect(overHead, 'something shows over the head').toEqual([]);
+                    expect(places.length, `the view moved as it played: ${places.join(', ')}`).toBeGreaterThan(1);
+                });
+            }
+        }
+
+        test('where the head would take half the view or more, it goes with the rest, and the view is not moved: whoever went back up to stop it is left there', async ({ page }) => {
+            await hurry(page);
+            await page.setViewportSize({ width: 1280, height: 720 });
+            await startMaking(page);
+            await writeBars(page, 8);
+            // The browser's own setting for the size of text, twice as large.
+            await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+            await trigger(page).click();
+            const dialog = page.locator('dialog[open]');
+            const [head, room] = await dialog.evaluate((d) => [d.querySelector<HTMLElement>('.practice-head')!.offsetHeight, d.clientHeight]);
+            expect(head * 2, 'the head takes more than half').toBeGreaterThan(room);
+            expect(await dialog.locator('.practice-head').evaluate((h) => getComputedStyle(h).position)).not.toBe('sticky');
+            await watch(page);
+            await dialog.getByRole('button', { name: 'Play rhythm' }).click();
+            await expect(dialog.getByRole('status')).toHaveText('Rhythm finished.', { timeout: 20_000 });
+            const { lit, stopHidden, places } = await seen(page);
+            expect(lit.length).toBeGreaterThan(24);
+            expect(places, 'the view stays where it is').toEqual([0]);
+            expect(stopHidden).toEqual([]);
+        });
+    });
 
     for (const width of [320, 390]) {
         test(`in larger text the cards and the facts go on to another line: none is past the view's side (${width} wide)`, async ({ page }) => {

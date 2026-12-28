@@ -22,9 +22,11 @@ const KIND_LABEL: Record<BeatKind, string> = { strike: 'Strike', hold: 'Hold', r
 export type PractiseShown = { ok: true } | { ok: false; message: string };
 
 export function rhythmPractice(dialog: HTMLDialogElement) {
-    const title = dialog.querySelector<HTMLElement>('#rhythm-practice-title')!;
+    // The way on show, the first of the view's controls: a press on it does nothing, so a held key does nothing.
+    const from = dialog.querySelector<HTMLElement>('#rhythm-practice-as-rhythm')!;
     const summary = dialog.querySelector<HTMLElement>('#rhythm-practice-summary')!;
     const facts = dialog.querySelector<HTMLElement>('#rhythm-practice-facts')!;
+    const countInFact = facts.querySelector<HTMLElement>('[data-fact="count-in"]')!;
     const bars = dialog.querySelector<HTMLElement>('#rhythm-practice-bars')!;
     const status = dialog.querySelector<HTMLElement>('#rhythm-practice-status')!;
     const play = dialog.querySelector<HTMLButtonElement>('#rhythm-practice-play')!;
@@ -46,7 +48,7 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
     };
 
     // The view on its own history entry, closed by the browser's Back, with the keys its own (practice-view.ts).
-    const view = practiceView(dialog, { mark: 'rhythmPractice', title, back, stop: () => stop(), clear: () => { run = undefined; bars.replaceChildren(); } });
+    const view = practiceView(dialog, { mark: 'rhythmPractice', from, back, stop: () => stop(), clear: () => { run = undefined; bars.replaceChildren(); } });
     play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
     beatSwitch.onchange = () => { if (playing) stop('Stopped. Play again to hear the change.'); };
 
@@ -110,8 +112,17 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
                     active = cell;
                     active?.setAttribute('aria-current', 'step');
                 };
+                // The bar a beat is in, and the one after it, are kept in sight.
+                const follow = (cell: HTMLElement) => {
+                    const bar = cell.closest('section')!;
+                    view.follow(bar.getBoundingClientRect(), (bar.nextElementSibling ?? bar).getBoundingClientRect());
+                };
                 const cues: Cue[] = timing.clicks.map(({ beat, at }) => ({ at, run: () => {
-                    light(cells[beat - def.countIn]);
+                    // The count-in is lit while it is counted, and then each beat.
+                    if (beat < def.countIn) { light(countInFact); return; }
+                    const cell = cells[beat - def.countIn];
+                    light(cell);
+                    follow(cell);
                     if (beat === def.countIn) status.textContent = 'Playing rhythm.';
                 } }));
                 // The last beat goes out as the tune ends; the sound's tail dies away before it is finished.
@@ -120,6 +131,7 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
                 playing = true;
                 showPlay(play, true, 'rhythm');
                 status.textContent = def.countIn ? 'Count-in.' : 'Playing rhythm.';
+                follow(cells[0]);
                 void player.play(track.samples, cues);
             };
             view.show();

@@ -44,6 +44,8 @@ const lengths = (page: Page) => page.getByRole('radiogroup', { name: 'Note lengt
 /** The note of `beats` beats (1 to 4), chosen before its pitch. */
 const noteLength = (page: Page, beats: number) => lengths(page).getByRole('radio', { name: NOTE_LENGTHS[beats - 1], exact: true });
 const said = (page: Page) => page.locator('#stave-said');
+/** Why a press on one of the tiles came to nothing: under the tiles, beside the one that was pressed. */
+const refused = (page: Page) => page.locator('#stave-refused');
 const stave = (page: Page) => page.locator('#stave-board');
 const back = (page: Page) => page.getByRole('button', { name: 'Move the blue box back a beat' });
 const on = (page: Page) => page.getByRole('button', { name: 'Move the blue box on a beat' });
@@ -233,7 +235,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await page.locator('#stave-maker').innerText()).not.toMatch(/\b(do|re|mi|fa|sol|so|la|ti)\b/i);
         // An empty board makes no video: it says why, and stays.
         await page.locator('#btn-stave-video').click();
-        await expect(said(page)).toHaveText('Write a note on the stave first.');
+        await expect(refused(page)).toHaveText('Write a note on the stave first.');
         await expect(page.locator('#resource-live')).toContainText('Write a note on the stave first.');
         expect((await hook(page, 'getView')).view).toBe('define-symbols-view');
     });
@@ -1035,7 +1037,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await opens(none, 'no-tune.json', '');
         expect(await boardMusic(page), 'no music written into it').toBeUndefined();
         await page.locator('#btn-stave-video').click();
-        await expect(said(page)).toHaveText('Write a note on the stave first.');
+        await expect(refused(page)).toHaveText('Write a note on the stave first.');
         expect(await boardMusic(page)).toBeUndefined();
 
         // Music from other cards: the Audio panel says where to open it; its music is as it was.
@@ -1548,6 +1550,171 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
             expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing wider than the window').toBeLessThanOrEqual(0);
         });
     }
+
+    // Where the words are is half of what they say. The stave's own line is a phone's length above the tiles; and to bring
+    // that line into sight would put the stave's keys under the finger, where the second of two quick taps writes a note.
+    test.describe('with nothing on the stave', () => {
+        test.use({ hasTouch: true });
+        for (const [by, width, height] of [['finger', 390, 844], ['finger', 375, 667], ['mouse', 1280, 720]] as const) {
+            test(`a tile that needs a note says so under the tiles, in sight, and stays under the ${by}: the second of two quick presses writes nothing and leaves the words there; the next note takes them away (${width} x ${height})`, async ({ page }) => {
+                await page.setViewportSize({ width, height });
+                await startMaking(page);
+                const before = await stave(page).getAttribute('aria-label');
+                for (const { id, word } of TILES.filter((t) => t.id !== 'btn-stave-pdf')) {
+                    const tile = page.locator(`#${id}`);
+                    await tile.scrollIntoViewIfNeeded();
+                    const box = (await tile.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+                    const press = (nth: number) => (by === 'finger' ? page.touchscreen.tap(x, y) : page.mouse.click(x, y, { clickCount: nth }));
+                    for (const nth of [1, 2]) {
+                        await press(nth);
+                        await expect(refused(page), `${word}, press ${nth}`).toHaveText('Write a note on the stave first.');
+                        const seen = await refused(page).evaluate((p, [x, y, id]) => {
+                            const r = p.getBoundingClientRect();
+                            return {
+                                inWindow: r.top >= 0 && r.bottom <= innerHeight,
+                                uncovered: p.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)),
+                                underTiles: r.top - document.querySelector('.stave-uses')!.getBoundingClientRect().bottom,
+                                tile: !!document.elementFromPoint(x, y)?.closest(`#${id}`),
+                            };
+                        }, [x, y, id] as const);
+                        expect(seen, `${word}, press ${nth}`).toMatchObject({ inWindow: true, uncovered: true, tile: true });
+                        expect(seen.underTiles, `${word}: right under the tiles`).toBeGreaterThanOrEqual(0);
+                        expect(seen.underTiles, `${word}: right under the tiles`).toBeLessThanOrEqual(16);
+                    }
+                    expect(await stave(page).getAttribute('aria-label'), `${word}: nothing written, nothing moved`).toBe(before);
+                    await expect(page.locator('dialog[open]')).toHaveCount(0);
+                    expect(new URL(page.url()).pathname, `${word}: still here`).toBe(NOTATION);
+                }
+                // A reader is told by the page's own voice, once; and what is told is over when a note is written.
+                await expect(refused(page)).toHaveAttribute('aria-hidden', 'true');
+                await expect(page.locator('#resource-live')).toContainText('Write a note on the stave first.');
+                await pitchKey(page, 'C').click();
+                await expect(refused(page)).toBeHidden();
+            });
+        }
+        for (const [width, height] of [[390, 844], [320, 640], [844, 390]] as const) {
+            test(`pressed at the very foot of the window, a tile that needs a note still says so in sight, and the second of two quick taps writes nothing (${width} x ${height})`, async ({ page }) => {
+                await page.setViewportSize({ width, height });
+                await startMaking(page);
+                const before = await stave(page).getAttribute('aria-label');
+                for (const { id, word } of TILES.filter((t) => t.id !== 'btn-stave-pdf')) {
+                    await expect(refused(page)).toBeHidden();
+                    // Scrolled only as far as whoever presses it needs: the tile is the last thing in the window, and what is under it is not.
+                    // (Asked until it is so: the view slides up a little as it is first shown.)
+                    const tile = page.locator(`#${id}`);
+                    let box = (await tile.boundingBox())!;
+                    await expect.poll(async () => {
+                        await tile.evaluate((e) => e.scrollIntoView({ block: 'end', behavior: 'instant' }));
+                        box = (await tile.boundingBox())!;
+                        return Math.abs(height - box.y - box.height);
+                    }, { message: `${word}: at the window's foot` }).toBeLessThan(1);
+                    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+                    for (const nth of [1, 2]) {
+                        await page.touchscreen.tap(x, y);
+                        await expect(refused(page), `${word}, tap ${nth}`).toHaveText('Write a note on the stave first.');
+                        // (A page scrolls by whole pixels: a part of one can be left under the window's edge.)
+                        await expect(refused(page), `${word}, tap ${nth}: the whole of it in sight`).toBeInViewport({ ratio: 0.95 });
+                    }
+                    expect(await stave(page).getAttribute('aria-label'), `${word}: nothing written, nothing moved`).toBe(before);
+                    await expect(page.locator('dialog[open]')).toHaveCount(0);
+                    expect(new URL(page.url()).pathname, `${word}: still here`).toBe(NOTATION);
+                    // The next is tried afresh: the blue box moved on and back, each said on the stave's own line, takes the words away.
+                    await page.locator('#stave-on').click();
+                    await page.locator('#stave-back').click();
+                }
+            });
+        }
+    });
+
+    test('a tile is off while it works, and keeps the keyboard: two presses make one PDF, and a letter typed while it is made writes no note', async ({ page }) => {
+        // What makes a PDF is fetched the first time it is wanted: held here, so that there is a while in which it is being made.
+        let fetched!: () => void, go!: () => void;
+        const asked = new Promise<void>((resolve) => { fetched = resolve; }), held = new Promise<void>((resolve) => { go = resolve; });
+        await page.route(/jspdf[^/]*\.js$/, async (route) => { fetched(); await held; await route.continue(); });
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        const before = eventsOf(await boardMusic(page));
+        const made: string[] = [];
+        page.on('download', (file) => made.push(file.suggestedFilename()));
+        // Each PDF made is counted as it is handed over, which is before the tile is on again: a download is told of later.
+        await page.evaluate(() => {
+            const seen = window as unknown as { pdfs: number }, address = URL.createObjectURL.bind(URL);
+            seen.pdfs = 0;
+            URL.createObjectURL = (thing: Blob) => { if (thing.type === 'application/pdf') seen.pdfs++; return address(thing); };
+        });
+        const pdfs = () => page.evaluate(() => (window as unknown as { pdfs: number }).pdfs);
+        const pdf = page.locator('#btn-stave-pdf');
+        await pdf.focus();
+        await page.keyboard.press('Enter');
+        await asked;
+        await expect(pdf).toHaveAttribute('aria-disabled', 'true');
+        await expect(pdf, 'the focus is where it was').toBeFocused();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('e');
+        go();
+        await expect(said(page)).toHaveText('The board is saved as a PDF.');
+        await expect(pdf).not.toHaveAttribute('aria-disabled');
+        await expect(pdf).toBeFocused();
+        expect(eventsOf(await boardMusic(page)), 'the tune as it was').toEqual(before);
+        // It is on again, and only the first press was taken while it was off: the next PDF is the second.
+        await page.keyboard.press('Enter');
+        await expect(pdf).not.toHaveAttribute('aria-disabled');
+        expect(await pdfs(), 'PDFs made').toBe(2);
+        await expect.poll(() => made).toEqual(['my-tune.pdf', 'my-tune.pdf']);
+    });
+
+    for (const [width, height] of [[1280, 720], [1024, 768]] as const) {
+        test(`in text twice as large the panel scrolls: nothing on it is squashed under anything else (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await startMaking(page);
+            await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+            const { over, scrolls, reached } = await page.locator('.stave-panel').evaluate((panel) => {
+                const all = [...panel.querySelectorAll<HTMLElement>('button, select, input, .stave-field > span, .stave-switch > span, .stave-check > span, .rail-lbl')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0);
+                const over: string[] = [];
+                // One control's own picture, words and box are one thing; so are the four notes', which are laid on their radios.
+                const one = (a: Element, b: Element) => a.contains(b) || b.contains(a) || ['label', '.stave-length', '.stave-uses'].some((s) => a.closest(s) && a.closest(s) === b.closest(s));
+                all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+                    if (one(a, b)) return;
+                    const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+                    const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+                    if (w > 2 && h > 3) over.push(`${a.id || a.textContent!.trim()} over ${b.id || b.textContent!.trim()} by ${Math.round(h)} px`);
+                }));
+                const scrolls = panel.scrollHeight - panel.clientHeight;
+                panel.scrollTop = panel.scrollHeight;
+                return { over, scrolls, reached: panel.querySelector('.stave-uses')!.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom + 1 };
+            });
+            expect(over).toEqual([]);
+            expect(scrolls, 'it is taller than its place').toBeGreaterThan(0);
+            expect(reached, 'and its last row can be scrolled to').toBe(true);
+        });
+    }
+
+    test('forced colours: whether Bell colours is on can be seen, on the screen and not only asked for', async ({ page }) => {
+        // The switch is drawn by its ground and its knob, and forced colours paint both out: the browser's own box is drawn there.
+        await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+        await startMaking(page);
+        const colours = page.getByRole('switch', { name: 'Bell colours' });
+        await colours.scrollIntoViewIfNeeded();
+        /** The switch as it is seen: how much of it is not the colour most of it is, and the picture itself. */
+        const seen = async () => {
+            const png = (await colours.screenshot({ animations: 'disabled' })).toString('base64');
+            const drawn = await page.evaluate(async (src) => {
+                const im = new Image(); im.src = src; await im.decode();
+                const c = new OffscreenCanvas(im.naturalWidth, im.naturalHeight), ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0);
+                const d = ctx.getImageData(0, 0, c.width, c.height).data, counts = new Map<string, number>();
+                for (let i = 0; i < d.length; i += 4) { const key = `${d[i]},${d[i + 1]},${d[i + 2]}`; counts.set(key, (counts.get(key) ?? 0) + 1); }
+                return 1 - Math.max(...counts.values()) / (d.length / 4);
+            }, `data:image/png;base64,${png}`);
+            return { png, drawn };
+        };
+        const off = await seen();
+        await colours.check();
+        await page.mouse.move(2, 2);
+        const lit = await seen();
+        expect(off.drawn, 'off, it is drawn').toBeGreaterThan(0.05);
+        expect(lit.drawn, 'on, it is drawn').toBeGreaterThan(0.05);
+        expect(lit.png, 'and the two are not one picture').not.toBe(off.png);
+    });
 
     test('each tile does what its name says: the tune is practised here, the PDF is made, and the video opens', async ({ page }) => {
         await startMaking(page);

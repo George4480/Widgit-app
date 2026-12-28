@@ -266,14 +266,16 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
     // for every word on one line the pages' words give way, first the two ways' and then Add page's. A button without
     // its word is its picture, a full touch target, with the same name for a reader and under the pointer. The sizes
     // are each side of the two widths where a word goes, with the side tools in one column and in two (a short window),
-    // where the strip is at its narrowest for its window; and then those where the note's length stands in the strip as
-    // well, which in a short window has room for the two ways' words only from 1260 px. (Before that rule the strip took
-    // two lines there, 1180 to 1220 px wide, and the page was 48 px shorter.)
+    // where the strip is at its narrowest for its window; then tablets held upright, down to the narrowest there is; and
+    // then those where the note's length stands in the strip as well, which in a short window has room for the two ways'
+    // words only from 1260 px. (Before those rules the strip took two lines on an upright tablet, and 1180 to 1220 px wide
+    // in a short window, and the page was 48 px shorter.)
     test('where the strip has not the room for every word, the pages\' words give way before the page is made shorter: each button keeps its picture and its name, and the strip stays one line', async ({ page }) => {
         const word = (id: string) => page.locator(`#${id} .make-pages-word`);
         for (const [section, width, height, ways, add, length] of [
             ['rhythm', 1280, 720, true, true], ['pitch', 1110, 800, true, true], ['pitch', 1110, 540, true, true], ['pitch', 1109, 800, false, true], ['rhythm', 1024, 768, false, true],
             ['pitch', 1000, 600, false, true], ['pitch', 960, 768, false, true], ['rhythm', 960, 640, false, true], ['pitch', 959, 900, false, false], ['rhythm', 900, 700, false, false], ['pitch', 900, 640, false, false],
+            ['pitch', 899, 700, false, true], ['pitch', 834, 1112, false, true], ['rhythm', 820, 1180, false, true], ['pitch', 768, 1024, false, true], ['rhythm', 768, 600, false, true],
             ['pitch', 1180, 561, false, true, 'make-pages'], ['pitch', 1200, 720, false, true, 'make-pages'], ['pitch', 1259, 758, false, true, 'make-pages'], ['pitch', 1260, 758, true, true, 'make-pages'], ['pitch', 1210, 760, true, true, 'make-pages'],
         ] as readonly (readonly ['rhythm' | 'pitch', number, number, boolean, boolean, string?])[]) {
             const size = `${section} at ${width} x ${height}`;
@@ -297,9 +299,9 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
             }
             expect(m.strip.right - m.stripButtons[4].right, `${size}: nothing past the strip's end`).toBeGreaterThanOrEqual(0);
             // Room to spare, for a browser whose letters are a little wider than this one's: what is free before the
-            // ways between pages (after the note's length, where it stands here) and between them and the strip's end,
+            // ways between pages (after the note's length, where it stands here) and between Add page and the strip's end,
             // less the strip's own edge and its one gap.
-            expect((m.turn.left - (length ? m.length.right : m.strip.left) - 14) + (m.go.left - m.turn.right - 14), `${size}: 25 px to spare on the line`).toBeGreaterThanOrEqual(25);
+            expect((m.pager[0].left - (length ? m.length.right : m.strip.left) - 14) + (m.go.left - m.stripButtons[2].right - 14), `${size}: 25 px to spare on the line`).toBeGreaterThanOrEqual(25);
             expect(m.pageScrolls.across, `${size}: nothing wider than the window`).toBeLessThanOrEqual(0);
         }
     });

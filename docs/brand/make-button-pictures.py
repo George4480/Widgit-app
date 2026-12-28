@@ -6,7 +6,8 @@ Reads 1000103347.png to 1000103354.png from the first folder, under the names th
 the eight pictures below under the second. Needs Pillow and NumPy. With Pillow 13.0.0 and NumPy 2.5.3 it reproduces
 the committed files byte for byte. The supplied files (2048 px square, about 4 MB each, 34 MB in all) are the
 owner's and are not in the repository; their SHA-256 are here, and the script stops if a file is not the one it was
-written for.
+written for. A file that is not in the folder is passed over and said, and its picture is left as it is: so one of the
+eight can be changed with the new file alone, put there under the old one's name with its SHA-256 written here.
 
 They are of two kinds, and each is cut for where it stands:
 
@@ -149,8 +150,12 @@ def tile(rgba, name):
     return square, TILE
 
 
+assert any(os.path.exists(f'{SRC}/{supplied}.png') for supplied in PICTURES), f'none of the eight supplied files is in {SRC}'
 for supplied, (sha, kind, where) in PICTURES.items():
     file = f'{SRC}/{supplied}.png'
+    if not os.path.exists(file):
+        print(f'{supplied}: not in {SRC}, so {where} is left as it is')
+        continue
     data = open(file, 'rb').read()
     assert hashlib.sha256(data).hexdigest() == sha, f'{file} is not the file this script was written for'
     rgba = np.array(Image.open(file).convert('RGBA'))

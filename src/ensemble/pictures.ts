@@ -1,12 +1,14 @@
 // The Ensemble page's pictures: what each of its controls is, before its word is read (src/ensemble/page.ts puts them on
 // tiles). They are of three kinds, and an idea that has a picture anywhere in the app has the same one here:
 //
-//   - the owner's own, drawn for these controls (28 December 2026): Ensemble itself, everyone, the tempo, the beats in a
+//   - the owner's own, supplied for these controls (28 December 2026): Ensemble itself, everyone, the tempo, the beats in a
 //     bar, the settings, and repeating. They are pictures of dots, cut by docs/brand/make-button-pictures.py;
 //   - the app's own set, as the See Song page and the Create pages have it (Undo, Save, Play and so on). That page keeps
 //     them in a sprite of its own, which this page has not got, so they are written out here, and
 //     test/unit/ensemble-pictures.test.ts holds each the same as the one it is a copy of;
-//   - a few the app had no picture for, drawn here in the set's own manner. Each stands in until the owner has drawn one.
+//   - a few the app had no picture for, drawn here in the set's own manner. Each stands in until the owner has supplied
+//     one. A picture of theirs takes its place as these six did: its file in ./pictures/, its import and its entry in
+//     LOGOS here, and its record in src/art/PROVENANCE.json; and the drawing it takes the place of comes out.
 //
 // Decoration, every one: each stands beside the word that names it, and none is read out. An image is not to be dragged by
 // itself, since a picture dragged carries its file, and this page takes a file let go on it as a board.
@@ -42,16 +44,15 @@ export const FROM_THE_APP = {
     // How much of the piece is in view.
     smaller: ['zoom-out', `<path d="M41 41l15 15" stroke="#1b1740" stroke-width="13"/><path d="M41 41l15 15" stroke="#e69f00" stroke-width="6.4"/><circle cx="26" cy="26" r="17.5" fill="#e6f4ff"/><path d="M18 26h16" stroke-width="4.4"/>`],
     larger: ['zoom-in', `<path d="M41 41l15 15" stroke="#1b1740" stroke-width="13"/><path d="M41 41l15 15" stroke="#e69f00" stroke-width="6.4"/><circle cx="26" cy="26" r="17.5" fill="#e6f4ff"/><path d="M18 26h16M26 18v16" stroke-width="4.4"/>`],
-    // What is set once for a piece: counted in, one, two, three; and where it ends.
-    countIn: ['steps-order', `<circle cx="12" cy="32" r="8.5" fill="#c7c3ff"/><circle cx="32" cy="32" r="8.5" fill="#c7c3ff"/><circle cx="52" cy="32" r="8.5" fill="#c7c3ff"/><path d="M21 32h2M41 32h2" stroke-width="3.6"/><g stroke="none" fill="#1b1740" font-family="Andika, sans-serif" font-weight="700" font-size="11" text-anchor="middle"><text x="12" y="36">1</text><text x="32" y="36">2</text><text x="52" y="36">3</text></g>`],
+    // What is set once for a piece: counted in, one, two, three, four; and where it ends.
+    countIn: ['count-in', `<g stroke="none" fill="#1b1740" font-family="Andika, sans-serif" font-weight="700" font-size="35" text-anchor="middle"><text x="16" y="29">1</text><text x="48" y="29">2</text><text x="16" y="60">3</text><text x="48" y="60">4</text></g>`],
     ends: ['flag-end', `<path d="M15 5v54"/><path d="M15 8h37l-8 12 8 12H15z" fill="#fff"/><path d="M15 8h37l-8 12 8 12H15z" fill="none"/><rect x="19" y="12" width="8" height="8" fill="#1b1740" stroke="none"/><rect x="35" y="12" width="8" height="8" fill="#1b1740" stroke="none"/><rect x="27" y="20" width="8" height="8" fill="#1b1740" stroke="none"/>`],
-    // The steady beat: four beats alike. (Practise the rhythm has it too. It stands in, as those under this list do, until
-    // the owner has drawn one.)
-    steady: ['steady', `<rect x="4" y="17" width="10" height="30" rx="5" fill="#56b4e9"/><rect x="19.3" y="17" width="10" height="30" rx="5" fill="#56b4e9"/><rect x="34.7" y="17" width="10" height="30" rx="5" fill="#56b4e9"/><rect x="50" y="17" width="10" height="30" rx="5" fill="#56b4e9"/>`],
-    // One part: where it comes in, how loud it is, its look; the ways to move it or take it out; and shutting its settings.
+    // The steady beat: a heart beating. (Practise the rhythm has it too. It and the count-in stand in, as those under this
+    // list do, until the owner has supplied them.)
+    steady: ['steady', `<path d="M32 48C22 40 15 34 15 26a8.5 8.5 0 0 1 17-3 8.5 8.5 0 0 1 17 3C49 34 42 40 32 48z" fill="#d55e00"/><path d="M8 20c-4.5 7-4.5 17 0 24M56 20c4.5 7 4.5 17 0 24" stroke="#4f46e5" stroke-width="4"/>`],
+    // One part: where it comes in, how loud it is; the ways to move it or take it out; and shutting its settings.
     comesIn: ['flag', `<path d="M15 5v54"/><path d="M15 8h37l-8 12 8 12H15z" fill="#009e73"/>`],
     loud: ['speaker', `<path d="M8 24h11l16-13v42L19 40H8z" fill="#c7c3ff"/><path d="M43 23c4 3 4 15 0 18" stroke="#4f46e5"/><path d="M50 15c9 8 9 26 0 34" stroke="#4f46e5"/>`],
-    look: ['palette', `<path d="M32 5C16 5 5 17 5 31c0 15 11 27 26 27 6 0 7-6 3.5-10-3-3.5-.5-8 4.5-8H46c8 0 13-6 13-14C59 16 47 5 32 5z" fill="#fff"/><circle cx="19" cy="28" r="4.6" fill="#d55e00"/><circle cx="29" cy="16" r="4.6" fill="#f0e442"/><circle cx="44" cy="19" r="4.6" fill="#56b4e9"/><circle cx="18" cy="43" r="4.6" fill="#009e73"/>`],
     up: ['up', `<g transform="rotate(-90 32 32)"><path d="M8 24h26V10l24 22-24 22V40H8z" fill="#56b4e9"/></g>`],
     down: ['down', `<g transform="rotate(90 32 32)"><path d="M8 24h26V10l24 22-24 22V40H8z" fill="#56b4e9"/></g>`],
     remove: ['bin', `<path d="M14 19l3.4 37a3 3 0 0 0 3 2.8h23.2a3 3 0 0 0 3-2.8L50 19z" fill="#56b4e9"/><path d="M9 19h46"/><path d="M24 19v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6"/><path d="M26 29v21M38 29v21" stroke-width="2.8"/>`],
@@ -67,8 +68,10 @@ export const STAND_INS = {
     new: `<path d="M16 5h22l13 13v38a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z" fill="#fff"/><path d="M38 5v13h13"/><path d="M27.5 27h9v8.5H45v9h-8.5V53h-9v-8.5H19v-9h8.5z" fill="#009e73"/>`,
     // The whole piece in the window: an arrow from side to side of a frame.
     fit: `<rect x="4" y="11" width="56" height="42" rx="5" fill="#fff"/><path d="M11 32l11-10v6h20v-6l11 10-11 10v-6H22v6z" fill="#56b4e9"/>`,
-    // A part's place among the lanes: up, and down.
-    move: `<path d="M12 56V27H4L18 8l14 19h-8v29z" fill="#56b4e9"/><path d="M40 8v29h-8l14 19 14-19h-8V8z" fill="#e69f00"/>`,
+    // What else can be done with a part: three dots, as a menu is on any device.
+    more: `<circle cx="11.5" cy="32" r="7.5" fill="#56b4e9"/><circle cx="32" cy="32" r="7.5" fill="#56b4e9"/><circle cx="52.5" cy="32" r="7.5" fill="#56b4e9"/>`,
+    // How a part is shown: an eye, as the Resources pages' teaching settings have for what is seen.
+    shown: `<path d="M5 32S15 14 32 14 59 32 59 32 49 50 32 50 5 32 5 32z" fill="#fff"/><circle cx="32" cy="32" r="9.5" fill="#56b4e9"/><circle cx="32" cy="32" r="3" fill="#1b1740" stroke="none"/>`,
     // A second one of the same.
     copy: `<rect x="7" y="7" width="35" height="35" rx="5" fill="#fff"/><rect x="22" y="22" width="35" height="35" rx="5" fill="#56b4e9"/>`,
     // A part that is not heard now: the speaker, crossed.

@@ -18,6 +18,10 @@ export const PIECE_FILE = 'seesong-piece';
 export const PIECE_FILE_FORMAT = 1;
 /** The largest text read as a piece. The largest piece there can be is some hundreds of thousands of characters. */
 export const PIECE_FILE_MOST = 4 * 1024 * 1024;
+/** How many pieces put away are kept on a device: past that, the one put away longest ago goes. */
+export const ASIDE_MOST = 8;
+/** How many characters they may take together. A device gives a site a few million for all it keeps, and the piece on show is kept there too. */
+export const ASIDE_ROOM = 2_000_000;
 
 /** A piece's file, as it is written. */
 export interface PieceFile {
@@ -85,4 +89,31 @@ export function readPiece(text: string): PieceRead {
     const notes = Object.keys(raw).filter((key) => !FILE_KEYS.includes(key)).map((key) => `The file also holds "${key}", which this version of SeeSong does not know: it was left out.`);
     if (raw.saved !== undefined && typeof raw.saved !== 'string') notes.push('When the file was saved is not written as a date: it was left out.');
     return { ok: true, piece: raw.piece as Arrangement, notes };
+}
+
+/**
+ * Pieces put away, as the one text they are kept on a device as: each is the text it was kept as itself, the last put
+ * away at the end. As many of the last as there is room for are in it, and each of those whole. The texts are not read:
+ * a piece kept by a newer version is among them as it is, for the version that can read it.
+ */
+export function writeAside(texts: readonly string[]): string {
+    const kept: string[] = [];
+    let room = ASIDE_ROOM;
+    for (const text of texts.slice(-ASIDE_MOST).reverse()) {
+        room -= text.length;
+        if (room < 0) break;
+        kept.unshift(text);
+    }
+    return JSON.stringify(kept);
+}
+
+/** The texts of the pieces put away, in the order they went: none where the text is not one written here. */
+export function readAside(text: string): string[] {
+    let raw: unknown;
+    try {
+        raw = JSON.parse(text);
+    } catch {
+        return [];
+    }
+    return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === 'string') : [];
 }

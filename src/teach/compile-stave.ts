@@ -4,7 +4,8 @@
 // picture of that line, and each beat's box is a cue: a picture of the box cut from the same drawing, over the line, timed
 // from the tempo. A note held three beats lights its three boxes in turn, and a rest lights its box, so the video lights
 // one box a beat from the first box to the end of the tune's last bar (its rests included), as the mock-up the owner
-// approved shows. It opens on the sheet ("Follow the sheet"), where the board is seen whole.
+// approved shows. It opens in the lanes (lanesStart, below); its sheet ("Follow the sheet"), where the board is seen
+// whole, is one pick away under Style.
 //
 // The tune is kept as music (format 0.2.1 `resources`, with `stave`: how its notes are shown), in its key and time, so the
 // board opens on the stave again as it was written. Its tracks are a Pitch board's (src/teach/compile-pitch.ts): each

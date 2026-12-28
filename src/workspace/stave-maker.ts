@@ -19,7 +19,7 @@ import {
 import {
     act, canRedo, canUndo, describeBox, newEditor, redo, spokenNoteOf, stepOfKey, undo, type Editor, type EditorAction,
 } from '../notation/stave-editor';
-import { REST_PATH, noteIcon, paintScene, staveScene, type SceneMarks } from '../notation/stave-page';
+import { REST_PATH, paintScene, staveScene, type SceneMarks } from '../notation/stave-page';
 import type { BoardResource } from '../project/resources';
 import { BoardError, type BoardMarks, type BoardInput } from '../teach/compile-board';
 import { PICTURE_SCALE, compileStave, stavePlaces, staveMusicOf, type StavePlace } from '../teach/compile-stave';
@@ -27,6 +27,7 @@ import { noteTheKeyboard } from '../exercises/keyboard-ring';
 import type { ResourceSet } from '../teach/resource-sets';
 import { printedPage } from '../runtime/paper';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
+import { noteSvg } from './note-svg';
 import { openMade, type SetDoor } from './open-made';
 import { pitchPractice } from './pitch-practice';
 import { rhythmPractice, type PractiseShown } from './rhythm-practice';
@@ -35,33 +36,10 @@ import { sendToEnsemble } from './send-board';
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const beatsText = (beats: number) => `${beats} ${beats === 1 ? 'beat' : 'beats'}`;
-const SVG = 'http://www.w3.org/2000/svg';
-/** A note of `beats` beats drawn by itself (src/notation/stave-page.ts noteIcon), for its note-length tile. */
-function noteSvg(beats: number): SVGSVGElement {
-    const icon = noteIcon(beats);
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', icon.viewBox);
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('focusable', 'false');
-    svg.dataset.kind = icon.kind;
-    const head = document.createElementNS(SVG, 'path');
-    head.setAttribute('d', icon.head);
-    head.setAttribute('fill-rule', 'evenodd');
-    svg.append(head);
-    if (icon.stem) {
-        const stem = document.createElementNS(SVG, 'rect');
-        for (const [name, value] of Object.entries(icon.stem)) stem.setAttribute(name, String(value));
-        svg.append(stem);
-    }
-    if (icon.dot) {
-        const dot = document.createElementNS(SVG, 'circle');
-        for (const [name, value] of Object.entries(icon.dot)) dot.setAttribute(name, String(value));
-        svg.append(dot);
-    }
-    return svg;
-}
 /** The board's tune as it is compared: what it sounds like and how it is shown. */
 const tuneKey = (t: StaveTune) => JSON.stringify([t.time, t.tonic, t.colours, t.names, eventsOf(t)]);
+/** What is said to a press on a tile that has no tune to work on. */
+const NOTHING_YET = 'Write a note on the stave first.';
 /** The largest the board is drawn on screen, page pixels to screen pixels. */
 const MOST = 1.25;
 
@@ -71,13 +49,13 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     const frame = byId('stave-board'), canvas = byId<HTMLCanvasElement>('stave-canvas'), tip = byId('stave-tip');
     const pagesRow = byId('stave-pages'), pageLabel = byId('stave-page-label');
     const pageBack = byId<HTMLButtonElement>('stave-page-back'), pageOn = byId<HTMLButtonElement>('stave-page-on');
-    const said = byId('stave-said'), keys = byId('stave-keys');
+    const said = byId('stave-said'), refused = byId('stave-refused'), keys = byId('stave-keys');
     const back = byId<HTMLButtonElement>('stave-back'), on = byId<HTMLButtonElement>('stave-on'), rest = byId<HTMLButtonElement>('stave-rest');
     const lengths = byId('stave-lengths'), time = byId<HTMLSelectElement>('stave-time'), key = byId<HTMLSelectElement>('stave-key');
     const colours = byId<HTMLInputElement>('stave-colours'), names = byId<HTMLInputElement>('stave-names');
     const go = byId<HTMLButtonElement>('btn-stave-video'), pdf = byId<HTMLButtonElement>('btn-stave-pdf');
     const ctx = canvas?.getContext('2d');
-    if (!view || !root || !frame || !canvas || !ctx || !tip || !pagesRow || !pageLabel || !pageBack || !pageOn || !said || !keys
+    if (!view || !root || !frame || !canvas || !ctx || !tip || !pagesRow || !pageLabel || !pageBack || !pageOn || !said || !refused || !keys
         || !back || !on || !rest || !lengths || !time || !key || !colours || !names || !go || !pdf) {
         return { ok: false, message: 'This page cannot make a board.' };
     }
@@ -96,6 +74,18 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         if (!text) return;
         door.say(text);
         said.textContent = text;
+        refused.hidden = true;
+    };
+    /**
+     * Say why a press on one of the tiles under the panel came to nothing: beside the tiles, where whoever pressed is
+     * looking. (The stave's own line is far above them on a phone. To bring it into sight would put the stave's keys under
+     * the finger, and the second of two quick taps would write a note.)
+     */
+    const refuse = (text: string) => {
+        door.say(text);
+        refused.textContent = text;
+        refused.hidden = false;
+        refused.scrollIntoView({ block: 'nearest' });
     };
     // The time signature and the pitches are Andika, bold: drawn once it is loaded (until then in the page's other fonts).
     const fonts = document.fonts?.load(`700 ${Math.round(STAVE_PAGE.name.size * STAVE_PAGE.space)}px Andika`).catch(() => undefined) ?? Promise.resolve();
@@ -118,11 +108,11 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     const practise = (open: (tune: PitchDefinition) => PractiseShown, cannot: string) => {
         try {
             const board = music(editor.state.tune);
-            if (!board) { say('Write a note on the stave first.'); return; }
+            if (!board) { refuse(NOTHING_YET); return; }
             const shown = open(board.definition as PitchDefinition);
-            if (shown.ok === false) say(shown.message);
+            if (shown.ok === false) refuse(shown.message);
         } catch (error) {
-            say(error instanceof BoardError ? error.message : cannot);
+            refuse(error instanceof BoardError ? error.message : cannot);
         }
     };
     const trigger = byId<HTMLButtonElement>('btn-stave-practise');
@@ -137,12 +127,6 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         const toPitch = byId<HTMLButtonElement>('rhythm-practice-as-pitch'), toRhythmView = byId<HTMLButtonElement>('pitch-practice-as-rhythm');
         if (toPitch) toPitch.onclick = () => { beatLeft = steady?.checked ?? shared.audio.beat; practice.close(); asPitch(); };
         if (toRhythmView) toRhythmView.onclick = () => { pitches.close(); asRhythm(beatLeft); };
-        // The stave taken off the page (its video opened, another project loaded) takes the view over it with it.
-        new MutationObserver(() => {
-            if (view.style.display !== 'none') return;
-            if (rhythmDialog!.open) practice.close();
-            if (pitchDialog!.open) pitches.close();
-        }).observe(view, { attributes: true, attributeFilter: ['style'] });
     }
 
     // Use in Ensemble: the tune's music, sent to the Ensemble page as a part (send-board.ts), in the press itself.
@@ -152,10 +136,11 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             if (e.detail > 1) return;                                                           // the rest of a double click sends nothing more
             try {
                 const board = music(editor.state.tune);
-                if (!board) { say('Write a note on the stave first.'); return; }
-                say(sendToEnsemble(board, 0));
+                if (!board) { refuse(NOTHING_YET); return; }
+                const sent = sendToEnsemble(board, 0);
+                (sent.ok ? say : refuse)(sent.says);
             } catch (error) {
-                say(error instanceof BoardError ? error.message : 'This tune cannot be used in a piece as it is.');
+                refuse(error instanceof BoardError ? error.message : 'This tune cannot be used in a piece as it is.');
             }
         };
     }
@@ -304,11 +289,13 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
      * person chose for the video's look.
      */
     const make = async (tune: StaveTune, again?: { openDoor: SetDoor; settings?: BoardInput['settings']; marks?: BoardMarks }): Promise<boolean> => {
-        // What is wrong with the tune (no note yet, too long) is said on the board, before anything else happens.
+        // What is wrong with the tune (no note yet, too long) is said beside the button, before anything else happens. (Made
+        // again from the Result view, there is no button of the stave's on show to say it beside.)
+        const cannot = again ? say : refuse;
         try {
             staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo });
         } catch (e) {
-            say(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
+            cannot(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
             return false;
         }
         const openDoor = again?.openDoor ?? door.openDoor();
@@ -327,7 +314,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             });
         } catch (e) {
             if (!again) openDoor.busy(null);
-            say(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
+            cannot(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
             if (!(e instanceof BoardError)) console.error(e);
             return false;
         }
@@ -341,7 +328,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         }
         if (result.ok === false) {
             openDoor.busy(null);
-            if (result.message) say(result.message);
+            if (result.message) cannot(result.message);
             return false;
         }
         shown = tune;
@@ -362,6 +349,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             return make(tune, { openDoor, ...(settings ? { settings } : {}), marks });
         },
         opened(opened) {
+            // A project that opens (one chosen before the view was, and only now read) takes the view over the stave with it.
             if (rhythmDialog?.open) practice?.close();
             if (pitchDialog?.open) pitches?.close();
             const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;
@@ -433,14 +421,27 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     key.onchange = () => change({ type: 'key', tonic: Number(key.value) });
     colours.onchange = () => change({ type: 'colours', on: colours.checked });
     names.onchange = () => change({ type: 'names', on: names.checked });
-    go.onclick = async () => {
-        go.disabled = true;
-        try { await make(editor.state.tune); } finally { go.disabled = false; }
+    /**
+     * Do what a tile is for, once at a time. It is off while that is done, and keeps the keyboard's focus: were it
+     * disabled, the focus would fall to the page, and the next letter typed would write a note.
+     */
+    const once = (tile: HTMLButtonElement, work: () => Promise<unknown>) => {
+        tile.onclick = async () => {
+            if (tile.getAttribute('aria-disabled') === 'true') return;
+            tile.setAttribute('aria-disabled', 'true');
+            try { await work(); } finally { tile.removeAttribute('aria-disabled'); }
+        };
     };
-    pdf.onclick = async () => {
-        pdf.disabled = true;
-        try { await downloadPdf(editor.state.tune); } catch (e) { console.error(e); say('The PDF could not be made.'); } finally { pdf.disabled = false; }
-    };
+    once(go, () => make(editor.state.tune));
+    once(pdf, async () => {
+        try { await downloadPdf(editor.state.tune); } catch (e) { console.error(e); refuse('The PDF could not be made.'); }
+    });
+    // The tiles together: what the last press on one came to is over when one is pressed again (the rest of a double press
+    // is the same press); and a held Enter presses one once. (Held on a practice view's Close, which gives the focus back to
+    // Practise, it opened the view again.)
+    const tiles = go.closest<HTMLElement>('.stave-uses');
+    tiles?.addEventListener('click', (e) => { if (e.detail < 2) refused.hidden = true; }, true);
+    tiles?.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
 
     /**
      * The board as a PDF, a page of A4 for each page the tune reaches, without the blue box. The sheet is drawn at

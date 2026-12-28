@@ -295,7 +295,7 @@ describe('where the piece ends', () => {
         let all = done(setWhenShorter(EXAMPLE, TUNE, 'ostinato'));
         all = done(setWhenShorter(all, FRUIT, 'ostinato'));
         const last = setWhenShorter(all, BELLS, 'ostinato');
-        expect(noteOf(last)).toBe('Every part repeats now, so the piece still ends after bar 2. You can change that under "The piece ends".');
+        expect(noteOf(last)).toBe('Every part repeats now, so the piece still ends after bar 2. You can change that in the piece\'s Settings, under "Ends".');
         const every = done(last);
         expect(every.parts.map((p) => p.entry.whenShorter)).toEqual(['ostinato', 'ostinato', 'ostinato', 'ostinato']);
         expect([every.ends, lengthOf(every)]).toEqual([8, 8]);
@@ -320,7 +320,7 @@ describe('where the piece ends', () => {
         const three = done(removePart(EXAMPLE, BELLS));
         expect([three.ends, lengthOf(three)]).toEqual([undefined, 8]);
         const edit = setWhenShorter(three, TUNE, 'ostinato');
-        expect(noteOf(edit)).toBe('The piece still ends after bar 2: "Tune" repeating does not make it shorter. You can change that under "The piece ends".');
+        expect(noteOf(edit)).toBe('The piece still ends after bar 2: "Tune" repeating does not make it shorter. You can change that in the piece\'s Settings, under "Ends".');
         const after = done(edit);
         expect([after.ends, lengthOf(after)]).toEqual([8, 8]);
         // Every beat of the tune is still played.

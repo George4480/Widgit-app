@@ -40,12 +40,16 @@ describe('the activities and their levels', () => {
         expect(all).toHaveLength(10);
         for (const a of all) expect(a.about, a.title).toMatch(/^[A-Z][^.?!;]*[.?](?: [A-Z][^.?!;]*[.?])*$/);
         expect(ACTIVITIES.rhythm.find((a) => a.kind === 'tap')!.about).toBe('See the cards and hear the rhythm, then tap it. Hold the long notes.');
-        // And they are told apart without a pattern that looks behind. Safari before 16.4, which older tablets cannot
-        // be taken past, reads such a pattern as an error in the page's whole script, and none of the page would load.
-        const dir = path.resolve(__dirname, '../../src/exercises');
-        const files = fs.readdirSync(dir).filter((f) => f.endsWith('.ts'));
-        expect(files).toContain('page.ts');
-        for (const f of files) expect(fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter((line) => /\(\?<[=!]/.test(line)), `${f}: a pattern that looks behind`).toEqual([]);
+    });
+
+    // Sentences are told apart without a pattern that looks behind, there and everywhere in the app. Safari before 16.4,
+    // which older tablets cannot be taken past, reads such a pattern as an error in the page's whole script, and nothing
+    // of the page would load.
+    it('no pattern in the app looks behind', () => {
+        const root = path.resolve(__dirname, '../..');
+        const files = ['index.tsx', ...(fs.readdirSync(path.join(root, 'src'), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => `src/${f}`)];
+        expect(files).toEqual(expect.arrayContaining(['index.tsx', 'src/exercises/page.ts', 'src/ensemble/page.ts', 'src/workspace/stave-maker.ts']));
+        expect(files.flatMap((f) => fs.readFileSync(path.join(root, f), 'utf8').split('\n').flatMap((line, i) => (/\(\?<[=!]/.test(line) ? [`${f}:${i + 1}`] : [])))).toEqual([]);
     });
 
     it('each area offers its activities, each with levels in every look it offers', () => {

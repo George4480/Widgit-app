@@ -41,12 +41,14 @@ interface Played { nth: number; from: number; into: number; hear: { only: string
 
 /** What the page keeps the piece on show under, on this device (src/ensemble/page.ts). */
 const KEPT = 'seesong.ensemble.piece';
+/** ... and the pieces that another has taken the place of (New, Open), for Undo to bring back. */
+const ASIDE = 'seesong.ensemble.aside';
 /**
  * Open the page. It is a first visit each time, with nothing kept from the last, unless the test says it is coming
  * back (`again`): the page keeps the piece on show on the device, and a page opened again has it.
  */
 async function open(page: Page, again = false): Promise<void> {
-    if (!again && /^https?:/.test(page.url())) await page.evaluate((key) => localStorage.removeItem(key), KEPT);
+    if (!again && /^https?:/.test(page.url())) await page.evaluate((keys) => { for (const key of keys) localStorage.removeItem(key); }, [KEPT, ASIDE]);
     await page.goto(ENSEMBLE);
     await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
 }
@@ -82,10 +84,24 @@ const inspector = (page: Page) => page.locator('.ens-inspector');
 const field = (page: Page, name: string) => inspector(page).getByLabel(name, { exact: true });
 const told = (page: Page) => page.locator('.ens-told:visible');
 const playButton = (page: Page) => page.locator('.ens-play');
+/** The piece's beats in a bar, where they are a part's own and not to be chosen: whose they are is their name. */
+const barsOf = (page: Page, part: string) => page.locator('.ens-metre').getByRole('button', { name: `4 beats in a bar, as "${part}" is written`, exact: true });
+/** What the part chosen is, beside its name; and which file it came from, in its settings. */
+const kindOf = (page: Page) => page.locator('.ens-insp-head .ens-kind');
+/** The same line as it is seen, without the words after it that are kept for a reader: '' if none of it can be. */
+const kindSeen = (page: Page) => kindOf(page).evaluate((line) => line.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ? [...line.childNodes].filter((n) => !(n instanceof Element && n.matches('.ens-visually-hidden'))).map((n) => n.textContent).join('').trim() : '');
+/** What each head says of being heard, in the heads' order: nothing, or a reader's words, where the picture that says it to everyone else is drawn and can be seen. */
+const notHeardOn = (page: Page) => page.locator('.ens-head').evaluateAll((all) => all.map((head) => {
+    const tag = head.querySelector('.ens-head-tag');
+    if (!tag) return '';
+    const seen = [...tag.querySelectorAll('svg :is(path, rect, circle, line, polygon)')].some((shape) => { const r = shape.getBoundingClientRect(); return r.width + r.height > 4 && shape.checkVisibility({ visibilityProperty: true, opacityProperty: true }); });
+    return seen ? tag.textContent! : `no picture says it (${tag.textContent})`;
+}));
+const fromFile = (page: Page) => page.locator('.ens-from');
 const saveButton = (page: Page) => page.getByRole('button', { name: 'Save the piece as a file' });
 const played = (page: Page) => api<Played | null>(page, 'played');
 /** The inspector's second line: the part's name, how it is shown and what plays it. Opened where it is put away. */
-const lookAndSound = (page: Page) => inspector(page).getByRole('button', { name: 'Name, look, sound' });
+const lookAndSound = (page: Page) => inspector(page).getByRole('button', { name: 'Settings: name, look and sound' });
 async function openMore(page: Page): Promise<void> {
     if ((await lookAndSound(page).getAttribute('aria-expanded')) !== 'true') await lookAndSound(page).click();
     await expect(lookAndSound(page)).toHaveAttribute('aria-expanded', 'true');
@@ -267,17 +283,58 @@ test.describe('Ensemble: pictures before words', () => {
             while (ground && /rgba\(.*, 0\)|transparent/.test(getComputedStyle(ground).backgroundColor)) ground = ground.parentElement;
             return {
                 word: word.textContent!.trim(), words: t.innerText.trim().replace(/\s+/g, ' '), name: (t.getAttribute('aria-label') ?? t.textContent!).trim().replace(/\s+/g, ' '), title: t.title, labelled: t.hasAttribute('aria-label'),
-                control: t.tagName === 'BUTTON' || t.tagName === 'A', drawn: img ? img.complete && img.naturalWidth > 0 : pic.querySelectorAll('path, rect, circle').length > 0, quiet: img ? img.alt === '' : pic.getAttribute('aria-hidden') === 'true',
+                control: t.tagName === 'BUTTON' || t.tagName === 'A', fixed: t.classList.contains('ens-fixed'), drawn: img ? img.complete && img.naturalWidth > 0 : pic.querySelectorAll('path, rect, circle').length > 0, quiet: img ? img.alt === '' : pic.getAttribute('aria-hidden') === 'true',
                 picture: Math.min(p.width, p.height), width: r.width, height: r.height, left: r.left, right: r.right,
                 inCard: p.left >= c.left - 0.5 && p.right <= c.right + 0.5 && p.top >= c.top - 0.5 && p.bottom <= c.bottom + 0.5,
-                wordLeft: w.left, wordRight: w.right, wordWhole: word.scrollWidth <= word.clientWidth + 1 || getComputedStyle(word).overflow === 'visible', wordTop: w.top,
+                wordLeft: w.left, wordRight: w.right, wordTop: w.top,
                 ink: getComputedStyle(word).color, ground: getComputedStyle(ground!).backgroundColor, off: t.getAttribute('aria-disabled') === 'true' || (t as HTMLButtonElement).disabled === true, raised: getComputedStyle(card).boxShadow !== 'none',
                 on: t.getAttribute('aria-expanded') === 'true' || t.getAttribute('aria-pressed') === 'true', ring: /(rgba?\([^)]*\)) 0px 0px 0px 6px/.exec(getComputedStyle(card).boxShadow)?.[1] ?? null,
             };
         });
     });
+    /**
+     * Which picture each word stands with: a drawing the app has (its name in the Create pages' sprite), one of the owner's
+     * files, one drawn for this page, which the app has not got, or none. A picture on the wrong word is worse than none.
+     */
+    const PICTURE_OF: Readonly<Record<string, string>> = {
+        Menu: 'pi-out', Undo: 'pi-undo', Redo: 'pi-redo', Save: 'pi-save', Open: 'pi-load', New: 'this page\'s own', Add: 'pi-add', Example: 'pi-pm-lanes', Rhythm: 'rhythm.png', Pitch: 'pitch.png', Notation: 'notation.png',
+        Play: 'pi-play', Pause: 'pi-pause', Rewind: 'pi-rewind', Back: 'pi-prev', Next: 'pi-next', All: 'everyone.png', Smaller: 'pi-zoom-out', Fit: 'this page\'s own', Larger: 'pi-zoom-in',
+        Tempo: 'tempo.png', Beats: 'beats.png', Settings: 'settings.png', 'Count-in': 'pi-count-in', 'Steady beat': 'pi-steady', Ends: 'pi-flag-end',
+        More: 'this page\'s own', Up: 'pi-up', Down: 'pi-down', Copy: 'this page\'s own', Remove: 'pi-bin', Close: 'pi-clear',
+        'Comes in': 'pi-flag', Repeat: 'repeat.png', Listen: 'everyone.png', 'How loud': 'pi-speaker', 'Shown as': 'this page\'s own', Name: 'none', Sound: 'none', 'Do is on': 'none',
+    };
+    /** The pictures there are, by what is in them: each drawing of the sprite, as a page writes it out again, and each of the owner's files, by its bytes. */
+    async function picturesByWhatIsInThem(page: Page): Promise<Map<string, string>> {
+        const sprite = [...(await readFile('resource-creator/index.html', 'utf8')).matchAll(/<symbol\b[^>]*\bid="(pi-[a-z0-9-]+)"[^>]*>([\s\S]*?)<\/symbol>/g)].map((m) => [m[1], m[2].trim()] as const);
+        const drawn = await page.evaluate((all) => all.map(([id, inside]) => { const t = document.createElement('template'); t.innerHTML = `<svg>${inside}</svg>`; return [t.content.firstElementChild!.innerHTML, id] as const; }), sprite);
+        const files = await Promise.all([...['rhythm', 'pitch', 'notation', 'ensemble'].map((n) => `src/hub/icons/${n}.png`), ...['everyone', 'tempo', 'beats', 'settings', 'repeat'].map((n) => `src/ensemble/pictures/${n}.png`)].map(async (at) => [(await readFile(at)).toString('base64'), at.slice(at.lastIndexOf('/') + 1)] as const));
+        return new Map([...drawn, ...files]);
+    }
+    /** What is in a picture, as the map above has it: an image's bytes, whether it was put into the page as it was built or is a file. */
+    async function insideOf(page: Page, picture: string): Promise<string> {
+        if (picture === '' || picture.startsWith('<')) return picture;
+        return picture.startsWith('data:') ? picture.slice(picture.indexOf(',') + 1) : (await (await page.request.get(picture)).body()).toString('base64');
+    }
+    /** Every word on show that has a picture, or could have one, with what is in it: a tile's, and the name's of a list or a box. */
+    const wordsNow = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.ens-tile, .ens-field')].filter((t) => t.checkVisibility({ visibilityProperty: true })).map((t) => {
+        const pic = t.querySelector('.ens-pic');
+        return { word: t.querySelector('.ens-word')!.textContent!.trim(), picture: pic instanceof HTMLImageElement ? pic.src : pic?.innerHTML ?? '' };
+    }));
+    /** Every one of them is the picture its word has everywhere; and one drawn for this page is no other's. */
+    async function expectRightPictures(page: Page, where: string): Promise<void> {
+        const known = await picturesByWhatIsInThem(page), own = new Map<string, string>();
+        for (const { word, picture } of await wordsNow(page)) {
+            const inside = await insideOf(page, picture);
+            const is = inside === '' ? 'none' : known.get(inside) ?? 'this page\'s own';
+            expect(is, `${where}: the picture of "${word}"`).toBe(PICTURE_OF[word]);
+            if (is !== 'this page\'s own') continue;
+            expect(own.get(inside) ?? word, `${where}: "${word}" has a picture of its own`).toBe(word);
+            own.set(inside, word);
+        }
+    }
     /** What holds of every one of them, whatever is open: held at each step of the test below. */
     async function expectPictures(page: Page, where: string, least: number): Promise<Awaited<ReturnType<typeof tilesNow>>> {
+        await expectRightPictures(page, where);
         const all = await tilesNow(page);
         expect(all.length, `${where}: how many`).toBeGreaterThanOrEqual(least);
         const width = page.viewportSize()!.width;
@@ -288,6 +345,8 @@ test.describe('Ensemble: pictures before words', () => {
             expect(t.picture, `${at}: the picture is large enough to know`).toBeGreaterThanOrEqual(32);
             expect(t.inCard, `${at}: the picture is inside its card`).toBe(true);
             expect(t.word, `${at}: one word`).toMatch(/^\S+$/);
+            // And no other words on it, but how many beats there are where that is not to be chosen.
+            expect(t.fixed ? t.words.replace(/ \d+$/, '') : t.words, `${at}: nothing else on it to read`).toBe(t.word);
             // What is seen is said in the whole name too, so a teacher who says the word reaches the button; and a name
             // that is more than the word is under the pointer.
             expect(t.name.toLowerCase(), `${at}: the word is in its name, "${t.name}"`).toContain(t.word.toLowerCase());
@@ -302,8 +361,7 @@ test.describe('Ensemble: pictures before words', () => {
             // (One that is off is paler, which is how it looks off.)
             if (!t.off) expect(contrastRatio(parseColour(t.ink), parseColour(t.ground)), `${at}: its word can be read`).toBeGreaterThanOrEqual(4.5);
         }
-        // A word taken from inside a longer name ("When its music ends") begins with a capital, as a name does.
-        expect(await page.locator('.ens-word').evaluateAll((all) => all.filter((w) => w.checkVisibility() && !/^[A-Z]/.test(w.textContent!.trim()) && getComputedStyle(w, '::first-letter').textTransform !== 'uppercase').map((w) => w.textContent)), `${where}: words that begin small`).toEqual([]);
+        expect(await page.locator('.ens-word').evaluateAll((all) => all.filter((w) => w.checkVisibility() && !/^[A-Z]/.test(w.textContent!.trim())).map((w) => w.textContent)), `${where}: words that begin small`).toEqual([]);
         // A group with a line before it has something in it.
         expect(await page.locator('.ens-group').evaluateAll((all) => all.filter((g) => (g as HTMLElement).checkVisibility() && ![...g.children].some((c) => (c as HTMLElement).checkVisibility())).length), `${where}: empty groups`).toBe(0);
         // No word runs into the next on its line.
@@ -328,9 +386,9 @@ test.describe('Ensemble: pictures before words', () => {
             await openPiece(page);
             expect((await expectPictures(page, 'the piece\'s settings open', 17)).filter((t) => t.on).map((t) => t.word), 'what is open or on').toEqual(['Fit', 'Settings']);
             await headOf(page, 'Bells').click();
-            await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+            await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
             const open_ = (await expectPictures(page, 'a part\'s settings and its menu', 24)).map((t) => t.word);
-            expect(open_.slice(-7)).toEqual(['Look', 'Move', 'Up', 'Down', 'Copy', 'Remove', 'Close']);
+            expect(open_.slice(-7)).toEqual(['Settings', 'More', 'Up', 'Down', 'Copy', 'Remove', 'Close']);
             await page.keyboard.press('Escape');
             await openMore(page);
             await field(page, 'Listen to').selectOption({ label: 'This part alone' });
@@ -459,8 +517,8 @@ test.describe('Ensemble: pictures before words', () => {
         expect(await repeating()).toEqual([['repeat'], [], [], []]);
         await headOf(page, 'Bells').click();
         const pictureOf = (name: string) => inspector(page).locator('.ens-field', { has: page.getByRole('combobox', { name, exact: true }) }).locator('img');
-        expect(await file(pictureOf('When its music ends'))).toBe('repeat');
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
+        expect(await file(pictureOf('Repeat: when its music ends'))).toBe('repeat');
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
         expect(await repeating()).toEqual([['repeat'], [], ['repeat'], []]);
         await expect(headOf(page, 'Bells')).toHaveAccessibleName('Bells: Bells, 4 beats. Repeats. Settings');
         await openMore(page);
@@ -468,27 +526,40 @@ test.describe('Ensemble: pictures before words', () => {
         await field(page, 'Listen to').selectOption({ label: 'This part alone' });
         expect(await file(page.locator('.ens-hearing img'))).toBe('everyone');
         // In a piece of cards the beats in a bar are a list to choose from, under the same picture.
-        await page.evaluate((key) => localStorage.removeItem(key), KEPT);
+        await page.evaluate((keys) => { for (const key of keys) localStorage.removeItem(key); }, [KEPT, ASIDE]);
         await open(page);
         await bring(page, cardBoard('drum.json', 'syllables', [['ta'], ['ta-di']]));
         await expect(page.getByRole('combobox', { name: 'Beats in a bar', exact: true })).toBeVisible();
         expect(await file(page.locator('.ens-metre img'))).toBe('beats');
     });
 
-    test('a picture that is raised is a button; one that only names the box beside it is flat, joined to it, and pressed it goes to the box', async ({ page }) => {
+    test('a picture that is raised is a button that does something; one that only names the box beside it is flat, joined to it, and pressed it goes to the box; and beats that are a part\'s own are flat too, and say whose they are when they are pressed', async ({ page }) => {
         await open(page);
         await example(page);
         const all = await tilesNow(page);
-        expect(all.filter((t) => t.raised).map((t) => t.word)).toEqual(all.filter((t) => t.control).map((t) => t.word));
-        expect(all.filter((t) => !t.control).map((t) => t.word)).toEqual(['Tempo', 'Beats']);
+        expect(all.filter((t) => t.raised).map((t) => t.word)).toEqual(all.filter((t) => t.control && !t.fixed).map((t) => t.word));
+        expect(all.filter((t) => !t.raised).map((t) => t.word)).toEqual(['Tempo', 'Beats']);
         const card = (await page.locator('.ens-tempo .ens-card').boundingBox())!, box = (await page.getByLabel('Tempo').boundingBox())!;
         expect(Math.abs(card.x + card.width - box.x), 'joined').toBeLessThanOrEqual(1);
         expect([box.y, box.height]).toEqual([card.y, card.height]);
         await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
         await expect(page.getByLabel('Tempo')).toBeFocused();
-        // The beats a part's own music gives the piece are not to be chosen: a number, with why under the pointer.
-        await expect(page.locator('.ens-metre .ens-set')).toHaveAttribute('title', '4 beats in a bar, as "Tune" is written');
-        await expect(page.locator('.ens-metre').locator('input, select, button')).toHaveCount(0);
+        // The beats a part's own music gives the piece are not to be chosen: a number. Why is under the pointer, and for a
+        // finger or a key, which have none, a press tells it in sight and changes nothing.
+        const beats = barsOf(page, 'Tune');
+        await expect(beats).toHaveText('Beats4');
+        await expect(beats).toHaveAttribute('title', '4 beats in a bar, as "Tune" is written');
+        await expect(page.locator('.ens-metre').locator('input, select')).toHaveCount(0);
+        const before = await piece(page);
+        for (const press of [() => beats.click(), async () => { await beats.focus(); await page.keyboard.press('Enter'); }]) {
+            await press();
+            await expect(told(page)).toHaveText('4 beats in a bar, as "Tune" is written.');
+            await expect(told(page)).toBeInViewport({ ratio: 1 });
+            await expect(said(page)).toHaveText('4 beats in a bar, as "Tune" is written.');
+            await expect(beats).toBeFocused();
+        }
+        expect(await piece(page)).toEqual(before);
+        expect(await steps(page)).toEqual({ undo: 1, redo: 0 });
     });
 
     test('Play\'s picture and word change as it does, and a press that began on one of them is not lost', async ({ page }) => {
@@ -527,6 +598,142 @@ test.describe('Ensemble: pictures before words', () => {
         expect((await cardOf(pieceMore(page))).outline, 'open').toBe(4);
         expect((await cardOf(playButton(page))).ground).toBe('rgb(255, 228, 92)');
     });
+
+    test('a list or a box is named in a word or two; its whole name is under the pointer, over the word as over the control; and a reader is given each control\'s name whole, and once', async ({ page }) => {
+        await page.setViewportSize(COMPUTER);
+        await open(page);
+        await example(page);
+        await openPiece(page);
+        await headOf(page, 'Drum').click();
+        await openMore(page);
+        /** What the pointer is told, resting on the middle of something. */
+        const pointed = (target: Locator) => target.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)?.closest<HTMLElement>('[title]')?.title ?? ''; });
+        const list = (name: string) => page.getByRole('combobox', { name, exact: true });
+        const wordOf = (control: Locator) => control.evaluate((c: HTMLSelectElement) => c.closest('.ens-field, .ens-set')!.querySelector('label .ens-word')!.textContent!.trim());
+        for (const [name, word] of [['The piece ends', 'Ends'], ['Repeat: when its music ends', 'Repeat'], ['Listen to', 'Listen'], ['Count-in', 'Count-in'], ['Steady beat', 'Steady beat'], ['How loud', 'How loud'], ['Shown as', 'Shown as'], ['Sound', 'Sound']] as const) {
+            expect(await wordOf(list(name)), name).toBe(word);
+            const label = page.locator(`label[for="${await list(name).getAttribute('id')}"]`);
+            for (const target of [label, list(name)]) expect(await pointed(target), `${name}, under the pointer`).toBe(name === word ? '' : name);
+        }
+        // The second list of the two under Repeat has no word of its own: its name is on it.
+        await expect(list('How many times'), 'the second list under Repeat, by its name').toBeVisible();
+        expect(await pointed(list('How many times'))).toBe('How many times');
+        // Everything there is to press, choose from or type in, as a screen reader is given it, in the page's own order.
+        const cdp = await page.context().newCDPSession(page);
+        const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+        const controls = nodes.filter((n) => !n.ignored && ['button', 'link', 'combobox', 'textbox', 'spinbutton', 'menuitem'].includes(n.role?.value)).map((n) => ({ name: n.name?.value as string, also: (n.description?.value ?? '') as string }));
+        expect(controls.filter((c) => c.also !== '').map((c) => `${c.name} | ${c.also}`), 'anything read after a name').toEqual([]);
+        expect(controls.map((c) => c.name).sort()).toEqual([
+            '4 beats in a bar, as "Tune" is written', 'Add a board', 'Back a beat', 'Back to the start menu', 'Bells: Bells, 4 beats. Settings', 'Close the settings of Drum', 'Count-in', 'Drum: Syllables, 4 beats. Repeats. Settings',
+            'Fit the whole piece in the window', 'Fruit: Fruit characters, 4 beats. Settings', 'How loud', 'How many times', 'Larger: less of the piece in the window', 'Listen to', 'More: move, copy or remove', 'Name', 'Name of the piece',
+            'New piece: this one is put away', 'Next beat', 'Open a saved piece', 'Play', 'Redo', 'Repeat: when its music ends', 'Rewind to the start: before the first beat', 'Save the piece as a file', 'Settings: count-in, steady beat, ending',
+            'Settings: name, look and sound', 'Shown as', 'Smaller: more of the piece in the window', 'Sound', 'Steady beat', 'Tempo', 'The piece ends', 'Try "Bells" with do on G', 'Tune: Tune on the stave, 8 beats. Settings', 'Undo', 'bar', 'beat',
+        ].sort());
+        await expect(page.getByRole('group', { name: 'Comes in on', exact: true }).getByRole('spinbutton')).toHaveCount(2);
+    });
+
+    test('in a piece with no bars a part comes in on a beat, and the word stands beside its one box', async ({ page }) => {
+        await open(page);
+        await bring(page, cardBoard('drum.json', 'syllables', [['ta'], ['ta-di']]), cardBoard('bells.json', 'syllables', [['ta']]));
+        await expect(heads(page)).toHaveCount(2);
+        await headOf(page, 'bells').click();
+        const box = field(page, 'Comes in on beat'), place = inspector(page).locator('.ens-field', { has: page.getByRole('spinbutton', { name: 'Comes in on beat', exact: true }) });
+        await expect(place.locator('label .ens-word')).toHaveText('Comes in');
+        // Seen: "Comes in", its picture, "beat" and the box. A reader has the name whole, and not the word twice.
+        const word = place.locator('.ens-entry-boxes > span');
+        await expect(word).toHaveText('beat');
+        await expect(word).toBeVisible();
+        await expect(word).toHaveAttribute('aria-hidden', 'true');
+        const [said_, typed] = [(await word.boundingBox())!, (await box.boundingBox())!];
+        expect(typed.x - (said_.x + said_.width), 'beside the box').toBeLessThanOrEqual(8);
+        expect(Math.abs((said_.y + said_.height / 2) - (typed.y + typed.height / 2)), 'on its line').toBeLessThanOrEqual(2);
+    });
+
+    for (const [width, height] of [[1280, 800], [1024, 768], [820, 1180], [390, 844], [320, 640]] as const) {
+        test(`how a part repeats and how many times are one choice to look at: two lists under one picture and one word (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            await headOf(page, 'Drum').click();
+            const when = field(page, 'Repeat: when its music ends'), times = field(page, 'How many times'), place = inspector(page).locator('.ens-repeats');
+            await expect(place.getByRole('combobox')).toHaveCount(2);
+            await expect(place.locator('.ens-pic')).toHaveCount(1);
+            await expect(place.locator('.ens-word')).toHaveText(['Repeat']);
+            // Beside each other where there is room for both, or one under the other: each inside the settings, and whole.
+            const [a, b, all] = [(await when.boundingBox())!, (await times.boundingBox())!, (await inspector(page).boundingBox())!];
+            if (width > 700) expect(b.y, 'on one line').toBe(a.y);
+            for (const list of [a, b]) {
+                expect(list.x).toBeGreaterThanOrEqual(all.x);
+                expect(list.x + list.width).toBeLessThanOrEqual(all.x + all.width);
+            }
+            expect(b.y >= a.y + a.height || b.x >= a.x + a.width, 'neither over the other').toBe(true);
+            for (const list of [when, times]) {
+                const words = await list.evaluate((select: HTMLSelectElement) => {
+                    const style = getComputedStyle(select), measure = document.createElement('canvas').getContext('2d')!;
+                    measure.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+                    return select.clientWidth - parseFloat(style.paddingLeft) - Math.max(parseFloat(style.paddingRight), 28) - measure.measureText(select.selectedOptions[0].textContent!).width;
+                });
+                expect(words, 'what is chosen can be read whole').toBeGreaterThanOrEqual(0);
+            }
+            // A part that does not repeat has the one list, and no place kept for the other.
+            await when.selectOption({ label: 'Play once, then show rests' });
+            await expect(inspector(page).locator('.ens-both').getByRole('combobox')).toHaveCount(1);
+        });
+    }
+
+    test('the pointer over a picture that is a button lights its card; over one that only names the box beside it, it does not', async ({ page }) => {
+        await page.setViewportSize(COMPUTER);
+        await open(page);
+        await example(page);
+        const cardOf = (tile: Locator) => tile.locator('.ens-card'), ground = (card: Locator) => card.evaluate((c) => getComputedStyle(c).backgroundColor);
+        for (const [tile, lights] of [[page.getByRole('button', { name: 'Undo' }), true], [playButton(page), true], [page.locator('.ens-tempo .ens-tile'), false]] as const) {
+            await page.mouse.move(2, 400);
+            const before = await ground(cardOf(tile));
+            await tile.hover();
+            if (lights) await expect.poll(() => ground(cardOf(tile))).not.toBe(before);
+            else { await page.waitForTimeout(250); expect(await ground(cardOf(tile)), 'the tempo\'s').toBe(before); }
+        }
+    });
+
+    test('what is said of the piece is true of it: no count-in is spoken of where there is none, one beat is one beat, and a silent part is not among those heard', async ({ page }) => {
+        await page.setViewportSize(PHONE);
+        await open(page);
+        // One rhythm of one beat.
+        await bring(page, cardBoard('one.json', 'syllables', [['ta']]));
+        await expect(heads(page)).toHaveCount(1);
+        await openPiece(page);
+        await countInList(page).selectOption({ label: 'None' });
+        await steadyList(page).selectOption({ label: 'On' });
+        await steadyList(page).selectOption({ label: 'Off' });
+        await expect(said(page)).toHaveText('The steady beat is off.');
+        await endsList(page).selectOption({ label: 'After beat 2' });
+        await expect(said(page)).toHaveText('The piece is 2 beats long.');
+        await endsList(page).selectOption({ label: 'When its parts have finished' });
+        await expect(said(page)).toHaveText('The piece ends when its parts have finished: it is 1 beat long.');
+        // With a count-in, it goes on being heard, and that is said.
+        await countInList(page).selectOption({ index: 1 });
+        await steadyList(page).selectOption({ label: 'On' });
+        await steadyList(page).selectOption({ label: 'Off' });
+        await expect(said(page)).toHaveText('The steady beat is off. The count-in is still heard.');
+        // A longer piece on a phone, as large as it goes: how much of it is in the window.
+        await bring(page, cardBoard('long.json', 'syllables', Array.from({ length: 16 }, () => ['ta'] as const)));
+        await expect(heads(page)).toHaveCount(2);
+        const larger = page.getByRole('button', { name: 'Larger: less of the piece in the window' });
+        const heard = new Set<string>();
+        for (let i = 0; i < 12 && await larger.isEnabled(); i++) { await larger.click(); heard.add((await said(page).textContent())!.trim()); }
+        for (const words of heard) expect(words).toMatch(/^About (1 of the piece's 16 beats is|(?:[2-9]|1\d) of the piece's 16 beats are) in the window\.$/);
+        expect([...heard].at(-1)).toMatch(/^About [1-3] of /);
+        // Every part heard, but the one that is silent in the piece.
+        await headOf(page, 'one').click();
+        await field(page, 'How loud').selectOption({ label: 'Silent' });
+        await field(page, 'Listen to').selectOption({ label: 'This part alone' });
+        await page.getByRole('button', { name: 'All: hear all the parts' }).click();
+        await expect(said(page)).toHaveText('Hearing all the parts but "one", which is silent.');
+        await field(page, 'How loud').selectOption({ label: 'Medium' });
+        await field(page, 'Listen to').selectOption({ label: 'This part alone' });
+        await page.getByRole('button', { name: 'All: hear all the parts' }).click();
+        await expect(said(page)).toHaveText('Hearing all the parts.');
+    });
 });
 
 test.describe('Ensemble: the example piece', () => {
@@ -555,7 +762,7 @@ test.describe('Ensemble: the example piece', () => {
         // The toolbar: the piece's name, its tempo and its bars, which are the tune's and say so.
         await expect(page.getByLabel('Name of the piece')).toHaveValue('Example piece');
         await expect(page.getByLabel('Tempo')).toHaveValue('80');
-        await expect(page.locator('.ens-metre-says')).toHaveText('4 beats in a bar, as "Tune" is written');
+        await expect(barsOf(page, 'Tune')).toHaveText('Beats4');
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 8');
         // How it is played: Play, and no more than that. What is set once for a piece is put away until it is asked for.
         await expect(playButton(page)).toHaveText('Play');
@@ -760,15 +967,17 @@ test.describe('Ensemble: the example piece', () => {
         await expect(inspector(page)).toBeVisible();
         await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Bells');
         // What it is, how long its own music is, where its do is, and where it lies in the piece.
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Bells, 4 beats, do on C. Played once, from bar 2, beat 1 to bar 2, beat 4.');
+        await expect(kindOf(page)).toHaveText('Bells, 4 beats, do on C. Played once, from bar 2, beat 1 to bar 2, beat 4.');
+        // Seen, the short half of it; where it lies is for a reader, since the lane itself shows it.
+        expect(await kindSeen(page)).toBe('Bells, 4 beats, do on C');
         await expect(said(page)).toHaveText('The settings of "Bells" are open.');
         // What a rehearsal changes, in a teacher's words: where it comes in (a bar and a beat of it), what it does when
         // its music ends, what is heard, and how loud it is.
         await expect(inspector(page).getByRole('group', { name: 'Comes in on' })).toBeVisible();
         await expect(field(page, 'bar')).toHaveValue('2');
         await expect(field(page, 'beat')).toHaveValue('1');
-        await expect(field(page, 'When its music ends').locator('option')).toHaveText(['Play once', 'Repeat', 'Play once, then show rests']);
-        await expect(field(page, 'When its music ends').locator('option:checked')).toHaveText('Play once');
+        await expect(field(page, 'Repeat: when its music ends').locator('option')).toHaveText(['Play once', 'Repeat', 'Play once, then show rests']);
+        await expect(field(page, 'Repeat: when its music ends').locator('option:checked')).toHaveText('Play once');
         await expect(field(page, 'Listen to').locator('option')).toHaveText(['All the parts', 'This part alone', 'The other parts']);
         await expect(field(page, 'Listen to').locator('option:checked')).toHaveText('All the parts');
         await expect(field(page, 'How loud').locator('option')).toHaveText(['Loud', 'Medium', 'Quiet', 'Silent']);
@@ -795,7 +1004,7 @@ test.describe('Ensemble: the example piece', () => {
         await headOf(page, 'Drum').click();
         await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Drum');
         await expect(bells).toHaveAttribute('aria-expanded', 'false');
-        await expect(field(page, 'When its music ends').locator('option:checked')).toHaveText('Repeat');
+        await expect(field(page, 'Repeat: when its music ends').locator('option:checked')).toHaveText('Repeat');
         await expect(page.locator('.ens-inspector')).toHaveCount(1);
         // What was opened stays open from part to part. The drum is a rhythm: it is played on percussion, it has no do
         // to put anywhere, and since it repeats it says how many times.
@@ -804,7 +1013,7 @@ test.describe('Ensemble: the example piece', () => {
         await expect(field(page, 'Sound').locator('option:checked')).toHaveText('Hand drum');
         await expect(inspector(page).getByLabel('Do is on')).toHaveCount(0);
         await expect(field(page, 'How many times').locator('option:checked')).toHaveText('Until the end');
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played twice, from bar 1, beat 1 to bar 2, beat 4 (8 beats).');
+        await expect(kindOf(page)).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played twice, from bar 1, beat 1 to bar 2, beat 4 (8 beats).');
         // Put away again, they are away for every part.
         await lookAndSound(page).click();
         await expect(said(page)).toHaveText('Its name, look and sound are put away.');
@@ -867,10 +1076,10 @@ test.describe('Ensemble: the example piece', () => {
         await page.getByRole('button', { name: 'Undo' }).click();
         await type(page, 'bar', '3');
         await expect(said(page)).toHaveText('"Bells" comes in on bar 3, beat 1.');
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Bells, 4 beats, do on C. Played once, from bar 3, beat 1 to bar 3, beat 4.');
+        await expect(kindOf(page)).toHaveText('Bells, 4 beats, do on C. Played once, from bar 3, beat 1 to bar 3, beat 4.');
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 12');
         // What it does when its music ends: the owner's three choices.
-        await field(page, 'When its music ends').selectOption({ label: 'Play once, then show rests' });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Play once, then show rests' });
         await expect(said(page)).toHaveText('"Bells": play once, then show rests.');
         expect((await piece(page))!.parts[2].entry.whenShorter).toBe('silent');
         // How it is shown.
@@ -949,22 +1158,22 @@ test.describe('Ensemble: the example piece', () => {
         const ends = page.locator('.ens-ends select');
         await expect(ends).toBeHidden();
         await headOf(page, 'Tune').click();
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
         await expect(said(page)).toHaveText('"Tune": repeat.');
         // The fruit may repeat: the bells then say where the piece ends.
         await headOf(page, 'Fruit').click();
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
         await expect(said(page)).toHaveText('"Fruit": repeat.');
         await expect(ends.locator('option:checked')).toHaveText('When its parts have finished');
         // And then the bells may too. Every part repeats now: the piece keeps the eight beats it had, as an ending that
         // is said, and that is told where the choice was made, and is no refusal.
         await headOf(page, 'Bells').click();
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
-        await expect(told(page)).toHaveText('Every part repeats now, so the piece still ends after bar 2. You can change that under "The piece ends".');
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+        await expect(told(page)).toHaveText('Every part repeats now, so the piece still ends after bar 2. You can change that in the piece\'s Settings, under "Ends".');
         await expect(told(page)).not.toHaveClass(/refused/);
-        await expect(said(page)).toHaveText('"Bells": repeat. Every part repeats now, so the piece still ends after bar 2. You can change that under "The piece ends".');
-        await expect(field(page, 'When its music ends').locator('option:checked')).toHaveText('Repeat');
-        // What is told names "The piece ends", which was put away: it is on the page now, since it matters now.
+        await expect(said(page)).toHaveText('"Bells": repeat. Every part repeats now, so the piece still ends after bar 2. You can change that in the piece\'s Settings, under "Ends".');
+        await expect(field(page, 'Repeat: when its music ends').locator('option:checked')).toHaveText('Repeat');
+        // What is told names the piece's Settings, which were put away: it is on the page now, since it matters now.
         await expect(ends).toBeVisible();
         await expect(pieceMore(page)).toHaveAttribute('aria-expanded', 'true');
         let now = (await piece(page))!;
@@ -979,7 +1188,7 @@ test.describe('Ensemble: the example piece', () => {
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 16');
         // The drum's four beats are now played four times, and its settings say so.
         await headOf(page, 'Drum').click();
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played 4 times, from bar 1, beat 1 to bar 4, beat 4 (16 beats).');
+        await expect(kindOf(page)).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played 4 times, from bar 1, beat 1 to bar 4, beat 4 (16 beats).');
         // The piece made shorter while its last beat is on show: the beat shown is the last beat there now is.
         await step(page, 16);
         await expect(beatLabel(page)).toHaveText('Beat 16 of 16');
@@ -989,7 +1198,7 @@ test.describe('Ensemble: the example piece', () => {
         await expect(nextBeat(page)).toBeDisabled();
         await expectAligned(page, 4, 8, -9);
         // A part taken out of a piece whose parts all repeat: the piece is as long as it was, and nothing more is said.
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await page.getByRole('menuitem', { name: 'Remove' }).click();
         expect(await names(page)).toEqual(['Tune', 'Bells', 'Fruit']);
         await expect(said(page)).toHaveText('"Drum" is taken out. Its board is as it was.');
@@ -1004,7 +1213,7 @@ test.describe('Ensemble: the example piece', () => {
         await example(page);
         const remove = async (name: string) => {
             await headOf(page, name).click();
-            await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+            await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
             await page.getByRole('menuitem', { name: 'Remove' }).click();
         };
         // The fruit and the bells go: the tune still says where the piece ends, and nothing else is said.
@@ -1017,10 +1226,10 @@ test.describe('Ensemble: the example piece', () => {
         // The tune goes: only the drum is left, and it repeats until the piece ends. The piece keeps its eight beats.
         await remove('Tune');
         expect(await names(page)).toEqual(['Drum']);
-        await expect(told(page)).toHaveText('Every part repeats now, so the piece still ends after bar 2. You can change that under "The piece ends".');
+        await expect(told(page)).toHaveText('Every part repeats now, so the piece still ends after bar 2. You can change that in the piece\'s Settings, under "Ends".');
         await expect(told(page)).not.toHaveClass(/refused/);
         expect(await told(page).evaluate((el) => !el.closest('.ens-inspector'))).toBe(true);
-        await expect(said(page)).toHaveText('"Tune" is taken out. Its board is as it was. Every part repeats now, so the piece still ends after bar 2. You can change that under "The piece ends".');
+        await expect(said(page)).toHaveText('"Tune" is taken out. Its board is as it was. Every part repeats now, so the piece still ends after bar 2. You can change that in the piece\'s Settings, under "Ends".');
         const left = (await piece(page))!;
         expect(left.parts.map((p) => [p.name, p.entry.at, p.entry.whenShorter])).toEqual([['Drum', 0, 'ostinato']]);
         expect(left.ends).toBe(8);
@@ -1039,7 +1248,7 @@ test.describe('Ensemble: the example piece', () => {
         await example(page);
         const before = (await piece(page))!;
         await headOf(page, 'Bells').click();
-        const menuButton = inspector(page).getByRole('button', { name: 'Move, copy or remove' });
+        const menuButton = inspector(page).getByRole('button', { name: 'More: move, copy or remove' });
         await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
         await menuButton.click();
         await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
@@ -1099,29 +1308,29 @@ test.describe('Ensemble: the example piece', () => {
         expect(await names(page)).toEqual(['Drum', 'Bells', 'Tune', 'Fruit']);
         // The top lane cannot move up, nor the bottom one down.
         await headOf(page, 'Drum').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
         await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeEnabled();
         await headOf(page, 'Fruit').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeEnabled();
         await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeDisabled();
         await headOf(page, 'Drum').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         // A copy is the lane under its original, with a name of its own.
         await page.getByRole('menuitem', { name: 'Make a copy' }).click();
         expect(await names(page)).toEqual(['Drum', 'Drum 2', 'Bells', 'Tune', 'Fruit']);
         await expect(said(page)).toHaveText('"Drum" is copied as "Drum 2", in the lane under it.');
         // Removed: the part is gone, its settings are put away, and the board it came from is not touched.
         await headOf(page, 'Drum 2').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await page.getByRole('menuitem', { name: 'Remove' }).click();
         expect(await names(page)).toEqual(['Drum', 'Bells', 'Tune', 'Fruit']);
         await expect(inspector(page)).toBeHidden();
         await expect(said(page)).toHaveText('"Drum 2" is taken out. Its board is as it was.');
         // A press elsewhere puts an open menu away.
         await headOf(page, 'Tune').click();
-        const tuneMenu = inspector(page).getByRole('button', { name: 'Move, copy or remove' });
+        const tuneMenu = inspector(page).getByRole('button', { name: 'More: move, copy or remove' });
         await tuneMenu.click();
         await expect(page.getByRole('menu')).toBeVisible();
         await page.getByLabel('Name of the piece').click();
@@ -1135,7 +1344,7 @@ test.describe('Ensemble: the example piece', () => {
         await headOf(page, 'Fruit').click();
         await expect(page.getByRole('menu')).toBeHidden();
         await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Fruit');
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await expect(page.getByRole('menu', { name: 'For Fruit' })).toBeVisible();
         await inspector(page).getByRole('button', { name: 'Close the settings of Fruit' }).click();
         await expect(inspector(page)).toBeHidden();
@@ -1400,8 +1609,8 @@ test.describe('Ensemble: hearing the piece', () => {
         await expect(hearing).toBeVisible();
         await expect(hearing).toContainText('Hearing "Bells" alone.');
         expect(await hearing.evaluate((el) => !!el.closest('.ens-transport'))).toBe(true);
-        // The parts that are not heard say so on their heads, in words; their lanes are drawn as they were.
-        expect(await page.locator('.ens-head').evaluateAll((all) => all.map((h) => h.querySelector('.ens-head-tag')?.textContent ?? ''))).toEqual(['Not heard', 'Not heard', '', 'Not heard']);
+        // The parts that are not heard say so on their heads, with a picture and a reader's words; their lanes are drawn as they were.
+        expect(await notHeardOn(page)).toEqual(['Not heard', 'Not heard', '', 'Not heard']);
         await expect(headOf(page, 'Drum')).toHaveAccessibleName('Drum: Syllables, 4 beats. Repeats. Not heard now. Settings');
         expect(await api<string>(page, 'shown')).toBe(drawing);
         // It is no step: the piece is as it was, and Undo would undo the steady beat, not this.
@@ -1418,7 +1627,7 @@ test.describe('Ensemble: hearing the piece', () => {
         // The others, without it: the bells' group plays against the rest. The rest sound from the first beat.
         await field(page, 'Listen to').selectOption({ label: 'The other parts' });
         await expect(said(page)).toHaveText('Hearing the others, without "Bells".');
-        expect(await page.locator('.ens-head').evaluateAll((all) => all.map((h) => h.querySelector('.ens-head-tag')?.textContent ?? ''))).toEqual(['', '', 'Not heard', '']);
+        expect(await notHeardOn(page)).toEqual(['', '', 'Not heard', '']);
         await playButton(page).click();
         await ended(page);
         heard = (await played(page))!;
@@ -1444,7 +1653,7 @@ test.describe('Ensemble: hearing the piece', () => {
         // A part heard alone and then taken out of the piece: every part is heard again, and nothing says otherwise.
         await field(page, 'Listen to').selectOption({ label: 'This part alone' });
         await expect(hearing).toContainText('Hearing "Drum" alone.');
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await page.getByRole('menuitem', { name: 'Remove' }).click();
         await expect(hearing).toBeHidden();
         expect(await api(page, 'hear')).toBe(null);
@@ -1627,7 +1836,7 @@ test.describe('Ensemble: hearing the piece', () => {
         // The tune taken out: the place met first is now the bells', C, and "high" is offered that. It is the button
         // that was there, saying something else.
         await headOf(page, 'Tune').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await page.getByRole('menuitem', { name: 'Remove' }).click();
         await expect(heads(page)).toHaveCount(4);
         await expect(page.locator('.ens-try')).toHaveText(['Try "high" with do on C']);
@@ -1653,7 +1862,7 @@ test.describe('Ensemble: hearing the piece', () => {
         await expect(said(page)).toHaveText('"Drum" is silent. Its lane still shows what its group plays.');
         // Silent is the part's own sound switched off, at the level it had, to come back to.
         expect((await piece(page))!.parts[0].sound).toEqual({ voice: 'claves', volume: 100, muted: true, solo: false });
-        await expect(page.locator('.ens-head').first().locator('.ens-head-tag')).toHaveText('Not heard');
+        expect(await notHeardOn(page)).toEqual(['Not heard', '', '', '']);
         expect(await api<string>(page, 'shown')).toBe(drawing);
         await field(page, 'How loud').selectOption({ label: 'Medium' });
         await expect(said(page)).toHaveText('"Drum" is medium.');
@@ -1685,7 +1894,8 @@ test.describe('Ensemble: hearing the piece', () => {
         await expect(page.locator('.ens-notes li')).toHaveCount(0);
         // Its settings say where its do is now and where it was made, and offer both.
         await headOf(page, 'Bells').click();
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Bells, 4 beats, do on G here (made do on C). Played once, from bar 2, beat 1 to bar 2, beat 4.');
+        await expect(kindOf(page)).toHaveText('Bells, 4 beats, do on G here (made do on C). Played once, from bar 2, beat 1 to bar 2, beat 4.');
+        expect(await kindSeen(page)).toBe('Bells, 4 beats, do on G here (made do on C)');
         await openMore(page);
         await expect(field(page, 'Do is on').locator('option:checked')).toHaveText('G, as "Tune" has');
         await field(page, 'Do is on').selectOption({ label: 'C, as it was made' });
@@ -1695,10 +1905,11 @@ test.describe('Ensemble: hearing the piece', () => {
         // The tune is written on the stave, which has no line for its notes from C: nothing is offered for it.
         await headOf(page, 'Tune').click();
         await expect(inspector(page).getByLabel('Key', { exact: true })).toHaveCount(0);
-        await expect(inspector(page).locator('.ens-kind')).toContainText('Tune on the stave, 8 beats, in G major.');
+        await expect(kindOf(page)).toContainText('Tune on the stave, 8 beats, in G major.');
+        expect(await kindSeen(page)).toBe('Tune on the stave, 8 beats, in G major');
         // A rhythm has no key, and says nothing of one.
         await headOf(page, 'Drum').click();
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played twice, from bar 1, beat 1 to bar 2, beat 4 (8 beats).');
+        await expect(kindOf(page)).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played twice, from bar 1, beat 1 to bar 2, beat 4 (8 beats).');
     });
 });
 
@@ -1727,8 +1938,13 @@ test.describe('Ensemble: what is not known of a part is not made up', () => {
         await expect(page.locator('.ens-try')).toHaveText(['Try "Bells" with do on G']);
         // Its settings say what it is, and offer no do and no key to choose.
         await headOf(page, 'Note cards').click();
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Written note cards, 4 beats, written pitches, with no do. Played once, from bar 1, beat 1 to bar 1, beat 4. From the file "My Pitch card board.json".');
+        await expect(kindOf(page)).toHaveText('Written note cards, 4 beats, written pitches, with no do. Played once, from bar 1, beat 1 to bar 1, beat 4.');
+        expect(await kindSeen(page)).toBe('Written note cards, 4 beats, written pitches, with no do');
+        // Which file it came from is with its name, for whoever gives it another.
+        await expect(fromFile(page)).toHaveCount(0);
         await openMore(page);
+        await expect(fromFile(page)).toHaveText('From the file "My Pitch card board.json".');
+        await expect(fromFile(page)).toBeInViewport({ ratio: 1 });
         await expect(field(page, 'Name')).toBeVisible();
         await expect(inspector(page).getByLabel('Do is on', { exact: true })).toHaveCount(0);
         await expect(inspector(page).getByLabel('Key', { exact: true })).toHaveCount(0);
@@ -1767,7 +1983,7 @@ test.describe('Ensemble: where a part lies in the piece', () => {
         expect((await piece(page))!.parts[0].entry).toEqual({ at: 0, whenShorter: 'ostinato', times: 3 });
         // Three times four beats: the piece is twelve beats now, since a set number of times is a length of its own.
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 12');
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Syllables, 4 beats. Repeats: played 3 times, from bar 1, beat 1 to bar 3, beat 4 (12 beats).');
+        await expect(kindOf(page)).toHaveText('Syllables, 4 beats. Repeats: played 3 times, from bar 1, beat 1 to bar 3, beat 4 (12 beats).');
         await step(page, 12);
         await expect(page.locator('#ens-now li')).toHaveText(['Drum: Ta-a, held 2 beats (beat 2 of 2)', 'Tune: has finished', 'Bells: has finished', 'Fruit: has finished']);
         await expectAligned(page, 4, 12, 11);
@@ -1787,7 +2003,7 @@ test.describe('Ensemble: where a part lies in the piece', () => {
         await ends.selectOption({ label: 'After bar 3' });
         await expect(said(page)).toHaveText('The piece is 12 beats long.');
         expect((await piece(page))!.ends).toBe(12);
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played 3 times, from bar 1, beat 1 to bar 3, beat 4 (12 beats).');
+        await expect(kindOf(page)).toHaveText('Syllables, 4 beats. Repeats until the piece ends: played 3 times, from bar 1, beat 1 to bar 3, beat 4 (12 beats).');
         // An ending that was said moves out, and says so, where a part brought in later would not have finished by it.
         await headOf(page, 'Bells').click();
         await type(page, 'bar', '4');
@@ -1815,7 +2031,7 @@ test.describe('Ensemble: where a part lies in the piece', () => {
         await type(page, 'Comes in on beat', '3');
         await expect(said(page)).toHaveText('"shaker" comes in on beat 3.');
         expect((await piece(page))!.parts[1].entry.at).toBe(2);
-        await expect(inspector(page).locator('.ens-kind')).toContainText('Played once, from beat 3 to beat 4.');
+        await expect(kindOf(page)).toContainText('Played once, from beat 3 to beat 4.');
         // Its wait is counted in the piece's beats, and the handle says the beat too.
         await expect(handle(page)).toHaveAttribute('aria-valuetext', 'beat 3');
         // Part of a beat is refused where it was typed, and the box is put back.
@@ -1959,7 +2175,7 @@ test.describe('Ensemble: bringing saved boards in', () => {
         expect(await names(page)).toEqual(['Year 3 claves', 'Bells', 'Tune']);
         await expect(told(page)).toHaveText('The piece is now in 4 beats in a bar, as "Tune" is written.');
         await expect(told(page)).not.toHaveClass(/refused/);
-        await expect(page.locator('.ens-metre-says')).toHaveText('4 beats in a bar, as "Tune" is written');
+        await expect(barsOf(page, 'Tune')).toHaveText('Beats4');
         const shown = (await piece(page))!;
         expect(shown.parts.map((p) => [p.entry.at, p.entry.whenShorter])).toEqual([[0, 'once'], [0, 'once'], [0, 'once']]);
         expect(shown.tempo).toBe(72);
@@ -2017,8 +2233,17 @@ test.describe('Ensemble: bringing saved boards in', () => {
         expect(await names(page)).toEqual(['Tune', 'Year 3 claves', 'Bells']);
         await expect(told(page)).toHaveText('"notes.txt" is not a See Song file. A part is a board saved from Create in Rhythm, Pitch or Notation.');
         await expect(said(page)).toHaveText('"Year 3 claves" is added. "Bells" is added. "notes.txt" is not a See Song file. A part is a board saved from Create in Rhythm, Pitch or Notation.');
-        // What was told goes when the next thing is done.
+        // It stands while the piece is stepped through and played: were it to go as Next was pressed, what is under it
+        // would move, and the second of two quick presses would land on something else. The next change takes it away.
+        const next = (await nextBeat(page).boundingBox())!;
         await nextBeat(page).click();
+        await playButton(page).click();
+        await expect(playButton(page)).toHaveText('Pause');
+        await playButton(page).click();
+        await expect(told(page)).toBeVisible();
+        expect(await nextBeat(page).boundingBox(), 'and Next is where it was').toEqual(next);
+        await page.getByLabel('Tempo').fill('90');
+        await page.getByLabel('Tempo').press('Enter');
         await expect(told(page)).toHaveCount(0);
     });
 
@@ -2063,7 +2288,7 @@ test.describe('Ensemble: bringing saved boards in', () => {
         await expect(inspector(page)).toBeInViewport({ ratio: 1 });
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
         expect((await page.locator('.ens-timeline').boundingBox())!.height).toBeGreaterThan(COMPUTER.height);
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await expect(page.getByRole('menuitem', { name: 'Make a copy' })).toBeDisabled();
         await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeEnabled();
         await page.keyboard.press('Escape');
@@ -2134,7 +2359,7 @@ test.describe('Ensemble: a narrow window', () => {
         expect(head.y).toBeGreaterThanOrEqual(0);
         expect(head.y + head.height).toBeLessThanOrEqual(box.y + 1);
         // What a rehearsal changes is all in the window: where it comes in, what it does at its end, what is heard, how loud.
-        for (const name of ['bar', 'beat', 'When its music ends', 'Listen to', 'How loud']) await expect(field(page, name)).toBeInViewport({ ratio: 1 });
+        for (const name of ['bar', 'beat', 'Repeat: when its music ends', 'Listen to', 'How loud']) await expect(field(page, name)).toBeInViewport({ ratio: 1 });
         // What the sheet covers can be scrolled up clear of it: the tempo, under the lanes, is reached with the sheet open.
         const tempoBox = page.getByLabel('Tempo');
         const clearOfSheet = async (control: Locator) => {
@@ -2152,7 +2377,7 @@ test.describe('Ensemble: a narrow window', () => {
         await clearOfSheet(page.getByRole('button', { name: 'Larger: less of the piece in the window' }));
         await page.evaluate(() => window.scrollTo(0, 0));
         // Changed from the sheet, as on a computer: the fruit rest to the end, then come in on beat three, and each is said.
-        await field(page, 'When its music ends').selectOption({ label: 'Play once, then show rests' });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Play once, then show rests' });
         await expect(said(page)).toHaveText('"Fruit": play once, then show rests.');
         await type(page, 'beat', '3');
         await expect(said(page)).toHaveText('"Fruit" comes in on bar 1, beat 3.');
@@ -2201,7 +2426,7 @@ for (const [name, viewport] of [['a computer', COMPUTER], ['a phone', PHONE]] as
         await example(page);
         await sized('the example');
         await headOf(page, 'Bells').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await sized('a part chosen, its menu open');
         // Every setting of a part that repeats, with that part heard alone (which adds the way back to every part).
         await page.keyboard.press('Escape');
@@ -2250,7 +2475,7 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         await retype(page, '3');
         await page.keyboard.press('Tab');
         expect((await piece(page))!.parts[2].entry.at).toBe(6);
-        await expect(field(page, 'When its music ends')).toBeFocused();
+        await expect(field(page, 'Repeat: when its music ends')).toBeFocused();
         // Backwards: from the bar to the button before it.
         await field(page, 'bar').focus();
         await retype(page, '1');
@@ -2301,12 +2526,12 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         await expect(heading).toHaveText('Tune');
         expect(await names(page)).toEqual(['Drum', 'Tune', 'Bells', 'Fruit']);
         // With the menu open, a press on another head puts the menu away and opens that lane's settings; on Close, closes.
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await expect(page.getByRole('menu')).toBeVisible();
         await pressAt(page, headOf(page, 'Drum'));
         await expect(page.getByRole('menu')).toBeHidden();
         await expect(heading).toHaveText('Drum');
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await pressAt(page, inspector(page).getByRole('button', { name: 'Close the settings of Drum' }));
         await expect(inspector(page)).toBeHidden();
     });
@@ -2409,7 +2634,7 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         // is on their first control, and Tab goes on through them: the menu, Close, then where the part comes in.
         await expect(lookAndSound(page)).toBeFocused();
         await page.keyboard.press('Tab');
-        await expect(inspector(page).getByRole('button', { name: 'Move, copy or remove' })).toBeFocused();
+        await expect(inspector(page).getByRole('button', { name: 'More: move, copy or remove' })).toBeFocused();
         await page.keyboard.press('Tab');
         await page.keyboard.press('Tab');
         await expect(field(page, 'bar')).toBeFocused();
@@ -2482,7 +2707,7 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         await bring(page, BELLS);
         await expect(heads(page)).toHaveCount(1);
         await heads(page).first().locator('.ens-head-pick').click();
-        const menu = inspector(page).getByRole('button', { name: 'Move, copy or remove' });
+        const menu = inspector(page).getByRole('button', { name: 'More: move, copy or remove' });
         await menu.focus();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('menu')).toBeVisible();
@@ -2521,20 +2746,20 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         // The bells repeat from beat five. Without the tune, the fruit's four beats would be all the piece, and the bells
         // would never be heard. The tune can still be taken out: the piece keeps its two bars, as an ending that is said.
         await headOf(page, 'Bells').click();
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
         expect((await piece(page))!.parts[2].entry.whenShorter).toBe('ostinato');
         await expect(endsList(page)).toBeHidden();
         await headOf(page, 'Tune').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await page.getByRole('menuitem', { name: 'Remove' }).click();
         expect(await names(page)).toEqual(['Drum', 'Bells', 'Fruit']);
-        await expect(told(page)).toHaveText('The piece still ends after bar 2, as "Bells" comes in on bar 2, beat 1. You can change that under "The piece ends".');
+        await expect(told(page)).toHaveText('The piece still ends after bar 2, as "Bells" comes in on bar 2, beat 1. You can change that in the piece\'s Settings, under "Ends".');
         await expect(told(page)).not.toHaveClass(/refused/);
         expect(await told(page).evaluate((el) => el.closest('.ens-inspector') === null)).toBe(true);
         expect((await piece(page))!.ends).toBe(8);
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 8');
         await expect(inspector(page)).toBeHidden();
-        // What was told names "The piece ends", which was put away: it is on the page now, and says where the piece ends.
+        // What was told names the piece's Settings, which were put away: it is on the page now, and says where the piece ends.
         await expect(endsList(page)).toBeVisible();
         await expect(endsList(page).locator('option:checked')).toHaveText('After bar 2');
         // Undone, the tune is back and the piece ends when its parts do.
@@ -2652,7 +2877,7 @@ test.describe('Ensemble: the timeline in the window', () => {
             await headOf(page, 'Bells').click();
             await openMore(page);
             const sheet = (await inspector(page).boundingBox())!;
-            for (const name of ['bar', 'beat', 'When its music ends', 'Listen to', 'How loud', 'Name', 'Shown as', 'Sound']) {
+            for (const name of ['bar', 'beat', 'Repeat: when its music ends', 'Listen to', 'How loud', 'Name', 'Shown as', 'Sound']) {
                 const box = (await field(page, name).boundingBox())!;
                 expect(box.x + box.width, `${name} at ${width} wide`).toBeLessThanOrEqual(sheet.x + sheet.width);
                 // A list or a name is wide enough to read; a bar's or a beat's number, to press.
@@ -2737,7 +2962,9 @@ test.describe('Ensemble: files as a teacher has them', () => {
         await expect(said(page)).toHaveText('"Fruit" is added. "Fruit 2" is added.');
         expect((await piece(page))!.parts.map((p) => p.shown)).toEqual([{ as: 'cards', set: 'rhythm' }, { as: 'cards', set: 'rhythm' }]);
         await headOf(page, 'Fruit').click();
-        await expect(inspector(page).locator('.ens-kind')).toHaveText('Fruit characters, 3 beats. Played once, from beat 1 to beat 3. From the file "My_Rhythm_board_project.json".');
+        await expect(kindOf(page)).toHaveText('Fruit characters, 3 beats. Played once, from beat 1 to beat 3.');
+        await openMore(page);
+        await expect(fromFile(page)).toHaveText('From the file "My_Rhythm_board_project.json".');
     });
 
     test('a file dropped on the page is taken as a board to add, wherever it is dropped, and is never left for the browser to open in the tab', async ({ page }) => {
@@ -2782,7 +3009,7 @@ test.describe('Ensemble: files as a teacher has them', () => {
         await bring(page, LATE);
         // While it is read, a copy of a part takes the eighth place.
         await heads(page).first().locator('.ens-head-pick').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await page.getByRole('menuitem', { name: 'Make a copy' }).click();
         await expect(heads(page)).toHaveCount(8);
         await page.evaluate(() => (window as any).__letGo());
@@ -2830,9 +3057,13 @@ test.describe('Ensemble: files as a teacher has them', () => {
         await page.evaluate(() => { setTimeout(() => location.reload(), 0); });
         await expect.poll(() => asked).toEqual(['beforeunload']);
         await expect(heads(page)).toHaveCount(4);
-        // Undone back to nothing, there is nothing on show to lose.
+        // Undone back to nothing, it is Redo's to bring back, and would be lost all the same: the browser is asked, and
+        // the page's own question says which way it is.
         await page.getByRole('button', { name: 'Undo' }).click();
-        expect(await asks(), 'undone to no piece').toBe(false);
+        expect(await asks(), 'undone to no piece').toBe(true);
+        await page.getByRole('link', { name: 'Back to the start menu' }).click();
+        await expect(page.getByRole('dialog').locator('p')).toHaveText('"Example piece" is put away, and this device could not keep it. It is lost when you leave. To keep it, stay, press Redo until it is back, and press Save.');
+        await page.getByRole('button', { name: 'Stay here' }).click();
         await page.getByRole('button', { name: 'Redo' }).click();
         // The page's own way out asks in its own words, and "Leave" is not asked twice.
         await page.getByRole('link', { name: 'Back to the start menu' }).click();
@@ -2923,7 +3154,7 @@ test.describe('Ensemble: the smallest phone', () => {
         await headOf(page, 'Bells').click();
         await openMore(page);
         expect(await sideways(), 'with a part\'s settings open').toBe(0);
-        for (const name of ['When its music ends', 'Listen to', 'How loud', 'Shown as', 'Sound']) {
+        for (const name of ['Repeat: when its music ends', 'Listen to', 'How loud', 'Shown as', 'Sound']) {
             const fit = await fits(field(page, name));
             expect(fit.words, `"${fit.said}" in "${name}"`).toBeLessThanOrEqual(fit.room);
         }
@@ -2965,19 +3196,19 @@ test.describe('Ensemble: a narrow window, used', () => {
         await expect(field(page, 'beat')).toHaveValue('2');
         await expect(sheet).toBeVisible();
         // Repeat, three times: twelve beats from beat six, so the piece ends after bar five. Each is said, and is one step.
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
         await expect(field(page, 'How many times')).toBeVisible();
         await field(page, 'How many times').selectOption({ label: '3 times' });
         expect((await piece(page))!.parts[2].entry).toEqual({ at: 5, whenShorter: 'ostinato', times: 3 });
-        await expect(inspector(page).locator('.ens-kind')).toContainText('Repeats: played 3 times, from bar 2, beat 2 to bar 5, beat 1 (12 beats).');
+        await expect(kindOf(page)).toContainText('Repeats: played 3 times, from bar 2, beat 2 to bar 5, beat 1 (12 beats).');
         expect(await steps(page)).toEqual({ undo: 4, redo: 0 });
         // What the sheet changes for a rehearsal is in the window with it open, the new list among them.
-        for (const name of ['bar', 'beat', 'When its music ends', 'How many times', 'Listen to', 'How loud']) await expect(field(page, name)).toBeInViewport({ ratio: 1 });
+        for (const name of ['bar', 'beat', 'Repeat: when its music ends', 'How many times', 'Listen to', 'How loud']) await expect(field(page, name)).toBeInViewport({ ratio: 1 });
         // The others without the bells, for the group that plays the bells: chosen in the sheet.
         await field(page, 'Listen to').selectOption({ label: 'The other parts' });
         await expect(said(page)).toHaveText('Hearing the others, without "Bells".');
         // Each list of the sheet shows its choice whole: none is cut short by the half of the sheet it has.
-        for (const name of ['When its music ends', 'How many times', 'Listen to', 'How loud']) {
+        for (const name of ['Repeat: when its music ends', 'How many times', 'Listen to', 'How loud']) {
             const fits = await field(page, name).evaluate((select: HTMLSelectElement) => {
                 const style = getComputedStyle(select);
                 const measure = document.createElement('canvas').getContext('2d')!;
@@ -2995,7 +3226,7 @@ test.describe('Ensemble: a narrow window, used', () => {
         expect((await choicesTooLong(page, 3)).over).toEqual(['Play once, then show rests']);
         // The bells' head says that they are not heard now, and still has its name and its picture whole on a phone.
         const head = headOf(page, 'Bells');
-        await expect(head.locator('.ens-head-tag')).toHaveText('Not heard');
+        expect(await notHeardOn(page)).toEqual(['', '', 'Not heard', '']);
         const headBox = (await head.boundingBox())!;
         for (const inside of [head.locator('.ens-head-tag'), head.locator('.ens-head-name')]) {
             const box = (await inside.boundingBox())!;
@@ -3041,7 +3272,7 @@ test.describe('Ensemble: a narrow window, used', () => {
         await example(page);
         await headOf(page, 'Bells').click();
         const sheet = inspector(page);
-        await sheet.getByRole('button', { name: 'Move, copy or remove' }).click();
+        await sheet.getByRole('button', { name: 'More: move, copy or remove' }).click();
         await expect(page.getByRole('menu')).toBeVisible();
         const reached = () => page.locator('.ens-menu-item').evaluateAll((all) => all.map((b) => {
             const r = b.getBoundingClientRect();
@@ -3060,13 +3291,13 @@ test.describe('Ensemble: a narrow window, used', () => {
         // Pressed with a finger's press, each does what it says.
         await pressAt(page, page.getByRole('menuitem', { name: 'Move up' }));
         expect(await names(page)).toEqual(['Drum', 'Bells', 'Tune', 'Fruit']);
-        await sheet.getByRole('button', { name: 'Move, copy or remove' }).click();
+        await sheet.getByRole('button', { name: 'More: move, copy or remove' }).click();
         await pressAt(page, page.getByRole('menuitem', { name: 'Make a copy' }));
         expect(await names(page)).toEqual(['Drum', 'Bells', 'Bells 2', 'Tune', 'Fruit']);
-        await sheet.getByRole('button', { name: 'Move, copy or remove' }).click();
+        await sheet.getByRole('button', { name: 'More: move, copy or remove' }).click();
         await pressAt(page, page.getByRole('menuitem', { name: 'Move down' }));
         expect(await names(page)).toEqual(['Drum', 'Bells 2', 'Bells', 'Tune', 'Fruit']);
-        await sheet.getByRole('button', { name: 'Move, copy or remove' }).click();
+        await sheet.getByRole('button', { name: 'More: move, copy or remove' }).click();
         await pressAt(page, page.getByRole('menuitem', { name: 'Remove' }));
         expect(await names(page)).toEqual(['Drum', 'Bells 2', 'Tune', 'Fruit']);
         await expect(sheet).toBeHidden();
@@ -3099,6 +3330,8 @@ test.describe('Ensemble: a narrow window, used', () => {
         const lanesFoot = await page.locator('.ens-timeline').evaluate((el) => el.getBoundingClientRect().bottom);
         expect(await below(pieceMore(page))).toBeGreaterThan(lanesFoot);
         await page.getByLabel('Tempo').focus();
+        await page.keyboard.press('Tab');
+        await expect(barsOf(page, 'Tune')).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(pieceMore(page)).toBeFocused();
         await page.keyboard.press('Enter');
@@ -3408,19 +3641,19 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         await example(page);
         // The example without its bells: the drum repeats, the tune is eight beats and the fruit four.
         await headOf(page, 'Bells').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await page.getByRole('menuitem', { name: 'Remove' }).click();
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 8');
         await headOf(page, 'Tune').click();
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
-        await expect(told(page)).toHaveText('The piece still ends after bar 2: "Tune" repeating does not make it shorter. You can change that under "The piece ends".');
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+        await expect(told(page)).toHaveText('The piece still ends after bar 2: "Tune" repeating does not make it shorter. You can change that in the piece\'s Settings, under "Ends".');
         expect(await told(page).evaluate((el) => !!el.closest('.ens-inspector'))).toBe(true);
         await expect(told(page)).not.toHaveClass(/refused/);
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 8');
         expect((await piece(page))!.ends).toBe(8);
-        await expect(inspector(page).locator('.ens-kind')).toContainText('Repeats until the piece ends: played once, from bar 1, beat 1 to bar 2, beat 4');
+        await expect(kindOf(page)).toContainText('Repeats until the piece ends: played once, from bar 1, beat 1 to bar 2, beat 4');
         // Put back to play once, the tune says where the piece ends again: the ending the page kept is no longer said.
-        await field(page, 'When its music ends').selectOption({ label: 'Play once' });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Play once' });
         expect((await piece(page))!.ends).toBeUndefined();
         await expect(endsList(page).locator('option:checked')).toHaveText('When its parts have finished');
     });
@@ -3431,8 +3664,8 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
             await example(page);
             for (const name of order) {
                 await headOf(page, name).click();
-                await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
-                await expect(field(page, 'When its music ends').locator('option:checked')).toHaveText('Repeat');
+                await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+                await expect(field(page, 'Repeat: when its music ends').locator('option:checked')).toHaveText('Repeat');
                 await headOf(page, name).click();
             }
             // The piece's own name for itself is new each time the page is opened: every part of it but that.
@@ -3450,10 +3683,10 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         await open(page);
         await example(page);
         await headOf(page, 'Tune').click();
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
         await headOf(page, 'Bells').click();
-        await field(page, 'When its music ends').selectOption({ label: 'Repeat' });
-        await expect(told(page)).toHaveText('The piece still ends after bar 2, as "Bells" comes in on bar 2, beat 1. You can change that under "The piece ends".');
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+        await expect(told(page)).toHaveText('The piece still ends after bar 2, as "Bells" comes in on bar 2, beat 1. You can change that in the piece\'s Settings, under "Ends".');
         await expect(told(page)).not.toHaveClass(/refused/);
     });
 
@@ -3485,7 +3718,7 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         const tonic = (await piece(page))!.parts[0].tonic;
         expect(tonic).toBe(65);
         await headOf(page, 'High bells').click();
-        await inspector(page).getByRole('button', { name: 'Move, copy or remove' }).click();
+        await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
         await page.getByRole('menuitem', { name: 'Remove' }).click();
         await headOf(page, 'Low bells').click();
         expect(await chosenOf(field(page, 'Do is on'))).toBe('F, as "Tune in F" has');
@@ -3616,7 +3849,7 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         await page.mouse.dblclick(lane.x + lane.width / 2, lane.top + lane.height / 2);
         await expect(inspector(page)).toBeVisible();
         await expect(headOf(page, 'Fruit')).toHaveAttribute('aria-expanded', 'true');
-        // ("Name, look, sound" is not among them: its button moves as its settings open, so the second press of a
+        // ("Settings" is not among them: its button moves as its settings open, so the second press of a
         // double press is never on it.)
     });
 });
@@ -3638,7 +3871,7 @@ test.describe('Ensemble: a small laptop', () => {
         expect(await clear()).toMatchObject({ inWindow: true });
         expect((await clear()).under).toBeLessThanOrEqual(0);
         await openMore(page);
-        expect((await clear()).under, 'pixels of the lane under its settings, with "Name, look, sound" open').toBeLessThanOrEqual(0);
+        expect((await clear()).under, 'pixels of the lane under its settings, with "Settings" open').toBeLessThanOrEqual(0);
         await openPiece(page);
         expect((await clear()).under, 'pixels of the lane under its settings, with the piece\'s settings open as well').toBeLessThanOrEqual(0);
         expect((await clear()).inWindow).toBe(true);
@@ -3653,7 +3886,7 @@ test.describe('Ensemble: a part\'s settings on small phones', () => {
             await example(page);
             await headOf(page, 'Bells').click();
             const box = async (target: Locator) => (await target.boundingBox())!;
-            const entry = await box(page.locator('.ens-entry')), bar = await box(field(page, 'bar')), beat = await box(field(page, 'beat')), when = await box(field(page, 'When its music ends'));
+            const entry = await box(page.locator('.ens-entry')), bar = await box(field(page, 'bar')), beat = await box(field(page, 'beat')), when = await box(field(page, 'Repeat: when its music ends'));
             // Both boxes are inside their own field, and the field is inside the sheet.
             expect(beat.x + beat.width).toBeLessThanOrEqual(entry.x + entry.width + 0.5);
             expect(entry.x + entry.width).toBeLessThanOrEqual(width - 8);
@@ -3664,6 +3897,163 @@ test.describe('Ensemble: a part\'s settings on small phones', () => {
             // Each is a finger wide and tall, and wide enough for three figures.
             for (const b of [bar, beat]) { expect(b.height).toBeGreaterThanOrEqual(44); expect(b.width).toBeGreaterThanOrEqual(44); expect(b.width).toBeLessThanOrEqual(100); }
             expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        });
+    }
+});
+
+/** How much of something is in sight, of 100: in the window, with nothing over it. Read at 25 places across it. */
+const inSight = (target: Locator): Promise<number> => target.evaluate((el) => {
+    const r = el.getBoundingClientRect(), at = [0.06, 0.28, 0.5, 0.72, 0.94];
+    let seen = 0;
+    for (const x of at) for (const y of at) { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); if (top && (el === top || el.contains(top))) seen++; }
+    return seen * 4;
+});
+
+/** A board of two notes on bells, for a page with many parts on it. */
+const TWO_NOTES = cardBoard('My Pitch board.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board' });
+
+test.describe('Ensemble: by a finger, on a phone', () => {
+    test.use({ hasTouch: true });
+
+    // Were the page's height to change as Play is pressed, or the words beside it to go on to another line, Play would move
+    // from under the finger, and the second of two taps would open a part's settings with the piece playing on.
+    for (const [width, height, what] of [[375, 667, 'the example'], [390, 844, 'a piece of 16 beats']] as const) {
+        test(`Play stays under the finger as it becomes Pause: a second tap in the same place pauses the piece and opens nothing, and so it does when the piece has been come back to (${what}, ${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            if (what === 'the example') await example(page);
+            else {
+                await bring(page, cardBoard('long.json', 'syllables', Array.from({ length: 16 }, () => ['ta'] as const)), TWO_NOTES);
+                await expect(heads(page)).toHaveCount(2);
+            }
+            for (const when of ['made here', 'come back to']) {
+                if (when === 'come back to') { await open(page, true); await expect(heads(page)).toHaveCount(what === 'the example' ? 4 : 2); }
+                await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+                await settled(page);
+                const box = (await playButton(page).boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+                await page.touchscreen.tap(x, y);
+                await expect(beatLabel(page), `${when}: counted in`).toContainText('Count-in');
+                expect(await playButton(page).boundingBox(), `${when}: Play, which is Pause now, has not moved`).toEqual(box);
+                await page.touchscreen.tap(x, y);
+                await expect(playButton(page), `${when}: paused`).toHaveText('Play');
+                await expect(inspector(page), `${when}: no part's settings opened`).toBeHidden();
+                expect(await playButton(page).boundingBox(), `${when}: and it is where it was`).toEqual(box);
+            }
+        });
+    }
+
+    test('what Add tells is told where Add is, in sight at the top of the page and not under the lanes: the piece is full, or the file is not a board', async ({ page }) => {
+        const inWindow = async (words: string) => {
+            await expect(told(page)).toHaveText(words);
+            await expect(told(page)).toBeInViewport({ ratio: 1 });
+            expect(await inSight(told(page)), 'nothing over it').toBeGreaterThanOrEqual(80);
+            expect((await told(page).boundingBox())!.y, 'over the lanes').toBeLessThan((await page.locator('.ens-timeline').boundingBox())!.y);
+        };
+        await page.setViewportSize({ width: 375, height: 667 });
+        await open(page);
+        await bring(page, TWO_NOTES, TWO_NOTES);
+        await expect(heads(page)).toHaveCount(2);
+        await page.locator('#ens input[type=file][multiple]').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Not a board.') }]);
+        await inWindow('"notes.txt" is not a See Song file. A part is a board saved from Create in Rhythm, Pitch or Notation.');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await bring(page, ...Array.from({ length: 6 }, () => TWO_NOTES));
+        await expect(heads(page)).toHaveCount(8);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.getByRole('button', { name: 'Add a board' }).tap({ force: true });
+        await inWindow('This page takes up to 8 parts in a piece. Take one out to add another.');
+    });
+
+    test('what is told is brought into sight from wherever the page was: a file dropped at the foot of a long piece, and the piece saved there by the keys', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 667 });
+        await open(page);
+        await bring(page, ...Array.from({ length: 8 }, () => TWO_NOTES));
+        await expect(heads(page)).toHaveCount(8);
+        /** At the foot of the page, with the place under the bar where both are told far out of the window. */
+        const toTheFoot = async () => {
+            await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            await settled(page);
+            expect(await page.locator('.ens-bar').evaluate((bar) => bar.getBoundingClientRect().bottom), 'the bar is out of sight').toBeLessThan(0);
+        };
+        await toTheFoot();
+        await page.evaluate(() => {
+            const data = new DataTransfer();
+            data.items.add(new File(['Not a board.'], 'notes.txt', { type: 'text/plain' }));
+            document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+        });
+        await expect(told(page)).toHaveText('"notes.txt" was not added: this page takes up to 8 parts in a piece.');
+        await expect(told(page), 'why the file was not taken').toBeInViewport({ ratio: 1 });
+        await toTheFoot();
+        const saved = page.waitForEvent('download');
+        await page.keyboard.press('Control+s');
+        await saved;
+        await expect(told(page)).toContainText('Saved in this device\'s downloads as');
+        await expect(told(page), 'what the piece was saved as').toBeInViewport({ ratio: 1 });
+    });
+});
+
+test.describe('Ensemble: short windows', () => {
+    // A phone on its side, a tablet's half window, a small laptop, and a phone held upright.
+    // In a low one the piece's settings, while they are open, send the toolbar up the page with the rest. Shut, it stays at
+    // the top, and a part's menu, which opens upwards, comes up as far as it: the menu lies over the toolbar, not under.
+    for (const [width, height, set] of [[844, 390, 'open'], [768, 600, 'open'], [768, 540, 'shut'], [1024, 640, 'open'], [390, 844, 'open'], [640, 360, 'open']] as const) {
+        test(`a part's settings are shut with Close, and what "More" opens can be seen and pressed at once, whatever else is there (${width} x ${height}, the piece's settings ${set})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            if (set === 'open') await openPiece(page);
+            for (const part of ['Drum', 'Tune']) {
+                await headOf(page, part).click();
+                await openMore(page);
+                await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
+                await settled(page);
+                const items = page.getByRole('menuitem');
+                await expect(items).toHaveText(['Up', 'Down', 'Copy', 'Remove']);
+                for (const item of await items.all()) expect(await inSight(item), `${part}: "${await item.textContent()}" is in sight`).toBeGreaterThanOrEqual(80);
+                await page.keyboard.press('Escape');
+                await expect(items).toHaveCount(0);
+                // Pressed where it is, as a finger would: scrolled to first if it is out of the window, and with nothing over it.
+                const close = inspector(page).getByRole('button', { name: `Close the settings of ${part}` });
+                await close.scrollIntoViewIfNeeded();
+                expect(await inSight(close), `${part}: Close is in sight`).toBeGreaterThanOrEqual(80);
+                const at = (await close.boundingBox())!;
+                await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+                await expect(inspector(page)).toBeHidden();
+            }
+        });
+    }
+
+    for (const [width, height, parts] of [[1280, 800, 8], [1024, 768, 8], [1024, 640, 8], [768, 540, 4], [844, 390, 4], [390, 844, 8], [640, 360, 4]] as const) {
+        test(`by the keyboard, nothing that has the focus is hidden under the toolbar or a part's settings, forwards or back (${width} x ${height}, ${parts} parts)`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            if (parts === 4) await example(page);
+            else await bring(page, ...Array.from({ length: 8 }, () => TWO_NOTES));
+            await expect(heads(page)).toHaveCount(parts);
+            await openPiece(page);
+            await page.locator('.ens-head-pick').nth(parts === 4 ? 1 : 5).focus();
+            await page.keyboard.press('Enter');
+            await openMore(page);
+            // From the way back to the start menu to the last control there is, and back again.
+            await page.getByRole('link', { name: 'Back to the start menu' }).focus();
+            const round: string[][] = [];
+            for (const key of ['Tab', 'Shift+Tab']) {
+                const stops: string[] = [], hidden: string[] = [];
+                for (let on = true; on && stops.length < 90;) {
+                    const at = await focused(page), seen = await inSight(page.locator(':focus'));
+                    stops.push(at);
+                    if (seen < 20) hidden.push(`${at}: ${seen} of 100`);
+                    await page.evaluate(() => { document.querySelector('[data-was]')?.removeAttribute('data-was'); document.activeElement!.setAttribute('data-was', ''); });
+                    await page.keyboard.press(key);
+                    await settled(page);
+                    on = await page.evaluate(() => document.activeElement !== null && document.activeElement !== document.body && !document.activeElement.hasAttribute('data-was'));
+                }
+                // Past the last of them the browser itself has the focus: back to it, for the other way round.
+                await page.locator('[data-was]').focus();
+                expect(hidden, `${key}: has the focus and cannot be seen`).toEqual([]);
+                round.push(stops);
+            }
+            expect(round[0].length, 'every control was come to').toBeGreaterThanOrEqual(30);
+            expect(round[1].reverse(), 'and again on the way back').toEqual(round[0]);
         });
     }
 });
@@ -3689,6 +4079,15 @@ test.describe('Ensemble: a piece is kept', () => {
         window.dispatchEvent(leaving);
         return leaving.defaultPrevented;
     });
+    /** What is kept of the pieces put away: each by its name, the last put away at the end; one that is no piece of this version, as its text. */
+    const aside = (page: Page) => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '[]') as string[]).map((text) => { const file = JSON.parse(text); return file.format === 1 ? file.piece.title as string : text; }), ASIDE);
+    /** The page left by its own way out, which asks nothing, and come back to. */
+    const leaveAndReturn = async (page: Page) => {
+        expect(await asks(page), 'nothing would be lost, so nothing is asked').toBe(false);
+        await page.getByRole('link', { name: 'Back to the start menu' }).click();
+        await page.waitForURL((url) => url.pathname === '/');
+        await open(page, true);
+    };
     const fileOf = (piece: unknown, over: Record<string, unknown> = {}) => JSON.stringify({ file: 'seesong-piece', format: 1, saved: '2026-12-28T10:00:00.000Z', piece, ...over }, null, 2);
 
     test('Save gives the device a file that holds the whole piece; on a page that has never seen it, with no board to hand, it opens as the same piece and is drawn the same', async ({ page }) => {
@@ -3709,8 +4108,8 @@ test.describe('Ensemble: a piece is kept', () => {
         expect([json.file, json.format]).toEqual(['seesong-piece', 1]);
         expect(Math.abs(Date.parse(json.saved) - Date.now()), 'when it was saved').toBeLessThan(120_000);
         expect(json.piece, 'the piece as it is on the page: nothing left out, nothing added').toEqual(before);
-        await expect(toldFile(page)).toHaveText('Saved as "Autumn Samba 3 4.seesong-piece.json". It opens on another device too.');
-        await expect(said(page)).toHaveText(/^Saved as "Autumn Samba 3 4\.seesong-piece\.json"/);
+        await expect(toldFile(page)).toHaveText('Saved in this device\'s downloads as "Autumn Samba 3 4.seesong-piece.json". It opens on another device too.');
+        await expect(said(page)).toHaveText(/^Saved in this device's downloads as "Autumn Samba 3 4\.seesong-piece\.json"/);
         expect(await kept(page)).toEqual({ here: true, onFile: true });
         expect(await steps(page), 'saving is no step').toEqual({ undo: 3, redo: 0 });
         await expect(saveButton(page)).toBeFocused();
@@ -3777,12 +4176,10 @@ test.describe('Ensemble: a piece is kept', () => {
         await expect(heads(page)).toHaveCount(4);
         expect(await piece(page)).toEqual(before);
         expect(await stored(page), 'what is kept is read, and not written again for being read').toBe(keptText);
-        await expect(toldFile(page)).toHaveText('"Monday", as you left it.');
-        await expect(said(page)).toHaveText('"Monday", as you left it.');
-        expect(await steps(page)).toEqual({ undo: 1, redo: 0 });
-        // What is told goes at the next thing done, as everything told here does.
-        await nextBeat(page).click();
-        await expect(toldFile(page)).toBeHidden();
+        // It is there to be seen, so nothing is written over it; and it is said, for whoever does not see it.
+        await expect(told(page)).toHaveCount(0);
+        await expect(said(page)).toHaveText('"Monday", as you left it on this device.');
+        expect(await steps(page), 'nothing before it to undo to').toEqual({ undo: 0, redo: 0 });
 
         // The page's own way out asks nothing, and coming back another time finds the piece.
         await page.getByRole('link', { name: 'Back to the start menu' }).click();
@@ -3791,24 +4188,32 @@ test.describe('Ensemble: a piece is kept', () => {
         await expect(heads(page)).toHaveCount(4);
         expect(await piece(page)).toEqual(before);
 
-        // A change made after coming back is kept too.
+        // A change made after coming back is kept too, and so is that it is undone. There is nothing before that to undo to.
         await tempo(page, '100');
         expect(JSON.parse((await stored(page))!).piece.tempo).toBe(100);
-        // Undone back to no piece, nothing is kept; done again, it is.
         await page.getByRole('button', { name: 'Undo' }).click();
+        expect(JSON.parse((await stored(page))!).piece).toEqual(before);
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    });
+
+    test('a piece undone back to nothing is not on show when the page is come back to, and is not lost: Undo brings it', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const before = (await piece(page))!;
         await page.getByRole('button', { name: 'Undo' }).click();
         await expect(heads(page)).toHaveCount(0);
-        expect(await stored(page)).toBeNull();
+        expect(await stored(page), 'nothing on show, so nothing kept as being on show').toBeNull();
         await page.getByRole('button', { name: 'Redo' }).click();
         expect(JSON.parse((await stored(page))!).piece).toEqual(before);
         await page.getByRole('button', { name: 'Undo' }).click();
-        await page.reload();
-        await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
+        await leaveAndReturn(page);
         await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
-        await expect(told(page)).toHaveCount(0);
+        await expect(toldStart(page)).toHaveText('"Example piece" is put away. Undo brings it back.');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        expect(await piece(page)).toEqual(before);
     });
 
-    test('New puts the piece away and shows the empty page; Undo brings the piece back; a page loaded again after New is empty', async ({ page }) => {
+    test('New puts the piece away and shows the empty page; Undo brings the piece back, on this page and on one loaded again', async ({ page }) => {
         await open(page);
         await example(page);
         await playButton(page).click();
@@ -3827,12 +4232,143 @@ test.describe('Ensemble: a piece is kept', () => {
         await page.getByRole('button', { name: 'Undo' }).click();
         await expect(heads(page)).toHaveCount(4);
         expect(JSON.parse((await stored(page))!).piece.title).toBe('Example piece');
-        // New, and the page loaded again: the empty page, with nothing said to have been kept.
+        // New, and the page loaded again: the empty page, which says what it said before, and it is still so.
+        const before = await piece(page);
         await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
         await page.reload();
         await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
         await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
+        await expect(toldStart(page)).toHaveText('"Example piece" is put away. Undo brings it back.');
+        await expect(said(page)).toHaveText('"Example piece" is put away. Undo brings it back.');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        expect(await piece(page)).toEqual(before);
+        await expect(said(page)).toHaveText('Undone. "Example piece" is open.');
+    });
+
+    test('a piece put away by New, Open, Undo or Redo is not lost by leaving the page: it is come back to whole, the last put away first', async ({ page }) => {
+        await open(page);
+        const undo = page.getByRole('button', { name: 'Undo' }), redo = page.getByRole('button', { name: 'Redo' }), fresh = page.getByRole('button', { name: 'New piece: this one is put away' });
+        const made: Shown[] = [];
+        for (const [name, beats] of [['First', '72'], ['Second', '96']]) {
+            await example(page);
+            await rename(page, name);
+            await tempo(page, beats);
+            made.push((await piece(page))!);
+            await fresh.click();
+        }
+        expect(await aside(page)).toEqual(['First', 'Second']);
+        // Two New, one after the other, and the page left: both are there, the last put away at the first press of Undo.
+        await leaveAndReturn(page);
+        await expect(toldStart(page)).toHaveText('"Second" is put away. Undo brings it back.');
+        expect(await steps(page)).toEqual({ undo: 2, redo: 0 });
+        await undo.click();
+        expect(await piece(page), 'as it was, to the last setting').toEqual(made[1]);
+        await undo.click();
+        expect(await piece(page)).toEqual(made[0]);
+        await expect(undo).toBeDisabled();
+        // Left with the first on show: it is on show again, and the other is behind it. Nothing need be told of either.
+        await leaveAndReturn(page);
+        expect(await piece(page)).toEqual(made[0]);
         await expect(told(page)).toHaveCount(0);
+        expect(await aside(page)).toEqual(['Second']);
+        // One opened from its file in place of it, and the page left: Undo brings back the one it took the place of, and
+        // then the one before that.
+        await openFile(page, 'third.seesong-piece.json', fileOf({ ...made[0], id: 'piece-third', title: 'Third' }));
+        await expect(toldFile(page)).toHaveText('In place of "First": Undo brings that back.');
+        await leaveAndReturn(page);
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Third');
+        expect(await steps(page)).toEqual({ undo: 2, redo: 0 });
+        await undo.click();
+        expect(await piece(page)).toEqual(made[0]);
+        await expect(toldFile(page)).toHaveText('In place of "Third": Redo brings that back.');
+        // Left there: what Redo would have brought back is kept as well, and is Undo's when the page is come back to.
+        await leaveAndReturn(page);
+        expect(await piece(page)).toEqual(made[0]);
+        await undo.click();
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Third');
+        // A change to it, which forgets what Redo had, forgets no piece: all three are still there.
+        await tempo(page, '60');
+        await expect(redo).toBeDisabled();
+        expect([...(await aside(page)), JSON.parse((await stored(page))!).piece.title].sort()).toEqual(['First', 'Second', 'Third']);
+        await leaveAndReturn(page);
+        await expect(page.getByLabel('Tempo')).toHaveValue('60');
+        await undo.click();
+        expect(await piece(page)).toEqual(made[0]);
+        await undo.click();
+        expect(await piece(page)).toEqual(made[1]);
+    });
+
+    test('Undo and Redo to another piece leave nothing of the last one going: it is not left playing, nor on a beat of it, nor with a part of it chosen or heard alone', async ({ page }) => {
+        await open(page);
+        await example(page);
+        // Two pieces of the same parts: whatever of the last one were kept would be found again in the other.
+        await openFile(page, 'second.seesong-piece.json', fileOf({ ...(await piece(page))!, id: 'piece-second', title: 'Second' }));
+        for (const [press, now] of [['Undo', 'Example piece'], ['Redo', 'Second']] as const) {
+            await headOf(page, 'Drum').click();
+            await field(page, 'Listen to').selectOption({ label: 'This part alone' });
+            await expect(page.locator('.ens-hearing')).toBeVisible();
+            await page.getByRole('button', { name: 'Next beat' }).click();
+            await playButton(page).click();
+            await expect(playButton(page)).toHaveText('Pause');
+            await page.getByRole('button', { name: press }).click();
+            await expect(page.getByLabel('Name of the piece')).toHaveValue(now);
+            expect(await api(page, 'playing'), `${press}: not left playing`).toMatchObject({ playing: false });
+            await expect(playButton(page)).toHaveText('Play');
+            await expect(beatLabel(page), `${press}: before its first beat`).toHaveText('Before beat 1 of 8');
+            await expect(inspector(page), `${press}: no part chosen`).toBeHidden();
+            await expect(page.locator('.ens-hearing'), `${press}: every part heard`).toBeHidden();
+        }
+    });
+
+    test('the same piece put away twice (the example, or a file, opened again) is kept once; one with a change to it is another', async ({ page }) => {
+        await open(page);
+        const fresh = page.getByRole('button', { name: 'New piece: this one is put away' });
+        for (let i = 0; i < 3; i++) {
+            await example(page);
+            await fresh.click();
+        }
+        expect(await aside(page)).toEqual(['Example piece']);
+        await example(page);
+        await tempo(page, '100');
+        await fresh.click();
+        expect(await aside(page)).toEqual(['Example piece', 'Example piece']);
+        await leaveAndReturn(page);
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.getByLabel('Tempo')).toHaveValue('100');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.getByLabel('Tempo')).toHaveValue('80');
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    });
+
+    test('a piece on its way from one place on the device to the other is never in neither; with no room for it in both at once, it is kept in the second as soon as the first has let it go', async ({ page }) => {
+        // What the page writes, in order; and a device with room for one piece and a little more.
+        await page.addInitScript(() => {
+            const [set, take] = [Storage.prototype.setItem, Storage.prototype.removeItem];
+            const w = window as any;
+            w.__wrote = [];
+            Storage.prototype.setItem = function (name: string, text: string) {
+                const others = Object.keys(this).filter((k) => k !== name).reduce((n, k) => n + this.getItem(k)!.length, 0);
+                if (w.__room !== undefined && others + text.length > w.__room) { w.__wrote.push(`no room: ${name}`); throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); }
+                w.__wrote.push(name);
+                set.call(this, name, text);
+            };
+            Storage.prototype.removeItem = function (name: string) { w.__wrote.push(`off: ${name}`); take.call(this, name); };
+        });
+        const wrote = () => page.evaluate(() => (window as any).__wrote.splice(0) as string[]);
+        const fresh = page.getByRole('button', { name: 'New piece: this one is put away' });
+        await open(page);
+        await example(page);
+        await wrote();
+        await fresh.click();
+        expect(await wrote(), 'put away first, and then let go').toEqual([ASIDE, `off: ${KEPT}`]);
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await wrote();
+        const long = (await stored(page))!.length;
+        await page.evaluate((room) => { (window as any).__room = room; }, Math.round(long * 1.6));
+        await fresh.click();
+        expect(await wrote()).toEqual([`no room: ${ASIDE}`, `off: ${KEPT}`, ASIDE]);
+        expect(await aside(page)).toEqual(['Example piece']);
+        expect(await asks(page), 'it is kept, so nothing is asked').toBe(false);
     });
 
     test('a file that is not a piece this page can show is not opened in part: it is told what it is, and the piece on show is as it was', async ({ page }) => {
@@ -3843,7 +4379,7 @@ test.describe('Ensemble: a piece is kept', () => {
         // Nine parts, each the fruit (which plays once: a piece needs a part that ends), is a piece, and more than the page shows.
         const nine = { ...before, parts: Array.from({ length: 9 }, (_, i) => ({ ...before.parts[3], id: `part-${i + 1}`, name: `Fruit ${i + 1}` })) };
         const refused: [name: string, text: string, why: string][] = [
-            [BOARD.name, BOARD.text, 'It is a board, not a piece. Add it with "Add a board".'],
+            [BOARD.name, BOARD.text, 'It is a board, not a piece. Add it with "Add".'],
             ['notes.txt', 'Not a piece.', 'It is not a piece saved from this page.'],
             ['other.json', JSON.stringify({ hello: 'there' }), 'It is not a piece saved from this page.'],
             ['later.seesong-piece.json', fileOf(before, { format: 2 }), 'It was saved by a newer version of SeeSong (a piece file of kind 2; this version reads kind 1). Nothing of it was opened.'],
@@ -3865,7 +4401,7 @@ test.describe('Ensemble: a piece is kept', () => {
         // The same on the empty page, told there.
         await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
         await openFile(page, BOARD.name, BOARD.text);
-        await expect(page.locator('[data-told="start"]')).toHaveText(`"${BOARD.name}" was not opened. It is a board, not a piece. Add it with "Add a board".`);
+        await expect(page.locator('[data-told="start"]')).toHaveText(`"${BOARD.name}" was not opened. It is a board, not a piece. Add it with "Add".`);
         await expect(heads(page)).toHaveCount(0);
 
         // Something in the file that this version does not know is left out, and said: the piece opens.
@@ -3891,8 +4427,8 @@ test.describe('Ensemble: a piece is kept', () => {
         await chooser.setFiles([{ name: first.name, mimeType: 'application/json', buffer: first.buffer }]);
         await api(page, 'brought');
         await expect(page.getByLabel('Name of the piece')).toHaveValue('Example piece');
-        await expect(toldFile(page)).toHaveText('"Second" is put away. Undo brings it back.');
-        await expect(said(page)).toHaveText('"Example piece" is open. "Second" is put away. Undo brings it back.');
+        await expect(toldFile(page)).toHaveText('In place of "Second": Undo brings that back.');
+        await expect(said(page)).toHaveText('"Example piece" is open. In place of "Second": Undo brings that back.');
         expect(await api(page, 'playing')).toMatchObject({ playing: false });
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 8');
         expect((await piece(page))!.tempo).toBe(80);
@@ -3982,17 +4518,35 @@ test.describe('Ensemble: a piece is kept', () => {
         // The page's own question says why, and what to do.
         await page.getByRole('link', { name: 'Back to the start menu' }).click();
         const ask = page.getByRole('dialog', { name: 'Leave this piece?' });
-        await expect(ask.locator('p')).toHaveText('This device could not keep the piece, and it has changed since it was last saved. It is lost when you leave. To keep it, stay and press Save.');
+        await expect(ask.locator('p')).toHaveText('This device could not keep the piece, and it has not been saved. It is lost when you leave. To keep it, stay and press Save.');
         await ask.getByRole('button', { name: 'Stay here' }).click();
-        // Saved, there is nothing to lose: nothing is asked, by the browser or by the page.
+        // Saved, there is nothing to lose: nothing is asked, by the browser or by the page, and nothing more to be done
+        // is said to be.
         await savePiece(page);
         expect(await kept(page)).toEqual({ here: false, onFile: true });
         expect(await asks(page)).toBe(false);
-        await expect(notKept).toBeVisible();                                                     // it is still not kept here
-        // Changed again, it is asked about again.
+        await expect(notKept).toHaveCount(0);
+        // Changed again, it is said and asked about again, in words that are true of it now.
         await tempo(page, '90');
+        await expect(notKept).toBeVisible();
         expect(await asks(page)).toBe(true);
+        const question = async (): Promise<string> => {
+            await page.getByRole('link', { name: 'Back to the start menu' }).click();
+            const words = (await ask.locator('p').textContent())!;
+            await ask.getByRole('button', { name: 'Stay here' }).click();
+            return words;
+        };
+        expect(await question()).toBe('This device could not keep the piece, and it has changed since it was last saved. It is lost when you leave. To keep it, stay and press Save.');
+        // Put away, it is no longer on show and would be lost all the same: it is asked about by its name, with the way to it.
+        await rename(page, 'Monday');
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        expect(await asks(page)).toBe(true);
+        expect(await question()).toBe('"Monday" is put away, and this device could not keep it. It is lost when you leave. To keep it, stay, press Undo until it is back, and press Save.');
+        // As the words say: Undo, Save, and there is nothing to ask, though another piece is begun after it.
+        await page.getByRole('button', { name: 'Undo' }).click();
         await savePiece(page);
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        expect(await asks(page)).toBe(false);
         await page.getByRole('link', { name: 'Back to the start menu' }).click();
         await page.waitForURL((url) => url.pathname === '/');
     });
@@ -4005,20 +4559,30 @@ test.describe('Ensemble: a piece is kept', () => {
         await open(page, true);
         await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
         await expect(heads(page)).toHaveCount(0);
-        await expect(toldStart(page)).toHaveText('The piece kept on this device from last time could not be opened. It was saved by a newer version of SeeSong (a piece file of kind 7; this version reads kind 1). Nothing of it was opened.');
+        await expect(toldStart(page)).toHaveText('The piece kept on this device from last time could not be opened. It was saved by a newer version of SeeSong (a piece file of kind 7; this version reads kind 1). Nothing of it was opened. It is still on this device.');
         await expect(toldStart(page)).toHaveClass(/\brefused\b/);
         expect(await stored(page), 'it is left as it is, for the version that can read it').toBe(later);
         expect(await steps(page)).toEqual({ undo: 0, redo: 0 });
-        // A piece made here takes its place.
+        // A piece made here is kept where it was, and it is put away with the others, whole: it is still on the device, as
+        // was said, for the version that can read it, however often this page is come back to and whatever is made on it.
+        expect(await aside(page)).toEqual([]);
         await example(page);
         expect(JSON.parse((await stored(page))!).format).toBe(1);
+        expect(await aside(page)).toEqual([later]);
+        await leaveAndReturn(page);
+        await expect(heads(page)).toHaveCount(4);
+        await expect(told(page)).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Undo' }), 'it is not a step here: this page cannot show it').toBeDisabled();
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        expect(await aside(page)).toEqual([later, 'Example piece']);
+        await page.getByRole('button', { name: 'Undo' }).click();
         // A piece kept there with more parts than the page shows is not shown in part either.
         const fruit = (await piece(page))!.parts[3];
         const nine = fileOf({ ...(await piece(page))!, parts: Array.from({ length: 9 }, (_, i) => ({ ...fruit, id: `part-${i + 1}`, name: `Fruit ${i + 1}` })) });
         await page.evaluate(([key, text]) => localStorage.setItem(key, text), [KEPT, nine] as const);
         await open(page, true);
         await expect(heads(page)).toHaveCount(0);
-        await expect(toldStart(page)).toHaveText('The piece kept on this device from last time could not be opened. It has 9 parts, and this page takes up to 8 in a piece. Nothing of it was opened.');
+        await expect(toldStart(page)).toHaveText('The piece kept on this device from last time could not be opened. It has 9 parts, and this page takes up to 8 in a piece. Nothing of it was opened. It is still on this device.');
     });
 
     for (const [name, viewport] of [['a computer', COMPUTER], ['a phone', PHONE]] as const) {

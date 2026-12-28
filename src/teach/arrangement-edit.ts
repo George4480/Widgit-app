@@ -117,7 +117,8 @@ function settled(arr: Arrangement, repeats?: Repeats): { readonly arr: Arrangeme
     }
     if (repeats === undefined) return { arr };
     const kept = toBarLine(arr, lengthOf(repeats.before));
-    const change = 'You can change that under "The piece ends".';
+    // Told among a part's own settings, so it says whose the list is.
+    const change = 'You can change that in the piece\'s Settings, under "Ends".';
     if (!hasEnder(arr)) return { arr: { ...arr, ends: kept }, note: `Every part repeats now, so the piece still ends ${endSaid(arr, kept)}. ${change}` };
     const late = arr.parts.find((p) => endsBy(p) === null && p.entry.at >= naturalEnd(arr));
     if (late) return { arr: { ...arr, ends: kept }, note: `The piece still ends ${endSaid(arr, kept)}, as "${late.name}" comes in on ${beatSaid(arr, late.entry.at)}. ${change}` };

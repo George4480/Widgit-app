@@ -14,19 +14,22 @@ import { SENT_KEY, writeSent } from '../teach/board-sent';
 const ENSEMBLE = '/ensemble/';
 const TAB = 'seesong-ensemble';
 
+/** Whether a board went, and what to tell the teacher: that it has gone, or why it has not. */
+export interface Sent { readonly ok: boolean; readonly says: string }
+
 /**
- * Send a board's music to the Ensemble page. Returns what to tell the teacher: that it has gone, or why it has not.
+ * Send a board's music to the Ensemble page.
  * `pictures`: how many pictures of the teacher's own are on the board, which do not go with its music.
  */
-export function sendToEnsemble(resource: BoardResource, pictures: number): string {
+export function sendToEnsemble(resource: BoardResource, pictures: number): Sent {
     try {
         localStorage.setItem(SENT_KEY, writeSent({ resource, pictures, sent: new Date().toISOString() }));
     } catch {
-        return 'Not sent: this device\'s storage is full or switched off. Save the board, and add it on the Ensemble page.';
+        return { ok: false, says: 'Not sent: this device\'s storage is full or switched off. Save the board, and add it on the Ensemble page.' };
     }
     const tab = window.open(ENSEMBLE, TAB);
-    if (tab === null) return 'The browser stopped the Ensemble page from opening. Allow this site to open tabs, and press again.';
+    if (tab === null) return { ok: false, says: 'The browser stopped the Ensemble page from opening. Allow this site to open tabs, and press again.' };
     // A tab opened before is loaded again, and takes the board as it loads; some browsers leave it behind this one.
     try { tab.focus(); } catch { /* not ours to bring forward */ }
-    return 'Sent to Ensemble, as a part. This board is not changed.';
+    return { ok: true, says: 'Sent to Ensemble, as a part. This board is not changed.' };
 }

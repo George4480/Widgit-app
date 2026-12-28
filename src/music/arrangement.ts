@@ -197,7 +197,7 @@ const ENTRY_KEYS = ['at', 'whenShorter', 'times'];
 const SOUND_KEYS = ['voice', 'volume', 'muted', 'solo'];
 const SOURCE_KEYS = ['set', 'title', 'digest', 'on', 'file'];
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** A number of beats made up to whole bars. */
 const wholeBars = (beats: number, time: number): number => Math.ceil(beats / time) * time;

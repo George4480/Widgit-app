@@ -384,7 +384,7 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
                 return;
             }
             if (!music) { door.tell('The board could not be timed.'); return; }
-            door.tell(sendToEnsemble(music, pages.reduce((count, p) => count + p.tiles.filter((t) => t.card === undefined).length, 0)));
+            door.tell(sendToEnsemble(music, pages.reduce((count, p) => count + p.tiles.filter((t) => t.card === undefined).length, 0)).says);
         };
     }
 }

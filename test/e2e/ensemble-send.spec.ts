@@ -16,7 +16,7 @@ import { makePng } from './characterisation/upload-define-helpers';
 import { expect, test } from './support/test';
 
 const ENSEMBLE = '/ensemble/';
-const KEPT = 'seesong.ensemble.piece';
+const KEPT = 'seesong.ensemble.piece', ASIDE = 'seesong.ensemble.aside';
 const WHEN = '2026-12-28T12:00:00.000Z';
 const FRUIT = cardBoard('fruit.json', 'rhythm', [['beet'], ['cherry'], ['shh']]);
 const SENT_SAYS = 'Sent to Ensemble, as a part. This board is not changed.';
@@ -187,7 +187,8 @@ test.describe('Use in Ensemble: a board goes straight from a Create page to a pi
 
         await create(page, 'notation');
         await page.getByRole('button', { name: 'Use in Ensemble', exact: true }).click();
-        await expect(page.locator('#stave-said')).toHaveText('Write a note on the stave first.');
+        await expect(page.locator('#stave-refused')).toHaveText('Write a note on the stave first.');
+        await expect(page.locator('#stave-refused')).toBeInViewport({ ratio: 1 });
         expect(await waiting(page)).toBeNull();
         expect(context.pages()).toHaveLength(1);
 
@@ -211,6 +212,23 @@ test.describe('Use in Ensemble: a board goes straight from a Create page to a pi
         await sendFromCards(page).click();
         await expect(page.locator('#make-notice')).toHaveText('Not sent: this device\'s storage is full or switched off. Save the board, and add it on the Ensemble page.');
         expect(context.pages()).toHaveLength(1);
+    });
+
+    test('on the stave, why a tune did not go is said under the tile that was pressed, in sight on a phone: a tab the browser stops, and a device that keeps nothing', async ({ page, context }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        for (const { stop, says } of [
+            { stop: () => { window.open = () => null; }, says: 'The browser stopped the Ensemble page from opening. Allow this site to open tabs, and press again.' },
+            { stop: () => { Storage.prototype.setItem = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); }; }, says: 'Not sent: this device\'s storage is full or switched off. Save the board, and add it on the Ensemble page.' },
+        ]) {
+            await create(page, 'notation');
+            await page.locator('#stave-keys').getByRole('button', { name: 'C', exact: true }).click();
+            await page.evaluate(stop);
+            await page.getByRole('button', { name: 'Use in Ensemble', exact: true }).click();
+            await expect(page.locator('#stave-refused')).toHaveText(says);
+            await expect(page.locator('#stave-refused')).toBeInViewport({ ratio: 0.95 });
+            await expect(page.locator('#resource-live')).toContainText(says);
+            expect(context.pages()).toHaveLength(1);
+        }
     });
 
     test('a teacher\'s own pictures on the board are counted and said: they are no part of its music, and do not go', async ({ page, context }) => {
@@ -256,6 +274,30 @@ test.describe('the Ensemble page takes what was sent, once, and trusts none of i
         await expect(heads(page)).toHaveCount(8);
         expect(await kept(page)).toEqual(before);
         expect(await waiting(page)).toBeNull();
+    });
+
+    test('a board sent to a device that keeps a piece this version cannot open: both are told, the piece first; the board begins a piece of its own, and the other is still on the device, whole', async ({ page }) => {
+        const later = JSON.stringify({ file: 'seesong-piece', format: 7, saved: WHEN, piece: { title: 'Made by a newer version' } });
+        const unopened = 'The piece kept on this device from last time could not be opened. It was saved by a newer version of SeeSong (a piece file of kind 7; this version reads kind 1). Nothing of it was opened. It is still on this device.';
+        await page.goto(ENSEMBLE);
+        await ready(page);
+        await page.evaluate(([key, text]) => localStorage.setItem(key, text), [KEPT, later] as const);
+        // One that cannot be used either: both are told, and nothing on the device is changed but that the board is not waiting.
+        await ensemble(page, { sent: 'hello' });
+        await expect(told(page)).toHaveText(`${unopened} The board from Create was not added. It is not a board sent from a Create page.`);
+        expect(await page.evaluate((key) => localStorage.getItem(key), KEPT)).toBe(later);
+        await ensemble(page, { sent: sentText() });
+        await expect(told(page)).toHaveText(`${unopened} "Fruit" is added: a copy of your board.`);
+        await expect(told(page)).toHaveClass(/\brefused\b/);
+        await expect(heads(page)).toHaveCount(1);
+        expect((await kept(page))!.parts.map((p) => p.name)).toEqual(['Fruit']);
+        expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), ASIDE), 'and still there').toEqual([later]);
+        // Told once: the page loaded again has the piece begun with the board, and nothing to say of the other.
+        await page.reload();
+        await ready(page);
+        await expect(heads(page)).toHaveCount(1);
+        await expect(told(page)).toHaveCount(0);
+        expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), ASIDE)).toEqual([later]);
     });
 
     test('a board with pictures of the teacher\'s own says how many did not come; when it was sent is kept with the part', async ({ page }) => {

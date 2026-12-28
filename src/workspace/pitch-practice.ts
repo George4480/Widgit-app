@@ -14,7 +14,8 @@ import { tuneOf } from '../notation/stave-board';
 import { moveWords, pitchRowOf } from '../teach/pitch-row';
 import { DEFAULT_PITCH_SOUND, pitchSoundFor } from '../teach/pitch-sounds';
 import { CARD_FILES } from './card-art';
-import { practiceView, showFact, showPlay } from './practice-view';
+import { noteSvg } from './note-svg';
+import { practiceView, showFact, showPlay, type Band } from './practice-view';
 import type { PractiseShown } from './rhythm-practice';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLElementTagNameMap[K] {
@@ -24,7 +25,8 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): 
 }
 
 export function pitchPractice(dialog: HTMLDialogElement) {
-    const title = dialog.querySelector<HTMLElement>('#pitch-practice-title')!;
+    // The way on show: a press on it does nothing, so a held key does nothing.
+    const from = dialog.querySelector<HTMLElement>('#pitch-practice-as-pitch')!;
     const summary = dialog.querySelector<HTMLElement>('#pitch-practice-summary')!;
     const facts = dialog.querySelector<HTMLElement>('#pitch-practice-facts')!;
     const list = dialog.querySelector<HTMLElement>('#pitch-practice-notes')!;
@@ -32,6 +34,10 @@ export function pitchPractice(dialog: HTMLDialogElement) {
     const play = dialog.querySelector<HTMLButtonElement>('#pitch-practice-play')!;
     const playDo = dialog.querySelector<HTMLButtonElement>('#pitch-practice-do')!;
     const back = dialog.querySelector<HTMLButtonElement>('#pitch-practice-back')!;
+    // How long each pitch sounds, for the eye: a crotchet, as the tune's own are drawn, and "each".
+    const crotchet = noteSvg(1);
+    crotchet.classList.add('pi');
+    facts.querySelector('[data-fact="each"]')!.prepend(crotchet);
     const player = new Player();
     let active: HTMLElement | undefined;
     let run: (() => void) | undefined;
@@ -48,7 +54,7 @@ export function pitchPractice(dialog: HTMLDialogElement) {
     };
 
     // The view on its own history entry, closed by the browser's Back, with the keys its own (practice-view.ts).
-    const view = practiceView(dialog, { mark: 'pitchPractice', title, back, stop: () => stop(), clear: () => { run = undefined; soundDo = undefined; list.replaceChildren(); } });
+    const view = practiceView(dialog, { mark: 'pitchPractice', from, back, stop: () => stop(), clear: () => { run = undefined; soundDo = undefined; list.replaceChildren(); } });
     play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
     playDo.onclick = () => { if (dialog.open) soundDo?.(); };
 
@@ -110,13 +116,24 @@ export function pitchPractice(dialog: HTMLDialogElement) {
                     active = cell;
                     active?.setAttribute('aria-current', 'step');
                 };
-                const cues: Cue[] = track.starts.map((at, i) => ({ at, run: () => light(cells[i]) }));
+                // The line a note is on, and the one after it, are kept in sight. (A note stands as high in its line as it does
+                // on the stave, and its margins are the rest of the line.) The note under it is the next that is no further on.
+                const lineOf = (cell: HTMLElement): Band => {
+                    const at = cell.getBoundingClientRect(), style = getComputedStyle(cell);
+                    return { top: at.top - parseFloat(style.marginTop), bottom: at.bottom + parseFloat(style.marginBottom) };
+                };
+                const follow = (i: number) => {
+                    const cell = cells[i], under = cells.slice(i + 1).find((c) => c.offsetLeft <= cell.offsetLeft);
+                    view.follow(lineOf(cell), lineOf(under ?? cells[cells.length - 1]));
+                };
+                const cues: Cue[] = track.starts.map((at, i) => ({ at, run: () => { light(cells[i]); follow(i); } }));
                 // The last pitch goes out as its beat ends; the sound's tail dies away before it is finished.
                 cues.push({ at: track.end, run: () => light(undefined) });
                 cues.push({ at: seconds, run: () => stop('Pitches finished.') });
                 playing = true;
                 showPlay(play, true, 'pitches');
                 status.textContent = 'Playing the pitches.';
+                follow(0);
                 void player.play(track.samples, cues);
             };
             soundDo = () => {

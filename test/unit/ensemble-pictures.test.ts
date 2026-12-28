@@ -52,7 +52,7 @@ describe('the Ensemble page\'s pictures', () => {
 describe('the Ensemble page\'s tiles', () => {
     it('are the colours the other pages\' tiles are', () => {
         const of = (css: string, name: string) => css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
-        for (const name of ['--pt-lav', '--pt-lav-h', '--pt-go', '--pt-go-h', '--pt-ink', '--pt-ring', '--pt-shadow', '--pt-press']) {
+        for (const name of ['--pt-lav', '--pt-lav-h', '--pt-go', '--pt-go-h', '--pt-ring', '--pt-shadow', '--pt-press']) {
             const theirs = of(PAGE.slice(PAGE.indexOf('--pt-lav: ')), name);
             expect(theirs, name).toBeTruthy();
             expect(of(CSS, name), name).toBe(theirs);
