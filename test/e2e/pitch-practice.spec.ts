@@ -10,11 +10,12 @@ import type { Page } from '@playwright/test';
 import { bell, mixHits, organ, SAMPLE_RATE, type Hit, type Voice } from '../../src/audio/synth';
 import { clamp } from '../../src/exercises/sound';
 import type { PitchDefinition } from '../../src/music/pitch';
-import { hook } from './support/app';
+import { hook, saveProject } from './support/app';
 import { setAudio } from './support/audio';
 import { contrastRatio, parseColour } from './support/colour';
+import { holdFileRead } from './support/hold';
 import { heard, observeAudio, soundPlays, tape } from './support/practice-audio';
-import { noteLength, pitchKey, startMaking, writeTheFixture } from './support/stave';
+import { makeVideo, noteLength, pitchKey, startMaking, writeTheFixture } from './support/stave';
 import { expect, test } from './support/test';
 
 const trigger = (page: Page) => page.getByRole('button', { name: 'Practise the tune' });
@@ -392,6 +393,44 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
     });
 }
 
+test.describe('a double press on Close', () => {
+    test.use({ hasTouch: true });
+    // By a mouse on the stave, by a finger on a tablet's keys, and by a finger on a phone's note lengths: `over` is the
+    // views whose Close has something of the stave under it at that size.
+    for (const { by, width, height, over } of [
+        { by: 'mouse', width: 1440, height: 900, over: ['Rhythm', 'Pitch'] },
+        { by: 'finger', width: 1024, height: 768, over: ['Rhythm', 'Pitch'] },
+        { by: 'finger', width: 390, height: 844, over: ['Pitch'] },
+    ] as const) {
+        test(`closes the view and does no more: its second half presses nothing of the stave under it (a ${by}, ${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await startMaking(page);
+            for (const name of ['C', 'E', 'G']) await pitchKey(page, name).click();
+            const tune = async () => [await page.locator('#stave-said').textContent(), await page.locator('#stave-board').getAttribute('aria-label'), await page.locator('#stave-lengths input:checked').getAttribute('value')];
+            const before = await tune();
+            const press = (x: number, y: number, nth: number) => (by === 'finger' ? page.touchscreen.tap(x, y) : page.mouse.click(x, y, { clickCount: nth }));
+            for (const to of ['Rhythm', 'Pitch'] as const) {
+                await trigger(page).click();
+                if (to === 'Pitch') await way(page, 'Pitch').click();
+                const box = (await page.locator('dialog[open]').getByRole('button', { name: 'Back to the tune' }).boundingBox())!;
+                const x = box.x + box.width / 2, y = box.y + box.height / 2;
+                await press(x, y, 1);
+                await expect(page.locator('dialog[open]')).toHaveCount(0);
+                if ((over as readonly string[]).includes(to)) expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#stave-board, #stave-keys, #stave-lengths'), [x, y]), `${to}: there is something of the stave to press there`).toBe(true);
+                await press(x, y, 2);
+                await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+                expect(await tune(), `${to}: the tune, the blue box and the note's length are as they were`).toEqual(before);
+                await expect(trigger(page), `${to}: the focus is on the tile the view was opened with`).toBeFocused();
+            }
+            // It is the rest of one press that is let go, and no more: a press there a moment later does what it is for.
+            const box = (await page.locator('#stave-keys').getByRole('button', { name: 'C', exact: true }).boundingBox())!;
+            await page.waitForTimeout(550);
+            await press(box.x + box.width / 2, box.y + box.height / 2, 1);
+            await expect(page.locator('#stave-said')).toHaveText('C in bar 1, beat 4.');
+        });
+    }
+});
+
 test.describe('leaving the view', () => {
     /** The history entry the page is on is this view's own, or the rhythm view's. */
     const onEntry = (page: Page, mark: 'pitchPractice' | 'rhythmPractice' = 'pitchPractice') => page.evaluate((m) => history.state?.[m] === true, mark);
@@ -658,6 +697,8 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
                     expect(contrastRatio(parseColour(t.ink), parseColour(t.ground)), `${what}: its word can be read`).toBeGreaterThanOrEqual(4.5);
                 }
                 expect(seen.line, `${where}: its tools on one line`).toBe(1);
+                const widths = seen.tools.map((t) => t.width);
+                expect(Math.max(...widths) - Math.min(...widths), `${where}: its cards of one size: ${widths.join(', ')}`).toBeLessThanOrEqual(3);
                 expect(Math.abs(seen.closeToEnd), `${where}: Close by itself, at the line's end`).toBeLessThanOrEqual(1);
                 expect(seen.title, `${where}: its name is read and not drawn`).toBeLessThanOrEqual(1);
                 expect(seen.factsReadOut, `${where}: a reader has the facts once, in the summary`).toBe(false);
@@ -712,6 +753,28 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
             expect(pitch.facts).toEqual([{ fact: 'tempo', value: '80', title: '80 beats a minute', seen: true, drawn: true, picture: metronome }]);
             // That each pitch is given one beat, and not its own length, is said: it is not the tune's.
             expect(pitch.words).toEqual(['Rhythm', 'Pitch', '80', '1', 'beat', 'each,', 'no', 'rests', 'Play', 'Do:', 'G', 'Close']);
+        });
+    }
+
+    for (const width of [320, 390]) {
+        test(`in larger text the cards and the facts go on to another line: none is past the view's side (${width} wide)`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 800 });
+            await startMaking(page);
+            await writeTheFixture(page);
+            await trigger(page).click();
+            for (const word of ['Rhythm', 'Pitch'] as const) {
+                await way(page, word).click();
+                // The browser's own setting for the size of text, half as large again and twice as large.
+                for (const size of ['150%', '200%']) {
+                    await page.evaluate((to) => { document.documentElement.style.fontSize = to; }, size);
+                    const past = await page.locator('dialog[open]').evaluate((view) => {
+                        const side = view.getBoundingClientRect().left + view.clientLeft + view.clientWidth;
+                        return [...view.querySelectorAll('.practice-tile, .practice-facts > *')].filter((card) => card.checkVisibility() && card.getBoundingClientRect().right > side).map((card) => card.textContent);
+                    });
+                    expect(past, `${word}, text at ${size}: past the side`).toEqual([]);
+                }
+                await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+            }
         });
     }
 
@@ -776,6 +839,36 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
         await expect(page.locator('dialog[open]')).toHaveCount(0);
         await trigger(page).click();
         await expect(steady, 'as the tune\'s Audio has it').toBeChecked();
+        // And so when the view was left by way of the pitches, with the beat turned off as it went.
+        await steady.click();
+        await way(page, 'Pitch').click();
+        await expect(view(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('dialog[open]')).toHaveCount(0);
+        await trigger(page).click();
+        await expect(steady, 'as the tune\'s Audio has it, and not as it was left').toBeChecked();
         expect(await page.locator('#audio-beat').evaluate((box) => (box as HTMLInputElement).checked)).toBe(true);
     });
+
+    for (const to of ['Rhythm', 'Pitch'] as const) {
+        test(`the view goes with the tune it shows: a project chosen before it, and ready while ${to} is on show, opens with no view over it`, async ({ page }) => {
+            await startMaking(page);
+            await pitchKey(page, 'A').click();
+            await makeVideo(page);
+            const saved = await saveProject(page);
+            await startMaking(page);
+            await pitchKey(page, 'C').click();
+            // Held as it is read, as a slow tablet would hold it: Practise is pressed meanwhile.
+            const reading = await holdFileRead(page, 'another.json', 0, 'text');
+            await page.locator('#input-global-load').setInputFiles({ name: 'another.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved.json)) });
+            await reading.reached();
+            await trigger(page).click();
+            if (to === 'Pitch') await way(page, 'Pitch').click();
+            await expect(to === 'Pitch' ? view(page) : rhythmView(page)).toBeVisible();
+            await reading.release();
+            await expect(page.locator('#result-view')).toBeVisible({ timeout: 30_000 });
+            await expect(page.locator('dialog[open]')).toHaveCount(0);
+            await expect.poll(() => page.evaluate(() => history.state), 'and its history entry with it').toBe(null);
+        });
+    }
 });

@@ -106,15 +106,18 @@ input[type="text"], input[type="number"], select {
 .ens-piece-settings .ens-field { flex-direction: row; align-items: center; gap: 8px; }
 .ens-piece-settings .ens-field > label { white-space: nowrap; }
 .ens-piece-settings select { width: auto; }
-/* What is being heard, where that is not every part: beside the beat, with the way back to every part. */
-.ens-hearing { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: var(--card); padding: 0 12px; font-weight: 700; background: var(--surface-3);
+/* What is being heard, where that is not every part: a picture and the part's name, beside the beat, with the way back to
+   every part. A long name is cut short, and is whole under the pointer. */
+.ens-hearing { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: var(--card); padding: 0 10px; font-weight: 700; background: var(--surface-3);
     border: 2px solid var(--border-strong); border-radius: var(--radius-sm); }
+.ens-hearing-what { position: relative; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.ens-hearing-what b { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ens-hearing .ens-tile { --card: 44px; flex-direction: row; gap: 6px; font-size: 0.95rem; }
 .ens-hearing .ens-card { box-shadow: none; }
 .ens-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ens-field > label, .ens-field-name { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.95rem; color: var(--text-muted); }
 /* A field's picture is on a small card of its own: its dark outline would be lost on the page's ground. */
-:is(.ens-field > label, .ens-field-name) > .ens-pic { width: 28px; height: 28px; padding: 3px; background: var(--pt-lav); border-radius: 7px; }
+:is(.ens-field > label, .ens-field-name, .ens-hearing-what) > .ens-pic { width: 28px; height: 28px; padding: 3px; background: var(--pt-lav); border-radius: 7px; }
 /* Where a part comes in, in a piece with bars: a bar and a beat of it, each a number under one name. */
 .ens-entry-boxes { display: flex; align-items: center; gap: 6px; }
 .ens-entry-boxes label { font-size: 0.95rem; color: var(--text-muted); }
@@ -215,9 +218,7 @@ input[type="text"], input[type="number"], select {
     .ens-head { --sheet: 66vh; }
     .ens-beat { min-width: 0; }
     .ens-head-icon { width: 28px; height: 28px; }
-    .ens-head-pick { gap: 6px; padding: 0 6px; font-size: 0.95rem; position: relative; }
-    /* A head here is too narrow for them beside its picture: they are at the head's foot, clear of the name. */
-    .ens-head-state { position: absolute; left: 8px; bottom: 5px; }
+    .ens-head-pick { gap: 6px; padding: 0 6px; font-size: 0.95rem; }
     .ens-head-state > span { width: 20px; height: 20px; }
     .ens-head-state .ens-pic { width: 16px; height: 16px; }
     .ens-head { border-left-width: 6px; }
@@ -246,7 +247,7 @@ dialog.ens-ask .actions { display: flex; flex-wrap: wrap; justify-content: flex-
     .ens-head, .ens-inspector { border-left-color: CanvasText; }
     .ens-head.chosen { outline: 3px solid Highlight; outline-offset: -3px; }
     /* The pictures are drawn for their lavender cards, and keep them; what a shadow says (open, on) an outline says. */
-    .ens-card, .ens-head-state > span, :is(.ens-field > label, .ens-field-name) > .ens-pic { forced-color-adjust: none; }
+    .ens-card, .ens-head-state > span, :is(.ens-field > label, .ens-field-name, .ens-hearing-what) > .ens-pic { forced-color-adjust: none; }
     .ens-tile:is([aria-expanded="true"], [aria-pressed="true"]) .ens-card { outline: 4px solid Highlight; }
     .ens-handle-grip { forced-color-adjust: none; background: Highlight; border-color: Canvas; }
 }

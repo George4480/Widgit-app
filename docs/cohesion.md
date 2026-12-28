@@ -2004,6 +2004,10 @@ and that is the order the two buttons were in. It costs a press: the pitches are
   the other shuts the first, so there is one view, one sound and one step for the browser's Back.
 - They start at one height in the window, so that the two ways are in one place in both: a view placed in the middle
   of the window moves as its height does, and the second press of two would have landed on something else.
+- The second press of two on Close did land on something else, whatever the view's place: on the stave, or on a key
+  that writes on it, since that is what is under the view. A press within half a second of the one that closed the
+  view, and within a finger's width of it, is the rest of that one and does nothing. A later press, or one anywhere
+  else, is a press.
 - **For stage F.** The rhythm view shows whole beats only, and refuses a tune with a sound part of the way through one.
   Today the stave cannot write such a tune. Once it can write half beats, that refusal would keep a teacher from the
   pitches too, which have no such limit. The view has to show half beats by then, or Practise has to open the pitches
@@ -2062,8 +2066,8 @@ fifth, last in the list, the cards on a computer go from 251 px to 216 px wide, 
 - Two tabs of the Ensemble page still share one kept piece (the first part's limit), and a tab not opened by the
   button does not hear of a board sent.
 - Under 1280 px the ways between pages are left of the strip's middle, by up to 88 px.
-- A tile is taller than a button of words. At 1280 px the lanes of a piece start 47 px lower for it; at 1024 px and on
-  a phone they start higher, since the bar takes a line less.
+- A tile is taller than a button of words, so the lanes of a piece start lower in some windows: 47 px at 1280 px wide,
+  16 px at 820 px, 43 px at 600 px. At 1024 px and on a phone they start higher, since the bar takes a line less.
 - That a picture is read the way it is meant is a judgement from looking at it. No teacher or pupil has been asked.
 
 **What it is not yet**

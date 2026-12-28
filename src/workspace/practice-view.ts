@@ -8,7 +8,8 @@
 //
 // While a view is on show the keys are its own. A key pressed in it goes no further than its dialog, and a key pressed
 // with the focus nowhere (it can fall to the page under a dialog) goes nowhere: no key reaches the stave, the board or
-// the page's shortcuts from a view that only shows the tune.
+// the page's shortcuts from a view that only shows the tune. Nor does the second half of a double press on Close, which
+// comes when the view has gone, to whatever lies under it: the stave and its keys, where it wrote a note in the tune.
 
 /** The view's history entry is the one the browser is on. */
 let entry = false;
@@ -19,6 +20,10 @@ let entry = false;
 let stepping = false;
 /** The view on show: its dialog, the mark its history entry carries, and how it is shut. */
 let shown: { readonly dialog: HTMLDialogElement; readonly mark: string; shut(stepBack: boolean): void } | undefined;
+/** Where and when a view was last shut by a press on its Close (not by a key, which is nowhere on the page). */
+let closedAt: { readonly x: number; readonly y: number; readonly time: number } | undefined;
+/** How long the rest of a double press may take, in milliseconds, and how far from the first it may land, in pixels. */
+const DOUBLE = { time: 500, reach: 30 } as const;
 let wired = false;
 
 const addEntry = (mark: string) => { history.pushState({ [mark]: true }, ''); entry = true; };
@@ -39,6 +44,15 @@ function wire() {
     window.addEventListener('keydown', (event) => {
         if (shown?.dialog.open && !(event.target instanceof Node && shown.dialog.contains(event.target))) event.stopPropagation();
     }, true);
+    // The rest of a double press on Close: it is for the view that has gone, and not for what was under it. (Both events
+    // of it: the first would take the focus from the tile the view was opened with, the second would press.)
+    for (const type of ['mousedown', 'click'] as const) {
+        window.addEventListener(type, (event) => {
+            if (!closedAt || event.timeStamp - closedAt.time > DOUBLE.time || Math.hypot(event.clientX - closedAt.x, event.clientY - closedAt.y) > DOUBLE.reach) return;
+            event.preventDefault();
+            event.stopPropagation();
+        }, true);
+    }
 }
 
 /**
@@ -94,7 +108,10 @@ export function practiceView(dialog: HTMLDialogElement, own: {
         if (entry && stepBack) { stepping = true; history.back(); }
         entry = false;
     };
-    own.back.onclick = () => shut(true);
+    own.back.onclick = (event) => {
+        if (event.detail > 0) closedAt = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+        shut(true);
+    };
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); shut(true); });
     // The view's keys go no further than the view.
     dialog.addEventListener('keydown', (event) => event.stopPropagation());
@@ -104,6 +121,8 @@ export function practiceView(dialog: HTMLDialogElement, own: {
     document.addEventListener('visibilitychange', () => { if (document.hidden && dialog.open) own.stop(); });
     return {
         show() {
+            // A press from here on is this view's: the one that shut the last is over.
+            closedAt = undefined;
             dialog.showModal();
             shown = { dialog, mark: own.mark, shut };
             if (!stepping) addEntry(own.mark);

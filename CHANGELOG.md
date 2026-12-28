@@ -65,6 +65,11 @@ yet and are drawn here to stand in: a new piece, Fit, the steady beat, Move, Cop
   Close; and the tempo and the count-in as a picture and a number. What was a heading, a sentence and three buttons of
   words is read out to a reader as it was, and not drawn. A beat is its number and one word: Strike, Hold, Rest.
 - **The steady beat stays as it was left** when a teacher goes to the pitches and back.
+- **A double press on Close closes the view and does no more.** Its second half used to land on the stave under it: at
+  nine of twelve window sizes tried it wrote a note, moved the blue box or changed the note's length. The older views'
+  "Back to the tune" let it through as well.
+- **Video in Notation's Help is what it makes:** the tune in lanes, and its sheet by Style. Help had gone on saying
+  that a tune's video opens as its sheet, which it has not done since 23 December.
 
 **The Ensemble page in pictures**
 - **Every control is a picture and one word,** as on the app's other pages, in groups by what they do: the way back;
@@ -73,6 +78,8 @@ yet and are drawn here to stand in: a new piece, Fit, the steady beat, Move, Cop
 - **Settings** (it was "Count-in, beat, ending") opens straight under its own button at every width.
 - **A part's head** shows, in two small pictures, that the part repeats and that it is not heard now. That a part
   repeats could be seen only along its lane, and was not said in the head's name.
+- **What is heard,** where that is not every part, is a picture and the part's name beside the beat. The sentence is
+  read out, and is under the pointer. The lanes stay where they are as it comes and goes, where they used to move.
 - **A part's menu** (Move) is a row of four tiles: Up, Down, Copy, Remove. Left and Right go along it, as Up and Down
   did and do.
 - **The first screen** is headed "Start a piece" (it was "Start with a saved board"): Add, Open, Example, one line on
@@ -98,9 +105,11 @@ yet and are drawn here to stand in: a new piece, Fit, the steady beat, Move, Cop
 - The Ensemble tab is loaded again for each board sent: the piece is as it was, but its earlier steps of Undo are
   gone. An Ensemble page open in some other tab does not hear of the board until it is loaded again.
 - Under 1280 px the ways between pages stand left of the strip's middle, by up to 88 px: its end holds two buttons.
-- Pictures take more height than words. In a window 1280 px wide the lanes of a piece start 47 px lower than they
-  did (171 px down, from 124). At 1024 px they start 61 px higher and on a phone 9 px higher, since the bar takes a
-  line less.
+- Pictures take more height than words, so in some windows the lanes of a piece start lower than they did: 47 px at
+  1280 px wide (171 px down, from 124), 16 px at 820 px and 43 px at 600 px. At 1024 px they start 61 px higher and
+  on a phone 9 px higher, since the bar takes a line less there.
+- In a window 960 to 1090 px wide the lanes still go down, by 77 px, while one part is heard alone or left out: the
+  piece's settings have not the room beside it.
 - Practising the pitches is one press further than it was.
 - The keys that write on the stave are not in sight beside it. Whoever uses them finds them in Help.
 - "1 beat each, no rests", over the pitches, is still words: no picture here says it.

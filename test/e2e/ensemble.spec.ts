@@ -302,6 +302,10 @@ test.describe('Ensemble: pictures before words', () => {
             // (One that is off is paler, which is how it looks off.)
             if (!t.off) expect(contrastRatio(parseColour(t.ink), parseColour(t.ground)), `${at}: its word can be read`).toBeGreaterThanOrEqual(4.5);
         }
+        // A word taken from inside a longer name ("When its music ends") begins with a capital, as a name does.
+        expect(await page.locator('.ens-word').evaluateAll((all) => all.filter((w) => w.checkVisibility() && !/^[A-Z]/.test(w.textContent!.trim()) && getComputedStyle(w, '::first-letter').textTransform !== 'uppercase').map((w) => w.textContent)), `${where}: words that begin small`).toEqual([]);
+        // A group with a line before it has something in it.
+        expect(await page.locator('.ens-group').evaluateAll((all) => all.filter((g) => (g as HTMLElement).checkVisibility() && ![...g.children].some((c) => (c as HTMLElement).checkVisibility())).length), `${where}: empty groups`).toBe(0);
         // No word runs into the next on its line.
         const byLine = [...all].sort((a, b) => Math.round(a.wordTop) - Math.round(b.wordTop) || a.wordLeft - b.wordLeft);
         for (let i = 1; i < byLine.length; i++) {
@@ -331,8 +335,50 @@ test.describe('Ensemble: pictures before words', () => {
             await openMore(page);
             await field(page, 'Listen to').selectOption({ label: 'This part alone' });
             expect((await expectPictures(page, 'one part heard', 18)).map((t) => t.word)).toContain('All');
+            // Taken back to nothing, with only Redo to press on the bar: what is for a piece goes, and its lines with it.
+            await page.getByRole('button', { name: 'Undo' }).click();
+            await expect(page.getByRole('heading', { level: 2, name: 'Start a piece' })).toBeVisible();
+            expect((await expectPictures(page, 'taken back to nothing', 9)).map((t) => t.word)).toEqual(['Menu', 'Undo', 'Redo', 'Add', 'Open', 'Example', 'Rhythm', 'Pitch', 'Notation']);
         });
     }
+
+    test('what is heard, where that is not every part, is a picture and the part\'s name: all of it is read out and under the pointer, and on a computer the lanes stay where they are as it comes', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 800 });
+        await open(page);
+        await example(page);
+        await headOf(page, 'Drum').click();
+        const plate = page.locator('.ens-hearing'), listenTo = field(page, 'Listen to');
+        /** The words on it that can be seen. */
+        const seen = () => plate.evaluate((el) => [...el.querySelectorAll('b, .ens-word')].map((e) => e.textContent).concat([...el.querySelectorAll('.ens-hearing-what > span')].filter((e) => !e.classList.contains('ens-visually-hidden')).map((e) => e.textContent)));
+        const drawing = (target: Locator) => target.evaluate((svg) => svg.innerHTML);
+        const lanesTop = async () => (await page.locator('.ens-timeline').boundingBox())!.y;
+        const heardAs = {
+            'This part alone': { says: (name: string) => `Hearing "${name}" alone.`, picture: inspector(page).locator('.ens-field', { has: page.getByRole('combobox', { name: 'How loud', exact: true }) }).locator('svg') },
+            'The other parts': { says: (name: string) => `Hearing the others, without "${name}".`, picture: page.locator('.ens-head-tag svg').first() },
+        } as const;
+        const long = 'Violins and cellos of the strings';
+        for (const name of ['Drum', long]) {
+            if (name === long) {
+                await openMore(page);
+                await field(page, 'Name').fill(long);
+                await field(page, 'Name').press('Tab');
+            }
+            for (const width of [1440, 1366, 1280]) {
+                await page.setViewportSize({ width, height: 800 });
+                await listenTo.selectOption({ label: 'All the parts' });
+                await expect(plate).toBeHidden();
+                const top = await lanesTop();
+                for (const choice of ['This part alone', 'The other parts'] as const) {
+                    await listenTo.selectOption({ label: choice });
+                    await expect(plate).toContainText(heardAs[choice].says(name));
+                    await expect(plate).toHaveAttribute('title', heardAs[choice].says(name));
+                    expect(await seen(), `${choice}, ${width} wide: what is seen`).toEqual([name, 'All']);
+                    expect(await drawing(plate.locator('.ens-hearing-what svg')), `${choice}: its picture`).toBe(await drawing(heardAs[choice].picture));
+                    expect(await lanesTop(), `${choice}, ${width} wide: the lanes stay where they are`).toBe(top);
+                }
+            }
+        }
+    });
 
     test('the first line of a small phone is the way back, the logo and the piece\'s name; the second its six tools; and the lanes start under it', async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 640 });
@@ -346,6 +392,49 @@ test.describe('Ensemble: pictures before words', () => {
         expect(new Set(tools).size, `six tools on one line: ${tools.join(', ')}`).toBe(1);
         expect(await top(page.locator('.ens-timeline')), 'the lanes are in the top third of the window').toBeLessThanOrEqual(200);
     });
+
+    for (const width of [1440, 1024, 390]) {
+        test(`with a piece open the logo is beside the way back and the piece's name beside the logo; with none, the logo and the page's name are in the middle (${width} wide)`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 800 });
+            await open(page);
+            const across = async (target: Locator) => { const b = (await target.boundingBox())!; return { left: b.x, right: b.x + b.width }; };
+            const back = page.getByRole('link', { name: 'Back to the start menu' }), logo = page.locator('.ens-bar img.ens-logo');
+            const pair = { left: (await across(logo)).left, right: (await across(page.getByRole('heading', { level: 1, name: 'Ensemble' }))).right }, way = await across(back);
+            // In the middle of what the way back leaves.
+            expect(Math.abs((pair.left - way.right) - (width - pair.right)), 'as much room on either side').toBeLessThanOrEqual(24);
+            await example(page);
+            const [from, at, name] = await Promise.all([across(back), across(logo), across(page.getByLabel('Name of the piece'))]);
+            expect(at.left - from.right, 'the logo beside the way back').toBeLessThanOrEqual(16);
+            expect(name.left - at.right, 'the name beside the logo').toBeLessThanOrEqual(16);
+            expect(at.left - from.right).toBeGreaterThanOrEqual(8);
+        });
+    }
+
+    for (const [width, height] of [[1280, 800], [390, 844], [320, 640]] as const) {
+        test(`a lane's head has its picture, its name and its two small marks in it, none over another, whatever the part is called (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            await headOf(page, 'Drum').click();
+            await openMore(page);
+            await field(page, 'How loud').selectOption({ label: 'Silent' });
+            const head = page.locator('.ens-head').first();
+            for (const called of ['Drum', 'Hand drum', 'Glockenspiel and chime bars, second group']) {
+                await field(page, 'Name').fill(called);
+                await field(page, 'Name').press('Enter');
+                await expect(head.locator('.ens-head-name')).toHaveText(called);
+                const boxes = await head.evaluate((h) => Object.fromEntries((['pick', 'icon', 'name', 'repeats', 'tag'] as const).map((n) => { const b = h.querySelector(`.ens-head-${n}`)!.getBoundingClientRect(); return [n, { left: b.left, top: b.top, right: b.right, bottom: b.bottom }]; })));
+                const { pick, ...inside } = boxes;
+                for (const [n, b] of Object.entries(inside)) {
+                    expect(b.left >= pick.left && b.right <= pick.right && b.top >= pick.top && b.bottom <= pick.bottom, `"${called}": its ${n} is in the head: ${JSON.stringify({ b, pick })}`).toBe(true);
+                    for (const [m, c] of Object.entries(inside)) if (m > n) expect(b.left < c.right && c.left < b.right && b.top < c.bottom && c.top < b.bottom, `"${called}": its ${n} over its ${m}`).toBe(false);
+                }
+                // The marks go with the name, straight under it.
+                expect(Math.abs(inside.repeats.left - inside.name.left), `"${called}": the marks begin where the name does`).toBeLessThanOrEqual(1);
+                expect(inside.repeats.top - inside.name.bottom, `"${called}": and are under it`).toBeLessThanOrEqual(6);
+            }
+        });
+    }
 
     test('the owner\'s own pictures are on what they were drawn for: Ensemble, everyone, the tempo, the beats, the settings, and repeating', async ({ page }) => {
         await open(page);

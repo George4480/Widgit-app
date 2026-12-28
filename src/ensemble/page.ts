@@ -381,7 +381,7 @@ const pieceSettings = el('div', { class: 'ens-piece-settings', id: 'ens-piece-se
 );
 /** What is being heard, where that is not every part, with the way back to every part. */
 const hearAll = tile('everyone', 'All', 'All: hear all the parts', { 'data-key': 'hear-all' });
-const hearingSays = el('span');
+const hearingSays = el('span', { class: 'ens-hearing-what' });
 const hearing = el('p', { class: 'ens-hearing', hidden: true }, hearingSays, hearAll);
 const smaller = tile('smaller', 'Smaller', 'Smaller: more of the piece in the window');
 const fit = tile('fit', 'Fit', 'Fit the whole piece in the window');
@@ -833,12 +833,17 @@ document.addEventListener('pointerdown', (e) => {
 
 // ---- The inspector ----
 
-/** What is being heard, in a sentence: null where it is every part. */
-function hearingWords(arr: Arrangement): string | null {
+/** What is being heard, where that is not every part: the part heard alone, or the one left out, and the words round its name. */
+function hearingOf(arr: Arrangement): { readonly name: string; readonly alone: boolean; readonly before: string; readonly after: string } | null {
     if (hear === null) return null;
     const name = arr.parts.find((p) => p.id === ('only' in hear! ? hear!.only : hear!.without))?.name;
     if (name === undefined) return null;
-    return 'only' in hear ? `Hearing "${name}" alone.` : `Hearing the others, without "${name}".`;
+    return 'only' in hear ? { name, alone: true, before: 'Hearing "', after: '" alone.' } : { name, alone: false, before: 'Hearing the others, without "', after: '".' };
+}
+/** The same in a sentence: null where it is every part. */
+function hearingWords(arr: Arrangement): string | null {
+    const heard = hearingOf(arr);
+    return heard && `${heard.before}${heard.name}${heard.after}`;
 }
 
 /** Choose what is heard when the piece plays. It is no step: the piece is as it was, and it goes on playing, from the beat it had reached. */
@@ -1135,9 +1140,13 @@ function render(focus?: string): void {
         setChoices(ending, endChoices(arr), arr.ends ?? 0);
         pieceSet.setAttribute('aria-expanded', pieceMore ? 'true' : 'false');
         pieceSettings.hidden = !pieceMore;
-        const heard = hearingWords(arr);
+        // What is heard, where that is not every part: a picture (heard, or not heard, as on the lanes' heads) and the
+        // part's name. The rest of the sentence is read out, and is under the pointer. Written out, it was too long for
+        // its line on a laptop, and the lanes went down the window as it came.
+        const heard = hearingOf(arr);
         hearing.hidden = heard === null;
-        hearingSays.textContent = heard ?? '';
+        hearing.title = hearingWords(arr) ?? '';
+        hearingSays.replaceChildren(...(heard === null ? [] : [drawing(pictureMarkup(heard.alone ? 'loud' : 'notHeard')), quiet(heard.before), el('b', { text: heard.name }), quiet(heard.after)]));
         setOff(addMore, arr.parts.length >= PARTS_MOST);
         fit.setAttribute('aria-pressed', fitted ? 'true' : 'false');
 

@@ -2041,9 +2041,11 @@
            parts them from the writing of the tune. The tiles are the page's own (.rail-btn: a picture card, its word under
            it), over a full touch size, and their pictures nearly fill them: three are logos, with a frame of their own.
            The video's is yellow, as the way on is everywhere. The four fit one row in a window of 320 px. */
-        .stave-uses { --cap-fs: 0.72rem; --cap-gap: 4px; --cap-spill: 16px; display: flex; justify-content: center; gap: 6px; padding-top: 8px; border-top: 2px solid #5753c6; }
+        /* In larger text the words are wider than their cards by more than the space between them: the space grows with them,
+           and the tiles go on to a second line. */
+        .stave-uses { --cap-fs: 0.72rem; --cap-gap: 4px; --cap-spill: max(16px, 3.3rem - 48px); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px max(6px, 3.3rem - 48px); padding-top: 8px; border-top: 2px solid #5753c6; }
         .stave-uses .rail-btn { --card: 48px; --pic: 40px; }
-        .stave-use { display: flex; gap: 6px; }
+        .stave-use { display: flex; gap: max(6px, 3.3rem - 48px); }
         .stave-use + .stave-use { padding-left: 6px; border-left: 2px solid #5753c6; }
         .stave-uses .rail-btn.is-go { background: var(--pt-go); }
         .stave-uses .rail-btn.is-go:hover:not(:disabled) { background: var(--pt-go-h); }
@@ -2070,7 +2072,8 @@
         #rhythm-practice, #pitch-practice { --from: clamp(1rem, 7vh, 4.5rem); margin-top: var(--from); max-height: calc(100% - var(--from) - 1rem); }
         .practice-top, .practice-ways, .practice-tools, .practice-facts, .practice-facts > span { display: flex; align-items: center; }
         .practice-top { flex-wrap: wrap; justify-content: space-between; gap: .9rem; margin: 0 0 1.3rem; }
-        .practice-ways, .practice-tools { gap: .9rem; }
+        /* In larger text the cards are larger, and go on to a second line. */
+        .practice-ways, .practice-tools { flex-wrap: wrap; gap: .9rem; }
         .practice-tools > :last-child { margin-left: auto; }
         .practice-tile { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: .2rem; box-sizing: border-box; min-width: 4.25rem; padding: .35rem .5rem .3rem; font: inherit; font-weight: 700; line-height: 1.2;
             color: var(--pt-ink); background: var(--pt-lav); border: 0; border-radius: .9rem; box-shadow: var(--pt-shadow); cursor: pointer; }
@@ -3567,7 +3570,7 @@
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #ea4335; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #ea4335; font-size: 0.9rem;">4. Video, PDF</strong>
-                Video makes the video with its sound: the tune as its sheet, each beat's box lit in turn. On the video, Style can show it in lanes instead; Audio changes the sound, the tempo, the count-in and the steady beat; Full Video and Backing Video download it; Back returns to the stave. PDF saves the tune as a file to print. Save all keeps the tune, to open again with Load.
+                Video makes the video with its sound: the tune in lanes, its rhythm cards, its stave and its bells together, each beat lit in turn. On the video, Style can show it as its sheet instead; Audio changes the sound, the tempo, the count-in and the steady beat; Full Video and Backing Video download it; Back returns to the stave. PDF saves the tune as a file to print. Save all keeps the tune, to open again with Load.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #8f89ee; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #8f89ee; font-size: 0.9rem;">5. Ensemble</strong>

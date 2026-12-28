@@ -2718,7 +2718,8 @@ there is not) and one new test at sixteen window sizes each side of the widths w
 tools in one column and in two, and with a note's length in the strip and without: the word shown or not, the button's
 name, its name under the pointer and its picture kept, every button 44 px, nothing run into its neighbour, the strip one
 line with 25 px to spare. That test had missed a band of windows (1180 to 1220 px wide, under 760 px tall) where the
-strip took two lines. A count by hand at 1,980 sizes, 900 to 1,500 px wide and 545 to 1,080 px tall, found it; after its mend none has two.
+strip took two lines. A count by hand at 1,980 sizes, 900 to 1,500 px wide and 545 to 1,080 px tall, found it; after
+its mend none has two.
 
 **The Ensemble page in pictures (the same part).** `test/e2e/ensemble.spec.ts`, "pictures before words", at 1280 x 800,
 1024 x 768, 390 x 844, 360 x 740 and 320 x 640, on the first screen, with a piece, with its settings open, with a part's
