@@ -1483,10 +1483,11 @@ mark where the part comes in) is the drawing's, in the stage after this.
 - `src/teach/lanes.ts`: the syllables a held note is said with (`saidCards`) are exported. Nothing in it is changed.
 
 **What it is not yet**
-- No page gathers parts, plays a piece or makes its video.
+- A page gathers parts and shows them (the next section). Nothing plays a piece yet or makes its video.
 - Nothing is saved. A piece comes back from text as it went, which is the model's half of that.
-- The lanes' drawing is as it was: cards, the stave, cards, named Rhythm, Notation and Pitch. It draws a piece of
-  three parts in that order and no other, and it does not yet write a part's own name on its lane.
+- The three lanes' own drawing is as it was: cards, the stave, cards, named Rhythm, Notation and Pitch. A piece's
+  lanes are drawn by a second function beside it, for any parts in any order, each under its part's own name (the
+  next section).
 
 **Not as tidy as it could be**
 - An event's name inside a part is still its place in its board (`card-3`, `note-7`). A part's name lasts; an
@@ -1550,6 +1551,215 @@ that brings them in names them apart).
 
 **Open**
 - The owner's three readings above.
-- The next steps, in the owner's order: the arrangement on a page; playing and mixing it; saving it, opening it again
-  identical in a fresh session, with the boards unchanged and every older project opening as it does; its videos, for
-  the whole band and for each group.
+- The next steps: the arrangement on a page is begun (the next section); then playing and mixing it; saving it,
+  opening it again identical in a fresh session, with the boards unchanged and every older project opening as it
+  does; its videos, for the whole band and for each group.
+
+## Ensemble, stage 1: the page, its timeline and one inspector (28 December 2026; a draft PR)
+
+**Where this comes from.** The first page for a piece of several parts put a card of settings for every part down
+the right of the window. The owner, 28 December, on a picture of it: "this is overly complicated". A brief followed
+the same day, in ten items and four stages: "layout and timeline first, part editing and rehearsal second, direct
+transfer and persistence third, verified export fourth", each stage to be tested alone, the arrangement's engine and
+the lanes' drawing to be reused before anything new is written, and the video of one phrase in three representations
+kept as it is. This is the first stage.
+
+**The rule the page is built to** (the owner, the same day, in my words). The Ensemble is not a multitrack editor
+and is not to grow into one. Its worth is that a primary teacher can build a piece for several groups, and give each
+group a part it can manage, without knowing anything of how recordings are produced. So:
+
+- **The page speaks as a teacher does.** Beats and bars, a part's name, the beat it comes in on, "Play once",
+  "Repeat", "Play once, then show rests". No track, no clip, no region, no channel.
+- **Nothing on it is a studio's.** No mixer, no fader, no meter, no waveform, no snap setting, no letters on a lane
+  for mute and solo. Where the same ends are wanted (hearing one group alone, or the others while a group plays),
+  they arrive as plain choices in words.
+- **One thing at a time.** The settings on the page are those of the part chosen and no other. Adding a fifth part
+  is one press, however many parts there are.
+- **What grows is underneath.** A piece is an arrangement (`src/music/arrangement.ts`), and every change to it is a
+  step that gives a new arrangement or says why not (`src/teach/arrangement-edit.ts`). New things the music can say
+  go there, each tested with no page, and reach the page only as a choice a teacher would make.
+
+A stage that would break this rule to meet an item of the brief is to be told to the owner, not built.
+
+**The page** (`ensemble/index.html`, `src/ensemble/page.ts`). Three places:
+
+1. **A toolbar.** The way back, the piece's name, Undo and Redo, "Add a board"; under it the beat shown ("To the
+   start", "Back a beat", "Next beat"), the tempo, the beats in a bar, and how much of the piece is in view
+   ("Smaller", "Fit", "Larger": words, as everything here is). Nothing plays yet, so no button says "Start". On a
+   wide window this second line stays at the top of the window while the lanes are scrolled under it.
+2. **The timeline, across the page.** Every part a lane, every beat a column down them all, under one ruler. Each
+   lane has a head at its left: its name, and a picture of how the part is shown, which is one of the cards it is
+   shown with, or Notation's picture for the stave (so a drum in syllables and fruit characters, both Rhythm's, are
+   told apart). A press on the head, or on the lane, chooses the part.
+3. **One inspector, for the part chosen.** Its name, the beat it comes in on, what it does when its music ends, how
+   it is shown, and one small menu (Move up, Move down, Make a copy, Remove). It is not on the page until a part is
+   chosen, and Close or Escape puts it away. On a window 700 pixels wide or less the lanes come first, over the
+   controls, in the page as on the screen, and the inspector is a sheet over the foot of the window, with the menu
+   laid inside it; the lane chosen is brought clear of it.
+
+**What is on the page stays on it.** The page is shown again after every change, and nothing that is still wanted is
+made again: a head, a box or a list is the same element as before, with what has changed of it changed
+(`morphKids`). So the focus stays where it is, a press that began before a change lands on what it was aimed at, and
+Tab goes on from where it was. For that to be safe no control remembers the piece: each knows only which part it is
+for, by the part's id, and asks for the piece as it is when it is used. This is the rule the page's own logic is
+held to, and it came from getting it wrong (below).
+
+**The keyboard.** Tab out of a changed box takes the change and goes on. Undo and Redo by the keyboard are the
+piece's, except while something is being typed, when they are the box's. Escape takes back what is being typed;
+then it puts a menu away; then the settings, moving the focus only if it was inside what went. A button with nothing
+to do is said to be off and can still be reached, and says why when it is pressed. Settings opened from a lane's
+head with the keyboard take the focus (they are at the foot of the page, every other head away by Tab), and Escape
+gives it back to the head; a press of the mouse or a finger leaves it on the head, so that a phone's keyboard does
+not come up over the lanes.
+
+With no piece, the page says what a piece is made of, links to where boards are made, takes saved boards (one or
+several files at once), and offers an example piece of four parts to look at.
+
+**The timeline is the piece as its video will draw it** (`src/lanes/draw.ts`, `drawParts`; `src/lanes/layout.ts`,
+`partsGeometry`). One function draws a page of a video and the timeline; they differ in how the lanes are fitted in
+(`PartsFit`): a video's page has a column of labels and a page of beats; the timeline has the whole piece on one
+line, lanes of a height of their own, a ruler, and the names beside it in the page.
+
+- **One set of columns.** Cards over a stave over cards, in a tune's time and key, are placed exactly where a tune's
+  three lanes place them: the test compares the two, for every key and time. A stave's first box comes after its
+  clef, key and time, and every lane's columns start there. Staves in different keys share their columns, after the
+  widest key signature among them. With no stave, no room is kept for a clef.
+- **The ruler** numbers every beat and names every bar. A line runs down every lane at each bar line, a fainter one
+  between beats, and a double line where the piece ends.
+- **One playhead:** the beat shown, down every lane, its number picked out on the ruler. A stave's white paper
+  lies over it: the stave lights its own box while its part plays or rests, and where the part is waiting or has
+  finished the playhead is drawn again over the paper. The part chosen is a ring round its lane. The two are
+  different things and are drawn differently.
+- **A note takes the beats it lasts.** A held card has its bar along its beats; a tune's note tied over a bar line
+  is one note on the stave and one sound.
+- **Fit, zoom and scroll.** Fitted, the whole piece is as wide as the window and not a pixel wider (a column is
+  never narrower than 36 pixels, so a long piece scrolls). The drawing is the window's width however long the piece
+  is: what it shows is moved under it as the lanes are scrolled. "To the start" scrolls back to the start.
+- **Each state is drawn as what it is.** Waiting to come in: a muted ground with fine lines across it, the last
+  beats before the entry counted (a bar's, or four with no bars), and a mark on the beat the part comes in on. The
+  count goes up, as a bar is counted, and never down: the owner, 28 December, on a picture of a lane counted
+  "4 3 2 1", "never count down". The bar before an entry reads "1 2 3 4", each number on its own beat of the bar;
+  a part that comes in part-way through a bar has the bar's own numbers before it ("3 4 1 2", and in on three);
+  with no bars the beats counted are numbered from one (`countOn`).
+  Sounding: its card ringed, or its box lit on the stave. Held: the bar along the card's beats. A rest written in
+  its music: a rest's card, or a rest on the stave. Finished: a dimmed, empty ground, darker than any lane that is
+  playing. A stave is drawn in whole bars, so its paper goes on to the end of the bar its part finished in: that
+  stretch is dimmed as the ground is and is empty, with no rest written, since the part's music has none there.
+  Repeating: a thick line and a thin one where each further time through begins, with which time it is ("2nd",
+  "3rd").
+- **A rest is written only among a part's own beats** (`restsOf`, given the beats that are the part's). The stave
+  fills an empty box of a bar with a rest, and groups rests as printed music does. Before a part comes in and after
+  it has finished there is nothing to fill, and no rest is grouped across either end: a rest that begins a part
+  coming in part-way through a bar is that rest, a beat long, and not half of a longer one that began in the wait.
+- **None of that is in the music.** Where a part lies (`placementOf`) is the arrangement's. A part's music is its
+  board's, whole, wherever it lies: the tests compare it after every step.
+
+**The steps** (`src/teach/arrangement-edit.ts`, pure). Each takes an arrangement and gives a new one, whole and
+valid, or the reason in a teacher's words; nothing is changed in place, so the page keeps each arrangement it has
+shown and Undo is the one before.
+
+- The first board starts the piece: its tempo, count-in and beat, and its time where it is written in bars.
+- A tune written in bars keeps them. It gives its time to a piece that had none written (and the page says so);
+  a tune in another time than one already there is refused in both tunes' names. While a part is written in bars
+  the piece's time is that part's and is said, not offered; with none, it is the teacher's to choose (2, 3, 4, or
+  no bars).
+- A new part comes in on the first beat and plays once. Nothing repeats until a teacher says so.
+- A part is named from its file where that is a name of its own, and otherwise by what it is ("Syllables", "Bells",
+  "Tune"). The files are the ones the app writes: Save's `<title>_project.json` and Save all's `<title>.seesong`,
+  with an underscore wherever the title had a space or a mark, and a browser's " (2)". Where a file is named after
+  its board's title, the part has the title as it was typed ("Class 4's samba!", from `Class_4_s_samba_project.json`).
+  No kind's usual title ("My Syllable board") is a name of a board's own. A name taken is given a number; a number
+  that is the teacher's own is left alone (a second "Group 1" is "Group 1 2", never "Group 2").
+- Moving a lane changes the order shown and nothing heard. A copy is the same music under a name and an id of its
+  own, so two rhythms, two tunes or three parts of bells are a piece like any other.
+- What a part may be shown as is what its own music has the cards or the notes for: a rhythm as syllables or
+  fruit; a tune on the stave, as bells, hand signs or note cards, or as the syllables of its rhythm. A way it
+  cannot be shown is not offered, and is refused with why if asked for.
+- A refusal is in the piece's own beats where it can be, and names the part that is in the way: a step that would
+  leave a repeating part coming in after the piece had ended (taking another part out; bringing another in earlier;
+  changing the bars) says which part that is, which beat it comes in on and where the piece would end.
+- A step that would change nothing gives back the piece it was given: the page keeps nothing for Undo and says
+  nothing was done.
+
+**What was reused, and what is new.** Reused as it stands: the model and its check; `laneOf`, the cards, the
+stave's reading of a tune; the lanes' card, tie, hold and stave drawing (`drawCards`, `drawStave`, shared with the
+three lanes); the project's own readers for a saved board (`src/project`, called and not edited); the page tokens.
+New: `drawParts` and `partsGeometry` beside the three lanes' own; `lanesOfPiece` and `partAt`; the steps; the page.
+`drawLanes` and `lanesGeometry` are unchanged, and their 379 tests pass untouched but for one import.
+
+**The example piece** (`src/teach/arrangement-demo.ts`) is the brief's fixture and the tests' piece: eight beats in
+two bars of four. A drum's four beats repeat exactly once; fruit finish after beat four; bells wait until beat five;
+a tune's F sharp, struck on beat four, sounds on over the bar line. On beat five the tied note goes on with no
+second attack as the bells come in. On beat six the drum plays, the tune rests, the bell sounds on and the fruit
+have finished. It is made from four boards as Create makes them and brought in as any board is.
+
+**Decisions that are mine, for the owner to confirm**
+1. The page is at `/ensemble/` and nothing links to it yet. It makes no sound and saves nothing, so a teacher sent
+   there from the menu would build a piece and lose it. It joins the menu with the stage that saves.
+2. The page takes eight parts; the model takes sixteen. Past eight, a lane is too low to read across a room.
+3. A lane's head has its picture and its name, and nothing else. Moving, copying and removing are one menu in the
+   inspector, with Alt and an arrow on the head for moving by keyboard. The picture is a card of the cards the part
+   is shown with (the first of its kind's), or Notation's for the stave.
+4. A piece needs a part that does not repeat, to say where it ends. Until a piece can be given an ending of its own
+   (stage 2), the last such part cannot be set to repeat, and taking it out makes the first of the others play once,
+   which the page says.
+5. Fruit, where a board of fruit characters has no name of its own, is the part's name; a tune is "Tune".
+6. Before the first beat the page shows "Before beat 1": no part is lit, and each says which beat it starts on.
+7. A part that has finished part-way through a bar of a stave leaves the rest of the bar empty and dimmed. I had
+   first filled it with rests, as printed music does; the owner's table says "Part finished: dimmed empty space" and
+   that finishing "must not modify the source phrase", and a rest that is not in a part's music modifies it. This
+   also makes "Play once" and "Play once, then show rests" look different at every beat.
+8. While a piece is on the page, the browser asks before the page is left by a reload, a closed tab or its own Back
+   (the page's own way out asks in its own words). It is all that can be done until the page saves.
+9. A file dropped anywhere on the page is a board to add, as if it had been chosen.
+10. Settings opened from a head with the keyboard take the focus; opened with a press they do not (above).
+
+**What it is not yet, and which stage each belongs to**
+- Stage 2: hearing the piece and each group (hear everyone, this group alone, the others while it plays; a level in
+  a few steps; a count-in); dragging an entry along the lanes; an entry by bar and beat; a number of repeats, or
+  until the end; an ending of the piece's own, so that every part may repeat; a tune moved to another key only as a
+  preview a teacher accepts, never by itself; whether a waiting lane is counted at all, as a choice.
+- Stage 3: "Use in Ensemble" on the Create pages; a part brought up to date from its board when a teacher asks, and
+  never otherwise; the piece saved in the project file as a versioned section, opened again identical, with every
+  older file opening as it does.
+- Stage 4: the videos (the whole band; each group; a group's sound left out) and printed parts, from the same
+  frames and the same mix the page uses.
+- Not planned: anything the rule above rules out.
+
+**Not as tidy as it could be**
+- The page is one module of 1,000 lines that holds its own state. It is small enough to read; the steps and the
+  drawing, which are the parts worth trusting, are outside it and tested without it. Of the page's own 97 faults
+  put in one at a time, its browser tests caught 71 at first, against 118 of 134 for the pure code: what is in the
+  page is the harder half to test, which is the reason to keep it small. The independent reading bore this out: the
+  drawing had five faults and the page's own logic had most of the rest.
+- A piece on the page is lost when the page is reloaded or its tab closed. The browser now asks first, in its own
+  words; it cannot keep the piece. Until the page saves there is nothing it could keep, so this waits for stage 3,
+  which must also keep a draft.
+- Eight lanes are not all in sight on a laptop (a lane is 112 pixels high whatever their number); the toolbar's
+  second line stays in reach above them. On a page of a video, eight lanes leave a card 18 pixels wide: how many
+  lanes a page of a video may hold is stage 4's to decide, with the owner.
+- The lanes' names are in the page beside the drawing, and in the drawing on a video's page: two renderings of one
+  name. They are level by construction (the head's height is the lane's), and a test measures it.
+- A lane's picture is its way of being shown. Two parts shown as bells have the same picture and differ by name and
+  colour; the four lane colours start again at the fifth lane.
+- The timeline's pictures are loaded when a piece is shown; until they are in, a card is drawn empty.
+- On a phone the inspector covers the foot of the window. The lane chosen is brought clear of it, and what it covers
+  can be scrolled clear; the toolbar under the lanes is under it until then.
+- On a phone, fitted, a beat is 36 pixels wide and a card too small to read; it is an overview, and "Larger" makes it
+  larger. Whether a phone should open larger than fitted wants a phone in the hand to decide.
+- A part set to be shown in a way its music cannot be (which no step makes, and a file from another version could)
+  has an empty lane and says why in its settings. The test puts such a piece on the page through a hook of its own.
+
+**What an independent reading found** (28 December, after the stage's own tests had passed and it had been pushed
+as a draft). Twenty-five things, 24 of them shown with a failing test, of which 22 failed on the stage as pushed.
+What it found sound: the lanes' geometry, for every piece it tried, and the three-lanes video, unchanged. What it
+found wrong was mostly in the page, and its verdict on the tests is the thing to keep: they passed because they
+drove the page as a teacher would not. Every box was left with Enter; the files' names were invented, and were not
+the names Save writes; the phone's menu was never pressed; nothing was ever dropped on the page. So the page's tests
+now do each of those, a board is made in Create and saved there and that file brought in, and the alignment check
+looks for the playhead in the drawing of every lane where it had trusted the page's own reckoning of where a beat
+is. The faults and their mends are listed in `CHANGELOG.md`; the rule that came of the worst of them is "What is on
+the page stays on it", above.
+
+**What was tested** is in `test/README.md` ("The Ensemble page"), with the faults put in one at a time.
+

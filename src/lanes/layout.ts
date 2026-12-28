@@ -15,7 +15,10 @@
 // See Song frame is (frameScale). The stave's own drawing is in its page's pixels (src/notation/stave-board.ts), drawn
 // `scale` frame pixels to one.
 
-import { FREE, STAVE_PAGE, barLinesOf, boxOf, freeLayoutOf, layoutOf, staveTop, type BeatsPerBar, type Free, type StaveKey, type StaveLayout } from '../notation/stave-board';
+import {
+    FREE, STAVE_KEYS, STAVE_PAGE, barLinesOf, boxOf, freeLayoutOf, isBeatsPerBar, layoutOf, signsRoomOf, staveTop,
+    type BeatsPerBar, type Free, type StaveKey, type StaveLayout,
+} from '../notation/stave-board';
 
 export type LanesStyle = 'lanes' | 'lanesGrid';
 export const LANES_STYLES: readonly LanesStyle[] = ['lanes', 'lanesGrid'];
@@ -101,25 +104,33 @@ export const ICON_FRAME = 40 / 560;
  */
 export const LABEL_COLUMN = 76;
 
-export interface LaneArea {
-    readonly lane: LaneName;
+/** A lane's place in a frame, whichever lane it is: where it is, its label, and its cards or its paper. */
+export interface LanePlace {
     readonly rect: Rect;
     readonly label: Label;
     /** Where the stave's page (0, 0) is in the frame: a beat's column is its box, `scale` frame pixels to a page pixel. */
     readonly origin: { readonly x: number; readonly y: number };
-    /** The cards of the rhythm and pitch lanes: how big, and the middle of each line's row. */
+    /** The cards of a lane of cards: how big, and the middle of each line's row. */
     readonly cards?: { readonly side: number; readonly rows: readonly number[] };
-    /** The stave's paper in the notation lane. */
+    /** The stave's paper in a lane that is a stave. */
     readonly paper?: Rect;
 }
 
-export interface LanesGeometry {
+export interface LaneArea extends LanePlace {
+    readonly lane: LaneName;
+}
+
+/** What every lane of a frame shares: the frame's scale, the lines its beats are laid in, and the stave's scale. */
+export interface LanesGrid {
     readonly k: number;
-    readonly style: LanesStyle;
-    /** The tune's lines in the lanes: a page of BARS_PER_PAGE bars in LINES_PER_PAGE lines. */
+    /** The lines in the lanes: a page of bars in its lines, every beat a column. */
     readonly layout: StaveLayout;
     /** Frame pixels to a pixel of the stave's page. */
     readonly scale: number;
+}
+
+export interface LanesGeometry extends LanesGrid {
+    readonly style: LanesStyle;
     readonly areas: readonly LaneArea[];
     readonly dividers: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
     /** The grid's fourth square, which names the tune. */
@@ -229,6 +240,182 @@ function pillLabel(x: number, y: number, k: number, room = Infinity): Label {
     };
 }
 
+// ---- One piece, several parts: a lane for each part ----
+
+/** A lane of a piece of several parts: cards (with room under them for a tie where its cards are tied), or a stave in its tune's key. */
+export type PartsLaneShape =
+    | { readonly as: 'cards'; readonly ties: boolean }
+    | { readonly as: 'stave'; readonly key: StaveKey };
+
+export interface PartsShape {
+    /** Beats in a bar, or null for a piece with no bars. */
+    readonly time: number | null;
+    /** The lanes, the first at the top. */
+    readonly lanes: readonly PartsLaneShape[];
+}
+
+/**
+ * How a piece's lanes are fitted into a frame. Left out, the frame is a page of a video: a column of labels, a page of
+ * the piece's beats, and the frame's height shared out among the lanes. A timeline is the same lanes with the whole
+ * piece on its one line, lanes of a height of their own, the lanes' names beside the frame and not in it, and a ruler
+ * of the beats over the lanes.
+ */
+export interface PartsFit {
+    /** The beats on the frame's one line, made up to whole bars: the whole piece's, for a timeline. Left out: a page's (partsPageBeats). */
+    readonly beats?: number;
+    /** How tall each lane is, in the frame's pixels. Left out: the frame's height shared among the lanes (no fewer than three shares). */
+    readonly band?: number;
+    /** Whether the frame has its column of labels (it has, unless this is false). */
+    readonly labels?: boolean;
+    /** Room over the lanes for a ruler of the beats, in the frame's pixels: none where left out. */
+    readonly ruler?: number;
+}
+
+export interface PartsGeometry extends LanesGrid {
+    /** A place for each lane, in the lanes' order. */
+    readonly areas: readonly LanePlace[];
+    readonly dividers: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
+    /** The ruler's height (0 for none): it lies across the top of the frame. */
+    readonly ruler: number;
+    /** Where the lanes start and end, down the frame. */
+    readonly span: { readonly top: number; readonly bottom: number };
+    /** The beats in a bar of the piece, or null where it has no bars. */
+    readonly time: number | null;
+}
+
+/** The key a layout names where no lane is a stave: the one with no sharps or flats. Nothing is drawn from it. */
+const NO_KEY = STAVE_KEYS[0];
+/** The most beats a page of a piece's lanes holds: as a tune's page (BARS_PER_PAGE, FREE_BEATS_PER_PAGE). */
+const PAGE_BEATS = FREE_BEATS_PER_PAGE;
+/** The fewest bands a frame is cut into: one lane or two are as tall as each of three would be, in the frame's middle. */
+const LEAST_BANDS = 3;
+/** The height of a lane at k = 1: a third of a frame 360 high. Everything in a lane is sized from it. */
+export const BAND = 120;
+
+/** The beats a page of a piece's lanes holds: whole bars, as many as come to PAGE_BEATS or fewer (one bar, of a bar longer than that); PAGE_BEATS where the piece has no bars. */
+export const partsPageBeats = (time: number | null): number => (time === null ? PAGE_BEATS : Math.max(1, Math.floor(PAGE_BEATS / time)) * time);
+
+/** The beats a frame's one line holds: a page's, or as many as a fit gives, made up to whole bars. */
+const lineBeats = (time: number | null, fit: PartsFit): number => {
+    if (fit.beats === undefined) return partsPageBeats(time);
+    const beats = Math.max(1, Math.ceil(fit.beats));
+    return time === null ? beats : Math.ceil(beats / time) * time;
+};
+
+/**
+ * What a frame's line has before its first box, in the stave's spaces: the clef, the widest key signature among the
+ * staves, and the time signature (or the lead of a line with no bars) where there is a stave; nothing with none.
+ */
+function leadOf(shape: PartsShape): { readonly lead: number; readonly key: StaveKey } {
+    const P = STAVE_PAGE;
+    const staves = shape.lanes.filter((l): l is Extract<PartsLaneShape, { as: 'stave' }> => l.as === 'stave');
+    const signs = staves.reduce((room, l) => Math.max(room, signsRoomOf(l.key)), 0);
+    return { lead: staves.length === 0 ? 0 : P.clef + signs + (shape.time === null ? P.lead : P.time), key: staves[0]?.key ?? NO_KEY };
+}
+
+/** The frame's pixels at each side of the lanes' columns, and the stave's scale, for lanes `band` high at scale `k`. */
+function sidesOf(band: number, k: number, labels: boolean): { readonly margin: number; readonly left: number; readonly rightPad: number; readonly scale: number } {
+    const margin = 6 * k;
+    return { margin, left: labels ? margin + LABEL_COLUMN * k + margin : margin, rightPad: 8 * k, scale: (band - 2 * margin) / staveReach(1) };
+}
+
+/**
+ * Where everything goes in a frame `w` by `h` pixels for a piece of several parts: a lane for each part, one under
+ * another, the piece's beats in each, the columns running straight down them all.
+ *
+ * It is the rows of a tune's lanes (rows, above) for any lanes in any order: three lanes of cards, a stave over cards,
+ * two staves. Cards over a stave over cards, in a tune's time and key, are placed exactly as a tune's three lanes are.
+ * What differs for other pieces follows from what the lanes are:
+ *   - with no stave among them, no room is kept for a clef: the columns start where the lanes do;
+ *   - staves in different keys share their columns, which start after the widest key signature among them;
+ *   - more than three lanes are each lower, and their cards and staves smaller; fewer than three are no taller than three
+ *     would be, in the middle of the frame, so a part looks the same alone as it does among the others.
+ * A stave is written in 2, 3 or 4 beats in a bar, or with no bars: a piece in another time has lanes of cards only.
+ *
+ * `fit` says how the lanes are fitted in (PartsFit): a page of a video where left out, or a timeline of the whole piece.
+ */
+export function partsGeometry(w: number, h: number, shape: PartsShape, fit: PartsFit = {}): PartsGeometry {
+    const P = STAVE_PAGE;
+    const n = shape.lanes.length;
+    const ruler = fit.ruler ?? 0;
+    const bandH = fit.band ?? (h - ruler) / Math.max(n, LEAST_BANDS);
+    // A page's strokes and gaps are the frame's; a timeline's are its lanes', whatever their number.
+    const k = fit.band === undefined ? h / 360 : bandH / BAND;
+    const top = fit.band === undefined ? ruler + (h - ruler - n * bandH) / 2 : ruler;
+    const { margin, left, rightPad, scale } = sidesOf(bandH, k, fit.labels !== false);
+    const right = w - rightPad;
+
+    // The line: of whole bars. Its first box follows what a stave has before it (leadOf); with no stave, it is where the lanes start.
+    const { lead, key } = leadOf(shape);
+    const time = shape.time;
+    const perLine = lineBeats(time, fit);
+    const bars = time === null ? 1 : perLine / time;
+    const firstBox = P.left + lead * S;
+    const lineEnd = P.left + (right - left) / scale - 2 * P.band.side * S;
+    const room = lineEnd - P.endPad * S - firstBox;
+    const boxWidth = (room - (perLine - bars) * P.gap * S - (bars - 1) * P.barGap * S) / perLine;
+    const layout: StaveLayout = {
+        // A line's bar gaps are counted from its time whatever the time is (boxLeft); only a stave needs it to be one a stave writes.
+        time: time === null ? FREE : time as BeatsPerBar,
+        key, perLine, perPage: perLine, lines: 1, firstBox, boxWidth, lineEnd,
+    };
+
+    const ox = left + P.band.side * S * scale - P.left * scale;
+    const column = boxWidth * scale;
+    const side = cardSide(column, bandH - 2 * margin - 2 * (LIT_PAD + RING) * k - TIE_ROOM * k);
+    const areas = shape.lanes.map((lane, i): LanePlace => {
+        const rect = { x: 0, y: top + bandH * i, width: w, height: bandH };
+        const mid = rect.y + bandH / 2;
+        const label = pillLabel(margin, mid - (PILL.height * k) / 2, k, LABEL_COLUMN * k);
+        const oy = mid - (reachTop + staveReach(1) / 2) * scale;
+        const origin = { x: ox, y: oy };
+        if (lane.as === 'stave') return { rect, label, origin, paper: { x: left, y: oy + reachTop * scale, width: right - left, height: staveReach(1) * scale } };
+        const tie = lane.ties ? TIE_ROOM * k : 0;
+        return { rect, label, origin, cards: { side, rows: [mid - tie / 2] } };
+    });
+    const dividers = Array.from({ length: Math.max(0, n - 1) }, (_, i) => ({ x0: 0, y0: top + bandH * (i + 1), x1: w, y1: top + bandH * (i + 1) }));
+    return { k, layout, scale, areas, dividers, ruler, span: { top, bottom: top + n * bandH }, time };
+}
+
+/**
+ * How big a timeline's frame is, for lanes `band` high with each beat's column `column` wide (a box and the gap after
+ * it) and a ruler `ruler` high: the frame partsGeometry lays the same lanes out in, with the same fit, at that column.
+ */
+export function partsSizeFor(shape: PartsShape, fit: PartsFit & { readonly band: number }, column: number): { readonly width: number; readonly height: number } {
+    const P = STAVE_PAGE;
+    const { left, rightPad, scale } = sidesOf(fit.band, fit.band / BAND, fit.labels !== false);
+    const perLine = lineBeats(shape.time, fit);
+    const bars = shape.time === null ? 1 : perLine / shape.time;
+    const boxWidth = Math.max(1, column / scale - P.gap * S);
+    const room = perLine * boxWidth + (perLine - bars) * P.gap * S + (bars - 1) * P.barGap * S;
+    const lineEnd = P.left + leadOf(shape).lead * S + room + P.endPad * S;
+    return {
+        width: left + (lineEnd - P.left + 2 * P.band.side * S) * scale + rightPad,
+        height: (fit.ruler ?? 0) + shape.lanes.length * fit.band,
+    };
+}
+
+/**
+ * Where one beat ends and the next begins across a frame: the middle of the gap before beat `beat`'s column, which is
+ * where a bar line is drawn between two bars; the line's start before its first beat, and its end after its last.
+ */
+export function boundaryOf(g: LanesGrid, area: LanePlace, beat: number): number {
+    const { perLine } = g.layout;
+    if (beat <= 0) return columnOf(g, area, 0).x - (STAVE_PAGE.gap * S * g.scale) / 2;
+    if (beat >= perLine) { const last = columnOf(g, area, perLine - 1); return last.x + last.width + (STAVE_PAGE.gap * S * g.scale) / 2; }
+    const before = columnOf(g, area, beat - 1), after = columnOf(g, area, beat);
+    return (before.x + before.width + after.x) / 2;
+}
+
+/** The beat whose column a place across the frame is in or nearest: from 0 to the line's last. */
+export function beatAt(g: LanesGrid, area: LanePlace, x: number): number {
+    const { perLine } = g.layout;
+    let beat = 0;
+    while (beat < perLine - 1 && x >= boundaryOf(g, area, beat + 1)) beat++;
+    return beat;
+}
+
+
 /** How wide a label is drawn with its name `nameWidth` wide: its picture, the name, and the pill's round end. */
 export const labelWidth = (l: Label, nameWidth: number, k: number): number => l.text.x - l.rect.x + nameWidth + PILL.end * k;
 
@@ -238,19 +425,19 @@ export const labelWidth = (l: Label, nameWidth: number, k: number): number => l.
 export const pageOf = (layout: StaveLayout, beat: number): number => Math.max(0, Math.floor(beat / layout.perPage));
 
 /** A beat's column in an area: the line of its page it is on, and its box across the frame. */
-export function columnOf(g: LanesGeometry, area: LaneArea, beat: number): { readonly line: number; readonly x: number; readonly width: number } {
+export function columnOf(g: LanesGrid, area: LanePlace, beat: number): { readonly line: number; readonly x: number; readonly width: number } {
     const b = boxOf(g.layout, beat);
     return { line: b.line, x: area.origin.x + b.rect.x * g.scale, width: b.rect.width * g.scale };
 }
 
 /** A beat's box on the stave, in the frame. */
-export function boxRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect {
+export function boxRectOf(g: LanesGrid, area: LanePlace, beat: number): Rect {
     const r = boxOf(g.layout, beat).rect;
     return { x: area.origin.x + r.x * g.scale, y: area.origin.y + r.y * g.scale, width: r.width * g.scale, height: r.height * g.scale };
 }
 
 /** Where the card of a beat goes in a card lane: in the middle of its column, on its line's row. */
-export function cardRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect {
+export function cardRectOf(g: LanesGrid, area: LanePlace, beat: number): Rect {
     const c = columnOf(g, area, beat);
     const side = area.cards?.side ?? 0;
     const cy = area.cards?.rows[c.line] ?? area.rect.y + area.rect.height / 2;
@@ -261,17 +448,17 @@ export function cardRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect
  * Where the pitch under a beat's note is written on the stave, in the frame: under its box and as wide, down to the end
  * of the stave's reach.
  */
-export function nameRectOf(g: LanesGeometry, area: LaneArea, beat: number): Rect {
+export function nameRectOf(g: LanesGrid, area: LanePlace, beat: number): Rect {
     const b = boxOf(g.layout, beat);
     const top = b.rect.y + b.rect.height, bottom = staveTop(b.line) + STAVE_REACH.below * S;
     return { x: area.origin.x + b.rect.x * g.scale, y: area.origin.y + top * g.scale, width: b.rect.width * g.scale, height: (bottom - top) * g.scale };
 }
 
 /** The bar lines between the bars of a line, across the frame in an area. */
-export const barLinesIn = (g: LanesGeometry, area: LaneArea): number[] => barLinesOf(g.layout).map((x) => area.origin.x + x * g.scale);
+export const barLinesIn = (g: LanesGrid, area: LanePlace): number[] => barLinesOf(g.layout).map((x) => area.origin.x + x * g.scale);
 
 /** Where a line of an area starts and ends across the frame: its first box's left and its last box's right. */
-export function lineSpan(g: LanesGeometry, area: LaneArea): { readonly from: number; readonly to: number } {
+export function lineSpan(g: LanesGrid, area: LanePlace): { readonly from: number; readonly to: number } {
     const first = boxOf(g.layout, 0).rect, last = boxOf(g.layout, g.layout.perLine - 1).rect;
     return { from: area.origin.x + first.x * g.scale, to: area.origin.x + (last.x + last.width) * g.scale };
 }

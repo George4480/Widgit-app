@@ -177,6 +177,33 @@ test.describe('production build @build', () => {
         await context.close();
     });
 
+    test('the Ensemble page is a page of its own: none of the app\'s script, no test hook, and it opens its example piece', async ({ browser }) => {
+        expect(fs.existsSync(path.join(outDir, 'ensemble', 'index.html')), 'the Ensemble page').toBe(true);
+        const html = fs.readFileSync(path.join(outDir, 'ensemble', 'index.html'), 'utf8');
+        // Every script the page runs: the module it loads and what that module preloads.
+        const files = [...html.matchAll(/<(?:script[^>]*\bsrc|link[^>]*rel="modulepreload"[^>]*\bhref)="([^"]+)"/g)].map((m) => m[1]);
+        expect(files.length, 'the Ensemble page loads its own script').toBeGreaterThan(0);
+        // It reads a saved board and draws lanes: it has no use for the app's own script, a PDF reader or the board maker.
+        for (const file of files) expect(file, 'the app\'s code on the Ensemble page').not.toMatch(/resource-creator|pdf|jspdf|jszip|html2canvas|purify|make-board/i);
+        const bytes = files.map((f) => fs.statSync(path.join(outDir, f)).size).reduce((a, b) => a + b, 0);
+        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(260_000);
+
+        const { context, external } = await servedContext(browser);
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(String(e)));
+        await page.goto(`${ORIGIN}/ensemble/`);
+        await expect(page.getByRole('heading', { level: 1, name: 'Ensemble' })).toBeVisible();
+        await page.getByRole('button', { name: 'See an example piece' }).click();
+        await expect(page.locator('.ens-head-name')).toHaveText(['Drum', 'Tune', 'Bells', 'Fruit']);
+        await page.getByRole('button', { name: 'Next beat' }).click();
+        await expect(page.locator('#ens-beat')).toHaveText('Beat 1 of 8');
+        expect(await page.evaluate(() => typeof (window as any).__seesongTest)).toBe('undefined');
+        expect(errors).toEqual([]);
+        expect(external).toEqual([]);
+        await context.close();
+    });
+
     test('the site root is the start menu, and its See Song choice leads to the app', async ({ browser }) => {
         const { context, external } = await servedContext(browser);
         const page = await context.newPage();
