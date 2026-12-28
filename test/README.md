@@ -2469,6 +2469,16 @@ open and as it changes size, whether or not the browser has yet said that it cha
 change at all, so it does not depend on which comes first. With the mend taken out it fails on its first expectation
 at a phone's width.
 
+**A second failed check that was not this page's (28 December).** One Chromium shard failed once on the next stage
+at `own-pictures-many.spec.ts` "more than the page holds": after Redo the board had one page of its two. Undo and
+Redo put a snapshot back a picture at a time, as the browser decodes each (`applyHistorySnapshot`), and the test read
+the pages once, straight after the press. It is shown here by making every picture 120 ms slower to load: the
+unchanged test then fails at the same line with the same values, and no other test of the file does. The eight reads
+in that file that follow Undo or Redo now wait for what they expect (`settles`); with them, all 22 pass slow or not,
+and two faults (Redo puts nothing back; Undo puts nothing back) each fail an expectation. The same single read
+after Undo or Redo stands in other files (`alignment`, `export`, `make-layout`, `pictures-cache`, `undo-pictures`,
+`versions`, `whole-sheet`), which have fewer pictures to put back and have not failed; they are the other session's.
+
 **What an independent reading found, and why these tests had not (28 December).** A reader given the stage as it was
 pushed, and told to use the page as a teacher would, reported 25 findings with 24 demonstrations; 22 of the 24 failed
 on that tree. Each was run here before anything was changed. The tests above had passed over them for three reasons,
