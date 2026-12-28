@@ -16,7 +16,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardsOfPiece, frameOf } from '../../src/ensemble/frame';
 import {
-    INK, PART_HUES, PART_NAME_LEAST, RULER, STATES, countedBefore, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, washOf, type PartsFrame, type Picture,
+    INK, PART_HUES, PART_NAME_LEAST, RULER, STATES, countOn, countedBefore, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, washOf, type PartsFrame, type Picture,
 } from '../../src/lanes/draw';
 import {
     BAND, CARD, LABEL_COLUMN, LIT_PAD, RING, TIE_ROOM, barLinesIn, beatAt, boundaryOf, boxRectOf, cardRectOf, columnOf, lanesGeometry, partsGeometry, partsPageBeats,
@@ -586,27 +586,30 @@ describe('the example on a timeline: each part\'s states, drawn as what they are
     });
 
     it('a part that comes in before a bar\'s beats have gone by is counted from the piece\'s first beat, and nothing is counted before it', () => {
-        // The bells come in on beat three: two beats to wait, counted "2, 1".
+        // The bells come in on beat three: two beats to wait, counted "1, 2", as the bar is.
         const soon = done(setEntry(EXAMPLE, 'part-3', 2));
         const d = timeline(soon, 0);
         const lane = laneRect(d, BELLS);
         const count = textsOf(d).filter((t) => close(fontPx(t.font), STATES.count.size * d.g.k));
-        expect(count.map((t) => [t.text, t.x, t.alpha])).toEqual([['1', mid(d, 1), STATES.count.other], ['2', mid(d, 0), STATES.count.now]]);
+        expect(count.map((t) => [t.text, t.x, t.alpha])).toEqual([['1', mid(d, 0), STATES.count.now], ['2', mid(d, 1), STATES.count.other]]);
         expect(count.every((t) => t.y === lane.y + lane.height / 2)).toBe(true);
         // On beat two the bells' last beat of waiting is the strong one; the mark is on beat three.
         expect(fillsOf(timeline(soon, 1), washOf(INK, partHue(BELLS), 0.55))[0].x).toBeCloseTo(bound(d, 2) - (STATES.entry.width * d.g.k) / 2, 9);
     });
 
-    it.each([[-1, null], [0, 4], [1, 3], [2, 2], [3, 1], [4, null], [6, null]] as const)('waiting, at beat %i: the beats left are counted down in the lane, and the count on the beat now is the strong one', (beat, strong) => {
+    // The owner, 28 December 2026, on a picture of this lane counted "4 3 2 1": "never count down, its from the start to
+    // the bar duration length". A wait is counted as its bar is: one on the bar's first beat, up to the bar's last.
+    it.each([[-1, null], [0, 1], [1, 2], [2, 3], [3, 4], [4, null], [6, null]] as const)('waiting, at beat %i: the bar before it comes in is counted up from one, each beat under its own number, and the count on the beat now is the strong one', (beat, strong) => {
         const d = timeline(EXAMPLE, beat);
         const lane = laneRect(d, BELLS);
         const count = textsOf(d).filter((t) => close(fontPx(t.font), STATES.count.size * d.g.k) && t.y > lane.y && t.y < lane.y + lane.height);
-        expect(count.map((t) => t.text).sort()).toEqual(['1', '2', '3', '4']);
+        // Read from left to right across the lane: 1, 2, 3, 4, on the bar's four beats, and never the other way.
+        expect([...count].sort((a, b) => a.x - b.x).map((t) => t.text)).toEqual(['1', '2', '3', '4']);
         for (const t of count) {
-            const left = Number(t.text);
-            expect(t.x, `the ${left}`).toBeCloseTo(mid(d, 4 - left), 9);
+            const n = Number(t.text);
+            expect(t.x, `the ${n}`).toBeCloseTo(mid(d, n - 1), 9);
             expect(t.y).toBe(lane.y + lane.height / 2);
-            expect(t.alpha, `the ${left}`).toBe(left === strong ? STATES.count.now : STATES.count.other);
+            expect(t.alpha, `the ${n}`).toBe(n === strong ? STATES.count.now : STATES.count.other);
         }
         // The count on the beat now is the stronger, and the others can still be read: large print, three to one on the waiting ground.
         expect(STATES.count.now).toBeGreaterThan(STATES.count.other);
@@ -730,7 +733,8 @@ describe('a stave whose part waits, or has finished', () => {
         // It is counted in, a bar's beats, and marked where it comes in.
         const lane = laneRect(d, TUNE);
         const count = textsOf(d).filter((t) => close(fontPx(t.font), STATES.count.size * d.g.k) && t.y > lane.y && t.y < lane.y + lane.height);
-        expect(count.map((t) => [t.text, t.alpha])).toEqual([['1', STATES.count.other], ['2', STATES.count.now], ['3', STATES.count.other], ['4', STATES.count.other]]);
+        // On the bar's third beat, the three is the strong one.
+        expect(count.map((t) => [t.text, t.alpha])).toEqual([['1', STATES.count.other], ['2', STATES.count.other], ['3', STATES.count.now], ['4', STATES.count.other]]);
         expect(fillsOf(d, washOf(INK, partHue(TUNE), 0.55))).toHaveLength(1);
     });
 
@@ -1032,7 +1036,7 @@ describe('a page of a video of the piece: the same lanes, with their names and n
         // The page before has neither: its own repeat is the second time through, and the bells are counted in on it.
         expect(ordinals(first)).toEqual(['2nd']);
         expect(fillsOf(first, washOf(INK, partHue(BELLS), 0.55))).toEqual([]);
-        expect(textsOf(first).filter((t) => close(fontPx(t.font), STATES.count.size * first.g.k)).map((t) => t.text).sort()).toEqual(['1', '2', '3', '4']);
+        expect(textsOf(first).filter((t) => close(fontPx(t.font), STATES.count.size * first.g.k)).sort((a, b) => a.x - b.x).map((t) => t.text)).toEqual(['1', '2', '3', '4']);
         // A part that is there from the piece's first beat is not marked as coming in, on any page.
         for (const d of [first, second]) for (const other of [DRUM, TUNE, FRUIT]) expect(fillsOf(d, washOf(INK, partHue(other), 0.55))).toEqual([]);
     });
@@ -1090,11 +1094,38 @@ describe('words on the lanes', () => {
 
     it('the count before a part comes in is a bar\'s beats, or four where the piece has no bars', () => {
         expect([null, 2, 3, 4, 5].map(countedBefore)).toEqual([4, 2, 3, 4, 5]);
-        // A piece in three: the bells, coming in on beat four, are counted "3, 2, 1".
+        // A piece in three: the bells, coming in on beat four, are counted "1, 2, 3".
         const three: Arrangement = { ...EXAMPLE, time: 3, parts: EXAMPLE.parts.filter((p) => !p.music.bars).map((p) => (p.id === 'part-3' ? { ...p, entry: { ...p.entry, at: 3 } } : p)) };
         const d = timeline(three, 0);
         const lane = laneRect(d, 1);
         const count = textsOf(d).filter((t) => close(fontPx(t.font), STATES.count.size * d.g.k) && t.y > lane.y && t.y < lane.y + lane.height);
-        expect(count.map((t) => t.text).sort()).toEqual(['1', '2', '3']);
+        expect([...count].sort((a, b) => a.x - b.x).map((t) => t.text)).toEqual(['1', '2', '3']);
+    });
+
+    it('a wait is counted as a bar is counted, up from one and never down to the entry', () => {
+        const counts = (from: number, time: number | null) => Array.from({ length: from + 1 }, (_, beat) => countOn(beat, from, time));
+        // A whole bar before an entry on a bar's first beat: one to the bar's length, in 4, in 3 and in 2.
+        expect(counts(4, 4)).toEqual([1, 2, 3, 4, null]);
+        expect(counts(8, 4)).toEqual([null, null, null, null, 1, 2, 3, 4, null]);
+        expect(counts(6, 3)).toEqual([null, null, null, 1, 2, 3, null]);
+        expect(counts(4, 2)).toEqual([null, null, 1, 2, null]);
+        // Coming in part-way through a bar: the bar's beats before it are counted, each by its own number in its bar,
+        // so the count runs over the bar line as counting does: "3, 4, 1, 2", and in on three.
+        expect(counts(6, 4)).toEqual([null, null, 3, 4, 1, 2, null]);
+        expect(counts(1, 4)).toEqual([1, null]);
+        expect(counts(2, 4)).toEqual([1, 2, null]);
+        // With no bars, the last four beats before it comes in are counted one to four; fewer, from one.
+        expect(counts(7, null)).toEqual([null, null, null, 1, 2, 3, 4, null]);
+        expect(counts(2, null)).toEqual([1, 2, null]);
+        // No count ever goes down, whatever the entry and the time.
+        for (const time of [null, 2, 3, 4, 5, 6]) {
+            for (let from = 1; from <= 20; from++) {
+                const said = counts(from, time).filter((n): n is number => n !== null);
+                expect(said.length).toBe(Math.min(time ?? 4, from));
+                for (let i = 1; i < said.length; i++) expect(said[i] === said[i - 1] + 1 || said[i] === 1, `${time} beats in a bar, in on beat ${from + 1}: ${said.join(' ')}`).toBe(true);
+                // The beat before it comes in is the last of its bar wherever the part comes in on a bar's first beat.
+                if (time !== null && from % time === 0) expect(said[said.length - 1]).toBe(time);
+            }
+        }
     });
 });

@@ -702,8 +702,9 @@ export const PART_NAME_LEAST = 0.75;
 /**
  * How the states of a part that are not its music are drawn (the owner, 28 December 2026: waiting, a rest and having
  * finished are different, and "must not modify the source phrase"):
- *   - waiting to come in: a muted ground with fine lines across it, a count of the beats left on the last of them, and
- *     a mark on the beat it comes in on;
+ *   - waiting to come in: a muted ground with fine lines across it, the last beats before it comes in counted as a
+ *     bar is counted, up from one and never down (the owner, 28 December 2026: "never count down"), and a mark on
+ *     the beat it comes in on;
  *   - finished: a dimmed, empty ground, darker than any lane's own colour, with nothing written on it. A stave is
  *     drawn in whole bars, so its paper goes on to the end of the bar its part finished in: that stretch is dimmed as
  *     the ground is and is empty too, with no rest in it, since the part's music has none there;
@@ -718,9 +719,9 @@ export const STATES = {
     /** The veil over a stave's paper where its part is waiting, and where it has finished: how much of the ground's colour is laid over the white. */
     veil: 0.6, veilFinished: 0.8,
     /**
-     * The count before a part comes in: how many beats are counted where the piece has no bars (a bar's beats where it
-     * has), its size, and how strong on the beat now and on the others. The others are no fainter than large print may
-     * be against the waiting ground (three to one).
+     * The count before a part comes in (countOn): how many beats are counted where the piece has no bars (a bar's
+     * beats where it has), its size, and how strong on the beat now and on the others. The others are no fainter than
+     * large print may be against the waiting ground (three to one).
      */
     count: { free: 4, size: 26, now: 0.9, other: 0.5 },
     /** The mark on the beat a part comes in on: its line's width and its flag's size, at k = 1. */
@@ -742,8 +743,20 @@ export const RULER = {
     playhead: 'rgba(255, 214, 51, 0.4)', head: '#ffd633',
 } as const;
 
-/** How many beats are counted down before a part comes in: a bar's, or STATES.count.free where the piece has no bars. */
+/** How many beats are counted before a part comes in: a bar's, or STATES.count.free where the piece has no bars. */
 export const countedBefore = (time: number | null): number => time ?? STATES.count.free;
+
+/**
+ * The number written on a beat a part is waiting through, or null for a beat that is not counted. The beats counted
+ * are the last before the part comes in: a bar's, or four in a piece with no bars (countedBefore). They are counted
+ * as a bar is counted, up from one, never down to the entry: in a piece with bars each has its own number in its bar,
+ * so a whole bar before the entry reads 1, 2, 3, 4; with no bars the beats counted are numbered from one.
+ */
+export function countOn(beat: number, from: number, time: number | null): number | null {
+    const counted = Math.min(countedBefore(time), from);
+    if (beat < from - counted || beat >= from) return null;
+    return time !== null ? (beat % time) + 1 : beat - (from - counted) + 1;
+}
 
 /** "2nd", "3rd", "4th": which time through a part's music starts at a line across its lane. */
 export function ordinal(n: number): string {
@@ -1004,18 +1017,18 @@ function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePl
         ctx.restore();
     }
     if (lane.from > view.first) {
-        // The beats left before it comes in, counted down on the last of them: a bar's, or four where the piece has no bars.
-        const most = lane.from - Math.max(view.first, lane.from - countedBefore(g.time));
+        // The last beats before it comes in, each with its number as a bar is counted (countOn): a bar's, or four where
+        // the piece has no bars. The number on the beat now is the strong one.
         ctx.fillStyle = INK;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `700 ${STATES.count.size * k}px ${FONT}`;
-        for (let left = 1; left <= most; left++) {
-            const beat = lane.from - left;
-            if (beat >= last) continue;
+        for (let beat = Math.max(view.first, lane.from - countedBefore(g.time)); beat < Math.min(lane.from, last); beat++) {
+            const count = countOn(beat, lane.from, g.time);
+            if (count === null) continue;
             const c = columnOf(g, area, beat - view.first);
             ctx.globalAlpha = beat === now ? STATES.count.now : STATES.count.other;
-            ctx.fillText(String(left), c.x + c.width / 2, y + height / 2);
+            ctx.fillText(String(count), c.x + c.width / 2, y + height / 2);
         }
         ctx.globalAlpha = 1;
     }
