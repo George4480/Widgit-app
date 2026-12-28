@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-27T12:04:04Z",
+ "generated_at": "2026-12-28T14:49:22Z",
  "openssf": {
   "history": [
    [
@@ -29,6 +29,10 @@
    [
     "2026-12-27T12:04:04Z",
     0.23789
+   ],
+   [
+    "2026-12-28T14:49:22Z",
+    0.23806
    ]
   ],
   "tool": "ossf/criticality_score v2.0.4, deps.dev disabled"
