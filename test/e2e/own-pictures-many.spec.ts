@@ -74,6 +74,13 @@ async function pressAndDrag(page: Page, index: number): Promise<(dx: number, dy:
     await move(30, 20);
     return move;
 }
+/**
+ * Undo and Redo put a snapshot back a picture at a time, as the browser decodes each (index.tsx, applyHistorySnapshot),
+ * so the pages are as the snapshot has them a moment after the press, not at it. What follows a press is waited for.
+ * Read once, straight after, it was a board part of the way back on a slow machine: one page of two, in a check that
+ * failed on that alone.
+ */
+const settles = (check: () => Promise<void>): Promise<void> => expect(check).toPass({ timeout: 15_000 });
 const near = (got: Box[], want: Box[]) => {
     expect(got.length, 'how many tiles').toBe(want.length);
     got.forEach((g, i) => {
@@ -166,10 +173,12 @@ test.describe('pictures of one\'s own, several at once @own-pictures-many', () =
             expect((await undoInfo(page)).depth, 'one step').toBe(before + 1);
 
             await page.locator('#btn-global-undo').click();
-            near(await boxes(page), [slot(1), slot(3)]);
+            await settles(async () => near(await boxes(page), [slot(1), slot(3)]));
             await page.locator('#btn-global-redo').click();
-            expect((await pictureHashes(page)).slice(2)).toEqual(chosen.map((c) => sha(c.buffer)));
-            expect(await boxes(page)).toHaveLength(6);
+            await settles(async () => {
+                expect(await boxes(page)).toHaveLength(6);
+                expect((await pictureHashes(page)).slice(2)).toEqual(chosen.map((c) => sha(c.buffer)));
+            });
         });
 
         test('more than the page holds: the rest go on a new page, which is said in sight, and Undo takes the page away with them', async ({ page }) => {
@@ -194,11 +203,11 @@ test.describe('pictures of one\'s own, several at once @own-pictures-many', () =
             await expect(page.locator('#make-page-count')).toHaveText('Page 1 / 2');
 
             await page.locator('#btn-global-undo').click();
-            expect((await hook(page, 'getPages')).map((p) => p.tiles.length), 'one Undo: the page and all five are gone').toEqual([22]);
+            await settles(async () => expect((await hook(page, 'getPages')).map((p) => p.tiles.length), 'one Undo: the page and all five are gone').toEqual([22]));
             await expect(page.locator('#make-page-count')).toHaveText('Page 1 / 1');
             await page.locator('#btn-global-redo').click();
-            expect((await hook(page, 'getPages')).map((p) => p.tiles.length)).toEqual([24, 3]);
-            expect(await pictureHashes(page, 1)).toEqual(chosen.slice(2).map((c) => sha(c.buffer)));
+            await settles(async () => expect((await hook(page, 'getPages')).map((p) => p.tiles.length)).toEqual([24, 3]));
+            await settles(async () => expect(await pictureHashes(page, 1)).toEqual(chosen.slice(2).map((c) => sha(c.buffer))));
 
             // One more, from a page that is full: it goes to the page that has room, which is then the one on show.
             await choose(page, [SQUARE]);
@@ -263,7 +272,7 @@ test.describe('pictures of one\'s own, several at once @own-pictures-many', () =
             expect(await selected(page), 'the pictures are selected').toEqual([1, 2]);
             // One step for the pictures: Undo takes them off and leaves the card where it was dropped.
             await page.locator('#btn-global-undo').click();
-            expect(await boxes(page)).toEqual([dragged]);
+            await settles(async () => expect(await boxes(page)).toEqual([dragged]));
         });
 
         for (const [kind, path, card] of [['Rhythm\'s fruit', '/resource-creator-rhythm/', 'Cherry'], ['Rhythm\'s syllables', '/resource-creator-syllables/', 'Ta'],
@@ -311,9 +320,9 @@ test.describe('pictures of one\'s own, several at once @own-pictures-many', () =
             expect((await undoInfo(page)).depth, 'one step').toBe(before + 1);
 
             await page.locator('#btn-global-undo').click();
-            expect(await boxes(page)).toHaveLength(0);
+            await settles(async () => expect(await boxes(page)).toHaveLength(0));
             await page.locator('#btn-global-redo').click();
-            expect(await pictureHashes(page)).toEqual(chosen.map((c) => sha(c.buffer)));
+            await settles(async () => expect(await pictureHashes(page)).toEqual(chosen.map((c) => sha(c.buffer))));
 
             // Two more together carry on where the five stopped: the third slot of the second row, then a third row.
             await upload(page, [BROAD, SQUARE]);
@@ -467,7 +476,7 @@ test.describe('pictures of one\'s own, several at once @own-pictures-many', () =
             expect(pg.width).toBe(1190);
 
             await page.locator('#btn-global-undo').click();
-            expect(await boxes(page), 'one Undo takes all five off').toEqual(sheet);
+            await settles(async () => expect(await boxes(page), 'one Undo takes all five off').toEqual(sheet));
         });
 
         test('one picture with one tile selected still replaces that tile\'s picture; several chosen with a tile selected are all added, and replace nothing', async ({ page }) => {
