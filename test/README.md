@@ -348,6 +348,7 @@ expected-fail test, and a fixed one only normal tests.
 | KD114 | open | C10 | What is done while the audio of a video made from cards is being made again is undone when the new video opens, about a second after a change in the Audio panel. Back to the board is answered by the video opening again, and a card placed on the board in between is gone; a style picked in between is put back to the one before. The video made again is built from the board, the settings and the marks read as its making begins (`src/workspace/make-board.ts`, `build`), and it replaces the open project when it lands: `setDoor` (`index.tsx`) opens a video made again whatever view is on show, and the loader then shows the view the project names. In what is live, and so since the Audio panel first made a video again. Found 23 December 2026 by a review of the lanes' start, which mended the other half: a change still waiting its quarter second when the person goes back now makes nothing. Not mended here: the mend is where the video lands (dropped where the Result view is no longer on show, and given the style on show rather than the one read a second before), or the Result view held still while it is made, as it is for a video first made. | `notation-lanes-start.spec.ts` (two tests) |
 | KD115 | fixed (pending release) | C17 | In the Audio panel of a video made from cards, "Play the steady beat with the sounds" (a box to tick and its words) was a row 26 px tall wherever the words fitted beside the box, as at 1280 x 720 and 768 x 1024: a target under the 44 px this app keeps to. Wherever they did not fit, as at 1024 x 768 and on a phone, the words stood under the box, not beside it. Found 23 December 2026, mending KD113. Mended: the words stand beside the box at every size, on as many lines as they take, and the row is 44 px tall or more, all of it a press on the box. | `notation-lanes-start.spec.ts` |
 | KD116 | open | C17 | In a window both small and narrow, the tap-timing check (opened from Teaching settings on a Resources page) has the last line of the words that say what to do under its pad: by 32 px at 320 x 480, 47 px at 320 x 400 and 18 px at 480 x 320. The check is a column that may not be taller than the window, and the one part of it that may shrink is that line's box (`.status`, `min-height: 1.5em`, `src/exercises/exercises.css`): its words overflow it, over the pad. In what is live, and so before the Resources pages' work of 23 and 24 December 2026, which mended it for a window 560 px wide or more by standing the pad beside the words (844 x 390, 640 x 360). Found 24 December 2026 by a third reading of that work. Not mended here: under 560 px there is no room beside the words, and the mend is a choice of what gives way, which is the owner's: a scroll that cuts Start and Done, a foot that stays in view, or the note left out. | `resources.spec.ts` |
+| KD117 | open | C12 | A tune written on the stave and saved there opens again with a report that is not so. Saved before its video was made, it says "Missing: The pictures. Drop the board this project was made from (its PDF or pictures) on the page to put them back.", and there never were any. Saved before its video or after it, it says "Its audio is being made again, as it was made: at its tempo, with its sound.", and none is made until Make my video is pressed. The tune itself opens whole, and nothing of it is lost; but a teacher who saves and comes back is told to do something that cannot be done. `pictureFacts` (`index.tsx`) takes every page with no tile of its own for one whose picture is on a board that was dropped, and `madeAudio` takes every board the page can make for one being made now, which is so only where the project opens on its video. In what is live, and so before the work that was being read when it was found, on 28 December 2026. Not mended here: what the report is given is See Song's. Tried in a copy, and it works: no picture to miss where the board is the stave's own, and a third answer, beside "again" and "create", of which the report says nothing. (With no answer at all the report says that the track the page made is missing.) KD135 is of the report's words, and not of these two. | `notation-make.spec.ts` (two tests) |
 | KD130 | open | C10 | Outside a round's or a canon's lanes, the highlighted tile's card changes size with its picture: the card is drawn round the fitted picture, not round a box of one size, so a tile with a picture of its own, or whose box was resized, has a card of another size in the conveyor, spotlight, phrase line, now and next, and vertical styles. Split from KD28 when the lanes were fixed (22 December): the owner's decision was for lanes, and a card of one size in the other styles changes most of the golden frames. It waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD131 | open | C10 | In a round's or a canon's video a lane's label ("Voice 2", "Group 3") is white text on its voice's colour: 3.9 to 1 on the red, 3.3 on the green and 3.2 on the amber. The label is bold and 13 pixels tall in a frame 360 tall, so in the preview and in a small video it is text that needs 4.5 to 1; from a frame 540 tall it is large text, which needs 3 to 1, and all four pass. The app's own voice badges were given colours that read for the same reason (KD54); the video's labels were left as they were. Found on 23 December while the lanes' rings were measured (KD28). A fix changes the look of every round and canon video, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
 | KD132 | open | C11 | A round's video does not wait for its last voice. A round's following voices sing the leader's line later, each by the round's gap, and a voice that has finished repeats the marked phrase with the others until the last has finished, so that the round ends in unison. A video runs as long as the song, or 1.5 s past the leader's last tile, or past the last of a canon's voices; a round's voices are not counted, so where the song is shorter than the round the video stops before that. In the reference round (a 30 s song, the leader's line ending at 18 s, a gap of 7 s) the third voice ends its line at 32 s, and the video stops at 30 s with that voice on tile 14 of 16. Not a new finding: the checklist above has said it since Release 0 (C10, "the following voices are cut off at the song's end"). It is given a number on 23 December because of what the owner said of the canon's ending on 22 December: "Do not invent audio or silently truncate the performance." The canon's rule would mend it; that makes the reference round's video 3.5 s longer and changes eight of its golden frames and its expected sound, so it waits for the owner. | `known-defects/result-exports.spec.ts` |
@@ -1204,7 +1205,9 @@ test (`CARDS`), apart from the page, so a reorder fails until it is meant; the c
 go over the three areas pick them by their link, not by a position, so where the app
 stands in the order does not matter to them. Five of its cases are `@smoke`, so the
 Firefox and WebKit job runs them.
-`test/unit/hub-views.test.ts` tests which view an address asks for.
+`test/unit/hub-views.test.ts` tests which view an address asks for. The way back from an area's page is the app's picture
+for the way out and "Menu", read out as "Back to the menu"; it is written into the page, and `app-pictures.test.ts` holds
+it there to the shared drawing.
 `build.spec.ts` holds the root page to under 30 KB of script and none of the app's
 chunks.
 
@@ -1260,7 +1263,7 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 
 What a board of cards says when a press changes nothing in sight (KD109) is tested in `rhythm-make.spec.ts` too. Whether words stand on the page in sight is asked of the page itself (`inSight`): an element a person can see, at least 40 by 12 px, not clipped and inside the window, which the status region a screen reader reads is not. The cases: "Put at least one card on the board first." in sight after Make my video on an empty board, under the strip of pages and close under it, within its width, hidden from a reader, letting a press through, its words readable at 4.5:1; still there after 1.2 s with nothing pressed; gone, and not left standing empty, at a key; shown again when asked again, and gone at a press that says nothing; gone when a card is set off with no press and no key, as a switch does it, and the card's own words not written out; "Every slot is full. Add a page to keep going." in sight on a full page, gone once a page is added; and at 390 x 800 and 768 x 1024, where the page is one long column, the notice at the top of the window, in view after the page is scrolled.
 
-`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and a tune on the stave taking none, its key being the stave's (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the switch in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
+`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; the length shown as the note the stave writes for it, in the list before its words, changing with the list, in step with it after a reload, and a press on it a press on the list (`@smoke`); and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and a tune on the stave taking none, its key being the stave's (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the switch in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
 
 The Pentatonic box (the owner, 22 December 2026) is tested in two places. `test/unit/pentatonic-cards.test.ts` tests which cards the scale leaves out (`src/teach/resource-sets.ts`): the degree of the scale each card that is a note is (a bell's or a hand sign's own, a written note's with do on C), none for a rhythm card or a name that is no card; fa and ti of the bells and the hand signs and F and B of the written notes, in the set's order; and what is left being do, re, mi, sol, la and the high do, two cards away and never an end of the row. `pitch-make.spec.ts` tests the tray:
 - the box at the tray's end, unticked at first, a touch target 44 px high; ticked by Space, the focus staying on it; "Pentatonic: Fa and Ti are put away." said, and the tray named "Bell cards, pentatonic"; six cards to press and two gaps, every place where it was and as big (measured from the tray's own corner, since the view slides up a few pixels as the page opens), a gap hidden from a reader and not a control; the strip of pages under the tray where it was, and the page not scrolling; the choice kept for the hand signs (with or without their words) and the written notes (F and B); taken off, every card back where it was, "Whole scale: F and B are back.", and not kept; no box on Rhythm's two kinds;
@@ -1379,7 +1382,7 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   plainly; the scale kept for another activity and for Notation (C, D, E, G, A and high C to choose from); an address
   with no scale opening the whole scale, which is then the one kept; and Rhythm with no Scale choice;
 - a pentatonic level played to its end: all eight rounds from the five notes; its best score kept under the level's
-  own name and the whole scale's level 3 left as it was; Choose a level and Back staying on the scale; the button to
+  own name and the whole scale's level 3 left as it was; All the levels and Back staying on the scale; the button to
   the next level naming it and opening it; a level the scales share showing its one best on both;
 - an activity's start (the owner, 28 December 2026: "it's not clean enough of a start point for the user"), in all
   ten activities: on the page are the bar, what to do, one button and the number of rounds, and nothing of the round
@@ -1395,6 +1398,20 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   the window; the title, the words, Start and the rounds whole in it; the words 20 px or more, in the middle, in a
   column of 34 rem or the window's; Start 70 px tall or more, 200 wide or the window's, under the words, in the
   middle;
+- **pictures before words** (28 December 2026): every button and way back, by its picture, its word and its whole name, in
+  the order they stand: a tapping level from its levels to its end, a perception round heard and answered, and a
+  dictation with a card put in. Each picture is told by being, line for line, the app's own drawing of that name. On a
+  page of levels, each look's picture is the first card of the levels it opens, in the bells and then the hand signs;
+  the two scales and each level of Keep the beat have their own drawings (`test/unit/level-pictures.test.ts`, 4 tests:
+  a scale's steps in the bells' colours, rising, with a ring for each it leaves out; a level's help read from the
+  level itself, a click or a light on each beat that has one; nothing in either to read out, run or fetch). At 320 px,
+  and at 390 px with text at twice its size, on the levels and the start of four activities: nothing wider than the
+  window, no word past the edge of its button, each button 44 px tall or more.
+  Fifty deliberate faults were put into this and into what else was given its picture with it (the start menu's way back;
+  Note length, Time and Bell colours on the Create pages). 41 failed a test at once. Two took out lines that did nothing,
+  and those are out. Seven each led to a stricter check: which card shows a look; on a phone, the choosers' width, how
+  their choices share it and where a word may go onto two lines (three); the size of the help there; the note that stands
+  beside Note length before anything is chosen; and its name under the pointer;
 - a whole perception level: the first card appearing as it sounds, no card on the page before Start, right scoring
   by speed, a wrong answer shown and played again, a replay counted as prompted, and the score screen's rounds and counts;
 - the speed bar showing what a card would score (in a dictation, by the time for each card); every card to choose with a
@@ -1562,6 +1579,8 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   most of their box is must be the tile's own ground, laid over the page's, not one the browser paints behind words;
   at least 3% of the box in their colour; a contrast of at least 4.5:1); the focus ring in the text colour; a board
   opened keeping the note chosen;
+- the pictures on the panel's settings: Time's the Ensemble page's for the beats in a bar, and Bell colours' do, mi and sol,
+  each head in its bell's colour; neither read out, and both names the words' alone;
 - the length by the keys: 1 to 4 choosing it and stopping the browser's own, 5 and 0 left alone; Tab reaching the note
   chosen (in Firefox after one stop on the panel that holds the notes, where it scrolls, and on nothing else), its
   ring drawn and no other; the arrows moving between the notes without moving the blue box, the ring on
@@ -1658,9 +1677,10 @@ so in the report ("no sound"):
   and Redo as they were; a finished rhythm not heard again in the next;
 - Stop rhythm stopping the sound at once and saying so, and Play then starting it again, one sound at a time; a tune
   shorter than its count-in (a bar of 2/4 under two bars of count-in), knocked in and clapped;
-- the steady beat switch (by the keyboard and by a click): its exact tracks with and without clicks, a change while
-  playing stopping the sound and saying so, nothing written back to the tune or its Audio setting (whether the switch
-  was left on or off), and as the tune has it when opened again;
+- the steady beat switch (by the keyboard and by a click): its exact tracks with and without clicks; a change while the
+  rhythm sounds (since 28 December; it had stopped the sound): what is given to be heard is the rest of the same rhythm
+  with its clicks, to the sample, each beat after it lights once, and Stop is still Stop; nothing written back to the tune
+  or its Audio setting (whether the switch was left on or off), and as the tune has it when opened again;
 - the last bar whole, as the stave draws it: the rest written and the rests that fill the bar each a beat as wide as the
   beats before, and no bar after it; a held beat dashed and a rest on another ground, not colour alone;
 - each beat lit in time: on the page's clock, beat b lights 3 + 0.75 b s after the sound is first heard (never before,
@@ -1670,7 +1690,7 @@ so in the report ("no sound"):
 - by touch: at 375 x 667, an empty stave and a rest alone each said, the tune unchanged, then a short tune shown with no
   sideways scrolling and nothing played; at 390 x 800 and 768 x 1024, the brief's tune written by taps, the view on the
   screen with no sideways scrolling, Practise, Play, the switch and Close each at least 44 px, and the tune
-  played, stopped by the switch and closed by taps, the focus back on the button that opened it;
+  played, its beat taken out as it sounds, stopped and closed by taps, the focus back on the button that opened it;
 - leaving: the browser's Back while it plays (the view shut and emptied, the sound stopped, the page, its address, the
   tune and its undo kept); Back to the tune, Escape and the browser's Back each taking the view's history entry away; a
   view opened again before the last one's step back lands; the page hidden, then left and kept, each stopping the sound
@@ -1756,11 +1776,42 @@ with no notes (the maker refuses such a tune first), and closing a view that is 
   under Close goes with the letters of the machine it runs on. The first form of this test took one machine's layout for
   granted, and failed on GitHub's.) A view opened again at once can be closed at once in the same place; Enter held on
   Close does not open the view again;
-- four bars whole and unscrolled at 1280 x 720 and 390 x 844. In a tune of twelve bars, at those and on a phone on its
+- four bars whole and unscrolled: the rhythm at 1280 x 720 and 390 x 844, the pitches at 1280 x 720. In a tune of twelve
+  bars, at those and on a phone on its
   side (844 x 340), each view is played from its foot on a hurried clock: it goes back to the start, every beat is in
   sight as it is heard and clear of the view's head, what comes after it is too where there is room, and Stop is the
   thing under a press on it at every beat. Where the head would take half the view it goes with the rest, and the view
   is not moved.
+
+**What a second reading of the views found, and the checks that came of it (28 December).** In the same file, for both
+views unless it says:
+- a tune's view opened again is at the tune's start, however far down it was left, by way of the other view and closed and
+  opened;
+- moved by the mouse's wheel as it sounds, the view stays where it was put until what is heard comes into sight there, and
+  goes on with it from there; played again, from wherever it was left, it goes back to its start;
+- on the last beat of a line it is moved so that the next line is out of sight: on the next beat it is not taken from the
+  hand, and on the one after it goes with the tune (the page's clock stands still here and is gone on by the test, a beat
+  at a time, so nothing hangs on how fast the machine is);
+- a video whose sound is being made again opens when it is ready, and takes the view over the stave with it, and its sound;
+  and a project that opens takes either view with it, whether it was saved with its video or before it had one;
+- Enter held on Play and on Play do is one press, and pressed again is another; a press made on Play while the sound was
+  still being made is not a press on Stop, and one made since is; Stop pressed while the beat is being put in stops the
+  rhythm (`rhythm-practice.spec.ts`);
+- the second half of a double press on Close, held down for longer than a double press takes, presses nothing of the stave;
+  and a key pressed after it is a press of its own;
+- none of a long tune shows between the tiles of the view's head as it goes by under it;
+- "Write a note" goes as a saved tune comes in.
+
+`test/unit/practice-sounds.test.ts` (3 tests) is how the sound is made: note for note what it was, with each different
+sound worked out once however often it comes; and, sample for sample, what all of them worked out by themselves add up to,
+in three tunes in 4, 3 and 2, the first click of each bar the strong one.
+
+Twenty-two deliberate faults were put into this work, one at a time. Eighteen were caught at first. Four got through: a
+tune played again after it had been moved is not followed; a project saved before its video leaves the view up; a key
+pressed after a double press does nothing; and the strong click on the wrong beats. Each has a check that it fails.
+Three more, in how a view that is moved is left and gone on with, are caught.
+Twelve more in what the stave's own buttons do, against the tests that the reading had found slack, are all caught, one
+of them only when it was tried against the test meant for it.
 
 `rhythm-practice.spec.ts` has the count-in's picture lit while it is counted and out with the first beat, on the page's
 clock; and the same in forced colours, light and dark, read from the screen.
@@ -2471,7 +2522,7 @@ file's bytes are as they were; seven kinds of file that are not a board are each
 to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with the
 reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (139 browser tests; six also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (202 browser tests; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`. The table is of the first 80; the rest are under it:
 
 | What | How it is checked |
@@ -2485,10 +2536,10 @@ reader's own reason.
 | A part that cannot be shown as it is set | Put on the page by a test's own hook, since no step makes one: its lane is empty, the others are where they were, its settings say why, and a way it can be shown mends it |
 | The menu | Its four choices; each arrow, one press at a time, and round; Escape; Move up and down; Alt and an arrow on the head, and an arrow without Alt moving nothing; the top lane and the bottom one; a copy, and none at eight parts; removing. A press elsewhere puts it away and still does what it was for: a press on another head chooses that lane, and Close closes |
 | Bringing boards in | The first starts the piece; several at once; the same board twice; a tune that brings its bars; a tune in another time and a file that is no board refused in words; eight parts and no more; undone to nothing and done again; a board brought in after an Undo; the part chosen undone away, leaving nothing chosen |
-| A narrow window | The lanes over the controls; nothing off the side; the inspector a sheet at the foot, its lane clear of it, its settings in the window; what the sheet covers scrolled clear of it; a change and a refusal made from the sheet |
+| A narrow window | The lanes over the controls; nothing off the side; the inspector a sheet at the foot, its lane clear of it, its settings in the window; what the sheet covers scrolled clear of it (the page's last control too, on three phones with the settings open as far as they go, since 28 December); a change and a refusal made from the sheet |
 | Size and names | On a computer and a phone, on the empty page, the example and with a menu open: every control at least 44 pixels each way, and named |
-| What a teacher is doing is not lost | Tab out of a box that was changed takes the change and goes on to the next control, forwards and back, in the settings and in the toolbar. One press of the mouse, straight after typing in a box or with the menu open, does what it is on: another lane's head, Close, the lanes' drawing. Undo by the keyboard takes back a change that was typed, with the focus still in its box, and while something is typed the keys are the box's own. Escape takes back what is being typed and nothing else; then it puts the settings away, and moves the focus only from inside them. Settings opened from a head with the keyboard take the focus; opened with the mouse they leave it on the head. A button that switches itself off keeps the focus, looks off, and pressed again says why. The menu of a piece of one part; a refused Remove, told in the settings, which stay open; a change that changes nothing, which is no step |
-| The timeline in the window | Rewind scrolls the lanes back to the start. Fit leaves nothing to scroll at eight widths of window. The playhead is seen down a stave while its part waits and once it has finished. A window a little wider than a phone keeps a part's settings inside it. Eight lanes on a laptop: the beat buttons stay in the window while the lanes are scrolled under them, and a lane pressed while it is half behind the toolbar's line is brought down clear of it |
+| What a teacher is doing is not lost | Tab out of a box that was changed takes the change and goes on to the next control, forwards and back, in the settings and in the toolbar. One press of the mouse, straight after typing in a box or with the menu open, does what it is on: another lane's head, Close, the lanes' drawing. (Where a line told came or went under the press it did not, until 28 December: below.) Undo by the keyboard takes back a change that was typed, with the focus still in its box, and while something is typed the keys are the box's own. Escape takes back what is being typed and nothing else; then it puts the settings away, and moves the focus only from inside them. Settings opened from a head with the keyboard take the focus; opened with the mouse they leave it on the head. A button that switches itself off keeps the focus, looks off, and pressed again says why. The menu of a piece of one part; a refused Remove, told in the settings, which stay open; a change that changes nothing, which is no step |
+| The timeline in the window | Rewind scrolls the lanes back to the start. Fit leaves nothing to scroll at eight widths of window. The playhead is seen down a stave while its part waits and once it has finished. A window a little wider than a phone keeps a part's settings inside it. Eight lanes on a laptop: the beat buttons stay in the window while the lanes are scrolled under them (in a low window, only with no part's settings open: below), and a lane pressed while it is half behind the toolbar's line is brought down clear of it |
 | Files as a teacher has them | The names Save and Save all give, for a title of several words and one with an apostrophe. A board made in Create and saved there, both ways, brought in as the app wrote and named it. A file dropped anywhere on the page is a board to add, and is never left for the browser to open; something dragged that is not a file is left alone. Two sets of five given in the same moment are read one set at a time: eight parts and no more, and the other two told. With a piece on the page the browser is asked to check before the page is left; with none, and after "Leave", it is not. A note that is about hearing the piece is not shown where nothing is heard yet |
 | A narrow window, used | Every choice of a part's menu can be seen and pressed in the sheet. The page is read and tabbed through in the order it is seen, and put back when the window is made wide, the focus kept |
 | Playing | The words that say the beat are watched as they change: the count-in one to four, then beats one to eight, each about a beat after the last and the twelve in four and a half seconds at 160; then the page says the piece has ended and is before its first beat. What was given to be heard is read from the page's own player: every beat where the one tempo puts it, something sounding in each. Pause stops on the beat reached, Play goes on from it with no count-in, and a press on the ruler while it plays goes on from there |
@@ -2666,14 +2717,14 @@ file's name; and each file that is not a piece this version reads (a board, a ne
 changed by hand, text that is not a file at all) told to be what it is, with nothing of it opened.
 `test/unit/read-board.test.ts` has one more: a board's own pictures are counted, and not a stave's own tiles.
 
-`test/e2e/ensemble.spec.ts`, "a piece is kept" (11 tests), on the page:
+`test/e2e/ensemble.spec.ts`, "a piece is kept" (11 tests as this part was made; 22 now), on the page:
 - Save downloads a file named after the piece, holding the piece exactly as the page has it. On a page with nothing
   kept and none of the boards, the empty page's button opens the device's chooser for one file; the piece opened is
   the same to the last setting, is drawn the same (the timeline's picture, byte for byte), and plays with every part
   sounding. A double click saves once. Ctrl+S saves, taking a name typed and not yet left;
-- the piece is written to the device after each change; a page loaded again has it, says so, and has not written it
-  again for reading it; the page's own way out asks nothing and coming back finds the piece; undone to no piece,
-  nothing is kept;
+- the piece is written to the device after each change; a page loaded again has it, and has not written it again for
+  reading it (it said so too, until the second part); the page's own way out asks nothing and coming back finds the piece;
+  undone to no piece, none is on show when the page is come back to, and Undo brings it;
 - New puts the piece away (not left playing), shows the empty page with what it did, and Undo brings it back;
 - seven files that are not a piece the page can show, each refused in its own words with the piece on show and the
   steps as they were; the same on the empty page; and a file with something unknown in it opened, with what was left
@@ -2712,7 +2763,8 @@ browser, the second opened by the press as a teacher's is:
 - a second board, sent with a double click: sent once, to the tab already open, as one step that Undo takes back and
   Redo brings back; the page loaded again by hand adds nothing more;
 - an empty board and an empty stave say so and open nothing; a browser that stops the tab is said, and the board is
-  there when the Ensemble page is opened by hand; a device that keeps nothing is said and no tab is opened;
+  there when the Ensemble page is opened by hand, or is brought back by the browser; a device that keeps nothing is said
+  and no tab is opened;
 - a picture of the teacher's own on the board: counted on the Create page, and said on the Ensemble page;
 - on the Ensemble page by itself: three texts that are no usable board, each refused in its own words, taken off the
   device and not said again; a piece of eight parts refuses a ninth and is as it was; two pictures said as two; when
@@ -2749,9 +2801,13 @@ screen itself.
 settings and its menu open, and with one part heard: every control is a picture inside its card, 32 px or more, not read
 out, and a word that is in its whole name (a list's or a box's may be two); the whole name is under the pointer; what can
 be pressed is 44 px or more; each is whole in the window and its word can be read (4.5 to 1); no word runs into the next;
-the controls are in one order at every size. The page's words are pinned as whole sentences wherever one is told.
+the controls are in one order at every size. Each control that is not such a picture and word is one of five that are
+named: a lane's head, a part's handle, the piece's name, its tempo, and what may be tried. (Only the tiles were looked at
+until a reading put in a bare button of seven words, and the test passed.) The page's words are pinned as whole sentences
+wherever one is told.
 `test/unit/ensemble-pictures.test.ts` (5 tests) is the set of pictures, with no page: each picture the page shares with
-the rest of the app is the app's own drawing, line for line; each drawn here is like no other; the six that are the
+the rest of the app is the one in the shared file (`src/hub/app-pictures.ts`), which `test/unit/app-pictures.test.ts` (3
+tests) holds to the app's own drawing, line for line; each drawn here is like no other; the six that are the
 owner's are each a file of its own; none has a script, a link or a word in it; the tile's colours are the other pages'.
 `test/unit/pictograms.test.ts` (2 tests) is the Create pages' own set: a picture the code asks for by its address is
 there, and every one has something drawn in it. (One that is not there draws nothing, and nothing says so.)
@@ -2779,7 +2835,8 @@ with a piece on show, and tried New and its Undo without leaving. New in `ensemb
 - a piece put away by New, Open, Undo or Redo is come back to whole after the page is left, the last put away first; the
   same piece twice is kept once; on its way from one place on the device to the other it is never in neither, also
   where there is no room for it in both; one that this version cannot open is still there, whole, after a board is sent.
-  `arrangement-file.test.ts` has the rule: the last eight, no more than 2,000,000 characters of them, each whole;
+  `arrangement-file.test.ts` has how many there is room for: the last eight, no more than 2,000,000 characters of them,
+  each whole. (What is kept of each is a rule of its own since: `ensemble-pieces.test.ts`, below);
 - Undo or Redo to another piece leaves nothing of the last one playing, chosen or heard alone;
 - every control's name, whole and once, as the browser gives it to a screen reader; and that name under the pointer, over
   the word as over the control;
@@ -2788,8 +2845,9 @@ with a piece on show, and tried New and its Undo without leaving. New in `ensemb
 - on a phone, by a finger, Play is where it was as it becomes Pause, so the second of two taps pauses the piece and opens
   nothing; and what is told is in sight from wherever the page was;
 - in short windows, a phone on its side among them, Close and what "More" opens can be seen and pressed, whatever else is
-  open; and at seven sizes, by the keyboard from the first control to the last and back, nothing that has the focus is
-  out of sight.
+  open; and by the keyboard from the first control to the last and back, nothing that has the focus is out of sight: at
+  seven sizes with the piece's settings open, and since the reading told of below at thirteen, with them open and shut,
+  two of them in text twice as large.
 
 **The deliberate faults of that work, one at a time (174, and three more).** First 88 in what had been put together. 77
 were caught at first and 11 were not. Two of the 11 were in rules that did nothing, which were taken out. Eight showed
@@ -2801,8 +2859,9 @@ Then 86 in the mends. 72 failed a test, two of them for a reason that proves not
 height of a view, which was not what was wrong), and 14 got through. Two of the 14 had been tried against the wrong tests,
 and are caught by one that was there. One was the eleventh again, with a test written for it that it still passed: the
 line it takes out watched for the stave leaving the page, to shut the pitch view over it, and a project that opens has
-shut that view already. It did nothing, and was taken out. The other 11, and the two, each led to a new check or a
-stricter one:
+shut that view already. It was taken out as doing nothing. (It did something: a video that is made again also takes the
+stave off the page. The second reading found that, and the line is back, with a check.) The other 11, and the two, each led
+to a new check or a stricter one:
 - a press on Close straight after the view is opened again; a tile pressed at the very foot of a phone's window; two PDFs
   where one was asked for; why a tune was not sent, on a phone; Undo to another piece with the last one playing;
 - Repeat's two lists on one line at the widths where the rule makes the difference; what is told with the page scrolled
@@ -2813,12 +2872,72 @@ stricter one:
 Tried again against those, every one fails the expectation meant for it. So do three more: a picture that the code asks
 for and the page has not got; and a project that opens with either of the two practice views left up.
 
-**Not tested here:** video, which the page has not got. A real download folder, a real device's storage being full,
-the page open in two tabs at once, and a file carried to another machine are not tried: a second visit here is the same
-browser with its storage emptied. (Of two tabs with a piece in each, the one changed last is the one that is kept.) A browser's own pop-up blocker is not tried: the test puts a `window.open` that refuses in its
-place. A private window, whose storage is its own, is not tried. Firefox and WebKit run six of these tests
-in the pull request's checks and nowhere else. No person has used the page: nothing here says a teacher finds it
-plain, or that it reads across a room. Touch, a screen reader and a phone in the hand are untried.
+**What a second reading of the page found, and the checks that came of it (28 December).** Four readers went over the last
+commit of the work above, which only its author had read, and four more tried to disprove what they reported; all forty
+findings held (`CHANGELOG.md`; what they found in the practice views is under "Practise the pitch"). The tests had passed
+over the worst of them for the reasons told above, met again:
+
+- the test of a piece come back to had a piece of one step only behind the one on show, so a piece kept as it was first
+  begun and one kept as it was left were the same;
+- the browser's own Back brings a page back as it was, and Playwright turns that off: no test here can see it. It was
+  found by driving a browser with it on. What a test here can do is to tell the page that it was brought back;
+- the windows a test opens were not scrolled when it pressed Settings, and the test brought what it looked for into sight
+  itself. The checks now scroll first, press at a place on the screen, and move nothing after.
+
+How a piece is kept is a rule of its own now (`src/ensemble/pieces.ts`), and has a test with no page,
+`test/unit/ensemble-pieces.test.ts` (21 tests): each piece kept as its newest step, whichever way it was gone back past;
+two that are the same; the order they were last on show in; what is written, and when; a page brought back; the ninth; a
+device that keeps nothing, and that lets in the piece on show and not the last put away; pieces of a newer version; and
+seven kinds of device (one that is full for a while, one that refuses now and then), each with 30 walks of 80 steps from
+a seeded generator (a change, New, Open, Undo, Redo, Save, the page loaded again): after each step every piece is on the
+device as it was left, or as it was saved, or has been told of, and what the question before leaving says is so.
+
+New in `ensemble.spec.ts`:
+- **pieces:** gone back past with Undo, a piece is kept as it was left; where one cannot be put away it is told of when
+  it is on the device no longer, and no sooner; the ninth is told of by its name as it goes; brought back by the browser,
+  the page asks about leaving afresh, and is loaded again where another has been at work since; the step that made a
+  piece is undone as any other is;
+- **what a press opens is in sight:** the piece's settings with the page scrolled, on laptops, in lower windows and on
+  phones, the toolbar and Pause where they were; what is told of the ending opens nothing out of sight; a window turned
+  on its side, and a phone's address bar, which moves nothing; a part's settings on a phone held sideways, where nothing
+  stays over the lanes; what counts as a low window with the browser's own text at 20 and at 24 pixels, and in larger
+  text the lane whose settings are opened in sight over them; and what is told is brought into sight once, and not again;
+- **one press is not lost:** with a line told over the lanes or in a part's settings, by the mouse and by a finger; why
+  what was typed is refused is told, whatever the press that took it does as well; however a press ends (five ways), what
+  waited is told then and not before; a list opened by the mouse holds nothing up;
+- **a part's handle:** the lanes keep still under a finger that holds it; at the first beat all of what a finger presses
+  is in the lanes, and a hand that shakes moves nothing; moved by the keyboard it stays in their window;
+- **sizes:** a name of 60 letters, in words and in one word, and a file's name make nothing wider than a phone; the page's
+  last control can be scrolled clear of the settings; the keyboard's round at thirteen sizes, with the piece's settings open
+  and shut, two of them in text twice as large.
+
+**Its deliberate faults, one at a time (116, and four more).** 40 in the rule for what is kept, 12 in how the page uses
+it, and 64 in what is seen and pressed. 94 failed a test at once. 22 got through:
+- ten in what is kept, each with a check of its own now: of two that are the same, which one stands for both, and that
+  they are told of once; no second try at a device that had refused; which piece the question before leaving names;
+  another piece taken for the same, and two that cannot be read; the order they are in; Undo past where a piece began,
+  told as if it had been put away; the piece on show opened again from its own file, taken for another; and two told of
+  in the words for one;
+- eight in what is seen, each with a check now: a line told in the settings in the middle of a press; a refusal out of
+  sight under both settings; "Try" with one long word; what counts as a low window in larger text (three); and a phone on
+  its side, with the settings or the toolbar left over the lanes;
+- two that had been tried against the wrong tests, and one that took out a line that did nothing: it is out;
+- and one that showed the mend itself to be a fault. What is low enough to have the settings after the lanes had been
+  made to grow with the text. In larger text a part's settings then went to the foot of the page, and its lane out of the
+  window: at 1024 x 768 in text twice as large none of the first lane was seen. It is a matter of the window alone again,
+  with a check.
+
+Tried again against those, every one fails the expectation meant for it. So do four more: two told of in the words for
+one, further on in what is said; a word that is too long left to run off a phone; that mend put back as it was; and a
+board that waits not taken by a page that the browser brings back.
+
+**Not tested here:** video, which the page has not got. A real download folder, a real device's storage being full, the
+page open in two tabs at once, and a file carried to another machine are not tried: a second visit here is the same
+browser with its storage emptied. (Of two tabs with a piece in each, the one changed last is the one that is kept.) A
+browser's own pop-up blocker is not tried: the test puts a `window.open` that refuses in its place. A private window,
+whose storage is its own, is not tried. Firefox and WebKit run six of these tests in the pull request's checks and
+nowhere else. No person has used the page: nothing here says a teacher finds it plain, or that it reads across a room.
+Touch, a screen reader and a phone in the hand are untried.
 
 ## Track alignment
 

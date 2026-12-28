@@ -43,6 +43,8 @@ export function pitchPractice(dialog: HTMLDialogElement) {
     let run: (() => void) | undefined;
     let soundDo: (() => void) | undefined;
     let playing = false;
+    /** When Play last came to be Stop: a press made before that was made on Play, and stops nothing. */
+    let since = 0;
 
     const stop = (message = '') => {
         player.stop();
@@ -55,8 +57,8 @@ export function pitchPractice(dialog: HTMLDialogElement) {
 
     // The view on its own history entry, closed by the browser's Back, with the keys its own (practice-view.ts).
     const view = practiceView(dialog, { mark: 'pitchPractice', from, back, stop: () => stop(), clear: () => { run = undefined; soundDo = undefined; list.replaceChildren(); } });
-    play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
-    playDo.onclick = () => { if (dialog.open) soundDo?.(); };
+    play.onclick = (event) => { if (!playing) run?.(); else if (event.timeStamp > since) stop('Playback stopped.'); };
+    playDo.onclick = () => soundDo?.();
 
     return {
         close: () => view.close(),
@@ -122,19 +124,20 @@ export function pitchPractice(dialog: HTMLDialogElement) {
                     const at = cell.getBoundingClientRect(), style = getComputedStyle(cell);
                     return { top: at.top - parseFloat(style.marginTop), bottom: at.bottom + parseFloat(style.marginBottom) };
                 };
-                const follow = (i: number) => {
+                const follow = (i: number, start: boolean) => {
                     const cell = cells[i], under = cells.slice(i + 1).find((c) => c.offsetLeft <= cell.offsetLeft);
-                    view.follow(lineOf(cell), lineOf(under ?? cells[cells.length - 1]));
+                    view.follow(lineOf(cell), lineOf(under ?? cells[cells.length - 1]), start);
                 };
-                const cues: Cue[] = track.starts.map((at, i) => ({ at, run: () => { light(cells[i]); follow(i); } }));
+                const cues: Cue[] = track.starts.map((at, i) => ({ at, run: () => { light(cells[i]); follow(i, false); } }));
                 // The last pitch goes out as its beat ends; the sound's tail dies away before it is finished.
                 cues.push({ at: track.end, run: () => light(undefined) });
                 cues.push({ at: seconds, run: () => stop('Pitches finished.') });
                 playing = true;
                 showPlay(play, true, 'pitches');
                 status.textContent = 'Playing the pitches.';
-                follow(0);
+                follow(0, true);
                 void player.play(track.samples, cues);
+                since = performance.now();
             };
             soundDo = () => {
                 // One sound at a time: do takes the place of the pitches, if they are playing.

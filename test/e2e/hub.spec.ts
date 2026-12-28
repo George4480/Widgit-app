@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { appPicture } from '../../src/hub/app-pictures';
 import { test, expect } from './support/test';
 import { contrastRatio, parseColour } from './support/colour';
 import { ROOT } from './support/fixtures';
@@ -624,6 +625,21 @@ test.describe('the start menu is one dark theme whatever is asked, and reads wel
         }
     });
 
+    test('forced colours: an area\'s two doors are drawn in the text colour, as their edges are, so that a light page does not hide them', async ({ page }) => {
+        for (const colorScheme of ['light', 'dark'] as const) {
+            await page.emulateMedia({ forcedColors: 'active', colorScheme });
+            for (const area of ['rhythm', 'notation', 'pitch']) {
+                await openMenu(page, `#${area}`);
+                const doors = await page.locator(`#view-${area} .tile .pic`).evaluateAll((pics) => pics.map((p) => ({ drawn: getComputedStyle(p).color, edge: getComputedStyle(p.parentElement!).borderTopColor, page: getComputedStyle(document.body).backgroundColor })));
+                expect(doors, area).toHaveLength(2);
+                for (const door of doors) {
+                    expect(door.drawn, `${area}, ${colorScheme}`).toBe(door.edge);
+                    expect(contrastRatio(parseColour(door.drawn), parseColour(door.page)), `${area}, ${colorScheme}: ${door.drawn} on ${door.page}`).toBeGreaterThanOrEqual(4.5);
+                }
+            }
+        }
+    });
+
     test('a card answers a hover: its plate changes colour, and nothing moves', async ({ page }) => {
         await openMenu(page);
         const card = page.getByRole('link', { name: 'Rhythm', exact: true });
@@ -693,6 +709,10 @@ test.describe('the areas\' pages @hub', () => {
                 ? 'Write a tune of your own on the stave and turn it into a video' : 'Make a board of your own and turn it into a video');
             const back = page.getByRole('link', { name: 'Back to the menu' });
             expect((await back.boundingBox())!.height, 'a target of 44 px').toBeGreaterThanOrEqual(44);
+            // It is the app's picture for the way out to this menu, and one word; the whole name is what is read out.
+            await expect(back).toHaveText('Menu');
+            await expect(back).toHaveAttribute('title', 'Back to the menu');
+            expect(await back.evaluate((a, markup) => { const t = document.createElement('template'); t.innerHTML = markup; return [...a.querySelectorAll('svg, img')].map((p) => p.outerHTML).join() === t.content.firstElementChild!.outerHTML; }, appPicture('out'))).toBe(true);
             await back.click();
             await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to do?');
             await expect(page).toHaveTitle('See Song — symbol karaoke maker');

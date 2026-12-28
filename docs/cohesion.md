@@ -1344,7 +1344,7 @@ through independently.
 - A board of rhythm cards cannot be shown in the lanes. It has no pitches; that is stage E's (a tune taken into
   another section).
 
-## The start menu's band: as built (23 December 2026; a draft PR)
+## The start menu's band: as built (23 December 2026; PR #131, on `main` since 24 December)
 
 The owner, 23 December: the three lanes are to be "the reason and start option". The start option is the section
 above. This is the reason: what the start menu says the three sections make together. It was drawn first, in five
@@ -1773,7 +1773,7 @@ the page stays on it", above.
 
 **What was tested** is in `test/README.md` ("The Ensemble page"), with the faults put in one at a time.
 
-## Ensemble, stage 2: a part placed where it lies, and the piece heard (28 December 2026; a draft PR)
+## Ensemble, stage 2: a part placed where it lies, and the piece heard (28 December 2026; PR #139, on `main` since 28 December)
 
 The second of the brief's four stages ("part editing and rehearsal second"). What changed on the page is listed in
 `CHANGELOG.md`. This is why it is as it is.
@@ -1896,7 +1896,7 @@ the parts do, so the piece goes back to being as long as its parts.
 
 **What was tested** is in `test/README.md` ("The Ensemble page"), with the faults put in one at a time.
 
-## Ensemble, stage 3, first part: a piece that is kept (28 December 2026; a draft PR)
+## Ensemble, stage 3, first part: a piece that is kept (28 December 2026; PR #142, on `main` since 28 December through #143)
 
 The third of the brief's four stages is "direct transfer and persistence". This part is the persistence. What changed
 on the page is listed in `CHANGELOG.md`. This is why it is as it is.
@@ -1942,7 +1942,8 @@ says so as the board is added. On a tune written on the stave there are none to 
 - What is kept on a device is one piece, under one name. Two tabs overwrite each other's.
 - On a computer several people use, the next to open the page in the same browser finds the piece, with the names
   its parts were given. New takes it off the device; nothing else does but clearing the browser. (Since the second
-  part a piece put away is kept as well, so nothing but clearing the browser's data takes it off the device.)
+  part a piece put away is kept as well: it goes once eight more have been put away after it, or with the browser's
+  data.)
 - The page cannot know that a download arrived. It says the file was given, and treats the piece as saved.
 - A file is opened by reading all of it as text: the limit is 4 MiB, which is many times the largest piece.
 - The piece kept on the device is written whole at every change. For eight long parts that is some hundreds of
@@ -1959,7 +1960,7 @@ says so as the board is added. On a tune written on the stave there are none to 
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
 
-## Ensemble, stage 3, second part: a board sent straight to a piece, and what a board is for (28 December 2026; a draft PR)
+## Ensemble, stage 3, second part: a board sent straight to a piece, and what a board is for (28 December 2026; PR #143, on `main` since 28 December)
 
 What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 
@@ -2007,9 +2008,9 @@ and that is the order the two buttons were in. It costs a press: the pitches are
 - They start at one height in the window, so that the two ways are in one place in both: a view placed in the middle
   of the window moves as its height does, and the second press of two would have landed on something else.
 - The second press of two on Close did land on something else, whatever the view's place: on the stave, or on a key
-  that writes on it, since that is what is under the view. A press within half a second of the one that closed the
-  view, and within a finger's width of it, is the rest of that one and does nothing. A later press, or one anywhere
-  else, is a press.
+  that writes on it, since that is what is under the view. A press begun within half a second of the one that closed the
+  view, and within a finger's width of it, is the rest of that one and does nothing, however long it is held. A later
+  press, or one anywhere else, is a press.
 - **For stage F.** The rhythm view shows whole beats only, and refuses a tune with a sound part of the way through one.
   Today the stave cannot write such a tune. Once it can write half beats, that refusal would keep a teacher from the
   pitches too, which have no such limit. The view has to show half beats by then, or Practise has to open the pitches
@@ -2025,10 +2026,12 @@ reader. Nothing drawn says it.) And the pitch do is on, which is a letter.
 
 **The beat that is heard is on show.** Cards take more height than buttons of words, and the first build of these
 views put a fourth bar out of sight in a common laptop's window, with neither view following what was heard. Two
-things mend it. All that stands over the bars is on one line, so four bars are in sight from 390 x 844 up. And in a
-longer tune the view goes with the beat, showing the one that comes after it too, while that line stays at the top:
-Stop has to be where the hand left it. Where it would take half the view (a phone, in larger text) it does not stay,
-and then nothing is moved, since the bars would have less room than what stands over them.
+things mend it. All that stands over the bars is on one line there, so four bars of either are in sight at 1280 x 720. (On
+a phone it is two lines, and three on the narrowest. Four bars of the rhythm are in sight there in a window about 710 px
+tall or more, 760 at 368 px wide and under; of the pitches, whose lines are taller, on few phones.) And in a longer tune
+the view goes with the beat, showing the one that comes after it too, while that line stays at the top: Stop has to be
+where the hand left it. Where it would take half the view (the smallest phones on their side, or larger text) it does not
+stay, and then nothing is moved, since the bars would have less room than what stands over them.
 
 **The keys are in Help.** The list of keys that write on the stave was the longest thing on the panel, and is of use
 to whoever has a keyboard and has not learnt them. A reader is still told them at the stave, where they are used.
@@ -2049,11 +2052,13 @@ taller than it was. That is a cost, and was taken for a button the size of a fin
 **The Ensemble page in pictures.** Its bar was the last of the app's bars in words: 39 of them, and 81 on the whole
 page, with a piece open.
 - **One picture for one idea, everywhere.** A control that does what another page's control does has that page's
-  picture: Undo, Save, Play, the zoom, the bin. The pictures are in `src/ensemble/pictures.ts`, since this page has not
-  got the other's sprite, and a unit test holds each the same as the one it is a copy of. Two pictures had two meanings
-  before this and still have: the cross (Close here, Clear on the cards' pages) and the arrow to the left (back a beat
-  here, off the page on See Song's). See Song's Full Video, Backing Video and Export keep the clapperboard, though the
-  buttons that lead to them have the owner's camera: they are in the other half of the app's work, and theirs to say.
+  picture: Undo, Save, Play, the zoom, the bin. The app's own are written out in one file for the pages that have not
+  got the sprite (`src/hub/app-pictures.ts`), and a unit test holds each to the drawing it is a copy of. Four pictures
+  had two meanings before this and still have: the cross (Close here, Clear on the cards' pages); the arrow to the left
+  (back a beat here, off the page on See Song's); the arrow to the right (on a beat here, the next step there); and the
+  lanes (the example here, one of the styles there). See Song's Full Video, Backing Video and Export keep the
+  clapperboard, though the buttons that lead to them have the owner's camera: they are in the other half of the app's
+  work, and theirs to say.
 - **The groups are what the controls do,** in the order every page's bar has them. What is set once for a piece is one
   tile, Settings, and opens straight under it, at every width. It had been under the piece's name on a wide window and
   before the zoom on a narrow one: two places for one thing.
@@ -2065,17 +2070,18 @@ page, with a piece open.
   number of times: two lists, one idea.
 - **What is told is short, and stays.** Each note says what is so and stops. What it no longer says is what the page
   shows (how long the piece is) or what was a promise (that nothing has been moved: nothing ever is unless it is
-  pressed). It names a control by the word that is seen on it. And it stands until the piece is changed again, since a
-  teacher may press Play before reading it.
+  pressed). It names a control by the word that is seen on it. And it stands until the piece is changed, or a part or
+  settings are opened, since a teacher may press Play before reading it.
 
 **A piece put away is kept.** New and Open each put another piece in the place of the one on show, and said "Undo brings
 it back". It did, until the page was left. Three ways to mend it were weighed. A question before New and Open is the
 "are you sure" the first part set out to do without. A list of kept pieces is a fifth thing to learn on a page that has
 to stay simple. So what is said was made true: the pieces put away are written beside the one on show, the last eight,
 and the first Undo after the page is opened again brings back the last of them. What it cannot do is hold more than
-the device gives: past two million characters the oldest go first, and where nothing can be kept the page says so and
-asks, as it always has. A piece from a newer version of the app, which this one cannot open, counts among them as
-text and is never written over.
+the device gives: past eight, or two million characters, the first put away goes first, and where nothing can be kept the
+page says so and asks, as it always has. A piece from a newer version of the app, which this one cannot open, is kept
+among them as text, and is the last to go. (This was not all true as it went onto `main`: "What a second reading found",
+below.)
 
 **The owner's pictures.** Eight came on 28 December, for Ensemble, Practise, Video, everyone, the tempo, the beats in a
 bar, Settings and repeating. `docs/brand/make-button-pictures.py` cuts them, and `docs/brand/README.md` says what each
@@ -2104,12 +2110,13 @@ window), and a phone has to scroll.
 - Two tabs of the Ensemble page still share one kept piece (the first part's limit), and what was put away beside it:
   the one changed last is what is kept. A tab not opened by the button does not hear of a board sent.
 - Under about 1260 px the ways between pages are left of the strip's middle: by 132 px on an upright tablet (it was
-  100), and by 88 px at most from 900 px up (it was 148).
+  100). From 900 px up it is by 107 to 109 px at most in a window 600 to 640 px tall, and by 88 px at most in one of
+  760 px or more (it was 93 at most in both).
 - A tile is taller than a button of words, so the lanes of a piece start lower in some windows: 47 px from 1180 px wide,
   16 px on an upright tablet, 43 px from 520 to 700 px. On a tablet on its side (910 to 1030 px) they start 61 px higher
   and on a phone 9 px higher, since the bar takes a line less.
-- Words that still have no picture: a part's Name, Sound and "Do is on"; Time, Key, Bell colours and Show the pitch on
-  Notation's panel; Strike, Hold and Rest in practice.
+- Words that still have no picture: a part's Name, Sound and "Do is on"; Key and Show the pitch on Notation's panel (Time
+  and Bell colours have one since: "Words that had a picture already", below); Strike, Hold and Rest in practice.
 - In a window 320 px wide with text at half as large again, a piece is wider than the window, as it was before.
 - That a picture is read the way it is meant is a judgement from looking at it. No teacher or pupil has been asked.
 
@@ -2120,7 +2127,7 @@ window), and a phone has to scroll.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
 
-## An activity opens on its start (28 December 2026; a draft PR)
+## An activity opens on its start (28 December 2026; PR #141, on `main` since 28 December through #143)
 
 **The owner's words**, of "Tap the rhythm" opened at Level 1 on a phone: "it's not clean enough of a start point
 for the user". What changed on the page is listed in `CHANGELOG.md`. This is why it is as it is.
@@ -2159,3 +2166,70 @@ two, so that is what is asked of it: no length of time in which an honest quick 
   hand or with a pupil.
 
 **What was tested** is in `test/README.md` (`resources.spec.ts`, "an activity opens on its start").
+
+## Words that had a picture already (28 December 2026; a draft PR)
+
+**Where this comes from.** The owner asked for a list of the pictures still needed. Making it meant going over every
+word on every page and asking whether the app had a picture for the idea already. For thirteen it had. What changed is
+listed in `CHANGELOG.md`; this is why it is as it is.
+
+**One idea, one picture, one file.** The app's set is in the sprite of See Song's page. The Ensemble page had copies of
+some of it, and the Resources pages and the start menu would each have had more. They read one file now
+(`src/hub/app-pictures.ts`), and a test holds every drawing in it to the sprite's own.
+
+**A picture says what a button does, so its word can be short, but its name may not be.** "Again" is enough beside a
+loudspeaker, or beside an arrow going round. Read out with no picture it is not, so the name is the whole of it. "Choose a
+level" became "All the levels", since its picture is the arrow that goes back.
+
+**What a chooser offers is its best picture.** A look is shown by its own first card, not by a sign for cards: what a
+teacher presses is what the pupils will see. A scale is its steps, in the colours the bells have everywhere else.
+
+**A length is a note.** "Note length" is the name the owner approved for how long a card is held, and is still the
+control's name. What is seen is the note itself, as on Notation's length keys: a minim beside "2 beats". It is in the
+list, not beside it, since the bar has room for the list and no more at 1280 x 720, where the owner drew it.
+
+**What was tested** is in `test/README.md` ("Resources: the ready-made activities", "The start menu", and the two Create
+pages' own parts).
+
+## What a second reading found (28 December 2026; a draft PR)
+
+**Where this comes from.** The second part of stage 3 went onto `main` while its last commit was still being read by four
+who had not written it. What they found, and what is so now, is listed in `CHANGELOG.md`. This is what was decided in
+mending it, and why.
+
+**One rule for what is kept, in a file of its own.** The first part kept the piece on show at each change. The second kept
+the ones put away as well, and each hole found in that had been closed where it was found. Four more were found, and the
+worst was the oldest: a piece that Undo had gone back through was kept as Undo had left it. So what is kept is no longer
+followed from change to change. It is worked out afresh from the page's own steps at every one (`src/ensemble/pieces.ts`):
+the piece on show as it is, every other as its newest step, and nothing taken off the device before it is safe in its
+other place. The device is given to that file as two functions, so every way it can fail is tried in a unit test.
+
+**A ninth piece still goes, and is told by its name.** To keep more than eight moves the edge and does not take it away. To
+let a teacher choose which goes is the list of pieces that the second part decided against. Saving is what keeps a piece
+for good, and the words say so while there is still time: Undo has the piece until the page is left.
+
+**A page that the browser brings back is loaded again, not joined to what is there.** The browser may keep a page whole as
+it is left and show it again on Back. It is then older than what another page has kept since, and its first change wrote
+over that. The two could be joined only by asking which of two pieces is the one wanted. So where the device holds
+anything but what this page left on it, the page is loaded again and shows what is there. Its steps of Undo go with that.
+
+**A line told waits for the press to end.** The page speaks by putting a line between the toolbar and the lanes, which moves
+what is under it. A box gives up what was typed in it as the next press goes down, and the line it told then took the lane
+from under the pointer. Room kept for a line at all times would cost every window that much of its lanes. A message laid
+over the page covers what is being done, and has to be put away. Waiting costs nothing when nothing is pressed.
+
+**The toolbar gives way to a part's settings, and to nothing else.** A low window has not the room for the toolbar, those
+settings and a lane. The lane is what the settings are about, so it is the toolbar that goes with the page; but only while
+they are open. It had gone whenever the piece's own settings were, which sent Pause out of the window as a teacher
+pressed the button beside it.
+
+**A practice view follows what is heard until it is moved.** Taken back at every beat, a teacher could not show a class the
+line that comes next. Never following again, the class would be left behind. So a view that has been moved is left alone
+until what is heard goes out of sight in it, or comes into sight where it was moved to; and Play follows from the start.
+On a beat that comes while it is being moved it is left whatever is heard: it is never taken from under a hand.
+
+**The steady beat is part of playing to a tune.** Pressing Beat used to stop the sound, since the beat is mixed into it
+and a change of it means making the sound again. The Ensemble page had met the same with a part that is put out of what
+is heard, and goes on from where the last sound had come to. The practice view does so now.
+
+**What was tested** is in `test/README.md` ("The Ensemble page", "Notation: Practise the pitch" and "Practise the rhythm").

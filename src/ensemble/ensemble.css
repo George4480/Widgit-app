@@ -4,7 +4,9 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; min-height: 100dvh; padding: 12px 16px 24px; font-family: var(--font-ui); background: var(--bg); color: var(--text); }
-main { width: min(1440px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+/* (A part is called what its file is called, and that is often one long word: where a line has no other place to be
+   broken, it is broken there, and nothing that names a part runs off a phone.) */
+main { width: min(1440px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; overflow-wrap: break-word; }
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: 1.2rem; }
 [hidden] { display: none !important; }
@@ -106,7 +108,7 @@ input[type="text"], input[type="number"], select {
 .ens-metre-says { grid-area: 1 / 2; display: grid; place-items: center; min-width: 2em; padding: 0 8px; font-size: 1.35rem; background: var(--surface-2); }
 /* What is set once for a piece (its count-in, its steady beat, where it ends): it opens as a line of its own, straight
    after its button. */
-.ens-piece-settings { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 20px; }
+.ens-piece-settings { flex: 1 1 100%; scroll-margin: 8px 0 calc(var(--sheet, 0px) + 8px); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 20px; }
 .ens-piece-settings .ens-field { flex-direction: row; align-items: center; gap: 8px; }
 .ens-piece-settings .ens-field > label { white-space: nowrap; }
 .ens-piece-settings select { width: auto; }
@@ -132,7 +134,7 @@ input[type="text"], input[type="number"], select {
 .ens-both > select { flex: 1 1 8em; min-width: 0; }
 
 /* What has nothing else to show for it: why a step was not done, or what else changed with one that was. It stands
-   beside what was used, until the next thing is done. */
+   beside what was used, until the piece is changed again or something else is opened (page.ts, Told). */
 .ens-told { padding: 10px 14px; font-weight: 700; line-height: 1.4; background: var(--surface-3); border: 2px solid var(--border-strong);
     border-radius: var(--radius-sm); text-wrap: pretty; }
 .ens-told.refused { color: var(--warn); border-color: var(--warn-edge); }
@@ -181,7 +183,9 @@ input[type="text"], input[type="number"], select {
 .ens-handle-says:empty { display: none; }
 
 .ens-notes { margin: 0; padding: 0 0 0 1.2em; color: var(--text-muted); display: flex; flex-direction: column; gap: 6px; line-height: 1.4; }
-.ens-try { margin: 4px 6px 0 0; color: var(--text); }
+/* What is offered of a part goes onto as many lines as its name needs: on one, a long name made the page wider than a
+   phone, and the part's settings then opened off the screen. */
+.ens-try { margin: 4px 6px 0 0; white-space: normal; overflow-wrap: anywhere; color: var(--text); }
 .ens-notes:empty { display: none; }
 
 /* The inspector: the settings of the part chosen, and of no other. It stays at the foot of the window, and over the
@@ -245,17 +249,21 @@ input[type="text"], input[type="number"], select {
     .ens-menu-at { display: contents; }
     .ens-menu { position: static; order: 3; flex: 1 1 100%; min-width: 0; justify-content: space-around; box-shadow: none; }
     /* Room under the page for the sheet, so what it covers can be scrolled up into sight. */
-    main.ens-inspecting { padding-bottom: 60vh; }
+    main.ens-inspecting { padding-bottom: calc(64vh + 16px); }
 }
 
-/* A wide window that is not high (a small laptop, a tablet on its side): with what is set once for the piece open, the
-   toolbar's second line and a part's settings would have the window between them. Then the toolbar goes with the page. */
-@media (min-width: 701px) and (max-height: 700px) {
-    .ens-controls.ens-open { position: static; }
-    .ens-controls.ens-open :is(button, input, select, .ens-told) { scroll-margin-bottom: calc(var(--sheet, 0px) + 8px); }
+/* A wide window that is not high (a laptop's half window, a tablet on its side with the toolbar on two lines): the
+   toolbar and a part's settings would have the window between them, with no room for a lane. There the toolbar goes with
+   the page while a part's settings are open. What is set once for the piece does not change that, open or put away: what
+   a press opens must not send the button that was pressed, and Pause beside it, out of the window. (In ems, which here
+   are of the text's size as the browser is set: larger text makes both of them taller.) */
+@media (min-width: 701px) and (max-width: 57em) and (max-height: 50em), (min-width: 701px) and (max-height: 35em) {
+    main.ens-inspecting .ens-controls { position: static; }
+    main.ens-inspecting .ens-controls :is(button, input, select, .ens-told) { scroll-margin-bottom: calc(var(--sheet, 0px) + 8px); }
 }
-/* One that is low (a phone on its side) has no room for the lanes between those two at any time. Neither stays over the
-   page here: the settings come after the lanes, and are brought into sight as they are opened (page.ts, chosenInSight). */
+/* One that is low (a phone on its side) has no room for the lanes beside either at any time. Neither stays over the page
+   here: the settings come after the lanes, and are brought into sight as they are opened (page.ts, chosenInSight). (In
+   pixels: larger text in a higher window leaves the settings where they are, with their lane in sight over them.) */
 @media (min-width: 701px) and (max-height: 500px) {
     .ens-controls, .ens-inspector { position: static; }
 }

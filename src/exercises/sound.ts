@@ -3,7 +3,7 @@
 // fall. The page plays them (src/exercises/page.ts).
 
 import { LEVELS, clickLevel } from '../audio/levels';
-import { bell, clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit, type Voice } from '../audio/synth';
+import { addHits, bell, clap, click, mixHits, organ, woodblock, SAMPLE_RATE, type Hit, type Voice } from '../audio/synth';
 import { soundsOf } from './rhythm-time';
 import { frequencyOf, frequencyOfMidi } from '../music/pitch';
 import { CARD_NOTES } from '../teach/resource-sets';
@@ -59,6 +59,23 @@ const BAR = 4;
 /** A click on beat `b` of a pattern in four, at `at` seconds: the first beat of each bar is accented, in its sound and its level, as a video's is. */
 const clickHit = (b: number, at: number): Hit => ({ at, voice: click(b % BAR === 0), gain: clickLevel(b % BAR === 0) });
 
+/**
+ * `seconds` of these hits, each sound in them worked out once however often it comes: what mixHits makes of them, made in
+ * the time of adding it up. (Working out every note of a long tune kept whoever pressed Play waiting: six seconds for
+ * sixteen bars of pitches, on a processor slowed six times.) A sound that comes again has to be the same voice, not one
+ * like it.
+ */
+function mixed(hits: readonly Hit[], seconds: number): Float64Array {
+    const samples = new Float64Array(Math.round(seconds * SAMPLE_RATE));
+    addHits(samples, hits);
+    return samples;
+}
+/** The voice `make` makes for each number it is given, made once for each. */
+function voicesOf(make: (n: number) => Voice): (n: number) => Voice {
+    const made = new Map<number, Voice>();
+    return (n) => { const own = made.get(n) ?? make(n); made.set(n, own); return own; };
+}
+
 /** A count-in's sounds, from beat 0: a knock, or a click (the first of each four accented). */
 function countInHits(plan: readonly CountBeat[], beat: number): Hit[] {
     return plan.map((c, b) => (c.knock ? { at: b * beat, voice: woodblock(), gain: KNOCK_GAIN } : clickHit(b, b * beat)));
@@ -83,9 +100,10 @@ export function melody(ids: readonly string[], gap = NOTE_SECONDS, tonic = MIDDL
  */
 export function pitchRow(midis: readonly number[], gap: number = NOTE_SECONDS, voice: (hz: number, seconds: number) => Voice = (hz) => bell(hz)): Timed {
     const starts = midis.map((_, i) => i * gap);
-    const hits: Hit[] = midis.map((midi, i) => ({ at: starts[i], voice: voice(frequencyOfMidi(midi), gap * HUM_SHARE), gain: LEVELS.bellAlone }));
+    const at = voicesOf((midi) => voice(frequencyOfMidi(midi), gap * HUM_SHARE));
+    const hits: Hit[] = midis.map((midi, i) => ({ at: starts[i], voice: at(midi), gain: LEVELS.bellAlone }));
     const last = starts[starts.length - 1] ?? 0;
-    return { samples: mixHits(hits, last + 1.5), starts, countIn: [], shown: [], end: last + gap };
+    return { samples: mixed(hits, last + 1.5), starts, countIn: [], shown: [], end: last + gap };
 }
 
 /**
@@ -224,15 +242,16 @@ export function phraseTrack(def: RhythmDefinition, { beat: withBeat }: { beat: b
     const plan = countInOf(sched.totalBeats - def.countIn, def.countIn);
     const hits: PhraseHit[] = [];
     const sounds: Hit[] = [];
+    const woodblocks = woodblock(), clickOf = { accent: click(true), click: click(false) }, hum = voicesOf((seconds) => organ(HUM_HZ, seconds));
     for (const c of sched.clicks) {
         const tick = c.accent ? 'accent' : 'click';
         if (c.beat < def.countIn) {
             const knock = plan[c.beat].knock;
             hits.push({ at: c.at, kind: 'count-in', sound: knock ? 'knock' : tick, beat: c.beat });
-            sounds.push(knock ? { at: c.at, voice: woodblock(), gain: KNOCK_GAIN } : { at: c.at, voice: click(c.accent), gain: clickLevel(c.accent) });
+            sounds.push(knock ? { at: c.at, voice: woodblocks, gain: KNOCK_GAIN } : { at: c.at, voice: clickOf[tick], gain: clickLevel(c.accent) });
         } else if (withBeat) {
             hits.push({ at: c.at, kind: 'beat', sound: tick, beat: c.beat });
-            sounds.push({ at: c.at, voice: click(c.accent), gain: clickLevel(c.accent) });
+            sounds.push({ at: c.at, voice: clickOf[tick], gain: clickLevel(c.accent) });
         }
     }
     let k = 0;
@@ -240,10 +259,10 @@ export function phraseTrack(def: RhythmDefinition, { beat: withBeat }: { beat: b
         const at = e.onsets[j];
         const seconds = voice === 'hum' ? Math.max(HUM_LEAST, lengths[i][j] * sched.beatSeconds * HUM_SHARE) : undefined;
         hits.push({ at, kind: 'note', sound: voice, beat: e.startBeat + n / d, event: e.id, ...(seconds === undefined ? {} : { seconds }) });
-        sounds.push(seconds === undefined ? { at, voice: clap(++k), gain: CLAP_GAIN } : { at, voice: organ(HUM_HZ, seconds), gain: HUM_GAIN });
+        sounds.push(seconds === undefined ? { at, voice: clap(++k), gain: CLAP_GAIN } : { at, voice: hum(seconds), gain: HUM_GAIN });
     }));
     hits.sort((a, b) => a.at - b.at || a.beat - b.beat);
-    return { schedule: sched, voice, hits, samples: mixHits(sounds, sched.endsAt + 0.6), end: sched.endsAt };
+    return { schedule: sched, voice, hits, samples: mixed(sounds, sched.endsAt + 0.6), end: sched.endsAt };
 }
 
 /** Samples kept in range for a sound card. */

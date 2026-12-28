@@ -25,10 +25,12 @@ import { beatSounds, beatsOf, delayFrom, judge, soundsOf, takeSummary, WINDOW, t
 import { SETTINGS_KEY, TAP_DELAY, TEMPOS, beatSeconds, parseSettings, recordOf, settingsFrom, type Settings } from './settings';
 import { SETTINGS_PICTURES, doStaysOn, settingsProperties, type SettingsPicture } from './settings-pictures';
 import { keysInUse, noteTheKeyboard } from './keyboard-ring';
+import { appPicture, type AppPicture } from '../hub/app-pictures';
 import { carryOverCalm, keepReduce, reduceOnDevice } from '../ui/reduce-animation';
 import { echoTrack, melody, rhythm, SAMPLE_RATE, takeTrack, tapSound, type RhythmVoice, type Take, type Timed } from './sound';
 import { Player, type Cue } from './player';
 import { answerOf, pictureOf, picturesReady } from './pictures';
+import { helpPicture, scalePicture } from './level-pictures';
 import { hashOf, routeOf, type Route } from './route';
 
 const CARDS = new Map(RESOURCE_SETS.flatMap((s) => s.cards.map((c) => [c.id, c] as const)));
@@ -157,7 +159,7 @@ function startOf(p: Play, rounds: number, main: HTMLButtonElement): { readonly i
         el('p', { class: 'how' }, ...sentences.map((sentence) => el('span', {}, sentence))),
         el('p', { class: 'what' }, p.level.about));
     const more = el('p', { class: 'note rounds' }, `${rounds} rounds`);
-    main.textContent = 'Start';
+    face(main, 'play', 'Start');
     main.setAttribute('aria-describedby', 'intro');
     return {
         intro, more,
@@ -168,7 +170,7 @@ function startOf(p: Play, rounds: number, main: HTMLButtonElement): { readonly i
             main.removeAttribute('aria-describedby');
             // The way back is "Stop" once there is something to stop.
             const back = root.querySelector<HTMLElement>('.bar .back');
-            if (back) back.textContent = 'Stop';
+            if (back) face(back, 'stop', 'Stop');
         },
     };
 }
@@ -177,6 +179,15 @@ function drawing(markup: string): Element {
     const holder = document.createElement('template');
     holder.innerHTML = markup;
     return holder.content.firstElementChild!;
+}
+/**
+ * What a button or a way back shows: the app's picture for it, and one word. Its whole name (`name`), where the word is
+ * only part of it, is what a screen reader says and what a pointer resting on it is told.
+ */
+function face<T extends HTMLElement>(control: T, picture: AppPicture, word: string, name = word): T {
+    control.replaceChildren(drawing(appPicture(picture)), el('span', {}, word));
+    if (name !== word) { control.setAttribute('aria-label', name); control.title = name; }
+    return control;
 }
 /**
  * A screen's bar: the way back, its title, and the teaching settings where they apply. An area's activities also have
@@ -193,7 +204,7 @@ function header(title: string, back: { href: string; label: string }, withSettin
     const way = create
         ? el('a', { class: 'to-section', href: back.href, 'aria-label': back.label, title: back.label },
             el('img', { src: SECTION_PICTURES[create], alt: '', draggable: 'false' }), el('span', {}, AREA_TITLE[create]))
-        : el('a', { class: 'back', href: back.href }, back.label);
+        : face(el('a', { class: 'back', href: back.href }), 'prev', back.label);
     const ways = el('div', { class: 'ways' }, way);
     if (create) {
         const link = createOf(create);
@@ -260,7 +271,8 @@ function drawLevels(route: LevelsRoute): void {
         looks = el('div', { class: 'looks', role: 'radiogroup', 'aria-label': kind === 'reading' ? 'Answer with' : 'Cards' },
             el('span', { class: 'looks-label', 'aria-hidden': 'true' }, kind === 'reading' ? 'Answer with' : 'Cards'));
         for (const l of activity.looks) {
-            const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === look), 'data-look': l }, LOOK_NAME[l]);
+            // Each look is shown by its own first card, as the levels under it are.
+            const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(l === look), 'data-look': l }, picture(l, levelsOf(area, kind, l)[0].cards[0]), el('span', {}, LOOK_NAME[l]));
             b.addEventListener('click', () => { if (l !== look) location.replace(hashOf({ ...route, look: l })); });
             looks.append(b);
         }
@@ -270,7 +282,7 @@ function drawLevels(route: LevelsRoute): void {
     if (scalesOf(area).length > 1) {
         scales = el('div', { class: 'scales', role: 'radiogroup', 'aria-label': 'Scale' }, el('span', { class: 'looks-label', 'aria-hidden': 'true' }, 'Scale'));
         for (const s of scalesOf(area)) {
-            const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(s === scale), 'data-scale': s }, SCALE_NAME[s]);
+            const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(s === scale), 'data-scale': s }, drawing(scalePicture(s)), el('span', {}, SCALE_NAME[s]));
             b.addEventListener('click', () => { if (s !== scale) location.replace(hashOf({ area, kind, look, ...(s === 'pentatonic' ? { scale: s } : {}) })); });
             scales.append(b);
         }
@@ -285,7 +297,7 @@ function drawLevels(route: LevelsRoute): void {
             el('span', { class: 'word' }, levelNameOf(level)),
             el('span', { class: 'best' }, best ? `Best: ${best}` : ''),
             el('span', { class: 'desc' }, level.about),
-            el('span', { class: 'cards', 'aria-hidden': 'true' }, ...level.cards.map((id) => picture(look, id))))));
+            el('span', { class: 'cards', 'aria-hidden': 'true' }, ...(level.support ? [drawing(helpPicture(level))] : level.cards.map((id) => picture(look, id)))))));
     });
     const choosers = looks || scales ? el('div', { class: 'choosers' }, looks, scales) : null;
     screen(header(activity.title, { href: hashOf({ area }), label: 'Back' }, true), choosers, list);
@@ -341,6 +353,12 @@ function timedOf(p: Play, round: Round): Timed {
     return melody(round.sequence, beat, round.tonic);
 }
 
+/** The button that follows an answer: on to the next round or, after the last, the score. */
+const onwards = (another: boolean) => {
+    const next = el('button', { type: 'button', class: 'next primary', hidden: '' });
+    return another ? face(next, 'next', 'Next') : face(next, 'flag-end', 'Score', 'See my score');
+};
+
 function drawRound(startAtOnce: boolean): void {
     if (TAPPING.includes(play!.activity.kind)) return drawTake(startAtOnce);
     quiet();
@@ -380,9 +398,9 @@ function drawRound(startAtOnce: boolean): void {
     const score = el('span', { class: 'score' }, `Score ${p.results.reduce((s, r) => s + r.points, 0)}`);
     const main = el('button', { type: 'button', class: 'play primary' });
     const start = startOf(p, roundsFor(kind), main);
-    const undo = el('button', { type: 'button', class: 'undo', hidden: '' }, 'Undo');
-    const again = el('button', { type: 'button', class: 'again', hidden: '' }, 'Hear it with the cards');
-    const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < roundsFor(kind) ? 'Next' : 'See my score');
+    const undo = face(el('button', { type: 'button', class: 'undo', hidden: '' }), 'undo', 'Undo');
+    const again = face(el('button', { type: 'button', class: 'again', hidden: '' }), 'speaker', 'Again', 'Hear it again with the cards');
+    const next = onwards(p.index + 1 < roundsFor(kind));
     const choices = el('div', { class: 'choices', role: 'group', 'aria-label': 'Choose a card' });
     choices.style.setProperty('--c', String(round.choices.length));
     // What each card is called to a screen reader: what it says, or its name where two would say the same (do and the high do).
@@ -509,14 +527,14 @@ function drawRound(startAtOnce: boolean): void {
                 prompt();
                 if (!settings.readingSound) { hide(main); return; }
             } else p.replays++;
-            main.textContent = 'Hear it';
+            face(main, 'speaker', 'Hear it');
             if (!settings.hearAgain) hide(main);
             sound(false);
             return;
         }
         if (p.clockFrom !== null) p.replays++;
         status.textContent = 'Listen…';
-        main.textContent = 'Hear it again';
+        face(main, 'speaker', 'Again', 'Hear it again');
         if (!settings.hearAgain) hide(main);
         sound(false);
     };
@@ -584,7 +602,7 @@ function drawRound(startAtOnce: boolean): void {
     });
 
     delete root.dataset.result;
-    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: startAtOnce ? 'Stop' : 'Back' }, false),
+    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: 'Back' }, false),
         startAtOnce ? null : start.intro,
         el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${roundsFor(kind)}`), score),
         beats, slots, speed,
@@ -642,8 +660,8 @@ function drawTake(startAtOnce: boolean): void {
     const score = el('span', { class: 'score' }, `Score ${p.results.reduce((sum, r) => sum + r.points, 0)}`);
     const main = el('button', { type: 'button', class: 'play primary' });
     const start = startOf(p, rounds, main);
-    const again = el('button', { type: 'button', class: 'again', hidden: '' }, 'Try again');
-    const next = el('button', { type: 'button', class: 'next primary', hidden: '' }, p.index + 1 < rounds ? 'Next' : 'See my score');
+    const again = face(el('button', { type: 'button', class: 'again', hidden: '' }), 'restart', 'Again', 'Try again');
+    const next = onwards(p.index + 1 < rounds);
     const pad = el('button', { type: 'button', class: 'pad', 'aria-describedby': 'take-status' }, el('span', {}, 'Tap'));
 
     const lightBeat = (i: number | null) => {
@@ -788,7 +806,7 @@ function drawTake(startAtOnce: boolean): void {
     };
 
     delete root.dataset.result;
-    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: startAtOnce ? 'Stop' : 'Back' }, false),
+    screen(header(`${p.activity.title} · ${levelNameOf(p.level)}`, { href: hashOf({ ...p.route, level: undefined }), label: 'Back' }, false),
         startAtOnce ? null : start.intro,
         el('p', { class: 'progress' }, el('span', { class: 'round' }, `Round ${p.index + 1} of ${rounds}`), score),
         beats, slots,
@@ -821,13 +839,13 @@ function drawEnd(): void {
         ]));
     const actions = el('div', { class: 'actions' });
     if (s.passed && route.level < levels.length) {
-        const nextLevel = el('button', { type: 'button', class: 'next-level primary' }, `Try ${levelNameOf(levels[route.level])}`);
+        const nextLevel = face(el('button', { type: 'button', class: 'next-level primary' }), 'next', levelNameOf(levels[route.level]), `Try ${levelNameOf(levels[route.level])}`);
         nextLevel.addEventListener('click', () => { startNow = true; location.hash = hashOf({ ...route, level: route.level + 1 }); });
         actions.append(nextLevel);
     }
-    const againBtn = el('button', { type: 'button', class: s.passed && route.level < levels.length ? 'again' : 'again primary' }, 'Play again');
+    const againBtn = face(el('button', { type: 'button', class: s.passed && route.level < levels.length ? 'again' : 'again primary' }), 'restart', 'Again', 'Play again');
     againBtn.addEventListener('click', () => { startNow = true; drawPlay(route); });
-    actions.append(againBtn, el('a', { class: 'button', href: hashOf({ ...route, level: undefined }) }, 'Choose a level'));
+    actions.append(againBtn, face(el('a', { class: 'button', href: hashOf({ ...route, level: undefined }) }), 'prev', 'Levels', 'All the levels'));
 
     screen(header(s.passed ? 'Well done!' : 'Your score', { href: hashOf({ ...route, level: undefined }), label: 'Back' }, false),
         el('p', { class: 'big', 'data-score': String(s.points) }, String(s.points)),
@@ -892,7 +910,8 @@ function buildSettings(): HTMLDialogElement {
         return span;
     };
     /** A setting that is on or off: a switch with its words. */
-    const check = (name: keyof Settings, label: string) => el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }), el('span', {}, label));
+    const check = (name: keyof Settings, label: string, picture?: AppPicture) => el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }),
+        ...(picture ? [drawing(appPicture(picture))] : []), el('span', {}, label));
     /** One of a few choices, as a card: the whole card is its radio button. `says` names it where the card's words alone would not. */
     const pick = (name: string, value: string, says: string | null, ...inside: (Node | string)[]) => el('label', { class: 'pick' },
         el('input', { type: 'radio', name, value, ...(says === null ? {} : { 'aria-label': says }) }), el('span', { class: 'card' }, ...inside));
@@ -922,13 +941,13 @@ function buildSettings(): HTMLDialogElement {
                 check('calm', 'Reduce animation: nothing grows or slides (on this device, in See Song too)')),
             group('Tempo', 'tempo',
                 tempo,
-                check('countIn', 'Count four beats in before a rhythm'),
-                check('bySpeed', 'Quicker answers score more (shows a speed bar)'),
+                check('countIn', 'Count four beats in before a rhythm', 'count-in'),
+                check('bySpeed', 'Quicker answers score more (shows a speed bar)', 'runner'),
                 el('p', { class: 'note tap-rule' }, 'Tapping: within a tenth of a beat is on the beat (green, full points); further off is amber, half points.'),
                 el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton))),
         el('div', { class: 'col' },
             group('What is heard', 'heard',
-                check('hearAgain', 'Offer "Hear it again" before answering'),
+                check('hearAgain', 'Offer "Hear it again" before answering', 'speaker'),
                 check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
                 check('readingSound', 'Read the note: play the note as it appears')),
             // Where do is in Pitch: one choice of two, each a card with its drawing, and under them the key do stays on,

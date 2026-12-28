@@ -1820,9 +1820,7 @@
             #make-bar-head { grid-column: 1 / -1; justify-self: center; align-items: center; padding-left: 0; border-left: 0; }
         }
         /* The note's length, at the start of the tools' side of the bar, with the same line before the tools. */
-        #make-bar-length { grid-area: tools; justify-self: start; padding-right: 10px; border-right: 2px solid var(--border); }
-        #make-bar-length .make-field { flex-direction: column; align-items: flex-start; gap: 2px; }
-        #make-bar-length .make-field > span { font-size: 0.9rem; line-height: 1.2; }
+        #make-bar-length { grid-area: tools; justify-self: start; padding-right: 7px; border-right: 2px solid var(--border); }
         /* The row over the tray holds only what the bar has no room for: with nothing in it, it is not shown. */
         .make-controls[data-empty] { display: none; }
 
@@ -1942,6 +1940,13 @@
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
+        /* How long the next card is held: the note of that length, as the stave writes it, stands in the list before its
+           words (make-board.ts draws it), so the list needs no words beside it. In a window of 1280 x 720 the bar has
+           113 px for it and the line after it, which is what they take. A press on the note is a press on the list. */
+        #make-beats-field { position: relative; }
+        #make-beats-field select { padding: 0 0 0 23px; }
+        .make-note { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+        .make-note svg { display: block; width: auto; height: 27px; fill: currentColor; }
         /* Which cards: the section's kinds (two for Rhythm, three for Pitch), all named, the one on show marked, each
            other a link to its screen. The lines between them are gaps the switch's own colour shows through, so two
            kinds that are not on show are told apart, and a kind on a second row has a line over it. */
@@ -2002,6 +2007,14 @@
         .stave-rest svg { width: 10px; height: 28px; fill: currentColor; }
         .stave-field { display: inline-flex; align-items: center; gap: 8px; }
         .stave-field > span { min-width: 0; }
+        /* A picture before a field's word, on the pale ground it is drawn for. */
+        .stave-pic { flex: none; display: block; box-sizing: border-box; width: 38px; height: 38px; padding: 2px; background: #c9c4fb; border-radius: 10px; }
+        /* What Bell colours does: three notes as the stave writes them, each head in its bell's colour, edged dark. */
+        .stave-bells { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 8px; background: #fff; border-radius: 8px; }
+        .stave-bells svg { display: block; width: auto; height: 26px; fill: #1a1640; }
+        .stave-bells path { fill: var(--bell); stroke: #1a1640; stroke-width: 0.12; }
+        /* It keeps its own white in the system's colours: its stems are ink, and could not be seen on a dark page. */
+        @media (forced-colors: active) { .stave-bells { forced-color-adjust: none; } }
         /* Note length, above the pitch keys: each note the stave writes, drawn as it is written, its beats under it. The
            one chosen is yellow and edged in ink, so it is not told by its colour alone; each radio button is see-through
            over its whole tile, so a tap anywhere on the tile chooses it. */
@@ -2081,9 +2094,10 @@
            so each view starts as far down the window as the other, and the longest still ends inside it. */
         #rhythm-practice, #pitch-practice { --from: clamp(1rem, 7vh, 4.5rem); margin-top: var(--from); max-height: calc(100% - var(--from) - 1rem); padding: 0; }
         .practice-top, .practice-ways, .practice-tools, .practice-facts, .practice-facts > span { display: flex; align-items: center; }
-        /* The ways, the facts and the tools are one line where the view is wide enough for it, and two where it is not. The
-           view is moved so that the beat heard is in sight (practice-view.ts, follow), and its head stays at its top as it
-           is, clear of the bars that go under it: Stop is always under the hand. */
+        /* The ways, the facts and the tools are one line where the view is wide enough for it, two where it is not, and
+           three on a narrow phone. The view is moved so that the beat heard is in sight, unless the teacher has moved it
+           since (practice-view.ts, follow), and its head stays at its top as it is, clear of the bars that go under it:
+           Stop is always under the hand. */
         .practice-head { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.4rem; padding: var(--pad) var(--pad) .9rem; background: var(--surface); }
         .practice-head.stays { position: sticky; top: 0; z-index: 1; }
         /* (The room round the edges is the head's and the music's own, and not the view's: how far down a head stays in a
@@ -3477,7 +3491,7 @@
         <div class="app-left">
         <nav id="app-place" class="app-place" aria-label="Where you are">
             <a id="place-back" class="button secondary small ctl-btn place-btn" href="/" data-leave="the start menu" title="Back to the start menu" aria-label="Back to the start menu" aria-description=""><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-out"/></svg><span class="ctl-label">Menu</span></a>
-            <a id="place-across" class="button secondary small ctl-btn place-btn" href="/resources/" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-resources"/></svg><span class="ctl-label">Resources</span></a>
+            <a id="place-across" class="button secondary small ctl-btn place-btn" href="/resources/" aria-description="" hidden><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-resources"/></svg><span class="ctl-label">Resources</span></a>
         </nav>
         <!-- A board of cards: the page's name stands here, beside the way back, and is its heading (See Song's own over
              the stage is not shown then). Its kinds of card stand under it on a window wide enough
@@ -3751,8 +3765,9 @@
                 <div id="make-controls" class="make-controls" hidden>
                     <!-- Which cards: this section's kinds, each its own screen; a board never mixes them. -->
                     <nav id="make-kinds" class="make-kinds" aria-label="Cards" hidden></nav>
-                    <!-- Pitch boards only: how long the next card you place is held, called as the stave calls it. The length is written on the tile. -->
-                    <label class="make-field" id="make-beats-field" for="make-beats" hidden><span>Note length</span>
+                    <!-- Pitch boards only: how long the next card you place is held, called as the stave calls it, and shown as the
+                         note the stave writes for it (make-board.ts draws it). The length is written on the tile. -->
+                    <label class="make-field" id="make-beats-field" for="make-beats" title="Note length" hidden><span class="vh">Note length</span><span id="make-beats-note" class="make-note" aria-hidden="true"></span>
                         <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
                     <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time.
                          It stands at the tray's end, after the Pentatonic box, where it fits there. -->
@@ -3832,10 +3847,10 @@
                             <button id="stave-rest" type="button" class="stave-rest">Rest</button>
                         </div>
                         <div class="stave-row">
-                            <label class="stave-field" for="stave-time"><span>Time</span><select id="stave-time"></select></label>
+                            <label class="stave-field" for="stave-time"><img class="stave-pic" src="/src/ensemble/pictures/beats.png" alt="" draggable="false"><span>Time</span><select id="stave-time"></select></label>
                             <label class="stave-field" for="stave-key"><span>Key</span><select id="stave-key"></select></label>
                         </div>
-                        <label class="stave-row stave-switch" for="stave-colours"><input type="checkbox" id="stave-colours" role="switch"><span>Bell colours</span></label>
+                        <label class="stave-row stave-switch" for="stave-colours"><input type="checkbox" id="stave-colours" role="switch"><span id="stave-bells" class="stave-bells" aria-hidden="true"></span><span>Bell colours</span></label>
                         <label class="stave-row stave-check" for="stave-names"><input type="checkbox" id="stave-names" checked><span>Show the pitch</span></label>
                         <!-- What the tune is for, parted from the writing of it by a line: picture tiles, as the page's other
                              tools are, a picture and one word (the owner, 28 December 2026: pictures before words, and no

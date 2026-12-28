@@ -270,6 +270,19 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
     // then those where the note's length stands in the strip as well, which in a short window has room for the two ways'
     // words only from 1260 px. (Before those rules the strip took two lines on an upright tablet, and 1180 to 1220 px wide
     // in a short window, and the page was 48 px shorter.)
+    test('a reader has the name of each picture button once, and nothing after it: the way back and the way across, the ways between pages, the video and the piece', async ({ page }) => {
+        for (const screen of ['rhythm', 'pitch'] as const) {
+            await open(page, screen, { width: 1280, height: 720 });
+            for (const id of ['place-back', 'place-across', 'make-prev', 'make-next', 'btn-make-video', 'btn-make-ensemble']) {
+                const button = page.locator(`#${id}`), name = (await button.getAttribute('aria-label'))!;
+                await expect(button, `${screen}, ${id}`).toBeVisible();
+                await expect(button, `${screen}, ${id}`).toHaveAccessibleName(name);
+                await expect(button, `${screen}, "${name}" is under the pointer`).toHaveAttribute('title', name);
+                await expect(button, `${screen}, "${name}" is said once`).toHaveAccessibleDescription('');
+            }
+        }
+    });
+
     test('where the strip has not the room for every word, the pages\' words give way before the page is made shorter: each button keeps its picture and its name, and the strip stays one line', async ({ page }) => {
         const word = (id: string) => page.locator(`#${id} .make-pages-word`);
         for (const [section, width, height, ways, add, length] of [

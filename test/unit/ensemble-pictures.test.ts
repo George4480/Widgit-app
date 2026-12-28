@@ -1,9 +1,9 @@
-// The Ensemble page's pictures (src/ensemble/pictures.ts) and its tiles' colours (src/ensemble/ensemble.css). The page is
-// apart from the one that keeps the app's drawings in a sprite, so it has copies of the few it uses: they are held here to
-// the drawings they are copies of, so that one idea is one picture everywhere.
+// The Ensemble page's pictures (src/ensemble/pictures.ts) and its tiles' colours (src/ensemble/ensemble.css). The app's own
+// among them come from one list, which test/unit/app-pictures.test.ts holds to the app's sprite.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DRAWN, FROM_THE_APP, LANES, STAND_INS, pictureMarkup, type Picture } from '../../src/ensemble/pictures';
+import { FROM_THE_APP, LANES, STAND_INS, pictureMarkup, type Picture } from '../../src/ensemble/pictures';
+import { APP_PICTURES, DRAWN } from '../../src/hub/app-pictures';
 
 const read = (path: string) => fs.readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const PAGE = read('resource-creator/index.html');
@@ -19,10 +19,8 @@ const ALL = [...LOGOS, 'lanes', ...Object.keys(FROM_THE_APP), ...Object.keys(STA
 
 describe('the Ensemble page\'s pictures', () => {
     it('each it shares with the app is the app\'s own drawing, line for line', () => {
-        for (const [name, [id, body]] of Object.entries(FROM_THE_APP)) {
-            const theirs = symbol(`pi-${id}`);
-            expect(theirs.box, name).toBe('0 0 64 64');
-            expect(`<g ${DRAWN}>${body}</g>`, `${name}, which is the app's "${id}"`).toBe(theirs.body);
+        for (const [name, id] of Object.entries(FROM_THE_APP)) {
+            expect(pictureMarkup(name as Picture), `${name}, which is the app's "${id}"`).toContain(`viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g ${DRAWN}>${APP_PICTURES[id]}</g></svg>`);
         }
         const lanes = symbol(LANES[0]);
         expect([lanes.box, lanes.body]).toEqual(['0 0 96 60', `<g ${DRAWN}>${LANES[1]}</g>`]);

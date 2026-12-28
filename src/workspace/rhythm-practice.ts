@@ -1,9 +1,10 @@
 // Practise the rhythm: a read-only view of a tune's rhythm, without its pitches, over Notation's stave. Each beat is shown
 // struck, held or resting, bar by bar (src/music/beat-cells.ts), and Play sounds it as Rhythm sounds its cards
-// (phraseTrack in src/exercises/sound.ts), lighting each beat as it is heard. It owns no editor, route, project or saved
+// (phraseTrack in src/exercises/sound.ts), lighting each beat as it is heard. The steady beat comes in, or goes, while the
+// rhythm sounds: a change of it does not stop what is being played to. It owns no editor, route, project or saved
 // audio: it reads the rhythm it is given and writes nothing back, so the tune, its cursor and its undo are as they were.
 // How it opens, closes and keeps the keys is practice-view.ts, which Practise the pitch shares.
-import { Player, type Cue } from '../exercises/player';
+import { Player, type Cue, type TakeOver } from '../exercises/player';
 import { phraseTrack, SAMPLE_RATE } from '../exercises/sound';
 import { beatCellsOf, type BeatKind } from '../music/beat-cells';
 import { parseRhythm, schedule, type RhythmDefinition } from '../music/rhythm';
@@ -35,8 +36,11 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
     const beatSwitch = dialog.querySelector<HTMLInputElement>('#rhythm-practice-beat')!;
     const player = new Player();
     let active: HTMLElement | undefined;
-    let run: (() => void) | undefined;
+    /** Sound the rhythm, with the steady beat as its switch is: from its start, or on from a place in what is sounding (`over`). */
+    let run: ((over: TakeOver | null) => void) | undefined;
     let playing = false;
+    /** When Play last came to be Stop: a press made before that was made on Play, and stops nothing. */
+    let since = 0;
 
     const stop = (message = '') => {
         player.stop();
@@ -49,8 +53,8 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
 
     // The view on its own history entry, closed by the browser's Back, with the keys its own (practice-view.ts).
     const view = practiceView(dialog, { mark: 'rhythmPractice', from, back, stop: () => stop(), clear: () => { run = undefined; bars.replaceChildren(); } });
-    play.onclick = () => { if (playing) stop('Playback stopped.'); else if (dialog.open) run?.(); };
-    beatSwitch.onchange = () => { if (playing) stop('Stopped. Play again to hear the change.'); };
+    play.onclick = (event) => { if (!playing) run?.(null); else if (event.timeStamp > since) stop('Playback stopped.'); };
+    beatSwitch.onchange = () => { if (playing) run?.(player.takeOver()); };
 
     return {
         close: () => view.close(),
@@ -103,7 +107,9 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
             // Every beat as wide as in a whole bar, so a short last bar is short, not stretched.
             bars.style.setProperty('--beats', String(def.beatsPerBar));
             bars.replaceChildren(content);
-            run = () => {
+            /** How many of the cues have run: a sound that goes on from the one before it has the rest of them. */
+            let done = 0;
+            run = (over) => {
                 // Rhythm's own sounds, timed by the tune: its count-in, and each note hummed for as long as it lasts.
                 const track = phraseTrack(def, { beat: beatSwitch.checked });
                 const seconds = track.samples.length / SAMPLE_RATE;
@@ -113,26 +119,33 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
                     active?.setAttribute('aria-current', 'step');
                 };
                 // The bar a beat is in, and the one after it, are kept in sight.
-                const follow = (cell: HTMLElement) => {
+                const follow = (cell: HTMLElement, start: boolean) => {
                     const bar = cell.closest('section')!;
-                    view.follow(bar.getBoundingClientRect(), (bar.nextElementSibling ?? bar).getBoundingClientRect());
+                    view.follow(bar.getBoundingClientRect(), (bar.nextElementSibling ?? bar).getBoundingClientRect(), start);
                 };
                 const cues: Cue[] = timing.clicks.map(({ beat, at }) => ({ at, run: () => {
                     // The count-in is lit while it is counted, and then each beat.
                     if (beat < def.countIn) { light(countInFact); return; }
                     const cell = cells[beat - def.countIn];
                     light(cell);
-                    follow(cell);
+                    follow(cell, false);
                     if (beat === def.countIn) status.textContent = 'Playing rhythm.';
                 } }));
                 // The last beat goes out as the tune ends; the sound's tail dies away before it is finished.
                 cues.push({ at: track.end, run: () => light(undefined) });
                 cues.push({ at: seconds, run: () => stop('Rhythm finished.') });
-                playing = true;
-                showPlay(play, true, 'rhythm');
-                status.textContent = def.countIn ? 'Count-in.' : 'Playing rhythm.';
-                follow(cells[0]);
-                void player.play(track.samples, cues);
+                if (!over) {
+                    done = 0;
+                    playing = true;
+                    showPlay(play, true, 'rhythm');
+                    status.textContent = def.countIn ? 'Count-in.' : 'Playing rhythm.';
+                    follow(cells[0], true);
+                }
+                const from = over ? Math.min(over.at, seconds) : 0;
+                const rest = cues.map((cue, i): Cue => ({ at: cue.at - from, run: () => { done = i + 1; cue.run(); } })).slice(done);
+                void player.play(track.samples.subarray(Math.min(Math.round(from * SAMPLE_RATE), track.samples.length - 1)), rest, over);
+                // (Where the beat came in or went, it was Stop all along.)
+                if (!over) since = performance.now();
             };
             view.show();
             return { ok: true };

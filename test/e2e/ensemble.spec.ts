@@ -83,6 +83,9 @@ const nextBeat = (page: Page) => page.getByRole('button', { name: 'Next beat' })
 const inspector = (page: Page) => page.locator('.ens-inspector');
 const field = (page: Page, name: string) => inspector(page).getByLabel(name, { exact: true });
 const told = (page: Page) => page.locator('.ens-told:visible');
+const tempoBox = (page: Page) => page.getByLabel('Tempo', { exact: true });
+/** Why a tempo is refused. */
+const NO_SUCH_TEMPO = 'The tempo is a whole number of beats a minute, from 40 to 160.';
 const playButton = (page: Page) => page.locator('.ens-play');
 /** The piece's beats in a bar, where they are a part's own and not to be chosen: whose they are is their name. */
 const barsOf = (page: Page, part: string) => page.locator('.ens-metre').getByRole('button', { name: `4 beats in a bar, as "${part}" is written`, exact: true });
@@ -120,6 +123,18 @@ async function openPiece(page: Page): Promise<void> {
     await expect(pieceMore(page)).toHaveAttribute('aria-expanded', 'true');
     for (const list of [countInList(page), steadyList(page), endsList(page)]) await expect(list).toBeVisible();
 }
+/**
+ * Every part of the example but the bells set to repeat, and the bells chosen: once they repeat too, there is nothing to
+ * say where the piece ends. It goes on ending where it did, and what is told of that says where it is set.
+ */
+async function everyOtherRepeats(page: Page): Promise<void> {
+    for (const name of ['Drum', 'Fruit', 'Tune']) {
+        await headOf(page, name).click();
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+    }
+    await headOf(page, 'Bells').click();
+}
+const WHERE_IT_ENDS = 'You can change that in the piece\'s Settings, under "Ends".';
 /** Type a number into a box of the inspector and press Enter. */
 async function type(page: Page, name: string, value: string): Promise<void> {
     await field(page, name).fill(value);
@@ -332,9 +347,20 @@ test.describe('Ensemble: pictures before words', () => {
             own.set(inside, word);
         }
     }
+    /**
+     * Every control on show that is neither a tile nor a named list or box, by what it is. There are five, and any other is
+     * its tag and its words: a lane's head (its part's picture and name), the box of the piece's name, the box of its
+     * tempo beside the metronome, a part's handle, and what may be tried of the piece, which is said in a whole sentence.
+     */
+    const otherControls = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button, a[href], select, input, textarea, summary, [role="button"], [role="menuitem"], [role="slider"]')]
+        .filter((c) => c.checkVisibility({ visibilityProperty: true }) && c.getBoundingClientRect().width > 2 && !c.closest('.ens-tile, .ens-field'))
+        .map((c) => c.matches('.ens-head-pick') && c.querySelector('img, svg') ? 'a lane\'s head' : c.matches('input.ens-title') ? 'the piece\'s name' : c.matches('.ens-set:has(img, svg) input') ? 'its tempo'
+            : c.matches('.ens-handle') ? 'a part\'s handle' : c.matches('.ens-notes .ens-try') ? 'what may be tried' : `${c.tagName.toLowerCase()} "${c.innerText.trim()}"`));
+    const OTHERS = ['a lane\'s head', 'the piece\'s name', 'its tempo', 'a part\'s handle', 'what may be tried'];
     /** What holds of every one of them, whatever is open: held at each step of the test below. */
     async function expectPictures(page: Page, where: string, least: number): Promise<Awaited<ReturnType<typeof tilesNow>>> {
         await expectRightPictures(page, where);
+        expect((await otherControls(page)).filter((c) => !OTHERS.includes(c)), `${where}: controls that are no picture and word`).toEqual([]);
         const all = await tilesNow(page);
         expect(all.length, `${where}: how many`).toBeGreaterThanOrEqual(least);
         const width = page.viewportSize()!.width;
@@ -811,7 +837,8 @@ test.describe('Ensemble: the example piece', () => {
         // The lanes are one drawing, described beat by beat for whoever cannot see it.
         const canvas = page.locator('canvas.ens-canvas');
         await expect(canvas).toHaveAttribute('role', 'img');
-        await expect(canvas).toHaveAttribute('aria-describedby', 'ens-now');
+        await expect(canvas).toHaveAccessibleName('The piece: every part, beat by beat');
+        await expect(canvas).toHaveAccessibleDescription('Drum: starts on beat 1 Tune: starts on beat 1 Bells: comes in on beat 5 Fruit: starts on beat 1');
         await expect(page.locator('#ens-now li')).toHaveText(['Drum: starts on beat 1', 'Tune: starts on beat 1', 'Bells: comes in on beat 5', 'Fruit: starts on beat 1']);
         // What is worth knowing of the piece is under it: its two tunes are in two keys, and nothing was moved. What may
         // be tried about it is one press away.
@@ -2536,6 +2563,169 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         await expect(inspector(page)).toBeHidden();
     });
 
+    for (const [by, width, height] of [['the mouse', 1366, 768], ['a finger', 1024, 768]] as const) {
+        test(`one press does what it is on with a line told over the lanes, or in a part's settings: the line stays until the press is over (${by})`, async ({ browser }) => {
+            const context = await browser.newContext({ viewport: { width, height }, hasTouch: by === 'a finger', acceptDownloads: true });
+            const page = await context.newPage();
+            const press = async (target: Locator) => {
+                const b = (await target.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+                if (by === 'a finger') await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+            };
+            /** Save, which tells what the file is called and pushes the lanes down; then type a tempo, and press at once. */
+            const typedAfterSave = async (bpm: string, target: Locator) => {
+                await captureDownload(page, () => saveButton(page).click());
+                await expect(told(page)).toContainText('Saved in this device\'s downloads as');
+                await page.getByLabel('Tempo', { exact: true }).focus();
+                await retype(page, bpm);
+                await press(target);
+            };
+            await open(page);
+            await example(page);
+            await typedAfterSave('100', playButton(page));
+            await expect(playButton(page), 'Play').toHaveText('Pause');
+            expect((await piece(page))!.tempo).toBe(100);
+            await expect(told(page), 'what was told is put away once the press is over').toHaveCount(0);
+            await playButton(page).click();
+            await typedAfterSave('101', headOf(page, 'Tune'));
+            await expect(inspector(page).getByRole('heading', { level: 2 }), 'a lane\'s head').toHaveText('Tune');
+            expect((await piece(page))!.tempo).toBe(101);
+            await page.keyboard.press('Escape');
+            // A tempo that cannot be taken: the press is still what it is on, and why is told once it is over.
+            await page.getByLabel('Tempo', { exact: true }).focus();
+            await retype(page, '9999');
+            await press(headOf(page, 'Drum'));
+            await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Drum');
+            expect((await piece(page))!.tempo).toBe(101);
+            await expect(told(page)).toHaveText(NO_SUCH_TEMPO);
+            await expect(told(page)).toBeInViewport({ ratio: 1 });
+            // Told in a part's settings it is at their foot, and they stand on the window's: all that is over it goes down as it goes.
+            const beat = inspector(page).getByLabel('beat', { exact: true }), settings = inspector(page).getByRole('button', { name: 'Settings: name, look and sound' });
+            await beat.focus();
+            await retype(page, '9');
+            await page.keyboard.press('Tab');
+            await expect(told(page)).toHaveText('A bar of this piece has 4 beats.');
+            await beat.focus();
+            await retype(page, '2');
+            await press(settings);
+            await expect(settings, 'a part\'s Settings').toHaveAttribute('aria-expanded', 'true');
+            expect((await piece(page))!.parts[0].entry.at).toBe(1);
+            await expect(told(page)).toHaveCount(0);
+            await context.close();
+        });
+    }
+
+    for (const [width, height] of [[1366, 768], [390, 844], [390, 664]] as const) {
+        test(`why what was typed is refused is told, whatever the press that took it does as well (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            const settings = inspector(page).getByRole('button', { name: 'Settings: name, look and sound' }), whole = (await piece(page))!;
+            /** Type a tempo there is not, and press at once: what the press does is done, and why is told, first, with what else there is to tell. */
+            const typed = async (what: string, target: Locator, done: () => Promise<void>, also = '') => {
+                await tempoBox(page).focus();
+                await retype(page, '999');
+                await pressAt(page, target);
+                await done();
+                await expect(told(page), what).toHaveText(`${NO_SUCH_TEMPO}${also}`);
+                await expect(told(page), `${what}: told in sight`).toBeInViewport({ ratio: 1 });
+                expect(await inSight(told(page)), `${what}: with nothing over it`).toBeGreaterThanOrEqual(80);
+                await expect(tempoBox(page)).toHaveValue('80');
+                // Seen, it is over with the next thing done.
+                await headOf(page, 'Fruit').click();
+                await expect(told(page), what).toHaveCount(0);
+                await page.keyboard.press('Escape');
+                await expect(inspector(page)).toBeHidden();
+            };
+            // (The bells' head: with the tempo's box in sight on a phone, the first lanes are over the window's top.)
+            await typed('a lane\'s head', headOf(page, 'Bells'), () => expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Bells'));
+            await typed('the piece\'s Settings', pieceMore(page), () => expect(endsList(page)).toBeVisible());
+            await pieceMore(page).click();
+            // And with a part's settings open, whose lane is brought back into sight: it is told clear of them, and not under them.
+            await headOf(page, 'Bells').click();
+            await typed('the piece\'s Settings, with a part\'s open', pieceMore(page), () => expect(endsList(page)).toBeVisible());
+            await pieceMore(page).click();
+            await headOf(page, 'Tune').click();
+            await typed('a part\'s Settings', settings, () => expect(settings).toHaveAttribute('aria-expanded', 'true'));
+            await headOf(page, 'Tune').click();
+            await settings.click();
+            await field(page, 'Listen to').selectOption({ label: 'This part alone' });
+            await page.keyboard.press('Escape');
+            const all = page.getByRole('button', { name: 'All: hear all the parts' });
+            await typed('All', all, () => expect(all).toBeHidden());
+            // A step of the piece, which tells something of its own; and one taken back. On a phone they are not in the
+            // window with the tempo's box.
+            if (width < 700) return;
+            await typed('Try', page.getByRole('button', { name: 'Try "Bells" with do on G' }), async () => expect((await piece(page))!.parts[2]).not.toEqual(whole.parts[2]), ' "Bells" is now do on G here (made do on C). Its own music is not changed, and Undo puts it back.');
+            await typed('Undo', page.getByRole('button', { name: 'Undo' }), async () => expect(await piece(page)).toEqual(whole));
+            await captureDownload(page, async () => { await tempoBox(page).focus(); await retype(page, '999'); await pressAt(page, saveButton(page)); });
+            await expect(told(page), 'Save').toHaveText(new RegExp(`^${NO_SUCH_TEMPO.replace(/[.]/g, '\\.')} Saved in this device's downloads as `));
+            // Refused in the settings of a part that the press puts away, it is told by the toolbar.
+            await headOf(page, 'Bells').click();
+            await field(page, 'beat').focus();
+            await retype(page, '9');
+            await pressAt(page, headOf(page, 'Tune'));
+            await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Tune');
+            await expect(told(page)).toHaveText('A bar of this piece has 4 beats.');
+            await expect(told(page)).toBeInViewport({ ratio: 1 });
+            await expect(told(page)).toHaveClass(/\brefused\b/);
+            // What else changed with what was typed is told the same way; but not where the press has taken it back.
+            await pieceMore(page).click();
+            await endsList(page).selectOption({ label: 'After bar 3' });
+            for (const [what, target] of [['a lane\'s head', headOf(page, 'Drum')], ['Undo', page.getByRole('button', { name: 'Undo' })]] as const) {
+                await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Tune');
+                await field(page, 'bar').focus();
+                await retype(page, '3');
+                await pressAt(page, target);
+                if (what === 'Undo') {
+                    await expect(field(page, 'bar')).toHaveValue('1');
+                    await settled(page);
+                    await expect(told(page), what).toHaveCount(0);
+                } else {
+                    await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText('Drum');
+                    await expect(told(page), what).toHaveText('The piece now ends after bar 4, so that every part has finished.');
+                    await expect(told(page)).not.toHaveClass(/\brefused\b/);
+                    await page.getByRole('button', { name: 'Undo' }).click();
+                    await headOf(page, 'Tune').click();
+                }
+            }
+        });
+    }
+
+    for (const how of ['mouseup', 'keydown', 'contextmenu', 'pointercancel', 'dragend'] as const) {
+        test(`however a press ends, what waited for it is told then, and not before (${how})`, async ({ page }) => {
+            await page.setViewportSize({ width: 1366, height: 768 });
+            await open(page);
+            await example(page);
+            const lanes = (await page.locator('.ens-heads').boundingBox())!;
+            await tempoBox(page).focus();
+            await retype(page, '999');
+            // Pressed on the way back, which is a link: held down, and never let go of on it.
+            const back = (await page.getByRole('link', { name: 'Back to the start menu' }).boundingBox())!;
+            await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
+            await page.mouse.down();
+            await expect(tempoBox(page), 'the change is refused as the press goes down').toHaveValue('80');
+            await settled(page);
+            await expect(told(page)).toHaveCount(0);
+            expect(await page.locator('.ens-heads').boundingBox(), 'and nothing has moved').toEqual(lanes);
+            if (how === 'mouseup') { await page.mouse.move(back.x + back.width / 2, 700); await page.mouse.up(); }
+            else if (how === 'keydown') await page.keyboard.press('Shift');
+            // What the browser sends in place of a release: as its own menu opens, as a pen's touch becomes a scroll, and
+            // as something dragged is let go of.
+            else await page.evaluate((type) => { document.body.dispatchEvent(new Event(type, { bubbles: true })); }, how);
+            await expect(told(page)).toHaveText(NO_SUCH_TEMPO);
+        });
+    }
+
+    test('a list opened by the mouse does not hold up what is told: the browser never says that its press has ended', async ({ page }) => {
+        await open(page);
+        await example(page);
+        await everyOtherRepeats(page);
+        await field(page, 'Repeat: when its music ends').dispatchEvent('mousedown', { button: 0 });
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+        await expect(told(page)).toContainText(WHERE_IT_ENDS);
+        await expect(told(page)).toBeInViewport({ ratio: 1 });
+    });
+
     test('Undo by the keyboard takes back a change that was typed, with the focus still in its box; while something is being typed the keys are the box\'s own', async ({ page }) => {
         await open(page);
         await example(page);
@@ -3062,7 +3252,7 @@ test.describe('Ensemble: files as a teacher has them', () => {
         await page.getByRole('button', { name: 'Undo' }).click();
         expect(await asks(), 'undone to no piece').toBe(true);
         await page.getByRole('link', { name: 'Back to the start menu' }).click();
-        await expect(page.getByRole('dialog').locator('p')).toHaveText('"Example piece" is put away, and this device could not keep it. It is lost when you leave. To keep it, stay, press Redo until it is back, and press Save.');
+        await expect(page.getByRole('dialog').locator('p')).toHaveText('"Example piece" is put away, and this device could not keep it. It is lost when you leave. To keep it, stay, press Redo until it is as you left it, and press Save.');
         await page.getByRole('button', { name: 'Stay here' }).click();
         await page.getByRole('button', { name: 'Redo' }).click();
         // The page's own way out asks in its own words, and "Leave" is not asked twice.
@@ -3771,6 +3961,100 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         await expect(inspector(page)).toBeHidden();
     });
 
+    /** A piece longer than a phone's lanes: sixteen beats of Ta, and two notes on bells, whose part is chosen. Fast, so that a test is short. */
+    const longOnAPhone = async (page: Page) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page);
+        await bring(page, cardBoard('long.json', 'syllables', Array.from({ length: 16 }, () => ['ta'] as const)), TWO_NOTES);
+        await expect(heads(page)).toHaveCount(2);
+        await page.getByLabel('Tempo', { exact: true }).fill('150');
+        await page.getByLabel('Tempo', { exact: true }).press('Enter');
+        await step(page, 1);
+    };
+    /** Where something is across the lanes' window: from its left to its right, and the window's width. */
+    const across = (target: Locator) => target.evaluate((el) => {
+        const r = el.getBoundingClientRect(), s = document.querySelector('.ens-scroll')!.getBoundingClientRect();
+        return { from: r.left - s.left, to: r.right - s.left, of: s.width };
+    });
+    const handle = (page: Page) => page.locator('.ens-handle');
+    /** A beat comes and goes in two fifths of a second: it is looked for on every frame. */
+    const untilBeat = (page: Page, beat: number) => page.waitForFunction((n) => Number(/^Beat (\d+)/.exec(document.querySelector('#ens-beat')!.textContent!)?.[1] ?? 0) >= n, beat);
+    const scrolledTo = (page: Page) => page.locator('.ens-scroll').evaluate((el) => el.scrollLeft);
+
+    test('while the piece plays, the lanes keep still under a finger that holds a part\'s handle: the part stays where it is, and the lanes go on with the beat once it is let go', async ({ page }) => {
+        await longOnAPhone(page);
+        await heads(page).nth(1).locator('.ens-head-pick').click();
+        await settled(page);
+        await playButton(page).click();
+        const from = (await handle(page).boundingBox())!, x = from.x + from.width / 2, y = from.y + from.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        const lanes = await scrolledTo(page);
+        await untilBeat(page, 7);
+        expect(await scrolledTo(page), 'the lanes').toBe(lanes);
+        await page.mouse.move(x + 1, y);
+        expect(await handle(page).boundingBox(), 'the handle').toEqual(from);
+        await page.mouse.up();
+        expect((await piece(page))!.parts[1].entry.at, 'the part').toBe(0);
+        expect((await piece(page))!.parts, 'and the piece').toHaveLength(2);
+        await expect.poll(() => scrolledTo(page), 'the lanes have gone on').toBeGreaterThan(lanes);
+    });
+
+    test('on a phone all of what a finger presses of a handle is in the lanes at the piece\'s first beat, and taken hold of by either side of it a hand that shakes moves nothing', async ({ page }) => {
+        await longOnAPhone(page);
+        await heads(page).nth(1).locator('.ens-head-pick').click();
+        await settled(page);
+        const { from, to, of } = await across(handle(page));
+        expect(from).toBeGreaterThanOrEqual(0);
+        expect(to).toBeLessThanOrEqual(of);
+        expect(to - from, 'a finger wide').toBeGreaterThanOrEqual(44);
+        // What is seen of it is on the beat's own edge, as it is on every other beat.
+        const grip = await page.locator('.ens-handle-grip').evaluate((el) => { const r = el.getBoundingClientRect(); return (r.left + r.right) / 2; });
+        expect(Math.abs(grip - (await cell(page, 1, 0)).x), 'the grip, from the first beat\'s edge').toBeLessThanOrEqual(2);
+        const box = (await handle(page).boundingBox())!, y = box.y + box.height / 2, column = (await cell(page, 1, 1)).x - (await cell(page, 1, 0)).x;
+        for (const x of [box.x + 1, box.x + box.width - 2]) {
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + 1, y);
+            await page.mouse.up();
+            expect((await piece(page))!.parts[1].entry.at, 'where it was').toBe(0);
+        }
+        // Slid by the width of three beats, from its side: three beats later.
+        await page.mouse.move(box.x + box.width - 2, y);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width - 2 + column * 3, y, { steps: 5 });
+        await page.mouse.up();
+        expect((await piece(page))!.parts[1].entry.at).toBe(3);
+    });
+
+    test('moved by the keyboard, a part\'s handle stays in the lanes\' window, while the piece plays too; left, the lanes go on with the beat', async ({ page }) => {
+        await longOnAPhone(page);
+        await heads(page).nth(1).locator('.ens-head-pick').click();
+        // To the handle by the keyboard, from the last control before it.
+        await page.locator('.ens-scroll').focus();
+        await page.keyboard.press('Tab');
+        await expect(handle(page)).toBeFocused();
+        const inTheWindow = async (when: string) => {
+            const { from, to, of } = await across(handle(page));
+            expect(from, when).toBeGreaterThanOrEqual(0);
+            expect(to, when).toBeLessThanOrEqual(of);
+        };
+        for (let i = 0; i < 12; i++) { await page.keyboard.press('ArrowRight'); await inTheWindow(`on beat ${i + 2}`); }
+        expect((await piece(page))!.parts[1].entry.at).toBe(12);
+        for (let i = 0; i < 12; i++) { await page.keyboard.press('ArrowLeft'); await inTheWindow(`back on beat ${12 - i}`); }
+        expect((await piece(page))!.parts[1].entry.at).toBe(0);
+        // Played, with the focus come back to the handle: what has the focus stays in sight as the beat goes on.
+        await playButton(page).focus();
+        await page.keyboard.press('Enter');
+        await page.locator('.ens-scroll').focus();
+        await page.keyboard.press('Tab');
+        await expect(handle(page)).toBeFocused();
+        await untilBeat(page, 7);
+        await inTheWindow('while beat 7 sounds');
+        await page.keyboard.press('Tab');
+        await expect.poll(() => scrolledTo(page), 'the lanes go on with the beat').toBeGreaterThan(100);
+    });
+
     test('Enter held on a tonic that is tried tries it once: the key\'s repeats do not press Undo, where the focus has gone', async ({ page }) => {
         await open(page);
         await example(page);
@@ -3878,7 +4162,233 @@ test.describe('Ensemble: a small laptop', () => {
     });
 });
 
+test.describe('Ensemble: the piece\'s settings, opened with the page scrolled', () => {
+    for (const [width, height] of [[1366, 650], [1280, 640], [1024, 640]] as const) {
+        test(`on a laptop the toolbar stays where it is, Pause with it, and what is opened is in sight, by a press and by the page itself (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            const inSightWhole = async (when: string) => {
+                for (const list of [countInList(page), steadyList(page), endsList(page)]) {
+                    await expect(list, when).toBeInViewport({ ratio: 1 });
+                    expect(await inSight(list), `${when}, with nothing over it`).toBeGreaterThanOrEqual(80);
+                }
+            };
+            // The lowest lane's settings, which the page is scrolled for, and the piece playing.
+            await headOf(page, 'Fruit').click();
+            await playButton(page).click();
+            await expect(playButton(page)).toHaveText('Pause');
+            await settled(page);
+            expect(await page.evaluate(() => window.scrollY), 'the page is scrolled').toBeGreaterThan(80);
+            let pause = await playButton(page).boundingBox();
+            await pressAt(page, pieceMore(page));
+            await settled(page);
+            expect(await playButton(page).boundingBox(), 'Pause has not moved').toEqual(pause);
+            await inSightWhole('opened by a press');
+            await pressAt(page, pieceMore(page));
+            await expect(endsList(page)).toBeHidden();
+            expect(await playButton(page).boundingBox()).toEqual(pause);
+            // Opened by the page, when an ending has come to be said.
+            await everyOtherRepeats(page);
+            await settled(page);
+            pause = await playButton(page).boundingBox();
+            await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+            await expect(told(page)).toContainText(WHERE_IT_ENDS);
+            await settled(page);
+            expect(await playButton(page).boundingBox(), 'nor as the page opens them').toEqual(pause);
+            await inSightWhole('opened by the page');
+        });
+    }
+
+    // "Lower" is of the text's size: with the browser's own text at 20 or 24 pixels, a window that has room for both at 16 has not.
+    for (const [width, height, text] of [[768, 540, 16], [768, 700, 16], [900, 780, 16], [1024, 540, 16], [1366, 657, 20], [1280, 900, 24]] as const) {
+        test(`in a lower window the toolbar goes with the page only while a part's settings are open: Pause stays in sight with the page scrolled, and as the piece's settings open (${width} x ${height}${text === 16 ? '' : `, text of ${text} pixels`})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await textOf(page, text);
+            await open(page);
+            await bring(page, ...Array.from({ length: 8 }, () => TWO_NOTES));
+            await expect(heads(page)).toHaveCount(8);
+            await playButton(page).click();
+            await expect(playButton(page)).toHaveText('Pause');
+            await page.evaluate(() => window.scrollTo(0, 300));
+            await settled(page);
+            expect(await page.evaluate(() => window.scrollY), 'the page is scrolled').toBeGreaterThan(150);
+            await expect(playButton(page)).toBeInViewport({ ratio: 1 });
+            const pause = await playButton(page).boundingBox();
+            for (const on of [true, false]) {
+                await pressAt(page, pieceMore(page));
+                await settled(page);
+                await expect(endsList(page)).toBeVisible({ visible: on });
+                if (on) for (const list of [countInList(page), steadyList(page), endsList(page)]) await expect(list).toBeInViewport({ ratio: 1 });
+                expect(await playButton(page).boundingBox(), on ? 'opened' : 'put away').toEqual(pause);
+            }
+            // With a part's settings open there is room for its lane, and not for the toolbar as well.
+            const head = page.locator('.ens-head-pick').nth(5);
+            await head.click();
+            await settled(page);
+            expect(await inSight(head)).toBeGreaterThanOrEqual(80);
+            expect(await page.locator('.ens-controls').evaluate((el) => getComputedStyle(el).position)).toBe('static');
+            await page.keyboard.press('Escape');
+            await expect(inspector(page)).toBeHidden();
+            await expect(playButton(page), 'and it is back').toBeInViewport({ ratio: 1 });
+        });
+    }
+
+    // What a phone on its side has not the room for is a matter of the window, and not of the text: with larger text in these
+    // the settings stay at the foot of the window, and do not go to the foot of the page, where the first lane is out of sight.
+    for (const [width, height, text] of [[1024, 640, 24], [1280, 720, 24], [1024, 768, 32]] as const) {
+        test(`in larger text the lane whose settings are opened is in sight over them (${width} x ${height}, text of ${text} pixels)`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await textOf(page, text);
+            await open(page);
+            await example(page);
+            for (const lane of [0, 3]) {
+                const head = page.locator('.ens-head-pick').nth(lane);
+                await head.click();
+                await settled(page);
+                await expect(inspector(page), `the settings of lane ${lane + 1}`).toBeInViewport({ ratio: 1 });
+                expect(await inSight(head), `lane ${lane + 1}`).toBeGreaterThanOrEqual(80);
+                await page.keyboard.press('Escape');
+                await expect(inspector(page)).toBeHidden();
+            }
+        });
+    }
+
+    for (const [width, height, parts] of [[390, 844, 4], [393, 852, 4], [360, 640, 2], [375, 667, 2], [320, 568, 2]] as const) {
+        test(`on a phone what the press opens is brought into sight (${width} x ${height}, ${parts} parts)`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            if (parts === 4) await example(page); else await bring(page, TWO_NOTES, TWO_NOTES);
+            await expect(heads(page)).toHaveCount(parts);
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await pieceMore(page).click();
+            await settled(page);
+            for (const list of [countInList(page), steadyList(page), endsList(page)]) {
+                await expect(list).toBeInViewport({ ratio: 1 });
+                expect(await inSight(list), 'with nothing over it').toBeGreaterThanOrEqual(80);
+            }
+        });
+    }
+
+    test('on a phone, doing what is told of the ending shows it: the page has not opened it already, out of sight, for the press to shut', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page);
+        await example(page);
+        await everyOtherRepeats(page);
+        await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+        await expect(told(page)).toContainText(WHERE_IT_ENDS);
+        await inspector(page).getByRole('button', { name: 'Close the settings of Bells' }).click();
+        await pieceMore(page).click();
+        await expect(pieceMore(page)).toHaveAttribute('aria-expanded', 'true');
+        await expect(endsList(page)).toBeInViewport({ ratio: 1 });
+    });
+});
+
+test.describe('Ensemble: a window turned on its side', () => {
+    for (const [from, to, parts] of [[[390, 844], [844, 390], 4], [[390, 844], [844, 390], 8], [[844, 390], [390, 844], 8], [[768, 1024], [1024, 768], 8], [[820, 1180], [1180, 820], 8]] as const) {
+        test(`what is being changed is brought back into sight (${from.join(' x ')} to ${to.join(' x ')}, ${parts} parts)`, async ({ page }) => {
+            await page.setViewportSize({ width: from[0], height: from[1] });
+            await open(page);
+            if (parts === 4) await example(page); else await bring(page, ...Array.from({ length: 8 }, () => TWO_NOTES));
+            await expect(heads(page)).toHaveCount(parts);
+            const head = page.locator('.ens-head-pick').nth(parts - 2), close = inspector(page).getByRole('button', { name: /^Close the settings of / });
+            await head.click();
+            await settled(page);
+            await page.setViewportSize({ width: to[0], height: to[1] });
+            // On a phone held sideways there is room for one of the two: the settings, which come after the lanes there.
+            const low = to[1] < 500;
+            await expect.poll(() => inSight(close), 'its settings, by their way out').toBeGreaterThanOrEqual(80);
+            if (!low) await expect.poll(() => inSight(head), 'its lane, clear of the settings and the toolbar').toBe(100);
+        });
+    }
+});
+
+test.describe('Ensemble: a phone\'s address bar', () => {
+    test('coming or going, it moves nothing: only a window that has another width brings the part chosen back into sight', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 664 });
+        await open(page);
+        await bring(page, ...Array.from({ length: 8 }, () => TWO_NOTES));
+        await expect(heads(page)).toHaveCount(8);
+        await page.locator('.ens-head-pick').first().click();
+        await page.evaluate(() => window.scrollTo(0, 500));
+        await settled(page);
+        const where = await page.evaluate(() => window.scrollY);
+        expect(where, 'the page is scrolled, and the lane chosen is out of sight').toBeGreaterThan(350);
+        for (const height of [720, 664]) {
+            await page.setViewportSize({ width: 390, height });
+            await settled(page);
+            await settled(page);
+            expect(await page.evaluate(() => window.scrollY), `${height} high`).toBe(where);
+        }
+        await page.setViewportSize({ width: 412, height: 664 });
+        await expect.poll(() => inSight(page.locator('.ens-head-pick').first())).toBeGreaterThanOrEqual(80);
+    });
+});
+
 test.describe('Ensemble: a part\'s settings on small phones', () => {
+    test('why a step was refused, told in a part\'s settings, does not put its lane under them', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page);
+        await example(page);
+        await headOf(page, 'Bells').click();
+        await settled(page);
+        expect(await inSight(headOf(page, 'Bells'))).toBe(100);
+        await type(page, 'beat', '9');
+        await expect(told(page)).toBeInViewport({ ratio: 1 });
+        await settled(page);
+        expect(await inSight(headOf(page, 'Bells')), 'with the reason told').toBe(100);
+    });
+
+    for (const [width, height] of [[390, 844], [360, 640]] as const) {
+        test(`a long name makes nothing wider than the phone, and the settings open whole on it; nor does the name of a file (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            const wider = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            await headOf(page, 'Bells').click();
+            await openMore(page);
+            // Of words, and as a file is often named, which is what a part is called until it is given a name: with nowhere for
+            // a line to be broken.
+            for (const name of ['Year four violins and cellos with the second glockenspiels A', 'Year_4_glockenspiels_second_part_winter_concert_corrected_v2']) {
+                await type(page, 'Name', name);
+                const offered = page.locator('.ens-try').filter({ hasText: name });
+                await expect(offered, 'it is in what may be tried').toBeVisible();
+                expect(await wider(), name).toBeLessThanOrEqual(0);
+                const [at, words] = await offered.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); const b = el.getBoundingClientRect(), t = r.getBoundingClientRect(); return [[b.left, b.right], [t.left, t.right]]; });
+                expect(at[1], `${name}: what may be tried is inside the window`).toBeLessThanOrEqual(width);
+                expect(words[0], `${name}: and its words inside it`).toBeGreaterThanOrEqual(at[0]);
+                expect(words[1], `${name}: and its words inside it`).toBeLessThanOrEqual(at[1]);
+            }
+            const sheet = (await inspector(page).boundingBox())!;
+            expect([sheet.x, Math.round(sheet.y + sheet.height)], 'the sheet is at the foot of the window').toEqual([0, height]);
+            await page.keyboard.press('Escape');
+            // A file as this app names one: with nowhere for a line to be broken.
+            await bring(page, { ...TWO_NOTES, name: 'Year_4_glockenspiels_winter_concert_project.json' });
+            await expect(heads(page)).toHaveCount(5);
+            await heads(page).last().locator('.ens-head-pick').click();
+            await openMore(page);
+            await expect(fromFile(page)).toContainText('Year_4_glockenspiels_winter_concert_project.json');
+            expect(await inspector(page).evaluate((el) => el.scrollWidth - el.clientWidth), 'the file it came from').toBeLessThanOrEqual(0);
+            await page.keyboard.press('Escape');
+            await page.locator('#ens input[type=file][multiple]').setInputFiles([{ name: 'Year_4_glockenspiels_winter_concert_project.txt', mimeType: 'text/plain', buffer: Buffer.from('Not a board.') }]);
+            await expect(told(page)).toContainText('Year_4_glockenspiels_winter_concert_project.txt');
+            expect(await wider(), 'a file that was not taken').toBeLessThanOrEqual(0);
+        });
+    }
+
+    for (const [width, height] of [[390, 844], [393, 852], [360, 640]] as const) {
+        test(`with a part's settings open as far as they go, the last control of the page can be scrolled clear of them (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            await headOf(page, 'Tune').click();
+            await openMore(page);
+            await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            await settled(page);
+            expect(await inSight(page.locator('.ens-try').last())).toBe(100);
+        });
+    }
+
     for (const width of [320, 375, 390, 400, 430]) {
         test(`${width} wide: the bar and the beat a part comes in on are inside the sheet, and over no other control`, async ({ page }) => {
             await page.setViewportSize({ width, height: 700 });
@@ -3900,6 +4410,14 @@ test.describe('Ensemble: a part\'s settings on small phones', () => {
         });
     }
 });
+
+/** The browser's own text at another size, as a teacher sets it there. (Not the page's: only this one moves what a rule of the page's calls 57em.) */
+async function textOf(page: Page, size: number): Promise<void> {
+    if (size === 16) return;
+    await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: size } });
+    await page.goto('about:blank');
+    expect(await page.evaluate((px) => [matchMedia(`(min-width: ${innerWidth / px}em)`).matches, matchMedia(`(min-width: ${innerWidth / px + 0.1}em)`).matches], size), 'the browser has taken the size').toEqual([true, false]);
+}
 
 /** How much of something is in sight, of 100: in the window, with nothing over it. Read at 25 places across it. */
 const inSight = (target: Locator): Promise<number> => target.evaluate((el) => {
@@ -3991,6 +4509,83 @@ test.describe('Ensemble: by a finger, on a phone', () => {
     });
 });
 
+test.describe('Ensemble: what is told of a step that takes the page to its top', () => {
+    for (const [width, height] of [[390, 844], [360, 640]] as const) {
+        test(`what "Try" has changed, and what a part taken out leaves, is told beside the button that has the focus (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            const seen = async (words: RegExp, button: string) => {
+                await expect(told(page)).toHaveText(words);
+                await expect(page.getByRole('button', { name: button, exact: true })).toBeFocused();
+                await settled(page);
+                await expect(told(page), 'what is told').toBeInViewport({ ratio: 1 });
+                expect(await inSight(told(page)), 'with nothing over it').toBe(100);
+            };
+            await page.locator('.ens-try').last().click();
+            await seen(/^"Bells" is now .* Its own music is not changed, and Undo puts it back\.$/, 'Undo');
+            await page.getByRole('button', { name: 'Undo', exact: true }).click();
+            // The one part that does not repeat is taken out: the piece goes on ending where it did, and says so.
+            for (const name of ['Drum', 'Bells', 'Fruit']) {
+                await headOf(page, name).click();
+                await field(page, 'Repeat: when its music ends').selectOption({ label: 'Repeat' });
+            }
+            await headOf(page, 'Tune').click();
+            await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
+            await page.getByRole('menuitem', { name: 'Remove' }).click();
+            await seen(/^Every part repeats now, so the piece still ends after bar 2\./, 'Add a board');
+        });
+    }
+});
+
+test.describe('Ensemble: the page moves to what is new, and only then', () => {
+    for (const [width, height] of [[844, 390], [740, 360]] as const) {
+        test(`on a phone held sideways, where the settings of a part come after the lanes, pressing its name brings them into sight (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            for (const part of ['Drum', 'Fruit']) {
+                await headOf(page, part).click();
+                await expect(inspector(page).getByRole('heading', { level: 2 })).toHaveText(part);
+                await expect(inspector(page), part).toBeInViewport({ ratio: 0.95 });
+            }
+        });
+    }
+
+    for (const [width, height] of [[844, 390], [740, 360]] as const) {
+        test(`on a phone held sideways nothing stays over the lanes: with the page scrolled to them three are whole in the window, with a part's settings open as without (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await example(page);
+            for (const what of ['no part\'s settings open', 'a part\'s settings open']) {
+                await page.locator('.ens-head').nth(1).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY));
+                await settled(page);
+                for (const lane of [1, 2, 3]) expect(await inSight(page.locator('.ens-head').nth(lane)), `${what}: lane ${lane + 1}`).toBe(100);
+                await headOf(page, 'Tune').click();
+                await settled(page);
+            }
+        });
+    }
+
+    test('what is told is brought into sight once: a teacher who has gone on down the page stays there at the next press', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 667 });
+        await open(page);
+        await example(page);
+        await captureDownload(page, () => saveButton(page).click());
+        await expect(told(page)).toContainText('Saved in this device\'s downloads as');
+        await expect(told(page)).toBeInViewport({ ratio: 1 });
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await settled(page);
+        const at = await page.evaluate(() => window.scrollY);
+        expect(at, 'what is told is out of sight').toBeGreaterThan(300);
+        await expect(told(page)).not.toBeInViewport();
+        await page.getByRole('button', { name: 'Larger: less of the piece in the window' }).click();
+        await settled(page);
+        await expect(told(page), 'it still stands').toHaveCount(1);
+        expect(await page.evaluate(() => window.scrollY)).toBe(at);
+    });
+});
+
 test.describe('Ensemble: short windows', () => {
     // A phone on its side, a tablet's half window, a small laptop, and a phone held upright.
     // In a low one the piece's settings, while they are open, send the toolbar up the page with the rest. Shut, it stays at
@@ -4022,14 +4617,20 @@ test.describe('Ensemble: short windows', () => {
         });
     }
 
-    for (const [width, height, parts] of [[1280, 800, 8], [1024, 768, 8], [1024, 640, 8], [768, 540, 4], [844, 390, 4], [390, 844, 8], [640, 360, 4]] as const) {
-        test(`by the keyboard, nothing that has the focus is hidden under the toolbar or a part's settings, forwards or back (${width} x ${height}, ${parts} parts)`, async ({ page }) => {
+    // With the piece's settings open and shut, since what they do to the toolbar's height is what hides things; and with
+    // the browser's own text at twice its size, where a laptop's window has room for neither to stay over the lanes.
+    for (const [width, height, parts, set, text] of [
+        [1280, 800, 8, 'open', 16], [1024, 768, 8, 'open', 16], [1024, 640, 8, 'open', 16], [768, 540, 4, 'open', 16], [844, 390, 4, 'open', 16], [390, 844, 8, 'open', 16], [640, 360, 4, 'open', 16],
+        [1024, 640, 8, 'shut', 16], [768, 540, 4, 'shut', 16], [720, 600, 4, 'shut', 16], [390, 844, 4, 'shut', 16], [1366, 768, 4, 'open', 32], [1024, 768, 4, 'open', 32],
+    ] as const) {
+        test(`by the keyboard, nothing that has the focus is hidden under the toolbar or a part's settings, forwards or back (${width} x ${height}, ${parts} parts, the piece's settings ${set}${text === 16 ? '' : `, text of ${text} pixels`})`, async ({ page }) => {
             await page.setViewportSize({ width, height });
+            await textOf(page, text);
             await open(page);
             if (parts === 4) await example(page);
             else await bring(page, ...Array.from({ length: 8 }, () => TWO_NOTES));
             await expect(heads(page)).toHaveCount(parts);
-            await openPiece(page);
+            if (set === 'open') await openPiece(page);
             await page.locator('.ens-head-pick').nth(parts === 4 ? 1 : 5).focus();
             await page.keyboard.press('Enter');
             await openMore(page);
@@ -4052,7 +4653,7 @@ test.describe('Ensemble: short windows', () => {
                 expect(hidden, `${key}: has the focus and cannot be seen`).toEqual([]);
                 round.push(stops);
             }
-            expect(round[0].length, 'every control was come to').toBeGreaterThanOrEqual(30);
+            expect(round[0].length, 'every control was come to').toBeGreaterThanOrEqual(set === 'open' ? 30 : 27);
             expect(round[1].reverse(), 'and again on the way back').toEqual(round[0]);
         });
     }
@@ -4298,6 +4899,32 @@ test.describe('Ensemble: a piece is kept', () => {
         expect(await piece(page)).toEqual(made[1]);
     });
 
+    test('gone back past with Undo, a piece is kept as it was left, and not as it was first begun', async ({ page }) => {
+        await open(page);
+        const undo = page.getByRole('button', { name: 'Undo' }), name = page.getByLabel('Name of the piece');
+        await example(page);
+        await rename(page, 'Autumn');
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        await example(page);
+        await rename(page, 'Winter');
+        await tempo(page, '120');
+        const winter = (await piece(page))!;
+        // Undo until Autumn is back, as the page says: through every step of Winter to its first, and past it.
+        for (let i = 0; i < 4; i++) await undo.click();
+        await expect(name).toHaveValue('Autumn');
+        expect(await aside(page)).toEqual(['Winter']);
+        await leaveAndReturn(page);
+        await expect(name).toHaveValue('Autumn');
+        await undo.click();
+        expect(await piece(page), 'Winter, to its last setting').toEqual(winter);
+        // Autumn changed, there is nothing for Redo: Winter is there still.
+        await page.getByRole('button', { name: 'Redo' }).click();
+        await tempo(page, '70');
+        await leaveAndReturn(page);
+        await undo.click();
+        expect(await piece(page)).toEqual(winter);
+    });
+
     test('Undo and Redo to another piece leave nothing of the last one going: it is not left playing, nor on a beat of it, nor with a part of it chosen or heard alone', async ({ page }) => {
         await open(page);
         await example(page);
@@ -4318,6 +4945,20 @@ test.describe('Ensemble: a piece is kept', () => {
             await expect(inspector(page), `${press}: no part chosen`).toBeHidden();
             await expect(page.locator('.ens-hearing'), `${press}: every part heard`).toBeHidden();
         }
+        // By way of the empty page too: a piece begun there, and one come back to past it, are before their first beat.
+        const onTo = async (beats: number) => { for (let i = 0; i < beats; i++) await page.getByRole('button', { name: 'Next beat' }).click(); };
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        await example(page);
+        await onTo(3);
+        await expect(beatLabel(page)).not.toHaveText('Before beat 1 of 8');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(heads(page), 'the empty page').toHaveCount(0);
+        await example(page);
+        await expect(beatLabel(page), 'a piece begun after Undo').toHaveText('Before beat 1 of 8');
+        await onTo(2);
+        for (const _ of ['the empty page', 'Second']) await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Second');
+        await expect(beatLabel(page), 'one come back to past the empty page').toHaveText('Before beat 1 of 8');
     });
 
     test('the same piece put away twice (the example, or a file, opened again) is kept once; one with a change to it is another', async ({ page }) => {
@@ -4328,8 +4969,13 @@ test.describe('Ensemble: a piece is kept', () => {
             await fresh.click();
         }
         expect(await aside(page)).toEqual(['Example piece']);
+        // The same on show again, it is put away still: what is changed is the one on show, on this page or on one loaded again.
         await example(page);
+        expect(await aside(page)).toEqual(['Example piece']);
+        await open(page, true);
         await tempo(page, '100');
+        expect(await aside(page)).toEqual(['Example piece']);
+        expect(JSON.parse((await stored(page))!).piece.tempo).toBe(100);
         await fresh.click();
         expect(await aside(page)).toEqual(['Example piece', 'Example piece']);
         await leaveAndReturn(page);
@@ -4366,9 +5012,116 @@ test.describe('Ensemble: a piece is kept', () => {
         const long = (await stored(page))!.length;
         await page.evaluate((room) => { (window as any).__room = room; }, Math.round(long * 1.6));
         await fresh.click();
-        expect(await wrote()).toEqual([`no room: ${ASIDE}`, `off: ${KEPT}`, ASIDE]);
-        expect(await aside(page)).toEqual(['Example piece']);
+        expect(await wrote(), 'it stays where it is until another is on show there').toEqual([`no room: ${ASIDE}`]);
+        expect((await stored(page))!.length).toBe(long);
+        await expect(toldStart(page), 'and is not said to be lost').toHaveText('"Example piece" is put away. Undo brings it back.');
         expect(await asks(page), 'it is kept, so nothing is asked').toBe(false);
+        await bring(page, cardBoard('small.json', 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'Small' }));
+        await expect(heads(page)).toHaveCount(1);
+        expect(await wrote()).toEqual([`no room: ${ASIDE}`, KEPT, ASIDE]);
+        expect(await aside(page)).toEqual(['Example piece']);
+        expect(await asks(page)).toBe(false);
+    });
+
+    /** A device that refuses the pieces put away, while `__full` is set on the page. */
+    const noRoomAside = (page: Page) => page.addInitScript((key) => {
+        const set = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (name: string, text: string) {
+            if (name === key && (window as any).__full) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+            set.call(this, name, text);
+        };
+    }, ASIDE);
+
+    test('where a piece cannot be put away, it is told of when it is on the device no longer, and no sooner; and the ones put away before it are not said to be lost', async ({ page }) => {
+        await noRoomAside(page);
+        await open(page);
+        const fresh = page.getByRole('button', { name: 'New piece: this one is put away' });
+        await example(page);
+        await rename(page, 'Sunday');
+        await fresh.click();
+        await example(page);
+        await rename(page, 'Monday');
+        await page.evaluate(() => { (window as any).__full = true; });
+        await fresh.click();
+        await expect(toldStart(page)).toHaveText('"Monday" is put away. Undo brings it back.');
+        await expect(toldStart(page)).not.toHaveClass(/\brefused\b/);
+        expect(JSON.parse((await stored(page))!).piece.title, 'with nothing on show, it stays where it was').toBe('Monday');
+        expect(await asks(page)).toBe(false);
+        await example(page);
+        await expect(toldFile(page), 'another in its place').toHaveText('This device could not keep "Monday": save it before you leave.');
+        await expect(toldFile(page)).toHaveClass(/\brefused\b/);
+        await expect(said(page)).toHaveText(/This device could not keep "Monday": save it before you leave\.$/);
+        expect(await aside(page)).toEqual(['Sunday']);
+        expect(await asks(page)).toBe(true);
+        // Told once: a change after it says what it says itself. Brought back and saved, there is nothing to ask.
+        await tempo(page, '90');
+        await expect(toldFile(page)).toBeHidden();
+        for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Monday');
+        await savePiece(page);
+        expect(await asks(page), 'the other is asked about now').toBe(true);
+        await page.evaluate(() => { (window as any).__full = false; });
+        await rename(page, 'Monday again');
+        expect(await asks(page), 'there is room again, and all of them are kept').toBe(false);
+        expect((await aside(page)).sort()).toEqual(['Example piece', 'Sunday']);
+    });
+
+    test('the ninth piece put away takes the first off this device: that is told, by its name, as it goes', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const one = (await piece(page))!;
+        const eight = JSON.stringify(Array.from({ length: 8 }, (_, i) => fileOf({ ...one, id: `piece-${i + 1}`, title: `Lesson ${i + 1}` })));
+        await rename(page, 'Lesson 9');
+        await page.evaluate(([key, text]) => localStorage.setItem(key, text), [ASIDE, eight] as const);
+        await open(page, true);
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Lesson 9');
+        await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        await expect(toldStart(page)).toHaveText('"Lesson 9" is put away. Undo brings it back. "Lesson 1" is no longer kept: there was no room for it.');
+        await expect(toldStart(page)).toHaveClass(/\brefused\b/);
+        await expect(said(page)).toHaveText(/"Lesson 1" is no longer kept: there was no room for it\.$/);
+        expect(await aside(page)).toEqual([2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Lesson ${n}`));
+        expect(await asks(page), 'it was told, and is not asked about').toBe(false);
+        // It can still be brought back on this page, and is kept again.
+        for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Lesson 1');
+        expect(JSON.parse((await stored(page))!).piece.title).toBe('Lesson 1');
+        expect(await aside(page), 'the last on show is at the end').toEqual([9, 8, 7, 6, 5, 4, 3, 2].map((n) => `Lesson ${n}`));
+    });
+
+    test('brought back by the browser as it was left, the page asks about leaving afresh; and where another page has been at work since, it is loaded again and shows what is kept now', async ({ page }) => {
+        /** What the browser tells a page that it has kept, and shows again, not loaded anew. */
+        const shownAgain = (persisted: boolean) => page.evaluate((p) => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: p })); }, persisted);
+        const mark = () => page.evaluate(() => { (window as any).__here = true; });
+        const marked = () => page.evaluate(() => (window as any).__here === true);
+        await open(page);
+        await example(page);
+        await rename(page, 'Autumn');
+        await mark();
+        await shownAgain(true);
+        // Another page puts a piece in its place: this one still shows Autumn, and any change to it would write over that.
+        const other = fileOf({ ...(await piece(page))!, id: 'piece-other', title: 'Winter' });
+        const winter = () => page.evaluate(([key, text]) => localStorage.setItem(key, text), [KEPT, other] as const);
+        await winter();
+        await shownAgain(false);
+        await page.waitForTimeout(300);
+        expect(await marked(), 'nothing has changed, or it was loaded anew: it is not loaded again').toBe(true);
+        await Promise.all([page.waitForEvent('load'), shownAgain(true)]);
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Winter');
+        expect(await marked()).toBe(false);
+        expect(await stored(page), 'what the other page kept is as it was').toBe(other);
+    });
+
+    test('left by "Leave" and come back to as it was, the page asks again before it is left', async ({ page }) => {
+        await noStorage(page);
+        await open(page);
+        await example(page);
+        // The start menu does not come (it answers with nothing to show), so this page stays, as the browser's Back would bring it.
+        await page.route((url) => url.pathname === '/', (route) => route.fulfill({ status: 204 }));
+        await page.getByRole('link', { name: 'Back to the start menu' }).click();
+        await Promise.all([page.waitForRequest((r) => new URL(r.url()).pathname === '/'), page.getByRole('button', { name: 'Leave' }).click()]);
+        expect(await asks(page), 'answered: not asked twice').toBe(false);
+        await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+        expect(await asks(page), 'come back to').toBe(true);
     });
 
     test('a file that is not a piece this page can show is not opened in part: it is told what it is, and the piece on show is as it was', async ({ page }) => {
@@ -4443,6 +5196,26 @@ test.describe('Ensemble: a piece is kept', () => {
         await openFile(page, first.name, first.buffer.toString('utf8'));
         await expect(said(page)).toHaveText('"Example piece" is open.');
         expect(await steps(page)).toEqual(stepsBefore);
+        // It is the same piece as it was: kept, and a change to it is taken back as a change, not as another piece.
+        expect(await kept(page)).toEqual({ here: true, onFile: true });
+        await tempo(page, '90');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        expect((await piece(page))!.tempo).toBe(80);
+        await expect(said(page)).toHaveText('Undone.');
+        await expect(toldFile(page)).toBeHidden();
+    });
+
+    test('the step that made a piece is undone as any other is: nothing is told of a piece put away, and Redo has it back', async ({ page }) => {
+        await open(page);
+        await example(page);
+        const made = (await piece(page))!;
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.getByRole('heading', { name: 'Start a piece' })).toBeVisible();
+        await expect(said(page)).toHaveText('Undone.');
+        await expect(toldStart(page)).toBeHidden();
+        await page.getByRole('button', { name: 'Redo' }).click();
+        expect(await piece(page)).toEqual(made);
+        await expect(said(page)).toHaveText('Done again. "Example piece" is open.');
     });
 
     test('a saved piece is not a board: given with boards, or to a page with a piece on it, it is left alone and what to do is said; dropped alone on the empty page, it is opened', async ({ page }) => {
@@ -4540,8 +5313,11 @@ test.describe('Ensemble: a piece is kept', () => {
         // Put away, it is no longer on show and would be lost all the same: it is asked about by its name, with the way to it.
         await rename(page, 'Monday');
         await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
+        await expect(toldStart(page), 'told as it goes').toHaveText('"Monday" is put away. Undo brings it back. This device could not keep "Monday": save it before you leave.');
+        await expect(toldStart(page)).toHaveClass(/\brefused\b/);
+        await expect(said(page)).toHaveText('A new piece: add a board to begin it. "Monday" is put away. Undo brings it back. This device could not keep "Monday": save it before you leave.');
         expect(await asks(page)).toBe(true);
-        expect(await question()).toBe('"Monday" is put away, and this device could not keep it. It is lost when you leave. To keep it, stay, press Undo until it is back, and press Save.');
+        expect(await question()).toBe('"Monday" is put away, and this device could not keep it. It is lost when you leave. To keep it, stay, press Undo until it is as you left it, and press Save.');
         // As the words say: Undo, Save, and there is nothing to ask, though another piece is begun after it.
         await page.getByRole('button', { name: 'Undo' }).click();
         await savePiece(page);
@@ -4574,7 +5350,7 @@ test.describe('Ensemble: a piece is kept', () => {
         await expect(told(page)).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Undo' }), 'it is not a step here: this page cannot show it').toBeDisabled();
         await page.getByRole('button', { name: 'New piece: this one is put away' }).click();
-        expect(await aside(page)).toEqual([later, 'Example piece']);
+        expect(await aside(page), 'last, where there is always room').toEqual(['Example piece', later]);
         await page.getByRole('button', { name: 'Undo' }).click();
         // A piece kept there with more parts than the page shows is not shown in part either.
         const fruit = (await piece(page))!.parts[3];
@@ -4583,6 +5359,15 @@ test.describe('Ensemble: a piece is kept', () => {
         await open(page, true);
         await expect(heads(page)).toHaveCount(0);
         await expect(toldStart(page)).toHaveText('The piece kept on this device from last time could not be opened. It has 9 parts, and this page takes up to 8 in a piece. Nothing of it was opened. It is still on this device.');
+        // Where it cannot be put away it keeps its place, as it was told it would, and the piece made here is the one that is
+        // not kept: that is said, and leaving asks.
+        await noRoomAside(page);
+        await page.addInitScript(() => { (window as any).__full = true; });
+        await open(page, true);
+        await example(page);
+        expect(await stored(page)).toBe(nine);
+        await expect(page.locator('.ens-notes .ens-not-kept')).toBeVisible();
+        expect(await asks(page)).toBe(true);
     });
 
     for (const [name, viewport] of [['a computer', COMPUTER], ['a phone', PHONE]] as const) {

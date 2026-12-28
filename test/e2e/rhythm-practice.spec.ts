@@ -277,7 +277,7 @@ test.describe('touch and empty input', () => {
 });
 
 test.describe('the steady beat and the bars', () => {
-    test('the steady beat starts as the tune has it, is for this view\'s playing only, and changing it while playing stops the sound', async ({ page }) => {
+    test('the steady beat starts as the tune has it, is for this view\'s playing only, and comes in or goes while the rhythm sounds, which goes on from where it is', async ({ page }) => {
         await observeAudio(page);
         await open(page);
         await noteLength(page, 2).click();
@@ -298,14 +298,28 @@ test.describe('the steady beat and the bars', () => {
         await expect.poll(async () => (await tape(page)).starts).toBe(1);
         const phrase = { bpm: 80, metre: 4, countIn: 4, beats: 4, notes: [[0, 2], [3, 1]] } as const;
         await expectTrack(page, 0, phrase, false);
-        // On again while it plays: the sound stops, and says why; played again, every beat clicks.
+        // On again while it plays: nothing stops and nothing is begun again. The sound given is the rest of the same rhythm
+        // with its clicks, from part of the way through; what lights goes on, each beat once; and Stop is still Stop.
+        await expect(view(page).locator('li[aria-current]')).toHaveCount(1);
+        await view(page).evaluate((dialog) => {
+            const cells = [...dialog.querySelectorAll('li[data-kind]')], lit: number[] = [cells.indexOf(dialog.querySelector('li[aria-current]')!)];
+            Object.assign(window, { litSince: lit });
+            new MutationObserver((changes) => { for (const { target } of changes) if ((target as Element).hasAttribute('aria-current')) lit.push(cells.indexOf(target as Element)); })
+                .observe(dialog, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+        });
         await steadyBeat(page).click();
-        await expect.poll(async () => (await tape(page)).active).toBe(0);
-        await expect(view(page).getByRole('status')).toHaveText('Stopped. Play again to hear the change.');
-        await expect(view(page).getByRole('button', { name: 'Play rhythm' })).toBeVisible();
-        await view(page).getByRole('button', { name: 'Play rhythm' }).click();
         await expect.poll(async () => (await tape(page)).starts).toBe(2);
-        await expectTrack(page, 1, phrase, true);
+        await expect(view(page).getByRole('button', { name: 'Stop rhythm' })).toBeVisible();
+        await expect(view(page).getByRole('status')).toHaveText('Playing rhythm.');
+        const whole = expected(phrase, true), { samples: on } = await heard(page, 1), from = whole.length - on.length;
+        expect(from / SAMPLE_RATE, 'past the count-in, and not past the end').toBeGreaterThan(4 * 0.75);
+        expect(on.length / SAMPLE_RATE).toBeGreaterThan(0.6);
+        let worst = 0;
+        for (let i = 0; i < on.length; i++) worst = Math.max(worst, Math.abs(on[i] - whole[from + i]));
+        expect(worst, 'the rest of the rhythm, with its clicks').toBeLessThan(1e-6);
+        await expect(view(page).getByRole('status')).toHaveText('Rhythm finished.', { timeout: 10_000 });
+        const lit = await page.evaluate(() => (window as any).litSince as number[]);
+        expect(lit, 'each beat after it lights once, in turn, to the last').toEqual([0, 1, 2, 3].slice(lit[0]));
         await view(page).getByRole('button', { name: 'Back to the tune' }).click();
         // Nothing was written back: not the tune's music, not its Audio setting.
         expect(await source(page)).toEqual(before);
@@ -319,7 +333,28 @@ test.describe('the steady beat and the bars', () => {
         expect(await source(page)).toEqual(before);
         await trigger(page).click();
         await expect(steadyBeat(page)).toBeChecked();
-        expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 2 });
+        expect(await tape(page)).toMatchObject({ active: 0, starts: 2 });
+    });
+
+    test('Stop is Stop while the beat is being put in: a press made before the new sound is ready stops the rhythm', async ({ page }) => {
+        await observeAudio(page);
+        await open(page);
+        await noteLength(page, 4).click();
+        for (const name of ['C', 'E', 'G']) await key(page, name).click();
+        await trigger(page).click();
+        await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+        await expect(view(page).getByRole('status')).toHaveText('Playing rhythm.', { timeout: 10_000 });
+        // A slow machine is still making the sound with the beat in it, or without, as Stop is pressed: the press comes first.
+        const name = await view(page).evaluate((dialog) => {
+            const beat = dialog.querySelector<HTMLInputElement>('#rhythm-practice-beat')!, play = dialog.querySelector<HTMLElement>('#rhythm-practice-play')!;
+            const press = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+            beat.click();
+            play.dispatchEvent(press);
+            return play.getAttribute('aria-label');
+        });
+        expect(name).toBe('Play rhythm');
+        await expect(view(page).getByRole('status')).toHaveText('Playback stopped.');
+        await expect.poll(async () => (await tape(page)).active).toBe(0);
     });
 
     test('the last bar is whole, as the stave draws it: the rests that fill it are its beats, as wide as the beats before, and every beat is named in words as well as drawn', async ({ page }) => {
@@ -437,13 +472,16 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
             await expect.poll(async () => (await tape(page)).active).toBe(1);
             await beatSwitch.tap();
             await expect(steadyBeat(page)).not.toBeChecked();
+            // The rhythm goes on, without the beat, until Stop is pressed.
+            await expect.poll(async () => (await tape(page)).starts).toBe(2);
+            await expect.poll(async () => (await tape(page)).active).toBe(1);
+            await view(page).getByRole('button', { name: 'Stop rhythm' }).tap();
             await expect.poll(async () => (await tape(page)).active).toBe(0);
-            await expect(view(page).getByRole('status')).toHaveText('Stopped. Play again to hear the change.');
             await back.tap();
             await expect(view(page)).toHaveCount(0);
             await expect(trigger(page)).toBeFocused();
             expect(await source(page)).toEqual(before);
-            expect(await tape(page)).toMatchObject({ active: 0, max: 1, starts: 1 });
+            expect(await tape(page)).toMatchObject({ active: 0, starts: 2 });
         });
     });
 }

@@ -158,7 +158,7 @@ test.describe('what the app asks of the network, on the production build @build 
             await page.goto(`${ORIGIN}/resources/${hash}`);
             await page.waitForLoadState('networkidle');
             // A list has its way back, a round its way out.
-            await expect(page.getByRole('link', { name: /^(Back|Stop|Choose a level)/ }).first(), `${hash}: the page is there`).toBeVisible();
+            await expect(page.getByRole('link', { name: /^(Back|Stop|All the levels)/ }).first(), `${hash}: the page is there`).toBeVisible();
             const begin = page.locator('button.play');
             if (await begin.count() > 0 && await begin.first().isVisible() && await begin.first().isEnabled()) {
                 await begin.first().click();

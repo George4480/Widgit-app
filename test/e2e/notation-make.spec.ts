@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Dialog, Locator, Page } from '@playwright/test';
-import { captureDownload, hook, openApp, pngSize, saveAll, undoInfo, untilOpened } from './support/app';
+import { captureDownload, hook, openApp, openFile, pngSize, saveAll, undoInfo, untilOpened } from './support/app';
 import { ROOT } from './support/fixtures';
 import { holdDecodes, loudestNote, openAudio, setAudio } from './support/audio';
 import { contrastRatio, parseColour, type Rgba } from './support/colour';
@@ -22,7 +22,7 @@ import { setExportSize } from './support/exports';
 import { expectA4Sheet, readPapers } from './support/pdf';
 import { loadAndWait, saveAnyway } from './migration/helpers';
 import { differences } from '../../src/project';
-import { STAVE_KEYS, STAVE_PAGE, bellColourOf, boxOf, layoutOf, staveTop, stepY, type Rect, type StaveLayout, type StaveTune } from '../../src/notation/stave-board';
+import { BELL_COLOURS, STAVE_KEYS, STAVE_PAGE, bellColourOf, boxOf, layoutOf, staveTop, stepY, type Rect, type StaveLayout, type StaveTune } from '../../src/notation/stave-board';
 import { NOTE } from '../../src/notation/stave-page';
 import { stavePlaces } from '../../src/teach/compile-stave';
 import { compileBoard } from '../../src/teach/compile-board';
@@ -230,6 +230,18 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await page.locator('#stave-key option').allTextContents()).toEqual(['C', 'G', 'D', 'F', 'B♭']);
         await expect(page.getByRole('switch', { name: 'Bell colours' })).not.toBeChecked();
         await expect(page.getByRole('checkbox', { name: 'Show the pitch' })).toBeChecked();
+        // Time has the picture the Ensemble page has for the beats in a bar, and Bell colours shows what it does: do, mi
+        // and sol, each head in its bell's colour. Both are decoration: the names are the words'.
+        await expect(page.getByRole('combobox', { name: 'Time', exact: true })).toBeVisible();
+        const time = page.locator('label[for="stave-time"] img');
+        await expect(time).toHaveAttribute('src', /beats[^/]*\.png$/);
+        await expect(time).toHaveAttribute('alt', '');
+        expect(await time.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), 'it is there').toBe(true);
+        const bells = page.locator('label[for="stave-colours"] #stave-bells');
+        await expect(bells).toBeVisible();
+        await expect(bells).toHaveAttribute('aria-hidden', 'true');
+        const meant = await page.evaluate((cs) => cs.map((c) => { const s = document.createElement('span'); s.style.color = c; document.body.append(s); const read = getComputedStyle(s).color; s.remove(); return ['crotchet', read]; }), [0, 2, 4].map((i) => BELL_COLOURS[i]));
+        expect(await bells.locator('svg').evaluateAll((ns) => ns.map((n) => [(n as SVGElement).dataset.kind, getComputedStyle(n.querySelector('path')!).fill]))).toEqual(meant);
         await blueBox(page, 'bar 1, beat 1: empty.');
         // Nothing on it names a note by a solfa syllable: a note on the stave is a pitch.
         expect(await page.locator('#stave-maker').innerText()).not.toMatch(/\b(do|re|mi|fa|sol|so|la|ti)\b/i);
@@ -1002,6 +1014,32 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await timings(page)).toHaveLength(4);
     });
 
+    // KD117, found by a reading of the practice views (28 December 2026) and See Song's part to mend. It is on the site as
+    // it stands, and is older than what was being read. The tune opens whole; what is said of it is not so.
+    for (const after of [false, true]) {
+        test.fail(`a tune saved on the stave ${after ? 'after' : 'before'} its video was made: opened again, it is not said to miss anything, nor that its audio is being made`, {
+            tag: ['@known-defect', '@KD117', '@C12'],
+            annotation: {
+                type: 'known-defect',
+                description: 'pictureFacts (index.tsx) takes every page with no tile of its own for one whose picture is on a board that was dropped, and the stave\'s own page has neither. madeAudio takes every board this page can make for one whose audio is being made now, which is so only where the project opens on its video.',
+            },
+        }, async ({ page }) => {
+            test.setTimeout(150_000);
+            await startMaking(page);
+            await pitchKey(page, 'G').click();
+            await pitchKey(page, 'E').click();
+            if (after) {
+                await makeVideo(page);
+                await backToStave(page);
+            }
+            const buffer = Buffer.from(JSON.stringify(await saveAnyway(page)));
+            await startMaking(page);
+            const report = (await openFile(page, { name: 'tune.json', mimeType: 'application/json', buffer })).join('\n');
+            await blueBox(page, 'bar 1, beat 3: a rest.');
+            expect(report, 'the tune is on the stave, whole, and no audio is made until Make my video is pressed').not.toMatch(/Missing|audio/);
+        });
+    }
+
     test('a project that opens without a tune the stave can write empties the stave, with nothing to undo, so the tune written before does not go into it', async ({ page }) => {
         test.setTimeout(150_000);
         await startMaking(page);
@@ -1455,7 +1493,8 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(await page.evaluate(() => document.scrollingElement!.scrollHeight), 'the page does not scroll').toBeLessThanOrEqual(720);
         // The board is drawn as wide as its frame: none of the stave is off to the side.
         expect(await stave(page).evaluate((f) => f.scrollWidth - f.clientWidth), 'no sideways scrolling').toBeLessThanOrEqual(0);
-        for (const t of [...await maker.locator('.stave-key, .stave-nav:visible, .stave-rest, .stave-panel label > span').all(), page.locator('#stave-hint')]) {
+        // (Bell colours' three notes stand in a span of their own beside its words: a picture, with nothing in it to read.)
+        for (const t of [...await maker.locator('.stave-key, .stave-nav:visible, .stave-rest, .stave-panel label > span').filter({ hasText: /\S/ }).all(), page.locator('#stave-hint')]) {
             const { fg, bg } = await colours(t);
             const ratio = contrastRatio(parseColour(fg), parseColour(bg) as Rgba);
             expect(ratio, `${(await t.textContent())?.trim()}: its text can be read (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
@@ -1649,6 +1688,7 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
         await asked;
         await expect(pdf).toHaveAttribute('aria-disabled', 'true');
         await expect(pdf, 'the focus is where it was').toBeFocused();
+        expect(await pdf.evaluate((tile) => getComputedStyle(tile).opacity), 'and it is seen to be off').toBe('0.5');
         await page.keyboard.press('Enter');
         await page.keyboard.press('e');
         go();
@@ -1661,6 +1701,63 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
         await expect(pdf).not.toHaveAttribute('aria-disabled');
         expect(await pdfs(), 'PDFs made').toBe(2);
         await expect.poll(() => made).toEqual(['my-tune.pdf', 'my-tune.pdf']);
+        expect(await pdf.evaluate((tile) => getComputedStyle(tile).opacity), 'on again').toBe('1');
+    });
+
+    test('Make my video makes one video, however many times its tile is pressed by the keyboard before the page has gone on', async ({ page }) => {
+        await startMaking(page);
+        for (const name of ['C', 'E', 'G']) await pitchKey(page, name).click();
+        await page.evaluate(() => {
+            const seen = window as unknown as { songs: number }, decode = BaseAudioContext.prototype.decodeAudioData;
+            seen.songs = 0;
+            BaseAudioContext.prototype.decodeAudioData = function (...song: Parameters<typeof decode>) { seen.songs++; return decode.apply(this, song); };
+        });
+        await page.locator('#btn-stave-video').focus();
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+        await expect(page.locator('#result-view')).toBeVisible();
+        await expect.poll(() => page.evaluate(() => (window as unknown as { songs: number }).songs)).toBe(1);
+        // A second one would be made by now: it is asked for in the same moment as the first.
+        await page.waitForTimeout(1500);
+        expect(await page.evaluate(() => (window as unknown as { songs: number }).songs), 'songs made').toBe(1);
+    });
+
+    test('a PDF that cannot be made says so, on the page and to a reader; and what the last press came to is over when a tile is pressed again', async ({ page }) => {
+        // What makes a PDF is fetched the first time it is wanted: here it does not come.
+        await page.route(/jspdf[^/]*\.js$/, (route) => route.abort());
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        const refused = page.locator('#stave-refused');
+        await expect(refused).toBeHidden();
+        await page.locator('#btn-stave-pdf').click();
+        await expect(refused).toBeVisible();
+        await expect(refused).toHaveText('The PDF could not be made.');
+        await expect(refused).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('#btn-stave-pdf'), 'it may be tried again').not.toHaveAttribute('aria-disabled');
+        await page.locator('#btn-stave-practise').click();
+        await expect(page.locator('#rhythm-practice')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#rhythm-practice')).toBeHidden();
+        await expect(refused).toBeHidden();
+    });
+
+    test('a reader has the name of each picture button once, and nothing after it: the same words are under the pointer only', async ({ page }) => {
+        await startMaking(page);
+        await pitchKey(page, 'C').click();
+        const once = async (buttons: Locator, least: number, where: string) => {
+            const all = await buttons.all();
+            expect(all.length, where).toBeGreaterThanOrEqual(least);
+            for (const button of all) {
+                const name = (await button.getAttribute('aria-label'))!;
+                await expect(button, where).toHaveAccessibleName(name);
+                await expect(button, `${where}: "${name}"`).toHaveAttribute('title', name);
+                await expect(button, `${where}: "${name}" is said once`).toHaveAccessibleDescription('');
+            }
+        };
+        await once(page.locator('.stave-uses button'), 4, 'under the stave');
+        await page.locator('#btn-stave-practise').click();
+        await once(page.locator('#rhythm-practice button[aria-label]'), 2, 'the rhythm');
+        await page.locator('#rhythm-practice').getByRole('button', { name: 'Pitch', exact: true }).click();
+        await once(page.locator('#pitch-practice button[aria-label]'), 3, 'the pitch');
     });
 
     for (const [width, height] of [[1280, 720], [1024, 768]] as const) {
@@ -1695,6 +1792,8 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
         await startMaking(page);
         const colours = page.getByRole('switch', { name: 'Bell colours' });
         await colours.scrollIntoViewIfNeeded();
+        // The three notes beside its words keep their own white ground: their stems are ink, which a dark page would hide.
+        expect(await page.locator('#stave-bells').evaluate((s) => getComputedStyle(s).backgroundColor)).toBe('rgb(255, 255, 255)');
         /** The switch as it is seen: how much of it is not the colour most of it is, and the picture itself. */
         const seen = async () => {
             const png = (await colours.screenshot({ animations: 'disabled' })).toString('base64');
@@ -1714,6 +1813,18 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
         expect(off.drawn, 'off, it is drawn').toBeGreaterThan(0.05);
         expect(lit.drawn, 'on, it is drawn').toBeGreaterThan(0.05);
         expect(lit.png, 'and the two are not one picture').not.toBe(off.png);
+        // The knob the page draws for itself elsewhere is not laid over the corner of the browser's box.
+        expect(await colours.evaluate((box) => getComputedStyle(box, '::before').display)).toBe('none');
+        // The keys, the arrows and Rest are told from the page by their ground alone: here each has an edge that can be seen.
+        const edges = await page.locator('.stave-key, .stave-nav, .stave-rest').evaluateAll((all) => all.map((key) => {
+            const s = getComputedStyle(key);
+            return { key: key.getAttribute('aria-label') ?? key.textContent!.trim(), edge: `${s.borderTopStyle} ${s.borderTopWidth}`, line: s.borderTopColor, ground: s.backgroundColor };
+        }));
+        expect(edges, 'the two pages\' arrows, the box\'s two, eight pitches and Rest').toHaveLength(13);
+        for (const { key, edge, line, ground } of edges) {
+            expect(edge, key).toBe('solid 2px');
+            expect(contrastRatio(parseColour(line), parseColour(ground)), `${key}: its edge can be seen`).toBeGreaterThanOrEqual(3);
+        }
     });
 
     test('each tile does what its name says: the tune is practised here, the PDF is made, and the video opens', async ({ page }) => {

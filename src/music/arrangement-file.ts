@@ -92,19 +92,26 @@ export function readPiece(text: string): PieceRead {
 }
 
 /**
+ * How many of the last of these texts there is room for: pieces put away, the last put away at the end. The last is
+ * always among them, however long it is: whether it can be kept is then for the device to say.
+ */
+export function roomAside(texts: readonly string[]): number {
+    let room = ASIDE_ROOM, kept = 0;
+    for (const text of texts.slice(-ASIDE_MOST).reverse()) {
+        room -= text.length;
+        if (room < 0 && kept > 0) break;
+        kept += 1;
+    }
+    return kept;
+}
+
+/**
  * Pieces put away, as the one text they are kept on a device as: each is the text it was kept as itself, the last put
  * away at the end. As many of the last as there is room for are in it, and each of those whole. The texts are not read:
  * a piece kept by a newer version is among them as it is, for the version that can read it.
  */
 export function writeAside(texts: readonly string[]): string {
-    const kept: string[] = [];
-    let room = ASIDE_ROOM;
-    for (const text of texts.slice(-ASIDE_MOST).reverse()) {
-        room -= text.length;
-        if (room < 0) break;
-        kept.unshift(text);
-    }
-    return JSON.stringify(kept);
+    return JSON.stringify(texts.slice(texts.length - roomAside(texts)));
 }
 
 /** The texts of the pieces put away, in the order they went: none where the text is not one written here. */
