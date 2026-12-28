@@ -54,6 +54,8 @@ unless the test says it is coming back. `read-board.test.ts`: a board read gives
 - What a device keeps is that browser's own storage. Clearing the browser's data clears it; a private window keeps
   it only until the window is closed. Save is the copy that lasts.
 - Whether a download reached the device is not something a page is told. "Saved as ..." says the file was given.
+- On a computer several people use, the next to open the page in the same browser finds the piece. New takes it off
+  the device.
 ## Unreleased — Teaching settings: the page is drawn again once for each time they are opened, whenever the browser says they have shut
 
 **Where this comes from:** one of `main`'s checks failed on 28 December, after the other-browsers work was merged:

@@ -1931,6 +1931,8 @@ says so as the board is added. On a tune written on the stave there are none to 
 
 **Not as tidy as it could be**
 - What is kept on a device is one piece, under one name. Two tabs overwrite each other's.
+- On a computer several people use, the next to open the page in the same browser finds the piece, with the names
+  its parts were given. New takes it off the device; nothing else does but clearing the browser.
 - The page cannot know that a download arrived. It says the file was given, and treats the piece as saved.
 - A file is opened by reading all of it as text: the limit is 4 MiB, which is many times the largest piece.
 - The piece kept on the device is written whole at every change. For eight long parts that is some hundreds of
