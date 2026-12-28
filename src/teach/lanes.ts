@@ -71,7 +71,7 @@ export function bellOf(step: number, key: StaveKey): string {
  * The syllable cards of a note struck on beat `at` and held `beats`, cut every `cut` beats of the tune as the stave cuts
  * it (partsOf): each part the longest cards that fit, every card after the first tied on.
  */
-function saidCards(note: { readonly at: number; readonly beats: number }, cut: number): LaneItem[] {
+export function saidCards(note: { readonly at: number; readonly beats: number }, cut: number): LaneItem[] {
     const out: LaneItem[] = [];
     let at = note.at;
     for (const part of partsOf(note, cut)) {

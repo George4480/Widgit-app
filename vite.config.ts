@@ -128,6 +128,8 @@ export default defineConfig(({ mode }) => ({
                 seesong: page('./seesong/index.html'),
                 // The premade activities of Rhythm and Pitch (the menu's Resources tiles): resources/#rhythm, resources/#pitch.
                 resources: page('./resources/index.html'),
+                // One piece of several parts, each a board made in Rhythm, Pitch or Notation: ensemble/.
+                ensemble: page('./ensemble/index.html'),
                 // Test-mode builds (npm run build:test) also carry the module harness page,
                 // test/harness/index.html, which browser tests use to check src/ modules on
                 // their own. Production builds do not.

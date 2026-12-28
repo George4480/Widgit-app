@@ -39,6 +39,9 @@ function load(key: string, url: string): Promise<void> {
 /** A card's picture, once it has loaded. */
 export const cardPicture = (id: string): Picture | undefined => loaded.get(`card:${id}`);
 
+/** Where a section's picture is, for a page that shows it beside a lane and not in a frame. */
+export const lanePictureUrl = (lane: LaneName): string => ICONS[lane];
+
 /** A section's picture, once it has loaded. */
 export const lanePicture = (lane: LaneName): Picture | undefined => loaded.get(`lane:${lane}`);
 

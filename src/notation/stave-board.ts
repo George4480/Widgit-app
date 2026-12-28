@@ -556,6 +556,9 @@ export interface TuneRest {
     readonly kind: RestKind;
 }
 
+/** The beats of a drawn tune that are a part's own, in a piece of several parts: from `from`, up to but not `to`. */
+export interface OwnBeats { readonly from: number; readonly to: number }
+
 /**
  * The rests the stave writes for the boxes no note sounds in (a rest written there, a box left empty before the tune's
  * end, or a beat after its end in its last bar), grouped as printed music groups them, by the bar's strong beats. A bar
@@ -566,10 +569,14 @@ export interface TuneRest {
  *
  * A tune with no bars has no strong beats to group by and no bar to fill: each silent beat before its end is a crotchet
  * rest, and there is none after it.
+ *
+ * `own` is for a part of a piece, whose stave is drawn in the piece's beats: the beats that are the part's own. Before
+ * them the part is waiting to come in, and after them it has finished, and neither is a rest: no rest is written
+ * outside them, and none is grouped across their ends, so a rest of the part's own music is written whole where it is.
  */
-export function restsOf(tune: DrawnTune): TuneRest[] {
+export function restsOf(tune: DrawnTune, own?: OwnBeats): TuneRest[] {
     const time = tune.time;
-    const silent = (i: number) => noteAt(tune, i)?.step == null;
+    const silent = (i: number) => (own === undefined || (i >= own.from && i < own.to)) && noteAt(tune, i)?.step == null;
     const out: TuneRest[] = [];
     if (time === FREE) {
         for (let b = 0, end = lengthOf(tune); b < end; b++) if (silent(b)) out.push({ at: b, beats: 1, kind: 'crotchet' });

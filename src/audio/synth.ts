@@ -168,6 +168,33 @@ export function mixHits(hits: readonly Hit[], seconds: number, rate: number = SA
     return out;
 }
 
+/**
+ * A voice's own samples from its onset, worked out once. A voice says the same level for the same time whenever it is
+ * asked, so these are the numbers `mixHits` reads for every hit of it.
+ */
+export function samplesOf(voice: Voice, rate: number = SAMPLE_RATE): Float64Array {
+    const out = new Float64Array(Math.ceil(voice.length * rate));
+    for (let k = 0; k < out.length; k++) out[k] = voice.at(k / rate);
+    return out;
+}
+
+/**
+ * Add hits into samples that are already there, as `mixHits` adds them: each on the sample nearest its time, the same
+ * numbers in the same order, so hits added to silence are `mixHits` of them to the last bit. A voice that is struck many
+ * times is worked out once: `made` keeps each voice's samples, and may be kept from one call to the next. A long piece of
+ * few sounds then takes the time of adding it up, and not of working every sound out again (a piece of several parts:
+ * src/teach/arrangement.ts).
+ */
+export function addHits(out: Float64Array, hits: readonly Hit[], made: Map<Voice, Float64Array> = new Map(), rate: number = SAMPLE_RATE): void {
+    for (const hit of hits) {
+        let own = made.get(hit.voice);
+        if (!own) { own = samplesOf(hit.voice, rate); made.set(hit.voice, own); }
+        const first = Math.round(hit.at * rate);
+        const end = Math.min(out.length, first + own.length);
+        for (let i = Math.max(0, first); i < end; i++) out[i] += hit.gain * own[i - first];
+    }
+}
+
 /** The loudest level in the samples, whichever way it swings. */
 export function peakOf(samples: ArrayLike<number>): number {
     let peak = 0;

@@ -23,6 +23,7 @@ import { drawContentMask } from '../../src/scaffold';
 import { boardOnStave } from '../../src/teach/board-stave';
 import { REST_CARD, lanesOf, lanesOfBoard, type LaneItem } from '../../src/teach/lanes';
 import { drawNoteBadge } from '../../src/teach/note-badge';
+import { ASCENT, START, recorder, type Call, type PathOp } from './recording-context';
 
 // The badge and the masks are drawn for real, and watched, so a test can say which were asked for and where.
 vi.mock('../../src/teach/note-badge', async (real) => {
@@ -45,58 +46,6 @@ beforeEach(() => {
     vi.mocked(drawContentMask).mockClear();
     vi.mocked(paintScene).mockClear();
 });
-
-// ---- A context that records ----
-
-interface PathOp { readonly op: string; readonly args: readonly number[] }
-interface Call { readonly name: string; readonly args: readonly unknown[]; readonly state: Readonly<Record<string, unknown>>; readonly path: readonly PathOp[] }
-const PATH_OPS = new Set(['moveTo', 'lineTo', 'rect', 'roundRect', 'arc', 'ellipse', 'quadraticCurveTo', 'closePath']);
-const START: Readonly<Record<string, unknown>> = {
-    fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, globalAlpha: 1, globalCompositeOperation: 'source-over',
-    font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', lineDash: [],
-    // The clips in force, each the path it was cut to, the last the innermost: lifted by restore, as a context's are.
-    clips: [],
-};
-
-/** How far a word's letters stand above the context's baseline, as a share of its font size, as the recorder measures them. */
-const ASCENT: Readonly<Record<string, number>> = { alphabetic: 0.7, middle: 0.35, top: 0 };
-
-/**
- * A 2D context that records each call with the state it was made in and the path drawn so far, starting from START and
- * `from`; text is `letter` of its font size a letter, and its letters stand ASCENT of it above the baseline the context has.
- */
-function recorder(canvas: unknown = { name: 'frame' }, from: Readonly<Record<string, unknown>> = {}, letter = 0.55) {
-    const calls: Call[] = [];
-    let state: Record<string, unknown> = { ...START, ...from };
-    const stack: Record<string, unknown>[] = [];
-    let path: PathOp[] = [];
-    let unmatched = 0;
-    const fontPx = () => Number(/([\d.]+)px/.exec(String(state.font))?.[1] ?? 10);
-    const ctx = new Proxy({}, {
-        get(_, name: string) {
-            if (name in state) return state[name];
-            if (name === 'canvas') return canvas;
-            if (name === 'measureText') return (text: string) => ({ width: text.length * fontPx() * letter, actualBoundingBoxAscent: fontPx() * ASCENT[String(state.textBaseline)] });
-            return (...args: unknown[]) => {
-                if (name === 'save') stack.push({ ...state });
-                else if (name === 'restore') {
-                    const s = stack.pop();
-                    if (s) state = s;
-                    else unmatched++;
-                } else if (name === 'beginPath') path = [];
-                else if (name === 'clip') state.clips = [...(state.clips as PathOp[][]), [...path]];
-                else if (name === 'setLineDash') state.lineDash = [...(args[0] as number[])];
-                else if (PATH_OPS.has(name)) path.push({ op: name, args: args as number[] });
-                calls.push({ name, args, state: { ...state }, path: [...path] });
-            };
-        },
-        set(_, name: string, value) {
-            state[name] = value;
-            return true;
-        },
-    });
-    return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, open: () => stack.length, unmatched: () => unmatched, state: () => state };
-}
 
 // ---- The tunes ----
 
