@@ -38,7 +38,7 @@ export function helpPicture(level: Pick<Level, 'beats' | 'support'>): string {
     const x = (b: number) => 44 + b * 23;
     const row = (given: Support | undefined, mark: (b: number, cls: string) => string) => Array.from({ length: beats }, (_, b) => mark(b, on(given, b) ? 'on' : 'off')).join('');
     return svg('help-pic', `0 0 ${x(beats - 1) + 12} 56`,
-        `<g transform="translate(3 2) scale(0.38)" fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${APP_PICTURES.speaker}</g>`
+        `<g class="click-sign" transform="translate(3 2) scale(0.38)" fill="none" stroke="#1b1740" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${APP_PICTURES.speaker}</g>`
         + `<g class="click">${row(support?.click, (b, cls) => `<rect class="${cls}" x="${x(b) - 4}" y="4" width="8" height="20" rx="3"/>`)}</g>`
         + `<g class="lamp-sign"><circle cx="15" cy="42" r="5.5"/><path d="M15 32v-2M15 54v-2M5 42H3M27 42h-2M8 35l-1.5-1.5M23.5 50.5L22 49M8 49l-1.5 1.5M23.5 33.5L22 35"/></g>`
         + `<g class="light">${row(support?.lamp, (b, cls) => `<circle class="${cls}" cx="${x(b)}" cy="42" r="8"/>`)}</g>`);

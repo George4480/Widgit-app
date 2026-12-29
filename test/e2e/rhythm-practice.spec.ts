@@ -336,6 +336,51 @@ test.describe('the steady beat and the bars', () => {
         expect(await tape(page)).toMatchObject({ active: 0, starts: 2 });
     });
 
+    test('Beat pressed over and over in one playing: each time the rhythm goes on from where it is, in the count-in and after it; every beat lights once, in turn, and it is over when it would have been', async ({ page }) => {
+        await observeAudio(page);
+        await open(page);
+        await noteLength(page, 4).click();
+        for (const name of ['C', 'E']) await key(page, name).click();
+        await trigger(page).click();
+        await view(page).evaluate((dialog) => {
+            const cells = [...dialog.querySelectorAll('li[data-kind]')], lit: number[] = [], ended = { at: 0 };
+            Object.assign(window, { litSince: lit, rhythmEnded: ended });
+            new MutationObserver((changes) => { for (const { target } of changes) if ((target as Element).hasAttribute('aria-current')) lit.push(cells.indexOf(target as Element)); })
+                .observe(dialog, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+            new MutationObserver(() => { if (dialog.querySelector('[role=status]')!.textContent === 'Rhythm finished.') ended.at = performance.now(); }).observe(dialog, { subtree: true, childList: true, characterData: true });
+        });
+        // (The count-in is lit too, and is no beat of the tune: -1.)
+        const lit = () => page.evaluate(() => (window as any).litSince as number[]);
+        await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+        const phrase = { bpm: 80, metre: 4, countIn: 4, beats: 8, notes: [[0, 4], [4, 4]] } as const;
+        const starts = () => page.evaluate(() => ((window as any).practiceAudio.starts as { heardAt: number }[]).map((s) => s.heardAt));
+        let on = true;
+        const went: number[] = [];
+        for (const [n, at] of [-1, 1, 3, 5].entries()) {
+            await expect.poll(async () => (await lit()).includes(at), { intervals: [30], timeout: 10_000 }).toBe(true);
+            await steadyBeat(page).click();
+            on = !on;
+            await expect.poll(async () => (await tape(page)).starts, { intervals: [30] }).toBe(n + 2);
+            const whole = expected(phrase, on), { samples } = await heard(page, n + 1), from = whole.length - samples.length;
+            let worst = 0;
+            for (let i = 0; i < samples.length; i++) worst = Math.max(worst, Math.abs(samples[i] - whole[from + i]));
+            expect(worst, `press ${n + 1}: the rest of the rhythm, ${on ? 'with' : 'without'} its clicks`).toBeLessThan(1e-6);
+            // As far into the rhythm as the time that has gone by since it began, a small part of a beat either way.
+            const [first, ...later] = await starts();
+            went.push(from / SAMPLE_RATE - (later[n] - first) / 1000);
+            expect(Math.abs(went[n]), `press ${n + 1}: ${went[n].toFixed(3)} s from where it was`).toBeLessThan(0.15);
+            expect((await tape(page)).active, 'one sound at a time').toBe(1);
+        }
+        await expect(view(page).getByRole('status')).toHaveText('Rhythm finished.', { timeout: 10_000 });
+        expect((await lit()).filter((beat) => beat >= 0), 'each beat once, in turn').toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        const took = await page.evaluate(() => ((window as any).rhythmEnded.at - (window as any).practiceAudio.starts[0].heardAt) / 1000);
+        expect(Math.abs(took - expected(phrase, true).length / SAMPLE_RATE), `it took ${took.toFixed(2)} s`).toBeLessThan(0.3);
+        // Played again it is played from its start, count-in and all.
+        await view(page).getByRole('button', { name: 'Play rhythm' }).click();
+        await expect.poll(async () => (await tape(page)).starts).toBe(6);
+        await expectTrack(page, 5, phrase, true);
+    });
+
     test('Stop is Stop while the beat is being put in: a press made before the new sound is ready stops the rhythm', async ({ page }) => {
         await observeAudio(page);
         await open(page);

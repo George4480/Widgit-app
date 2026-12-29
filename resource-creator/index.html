@@ -1941,11 +1941,17 @@
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
         /* How long the next card is held: the note of that length, as the stave writes it, stands in the list before its
-           words (make-board.ts draws it), so the list needs no words beside it. In a window of 1280 x 720 the bar has
-           113 px for it and the line after it, which is what they take. A press on the note is a press on the list. */
+           words (make-board.ts draws it), so the list needs no words beside it. The note is in the middle of its room,
+           from the list's edge to the words and from top to foot, and so is the arrow of its own, after the longest words:
+           6 px on each side of each. In a window of 1280 x 720 the bar has 113 px for the list and the line after it,
+           which is what they take. A press on the note is a press on the list. The list and its arrow are drawn here, and
+           not by the browser: one it draws may have the browser's own room before the words, and not the room asked for
+           (Safari's on a tablet), and the note would stand on them. */
         #make-beats-field { position: relative; }
-        #make-beats-field select { padding: 0 0 0 23px; }
-        .make-note { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+        #make-beats-field select { padding: 0 23px 0 20px; appearance: none; -webkit-appearance: none; }
+        #make-beats-field::after { content: ''; position: absolute; right: 9.5px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border: solid currentColor; border-width: 0 2px 2px 0;
+            transform: rotate(45deg); pointer-events: none; }
+        .make-note { position: absolute; inset: 0 auto 0 2px; width: 21px; display: grid; place-items: center; pointer-events: none; }
         .make-note svg { display: block; width: auto; height: 27px; fill: currentColor; }
         /* Which cards: the section's kinds (two for Rhythm, three for Pitch), all named, the one on show marked, each
            other a link to its screen. The lines between them are gaps the switch's own colour shows through, so two
@@ -1992,7 +1998,8 @@
         .stave-key { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; height: 64px; padding: 0 0 6px;
             font: inherit; font-weight: 700; font-size: 1.1rem; line-height: 1.05; color: #1a1640; background: #fbfbff; border: 0;
             border-radius: 0 0 9px 9px; box-shadow: inset 0 -5px 0 #cfcbf3, 0 2px 0 #24215f; cursor: pointer; }
-        .stave-key small { font-size: 0.62rem; }
+        /* (High is drawn over the letter's ground, which the system's own colours put behind it.) */
+        .stave-key small { position: relative; font-size: 0.62rem; }
         .stave-key:active { transform: translateY(2px); box-shadow: inset 0 -5px 0 #cfcbf3; }
         /* Bell colours: each key's foot in its bell's colour for its scale point in the board's key, edged dark as the heads are. */
         .stave-keys.is-coloured .stave-key { padding-bottom: 12px; box-shadow: inset 0 -10px 0 var(--bell), inset 0 -12px 0 #1d1a2c, 0 2px 0 #24215f; }
@@ -2015,6 +2022,12 @@
         .stave-bells path { fill: var(--bell); stroke: #1a1640; stroke-width: 0.12; }
         /* It keeps its own white in the system's colours: its stems are ink, and could not be seen on a dark page. */
         @media (forced-colors: active) { .stave-bells { forced-color-adjust: none; } }
+        /* The smallest phones have no room for a picture and its word beside Key: the picture stays, and the word is a
+           reader's. The three notes stand closer, for Bell colours to stay beside its switch. */
+        @media (max-width: 354px) {
+            .stave-pic + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+            .stave-bells { gap: 3px; padding: 2px 5px; }
+        }
         /* Note length, above the pitch keys: each note the stave writes, drawn as it is written, its beats under it. The
            one chosen is yellow and edged in ink, so it is not told by its colour alone; each radio button is see-through
            over its whole tile, so a tap anywhere on the tile chooses it. */
@@ -2077,7 +2090,9 @@
            each beat has its number and one word (Strike, Hold, Rest) as well as being drawn: a held beat dashed, a rest on
            the darker ground, the beat heard ringed. In the pitch each note is its bell, named by the bell's own word, with its pitch
            written under it, higher on the view the higher it is on the stave; the pitch heard is ringed. */
-        #rhythm-practice, #pitch-practice, #stave-view { --pad: clamp(1rem, 4vw, 1.75rem); box-sizing: border-box; width: min(44rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); overflow: auto;
+        /* (The room round the view, and round what is in it on a phone, is the window's to give: it does not grow with the text,
+           as a browser's own rule for how wide a dialog may be does.) */
+        #rhythm-practice, #pitch-practice, #stave-view { --pad: clamp(16px, 4vw, 1.75rem); box-sizing: border-box; width: min(44rem, calc(100% - 38px)); max-width: none; max-height: calc(100% - 2rem); overflow: auto;
             padding: var(--pad); font-family: var(--font-ui); color: var(--text); background: var(--surface);
             border: 2px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
         #rhythm-practice::backdrop, #pitch-practice::backdrop, #stave-view::backdrop { background: rgb(15 12 35 / 68%); }
@@ -2096,22 +2111,30 @@
         .practice-top, .practice-ways, .practice-tools, .practice-facts, .practice-facts > span { display: flex; align-items: center; }
         /* The ways, the facts and the tools are one line where the view is wide enough for it, two where it is not, and
            three on a narrow phone. The view is moved so that the beat heard is in sight, unless the teacher has moved it
-           since (practice-view.ts, follow), and its head stays at its top as it is, clear of the bars that go under it:
-           Stop is always under the hand. */
-        .practice-head { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.4rem; padding: var(--pad) var(--pad) .9rem; background: var(--surface); }
-        .practice-head.stays { position: sticky; top: 0; z-index: 1; }
+           since (practice-view.ts, follow), and its head stays at its top as it is, clear of the bars that go under it: all
+           of it, or, where that would take more than half of the view, the row of its tools. So Stop is always under the
+           hand. */
+        .practice-head { --foot: .9rem; display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.4rem; padding: var(--pad) var(--pad) var(--foot); }
+        .practice-head[data-stays="all"], .practice-head[data-stays="tools"] > .practice-tools { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+        /* The two rows as they stand in the head, each by itself: a row stays only as long as the box it is in is on show. The
+           room between them is half one's and half the other's: the row that stays has a ground of its own, which lay over the
+           foot of the ring round the way on show (7 px outside its card) where it had all of it. */
+        .practice-head[data-stays="tools"] { display: contents; }
+        .practice-head[data-stays="tools"] > .practice-top { padding: var(--pad) var(--pad) .45rem; }
+        .practice-head[data-stays="tools"] > .practice-tools { padding: .45rem var(--pad) var(--foot); }
         /* (The room round the edges is the head's and the music's own, and not the view's: how far down a head stays in a
            view with room of its own is not the same in every browser.) */
         #rhythm-practice-bars, #pitch-practice-notes { margin: .85rem var(--pad) var(--pad); }
         .practice-top { flex: 0 0 auto; flex-wrap: wrap; gap: .9rem; max-width: 100%; }
         .practice-tools { flex: 1 0 auto; max-width: 100%; }
-        /* In larger text the cards are larger, and go on to a second line. */
+        /* In larger text the cards are larger, and go on to a second line where the window has not the room. On a phone it is
+           what is round their words that gives way first, so that Play, the beat (or do) and Close keep one. */
         .practice-ways, .practice-tools { flex-wrap: wrap; gap: .9rem; }
         .practice-tools > :last-child { margin-left: auto; }
-        .practice-tile { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: .2rem; box-sizing: border-box; min-width: 4.25rem; padding: .35rem .5rem .3rem; font: inherit; font-weight: 700; line-height: 1.2;
+        .practice-tile { --side: min(.5rem, 2.5vw); position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: .2rem; box-sizing: border-box; min-width: min(4.25rem, 23vw); padding: .35rem var(--side) .3rem; font: inherit; font-weight: 700; line-height: 1.2;
             color: var(--pt-ink); background: var(--pt-lav); border: 0; border-radius: .9rem; box-shadow: var(--pt-shadow); cursor: pointer; }
         .practice-tile .pi { --pi: 2.25rem; border-radius: .3rem; }
-        .practice-ways .practice-tile { min-width: 5rem; }
+        .practice-ways .practice-tile { min-width: min(5rem, 30vw); }
         .practice-ways .pi { --pi: 3rem; }
         .practice-tile:hover:not([aria-pressed="true"]) { background: var(--pt-lav-h); }
         .practice-tile.is-go { background: var(--pt-go); }
@@ -2127,7 +2150,7 @@
            the same size of card. (The outline is the focus's.) The two facts keep the lavender they are drawn on. */
         @media (forced-colors: active) {
             .practice-tile { border: 2px solid ButtonText; }
-            .practice-tile[aria-pressed="true"] { padding: calc(.35rem - 3px) calc(.5rem - 3px) calc(.3rem - 3px); border: 5px solid Highlight; }
+            .practice-tile[aria-pressed="true"] { padding: calc(.35rem - 3px) calc(var(--side) - 3px) calc(.3rem - 3px); border: 5px solid Highlight; }
             .practice-tile > input:checked { border: 5px solid Highlight; }
             .practice-facts .pi { forced-color-adjust: none; }
         }
@@ -2137,17 +2160,18 @@
         /* On a phone the facts keep to the ways' line, and with a phone on its side all of it keeps to one. */
         @media (max-width: 719px) {
             .practice-head { column-gap: .8rem; }
-            .practice-ways, .practice-tools { column-gap: .6rem; }
+            .practice-ways, .practice-tools { column-gap: min(.6rem, 3vw); }
             .practice-top { column-gap: .85rem; }
             .practice-facts { column-gap: .4rem; }
             .practice-facts > span { gap: .25rem; }
         }
-        /* In a low window, a phone's on its side, the cards are smaller and the bars closer, so that the bar after the one
-           heard is in sight under the head too. */
-        @media (max-height: 480px) {
-            #rhythm-practice, #pitch-practice { --pad: 1rem; }
-            .practice-head { padding-bottom: .6rem; }
-            .practice-tile, .practice-ways .practice-tile { min-width: 3.5rem; }
+        /* In a low window the cards are smaller and the bars closer: a phone's on its side, so that the bar after the one
+           heard is in sight under the head too, and a small phone's held upright while the browser's bars show, so that
+           the head is less than half of the view and stays. */
+        @media (max-height: 480px), (max-width: 719px) and (max-height: 545px) {
+            #rhythm-practice, #pitch-practice { --pad: 16px; }
+            .practice-head { --foot: .6rem; }
+            .practice-tile, .practice-ways .practice-tile { min-width: min(3.5rem, 19vw); }
             .practice-tile .pi, .practice-ways .pi { --pi: 1.9rem; }
             #rhythm-practice-bars, #pitch-practice-notes { margin-top: .5rem; }
             #rhythm-practice h3 { margin-bottom: .15rem; }
@@ -2160,16 +2184,18 @@
         .practice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; }
         .practice-controls .stave-pdf { padding: 0 1rem; }
         .practice-bar + .practice-bar { margin-top: .85rem; }
-        @media (max-height: 480px) { .practice-bar + .practice-bar { margin-top: .4rem; } }
+        @media (max-height: 480px), (max-width: 719px) and (max-height: 545px) { .practice-bar + .practice-bar { margin-top: .4rem; } }
         /* As many columns as the bar has beats, so a short last bar keeps the width of its beats. */
-        .practice-bar ol { display: grid; grid-template-columns: repeat(var(--beats, 4), minmax(0, 1fr)); gap: .35rem; padding: 0; margin: 0; list-style: none; }
-        .practice-bar li { min-height: 3.2rem; padding: .3rem .25rem; text-align: center; background: var(--surface-2); border: 2px solid var(--border-strong); border-radius: .5rem; }
+        .practice-bar ol { display: grid; grid-template-columns: repeat(var(--beats, 4), minmax(0, 1fr)); gap: min(.35rem, 1.75vw); padding: 0; margin: 0; list-style: none; }
+        .practice-bar li { min-height: 3.2rem; padding: .3rem min(.25rem, 1.25vw); text-align: center; background: var(--surface-2); border: 2px solid var(--border-strong); border-radius: .5rem; container-type: inline-size; }
         .practice-bar li[data-kind="hold"] { background: var(--tile-soft); border-style: dashed; }
         .practice-bar li[data-kind="rest"] { background: var(--bg); border-color: var(--border); }
         .practice-bar li[aria-current] { outline: 4px solid var(--warn); outline-offset: 1px; }
-        .practice-bar li > * { display: block; font-size: .9rem; }
+        /* What a beat's box says is as large as the box has room for: in larger text on a phone "Strike" ran out of it, and over
+           the next. */
+        .practice-bar li > * { display: block; font-size: .9rem; font-size: min(.9rem, 32cqw); }
         .practice-bar li .practice-beat { font-size: 1.1rem; font-weight: 700; line-height: 1.3; }
-        .practice-bar li .practice-from { font-size: .78rem; color: var(--text-muted); }
+        .practice-bar li .practice-from { font-size: min(.78rem, 28cqw); color: var(--text-muted); }
         /* The pitches in a row that wraps as words do. Every note stands in a column of one height, and sits in it as
            high as its line or space is on the stave (--step: middle C -2, the C above 5) between the tune's lowest and
            its highest (--low, --top), so a row reads as the tune's shape whichever line of the view it is on. */

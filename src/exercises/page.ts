@@ -181,28 +181,30 @@ function drawing(markup: string): Element {
     return holder.content.firstElementChild!;
 }
 /**
- * What a button or a way back shows: the app's picture for it, and one word. Its whole name (`name`), where the word is
- * only part of it, is what a screen reader says and what a pointer resting on it is told.
+ * A control's whole name, where the word on it is only part of it: what a screen reader says, and what a pointer resting on
+ * it is told. A reader gives it once: with nothing said to describe the control, the pointer's words would be read after it.
  */
+const wholeName = (name: string) => ({ 'aria-label': name, title: name, 'aria-description': '' });
+/** What a button or a way back shows: the app's picture for it, and one word. */
 function face<T extends HTMLElement>(control: T, picture: AppPicture, word: string, name = word): T {
     control.replaceChildren(drawing(appPicture(picture)), el('span', {}, word));
-    if (name !== word) { control.setAttribute('aria-label', name); control.title = name; }
+    if (name !== word) for (const [attribute, value] of Object.entries(wholeName(name))) control.setAttribute(attribute, value);
     return control;
 }
+/** Enter held down is one press: its repeats do nothing. */
+const onePress = (e: KeyboardEvent): void => { if (e.repeat && e.key === 'Enter') e.preventDefault(); };
 /**
  * A screen's bar: the way back, its title, and the teaching settings where they apply. An area's activities also have
  * the way across to that area's Create (`create`), beside the way back, as a Create page has its way across to here.
  * Each of the two carries the picture of where it leads: Create's is the one on the start menu's Create door (the door
  * beside the one that was pressed to come here), and the settings' is the one on their own dialog.
  */
-/** Enter held down is one press: its repeats do nothing. */
-const onePress = (e: KeyboardEvent): void => { if (e.repeat && e.key === 'Enter') e.preventDefault(); };
 function header(title: string, back: { href: string; label: string }, withSettings: boolean, create?: Area): HTMLElement {
     // From an area's own page the way back is to its section, and carries the section's picture with its name (the
-    // start menu's card for it), as the way across carries Create's. A step back inside the area is a word alone.
+    // start menu's card for it), as the way across carries Create's. A step back inside the area has the app's arrow.
     // The picture is not to be dragged by itself: what is dragged is the link. (Dragged, a picture carries its file.)
     const way = create
-        ? el('a', { class: 'to-section', href: back.href, 'aria-label': back.label, title: back.label },
+        ? el('a', { class: 'to-section', href: back.href, ...wholeName(back.label) },
             el('img', { src: SECTION_PICTURES[create], alt: '', draggable: 'false' }), el('span', {}, AREA_TITLE[create]))
         : face(el('a', { class: 'back', href: back.href }), 'prev', back.label);
     const ways = el('div', { class: 'ways' }, way);
@@ -212,7 +214,7 @@ function header(title: string, back: { href: string; label: string }, withSettin
     }
     const bar = el('header', { class: create ? 'bar with-create' : 'bar' }, ways, el('h1', { tabindex: '-1' }, title));
     if (withSettings) {
-        const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog' }, drawing(SETTINGS_PICTURES.title), el('span', {}, 'Teaching settings'));
+        const open = el('button', { type: 'button', class: 'open-settings', 'aria-haspopup': 'dialog', ...wholeName('Teaching settings') }, drawing(SETTINGS_PICTURES.title), el('span', {}, 'Settings'));
         open.addEventListener('click', openSettings);
         // Enter held down is one press. A key held repeats, and the focus comes back to this button as the settings
         // shut: Enter held on Done shut them and, repeating here, opened them again, and so on for as long as it
@@ -293,7 +295,7 @@ function drawLevels(route: LevelsRoute): void {
     list.style.setProperty('--most', String(Math.max(1, ...levels.map((level) => level.cards.length))));
     levels.forEach((level, i) => {
         const best = Number(read(bestKey({ ...route, level: i + 1 }))) || 0;
-        list.append(el('li', {}, el('a', { class: 'level', href: hashOf({ ...route, level: i + 1 }), 'data-level': String(i + 1) },
+        list.append(el('li', {}, el('a', { class: level.support ? 'level with-help' : 'level', href: hashOf({ ...route, level: i + 1 }), 'data-level': String(i + 1) },
             el('span', { class: 'word' }, levelNameOf(level)),
             el('span', { class: 'best' }, best ? `Best: ${best}` : ''),
             el('span', { class: 'desc' }, level.about),
@@ -668,8 +670,10 @@ function drawTake(startAtOnce: boolean): void {
         if (!settings.light) return;
         [...beats.children].forEach((d, k) => d.classList.toggle('lit', k === i));
     };
+    // A level that gives a light of its own (Keep the beat) gives it whatever the setting for cards says: it is the help the
+    // level is named for, and drawn on it.
     const lightCell = (i: number | null) => {
-        if (!settings.light) return;
+        if (!settings.light && !support) return;
         cells().forEach((c, k) => c.classList.toggle('lit', k === i));
     };
 
@@ -947,7 +951,7 @@ function buildSettings(): HTMLDialogElement {
                 el('div', { class: 'tap-check' }, el('span', { class: 'delay' }, delayWords()), checkButton))),
         el('div', { class: 'col' },
             group('What is heard', 'heard',
-                check('hearAgain', 'Offer "Hear it again" before answering', 'speaker'),
+                check('hearAgain', 'Let it be heard again before answering', 'speaker'),
                 check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
                 check('readingSound', 'Read the note: play the note as it appears')),
             // Where do is in Pitch: one choice of two, each a card with its drawing, and under them the key do stays on,

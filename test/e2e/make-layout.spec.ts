@@ -16,6 +16,7 @@
 
 import type { Page } from '@playwright/test';
 import { hook, openApp } from './support/app';
+import { contrastRatio, parseColour } from './support/colour';
 import { boardFiles, createProject, fixtureFile, uploadFiles } from './support/fixtures';
 import { expect, test } from './support/test';
 
@@ -360,6 +361,46 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         await page.locator('#resource-tray').getByRole('button').first().click();
         expect((await hook(page, 'getPages'))[0].tiles, 'a card placed').toHaveLength(1);
         expect(await sizeLoops(), 'no size changed while the browser was reporting sizes').toEqual([]);
+    });
+
+    test('the note\'s length: the note, the words and the arrow stand clear of each other in its list, which is drawn here and not by the browser; the note is in the middle of its room', async ({ page }) => {
+        // One the browser draws may have the browser's own room before its words, and the note would stand on them.
+        await open(page, 'pitch', { width: 1280, height: 720 });
+        for (const beats of ['1', '2', '3', '4']) {
+            await page.locator('#make-beats').selectOption(beats);
+            const at = await page.locator('#make-beats').evaluate((el) => {
+                const list = el as HTMLSelectElement, field = list.closest('label')!, s = getComputedStyle(list), a = getComputedStyle(field, '::after');
+                const pen = document.createElement('canvas').getContext('2d')!;
+                pen.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+                const box = list.getBoundingClientRect(), from = box.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+                const wide = parseFloat(a.width) + (a.boxSizing === 'border-box' ? 0 : parseFloat(a.borderRightWidth));
+                const words = pen.measureText(list.selectedOptions[0].text), edge = parseFloat(s.borderLeftWidth);
+                // The note as it is drawn: its head, its stem and its dot.
+                const drawn = [...document.querySelectorAll('#make-beats-note svg > *')].map((e) => e.getBoundingClientRect());
+                const note = { left: Math.min(...drawn.map((d) => d.left)), right: Math.max(...drawn.map((d) => d.right)), top: Math.min(...drawn.map((d) => d.top)), bottom: Math.max(...drawn.map((d) => d.bottom)) };
+                return {
+                    drawnBy: s.appearance, note: note.right,
+                    room: { before: note.left - box.left - edge, after: from - words.actualBoundingBoxLeft - note.right, above: note.top - box.top - edge, under: box.bottom - edge - note.bottom },
+                    from, to: from + words.width,
+                    // The arrow is a square's corner, turned to point down.
+                    arrow: field.getBoundingClientRect().right - parseFloat(a.right) - wide / 2 - wide * Math.SQRT1_2, line: [a.borderRightStyle, a.borderBottomStyle], edge: box.right,
+                    arrowEnd: field.getBoundingClientRect().right - parseFloat(a.right) - wide / 2 + wide * Math.SQRT1_2, inner: box.right - edge,
+                    drawn: a.content, ink: a.borderBottomColor, ground: s.backgroundColor,
+                };
+            });
+            expect(at.drawnBy, 'drawn here').toBe('none');
+            expect(at.note, `${beats}: the note is before the words`).toBeLessThanOrEqual(at.from + 0.5);
+            // (The owner saw it on 29 December 2026: the note was 6 px from the list's edge and 12 from its words. A semibreve
+            // stood at the room's foot as well.)
+            expect(Math.abs(at.room.before - at.room.after), `${beats}: as far from the list's edge as from the words (${JSON.stringify(at.room)})`).toBeLessThanOrEqual(1);
+            expect(Math.abs(at.room.above - at.room.under), `${beats}: as far from its top as from its foot (${JSON.stringify(at.room)})`).toBeLessThanOrEqual(1);
+            expect(at.arrow - at.to, `${beats}: the words are before the arrow`).toBeGreaterThanOrEqual(4);
+            // The arrow too, after the longest words. ("1 beat" is shorter, and leaves more room before it.)
+            if (beats !== '1') expect(Math.abs((at.arrow - at.to) - (at.inner - at.arrowEnd)), `${beats}: as far from the words (${at.arrow - at.to} px) as from the list's edge (${at.inner - at.arrowEnd} px)`).toBeLessThanOrEqual(1);
+            expect([at.drawn, ...at.line], 'the arrow is there').toEqual(['""', 'solid', 'solid']);
+            expect(contrastRatio(parseColour(at.ink), parseColour(at.ground)), `${at.ink} on ${at.ground}: the arrow is seen`).toBeGreaterThanOrEqual(3);
+            expect(at.arrow).toBeLessThan(at.edge);
+        }
     });
 
     test('each thing is placed again when the tray alone changes its size, a frame later, and when the window does though the tray does not', async ({ page }) => {

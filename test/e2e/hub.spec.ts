@@ -712,6 +712,10 @@ test.describe('the areas\' pages @hub', () => {
             // It is the app's picture for the way out to this menu, and one word; the whole name is what is read out.
             await expect(back).toHaveText('Menu');
             await expect(back).toHaveAttribute('title', 'Back to the menu');
+            await expect(back, 'said once').toHaveAccessibleDescription('');
+            const pic = await back.locator('svg').evaluate((p) => ({ width: p.getBoundingClientRect().width, height: p.getBoundingClientRect().height, ground: getComputedStyle(p).backgroundColor, ink: getComputedStyle(p.querySelector('g')!).stroke }));
+            expect([pic.width, pic.height], 'as large as the words are tall').toEqual([32, 32]);
+            expect(contrastRatio(parseColour(pic.ink), parseColour(pic.ground)), `${pic.ink} on ${pic.ground}: its outline is seen`).toBeGreaterThanOrEqual(3);
             expect(await back.evaluate((a, markup) => { const t = document.createElement('template'); t.innerHTML = markup; return [...a.querySelectorAll('svg, img')].map((p) => p.outerHTML).join() === t.content.firstElementChild!.outerHTML; }, appPicture('out'))).toBe(true);
             await back.click();
             await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to do?');

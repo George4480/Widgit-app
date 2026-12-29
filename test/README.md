@@ -1405,13 +1405,23 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   the two scales and each level of Keep the beat have their own drawings (`test/unit/level-pictures.test.ts`, 4 tests:
   a scale's steps in the bells' colours, rising, with a ring for each it leaves out; a level's help read from the
   level itself, a click or a light on each beat that has one; nothing in either to read out, run or fetch). At 320 px,
-  and at 390 px with text at twice its size, on the levels and the start of four activities: nothing wider than the
-  window, no word past the edge of its button, each button 44 px tall or more.
+  there and at 390 px with text at twice its size, on the three areas' own pages, on the levels and the start of four
+  activities, and in one of them through its rounds to the end: nothing wider than the window, no word past the edge of
+  its button, each button 44 px tall or more. So it is on a tablet held upright in the browser's own larger text, where a
+  title has a line of its own only if it needs one. In forced colours the title over a score is whole. A picture counts
+  only where it can be seen (28 px or more, its outline 3 to 1 from its ground), and a whole name only where a pointer is
+  told it too and a reader is told it once. In every level's help the speaker stands beside the clicks and the lamp
+  beside the lights. Keep the beat's four levels are all in view at seven sizes of phone, each with its help beside its
+  name; with a best score there as well, in the browser's text at four sizes and on five phones, the help is 64 px wide or
+  more, and nothing lies over anything. The two rows of choices are one line from 701 px up. A level that gives a light
+  gives it whatever the setting for cards says (`rhythm-activities.spec.ts`).
   Fifty deliberate faults were put into this and into what else was given its picture with it (the start menu's way back;
   Note length, Time and Bell colours on the Create pages). 41 failed a test at once. Two took out lines that did nothing,
   and those are out. Seven each led to a stricter check: which card shows a look; on a phone, the choosers' width, how
   their choices share it and where a word may go onto two lines (three); the size of the help there; the note that stands
-  beside Note length before anything is chosen; and its name under the pointer;
+  beside Note length before anything is chosen; and its name under the pointer. Nineteen more, in what a third reading led
+  to (29 December), all failed the test meant for them. Twenty-five, in what a fourth led to, are counted with the
+  practice views' below;
 - a whole perception level: the first card appearing as it sounds, no card on the page before Start, right scoring
   by speed, a wrong answer shown and played again, a replay counted as prompted, and the score screen's rounds and counts;
 - the speed bar showing what a card would score (in a dictation, by the time for each card); every card to choose with a
@@ -1777,11 +1787,10 @@ with no notes (the maker refuses such a tune first), and closing a view that is 
   granted, and failed on GitHub's.) A view opened again at once can be closed at once in the same place; Enter held on
   Close does not open the view again;
 - four bars whole and unscrolled: the rhythm at 1280 x 720 and 390 x 844, the pitches at 1280 x 720. In a tune of twelve
-  bars, at those and on a phone on its
-  side (844 x 340), each view is played from its foot on a hurried clock: it goes back to the start, every beat is in
-  sight as it is heard and clear of the view's head, what comes after it is too where there is room, and Stop is the
-  thing under a press on it at every beat. Where the head would take half the view it goes with the rest, and the view
-  is not moved.
+  bars, at those, on a phone on its side (844 x 340), on two small ones held upright (360 x 512 and 320 x 480) and in text
+  a quarter larger (390 x 664), each view is played from its foot on a hurried clock: it goes back to the start, every
+  beat is in sight as it is heard and clear of what stays over it, what comes after it is too where there is room, and
+  Stop is the thing under a press on it at every beat.
 
 **What a second reading of the views found, and the checks that came of it (28 December).** In the same file, for both
 views unless it says:
@@ -1802,6 +1811,32 @@ views unless it says:
 - none of a long tune shows between the tiles of the view's head as it goes by under it;
 - "Write a note" goes as a saved tune comes in.
 
+And, of the third reading (29 December):
+- a finger that rests on the view, or the mouse's button held down on it, keeps it where it is, beat after beat; let go,
+  it goes with the tune again;
+- Beat pressed over and over in one playing: the rhythm goes on from where it is each time, in the count-in and after
+  it, every beat lights once, in turn, and it is over when it would have been (`rhythm-practice.spec.ts`, by the page's
+  own clock);
+- on Notation's page (`notation-make.spec.ts`): "High" on the High C key is whole in forced colours, read from the
+  screen; and on the narrowest phones Time and Key are on one line, with Bell colours beside its switch;
+- on Pitch's (`make-layout.spec.ts`): the note, the words and the arrow of the Note length list stand clear of each other,
+  and the arrow is there to be seen.
+
+And of a fourth, of the mends that the third had led to (29 December):
+- as much of the view's head stays as leaves the bars half of the view or more: all of it, or the row that Stop is in, or
+  nothing. That is held in twelve windows and sizes of text, and asked again as either changes. Where nothing stays the
+  view is not moved, and a tune that is all in view has its head as it is drawn;
+- where only that row stays, Play pressed as the view opens brings what comes after the first beat into sight too, and the
+  ring round the way on show is whole;
+- up to which size of text the row's three cards, and the two ways, keep one line on two phones; and what a beat's box
+  says is never past its edge, and gets no smaller as the text grows.
+
+Every note that is drawn by itself is in the middle of its room, its stem and its dot with it, as the owner asked on 29
+December: the four lengths alike, as they are drawn in a row and alone (`stave-page.test.ts`); on each of Notation's
+tiles, as far from its left edge as from its right (`notation-make.spec.ts`); and in the list, where the arrow has to be
+in the middle of its own room too, each to a pixel (`make-layout.spec.ts`). Twelve deliberate faults were put into this,
+and every one failed a test.
+
 `test/unit/practice-sounds.test.ts` (3 tests) is how the sound is made: note for note what it was, with each different
 sound worked out once however often it comes; and, sample for sample, what all of them worked out by themselves add up to,
 in three tunes in 4, 3 and 2, the first click of each bar the strong one.
@@ -1812,6 +1847,16 @@ pressed after a double press does nothing; and the strong click on the wrong bea
 Three more, in how a view that is moved is left and gone on with, are caught.
 Twelve more in what the stave's own buttons do, against the tests that the reading had found slack, are all caught, one
 of them only when it was tried against the test meant for it.
+Nineteen more in what the third reading led to: 15 were caught at first, and the other four each led to a stricter
+check.
+
+Seventy-five in what the fourth led to: 23 in how a view follows (`practice-view.ts`), 27 in the views' own rules, and 25
+in those of the activities' pages (`exercises.css`). 47 failed a test at once. 21 got past, and each fails one now: they
+led to the checks of what stays in more windows, of the room round it, of Play pressed as the view opens, of what a
+beat's box says, of the title's line and of the best score's place. Four showed parts of rules that did nothing. Two of
+those are out; the other two are conditions that say what a rule is for. Three change nothing that anyone can see. The
+fault run also found a fault of the mends' own, by looking: where only the row stays, the ring round the way on show was
+cut flat at its foot. It has a check, which failed until that was mended.
 
 `rhythm-practice.spec.ts` has the count-in's picture lit while it is counted and out with the first beat, on the page's
 clock; and the same in forced colours, light and dark, read from the screen.
@@ -2522,7 +2567,7 @@ file's bytes are as they were; seven kinds of file that are not a board are each
 to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with the
 reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (202 browser tests; six also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (288 browser tests; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`. The table is of the first 80; the rest are under it:
 
 | What | How it is checked |
@@ -2711,8 +2756,8 @@ Deliberate faults after the mends, one at a time.
   it. Each check was added, and the five were tried again: all caught.
 - Every fault counted as caught failed on an expectation. None failed by running out of time or by not building.
 
-**A piece that is kept (stage 3, first part).** `test/unit/arrangement-file.test.ts` (8 tests, and 5 that came with the
-next part) is the file's own rule, with no page: a piece written and read back is the same piece, every field of it; the
+**A piece that is kept (stage 3, first part).** `test/unit/arrangement-file.test.ts` (8 tests, 5 that came with the
+next part, and one since) is the file's own rule, with no page: a piece written and read back is the same piece, every field of it; the
 file's name; and each file that is not a piece this version reads (a board, a newer file, a newer piece inside, a piece
 changed by hand, text that is not a file at all) told to be what it is, with nothing of it opened.
 `test/unit/read-board.test.ts` has one more: a board's own pictures are counted, and not a stave's own tiles.
@@ -2885,18 +2930,22 @@ over the worst of them for the reasons told above, met again:
   itself. The checks now scroll first, press at a place on the screen, and move nothing after.
 
 How a piece is kept is a rule of its own now (`src/ensemble/pieces.ts`), and has a test with no page,
-`test/unit/ensemble-pieces.test.ts` (21 tests): each piece kept as its newest step, whichever way it was gone back past;
-two that are the same; the order they were last on show in; what is written, and when; a page brought back; the ninth; a
-device that keeps nothing, and that lets in the piece on show and not the last put away; pieces of a newer version; and
-seven kinds of device (one that is full for a while, one that refuses now and then), each with 30 walks of 80 steps from
-a seeded generator (a change, New, Open, Undo, Redo, Save, the page loaded again): after each step every piece is on the
-device as it was left, or as it was saved, or has been told of, and what the question before leaving says is so.
+`test/unit/ensemble-pieces.test.ts` (21 tests as it was made, 41 now): each piece kept as its newest step, whichever way
+it was gone back past; two that are the same; the order they were last on show in; what is written, and when; a page
+brought back; the ninth; a device that keeps nothing, and that lets in the piece on show and not the last put away;
+pieces of a newer version, nine of them among them; Redo into a piece; a piece that has outgrown the room; and eleven
+kinds of device (one with room for one piece and a little more, one that is full for a while, one that refuses now and
+then), each with 30 walks of 80 steps from a seeded generator (a change, New, Open, Undo, Redo, Save, the page loaded
+again). After each step what was safe is safe still, every other piece has been told of by its name and is there for Undo
+or Redo, and what the question before leaving says is so.
 
 New in `ensemble.spec.ts`:
 - **pieces:** gone back past with Undo, a piece is kept as it was left; where one cannot be put away it is told of when
   it is on the device no longer, and no sooner; the ninth is told of by its name as it goes; brought back by the browser,
   the page asks about leaving afresh, and is loaded again where another has been at work since; the step that made a
-  piece is undone as any other is;
+  piece is undone as any other is. And, since the reading told of below, on a device with little room: a piece gone back
+  past is not written over by the next; one that has outgrown the room is there as it was before; what Redo came to is
+  kept beside the step on show; and a piece the page has told of is Undo's until the page is left;
 - **what a press opens is in sight:** the piece's settings with the page scrolled, on laptops, in lower windows and on
   phones, the toolbar and Pause where they were; what is told of the ending opens nothing out of sight; a window turned
   on its side, and a phone's address bar, which moves nothing; a part's settings on a phone held sideways, where nothing
@@ -2930,6 +2979,80 @@ it, and 64 in what is seen and pressed. 94 failed a test at once. 22 got through
 Tried again against those, every one fails the expectation meant for it. So do four more: two told of in the words for
 one, further on in what is said; a word that is too long left to run off a phone; that mend put back as it was; and a
 board that waits not taken by a page that the browser brings back.
+
+**What a third reading found, of these mends, and the checks that came of it (29 December).** The mends above were read in
+the same way before they were published: four readers, and four who tried to disprove them. Of 37 findings 36 held, and
+one can be seen only in Safari. The tests had passed over them for reasons of three kinds:
+
+- a device had room or it had none. What was lost was lost where there was room for one piece and a little more, so the
+  walks go over four such devices now;
+- a press was made whole, by a pointer that was not down while anything else happened. The new checks hold it down: over
+  a beat that comes, a line that is told, a name that changes the layout, a menu that is open;
+- a thing was said to be in sight where the test had brought it there.
+
+New in `ensemble.spec.ts`:
+- **a piece on a device with little room:** one that Undo has gone back past is not written over by the next, and for as
+  long as that one is not kept the page says so and leaving asks; one that has outgrown the room is there as it was
+  before; a piece goes to its other place on the device before it is let go of in the first; what Redo came to is kept
+  beside the step on show; and where nothing is kept, a piece the page has told of is Undo's until the page is left;
+- **a press that is held:** the lanes keep still under whatever the mouse or a finger is held on (a lane, the ruler, a
+  part's handle), past the edge of the window and past the piece's end, and go on with the beat once it is let go; a
+  finger held still asks for the browser's menu, as Android does, and its press goes on; a press whose end nobody is
+  told of is over once the pointer moves with nothing held down; with a part's More open, one tap on Close or Settings
+  puts the menu away and does what it says;
+- **a press straight after something is typed** does what it is on: on that part's handle, on the ruler of a piece it has
+  made longer, on Undo, Redo, Next, Back and the piece's settings, on what a shorter name has moved. What is refused
+  moves nothing, and why is told where it was typed;
+- **two presses in one place:** the second does nothing to what has come there since the first (the lanes under Example
+  and Save, "Move up" under More, a way to another page under Remove; a list, a box, or the words beside one, which would
+  open it or bring a phone's keyboard up), and a quick press that is meant for another place or for the same button is
+  taken;
+- **what is in sight:** the piece's Settings and Play in seven low windows, whatever the page was scrolled to; on two
+  phones, with a part's settings open, what the piece's open, and the button itself as it is pressed again to put them
+  away; what a part's settings open, on five phones; where a part would come in, said in full beside its handle on every
+  beat; and the lanes, which stay where they are as Play is pressed at the eight widths where the toolbar only just fits
+  what it says.
+
+**What a fourth reading found, of those mends (29 December).** Ten things on this page, and all ten held. Whoever tried
+the mends for them found nine more. Two of these were faults of a mend, for a finger only: the browser makes a press of a
+tap after the finger is lifted, and what had waited for the press to end had been done in between. New or stricter in
+`ensemble.spec.ts`:
+- **a finger is tried as a finger:** held on a lane, the ruler or a handle for longer than the browser takes to ask for its
+  menu; sliding the lanes back and then at rest; put down again as soon as it is lifted; and on Pause, on a lane and on
+  the ruler as the piece comes to its end. The lanes are still for all of it, the press does what it was on, and they go
+  on with the beat after it;
+- **a place typed while the piece plays** is not drawn under the press that comes next: the beat pressed is the beat that
+  was seen there, and a part slid by its handle goes from where it was seen to be;
+- **a quick second press on one thing** leaves open what the first opened (the piece's settings, a lane's head, its lane,
+  a part's Settings and More), and a third does no more than the second. Where the browser does not count two taps as a
+  pair they are one here all the same;
+- **the toolbar in a low window:** that it stays where half a lane has room under it, and goes where it has not, on both
+  sides of the edge, in three sizes of text, and as the window is made lower and higher again; and that the page opens where
+  the piece ends by itself only where it has the room;
+- **on a phone** the row with Close, Settings and More stays at the top of what is open, and one tap on each does what it
+  says; what a part's Settings opens is in sight on a phone on its side and in larger text;
+- **as Play becomes Pause** nothing moves in text of 24 px, and a handle's whole reach is in the lanes on the first beat;
+- **a piece that Redo has only come into** is put away as it was left, by New and by Open.
+
+**Their deliberate faults, one at a time.** In the rule for what is kept, 66: 63 failed a test at once, and three led to
+two checks and a line that did nothing, which is out. In what is seen and pressed, 90: 81 failed a test at once, three a
+stricter check since, and one a new one; four were parts of lines that did nothing, and are out; one changes nothing that
+can be seen. In the mends of the fourth reading, 114, by someone who had not written them: 68 failed a test at once, and
+27 a stricter or a new check since. Of the other 19, 18 change nothing that anyone can see. Ten of those are lines, or
+parts of lines, that did nothing: seven are out, and three are left (one is for a press that a program makes, and two say
+what a browser not tried here might do otherwise). And one did better than the page as it was.
+
+That one, and what was looked at on the way, showed **six faults of the page itself**. Each is mended, and has a check that
+fails without its mend: two fingers resting on the lanes, and one of them lifted, let the lanes go; each stop of the
+keyboard along the toolbar moved the lanes by 2 px; the second of two taps on nothing, the first of which had put More away,
+pressed what came under it; so did the second of two on More that fell between its choices, and one that fell beside the
+button shut them; and Space, held on Pause as the piece came to its end, began it again. The other new checks: what is said
+beside a handle is close to its grip, and at its right where there is room; a finger that the phone takes away; a part's
+lane in sight in windows of every height from 620 px down to 540, and as the browser's text is made larger with the page
+open; the piece's lists left open where a teacher has opened them; Play no higher than the button beside it in larger text;
+three quick presses; and a part's settings on a small phone, at every place they are scrolled to, under the bar at their top.
+Twelve more in those six mends and in the practice view's: ten failed a test at once, one a stricter check since (Enter on
+Play is no press that is held), and one a new one (a key pressed straight after a tap is a press of its own).
 
 **Not tested here:** video, which the page has not got. A real download folder, a real device's storage being full, the
 page open in two tabs at once, and a file carried to another machine are not tried: a second visit here is the same

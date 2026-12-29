@@ -129,11 +129,23 @@ export function practiceView(dialog: HTMLDialogElement, own: {
         if (entry && stepBack) { stepping = true; history.back(); }
         entry = false;
     };
-    // The view's head stays at its top as it scrolls, so Stop and Close are always in reach. Where it would take half the
-    // view or more (a low window, much larger text) it goes with the rest, and the view is not moved as it plays: whoever
-    // went back up to stop it would be taken away from Stop on the next beat.
-    const head = dialog.querySelector<HTMLElement>('.practice-head');
-    if (head) new ResizeObserver(() => head.classList.toggle('stays', head.offsetHeight * 2 <= dialog.clientHeight)).observe(dialog);
+    // The view's head stays at its top as it scrolls, so Stop and Close are always in reach. Where the whole of it would take
+    // more than half the view (larger text on a phone, a low window), only the row they are in stays. Where that would take
+    // as much, nothing does, and the view is not moved as it plays: whoever went back up to stop it would be taken away from
+    // Stop on the next beat.
+    const head = dialog.querySelector<HTMLElement>('.practice-head'), tools = dialog.querySelector<HTMLElement>('.practice-tools');
+    let staying: HTMLElement | null = null;
+    if (head && tools) new ResizeObserver(() => {
+        staying = null;
+        for (const [stays, part] of [['all', head], ['tools', tools]] as const) {
+            head.dataset.stays = stays;
+            // (A view that holds all of it moves nowhere: it is left as it is drawn.)
+            if (part.offsetHeight * 2 > dialog.clientHeight && dialog.scrollHeight > dialog.clientHeight) continue;
+            staying = part;
+            return;
+        }
+        delete head.dataset.stays;
+    }).observe(dialog);
     own.back.onclick = (event) => {
         if (event.detail > 0) closedAt = { x: event.clientX, y: event.clientY, time: event.timeStamp };
         shut(true);
@@ -148,6 +160,13 @@ export function practiceView(dialog: HTMLDialogElement, own: {
     let last = { size: '', at: 0, heard: 0 };
     /** The teacher has moved the view since it last followed; and what is heard is one they can see, or could when they did. */
     let theirs = false, watching = true;
+    // A finger is down on the view, resting or moving, or the mouse's button is: on a bar it reads, or on the view's
+    // scrollbar. (A browser may not say that a scrollbar has been let go: the mouse moving with no button down does.)
+    let held = false;
+    dialog.addEventListener('touchstart', () => { held = true; }, { passive: true });
+    dialog.addEventListener('mousedown', () => { held = true; });
+    for (const kind of ['touchend', 'touchcancel'] as const) window.addEventListener(kind, (event) => { held = event.touches.length > 0; }, { capture: true, passive: true });
+    for (const kind of ['mouseup', 'mousemove'] as const) window.addEventListener(kind, (event) => { if (event.buttons === 0) held = false; }, { capture: true, passive: true });
     // Hiding the page, or leaving it, stops the sound and leaves the view open: a page the browser keeps and shows again
     // comes back to the view on its own history entry, so Back still closes it.
     window.addEventListener('pagehide', () => own.stop());
@@ -164,8 +183,11 @@ export function practiceView(dialog: HTMLDialogElement, own: {
             own.from.focus();
         },
         follow(heard, after, start) {
-            if (!head?.classList.contains('stays')) return;
-            const top = head.getBoundingClientRect().bottom + CLEAR, foot = dialog.getBoundingClientRect().bottom - CLEAR;
+            // Whoever has just pressed Play is not holding the view, whatever was last heard of their hand.
+            if (start) held = false;
+            if (staying === null) return;
+            // Under what stays, where it stays: until the view is moved, that may be further down.
+            const view = dialog.getBoundingClientRect(), top = view.top + dialog.clientTop + staying.offsetHeight + CLEAR, foot = view.bottom - CLEAR;
             // What is heard is in sight where the middle of it is.
             const inSight = (y: number) => y - dialog.scrollTop > top && y - dialog.scrollTop < foot;
             const now = { size: `${dialog.clientWidth} x ${dialog.clientHeight}`, at: dialog.scrollTop, heard: (heard.top + heard.bottom) / 2 + dialog.scrollTop };
@@ -173,8 +195,8 @@ export function practiceView(dialog: HTMLDialogElement, own: {
             const moved = now.size === last.size && Math.abs(now.at - last.at) > 1;
             if (moved) { theirs = true; watching = inSight(last.heard); }
             watching ||= inSight(now.heard);
-            // Moved since the last beat, it may be under their hand still, and is not taken from it at this one.
-            if (start || !theirs || (!moved && watching && !inSight(now.heard))) {
+            // It is not taken from a hand that holds it; nor, moved since the last beat, from one that may be on its way to the wheel again.
+            if (start || (!held && (!theirs || (!moved && watching && !inSight(now.heard))))) {
                 theirs = false;
                 const by = heard.top < top ? heard.top - top : Math.max(0, Math.min(after.bottom - foot, heard.top - top));
                 if (by !== 0) dialog.scrollTop += by;

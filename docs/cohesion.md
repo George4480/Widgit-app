@@ -2030,8 +2030,10 @@ things mend it. All that stands over the bars is on one line there, so four bars
 a phone it is two lines, and three on the narrowest. Four bars of the rhythm are in sight there in a window about 710 px
 tall or more, 760 at 368 px wide and under; of the pitches, whose lines are taller, on few phones.) And in a longer tune
 the view goes with the beat, showing the one that comes after it too, while that line stays at the top: Stop has to be
-where the hand left it. Where it would take half the view (the smallest phones on their side, or larger text) it does not
-stay, and then nothing is moved, since the bars would have less room than what stands over them.
+where the hand left it. Where all of it would take more than half the view (larger text on a phone, a low window), the row
+that Stop is in stays without the rest. Where even that would take as much, as it does in the narrowest and lowest
+windows with text at twice its size, nothing stays, and then nothing is moved, since the bars would have less room than
+what stands over them.
 
 **The keys are in Help.** The list of keys that write on the stave was the longest thing on the panel, and is of use
 to whoever has a keyboard and has not learnt them. A reader is still told them at the stave, where they are used.
@@ -2053,12 +2055,13 @@ taller than it was. That is a cost, and was taken for a button the size of a fin
 page, with a piece open.
 - **One picture for one idea, everywhere.** A control that does what another page's control does has that page's
   picture: Undo, Save, Play, the zoom, the bin. The app's own are written out in one file for the pages that have not
-  got the sprite (`src/hub/app-pictures.ts`), and a unit test holds each to the drawing it is a copy of. Four pictures
-  had two meanings before this and still have: the cross (Close here, Clear on the cards' pages); the arrow to the left
-  (back a beat here, off the page on See Song's); the arrow to the right (on a beat here, the next step there); and the
-  lanes (the example here, one of the styles there). See Song's Full Video, Backing Video and Export keep the
-  clapperboard, though the buttons that lead to them have the owner's camera: they are in the other half of the app's
-  work, and theirs to say.
+  got the sprite (`src/hub/app-pictures.ts`), and a unit test holds each to the drawing it is a copy of. Some pictures
+  have more than one use: the cross (Close here, Clear on the cards' pages); the arrow to the left (back a beat here, off
+  the page on See Song's); the arrow to the right (on a beat here, the next step there); the lanes (the example here, one
+  of the styles there); the chequered flag (where a piece ends, the score of an activity); the loudspeaker (Audio, how
+  loud a part is, hear it again); and the arrow going round (Start Over, do it again). See Song's Full Video, Backing
+  Video and Export keep the clapperboard, though the buttons that lead to them have the owner's camera: they are in the
+  other half of the app's work, and theirs to say.
 - **The groups are what the controls do,** in the order every page's bar has them. What is set once for a piece is one
   tile, Settings, and opens straight under it, at every width. It had been under the piece's name on a wide window and
   before the zoom on a narrow one: two places for one thing.
@@ -2188,6 +2191,12 @@ teacher presses is what the pupils will see. A scale is its steps, in the colour
 control's name. What is seen is the note itself, as on Notation's length keys: a minim beside "2 beats". It is in the
 list, not beside it, since the bar has room for the list and no more at 1280 x 720, where the owner drew it.
 
+**In the middle, as the eye takes it.** Every such note was drawn in one box, made for the widest of them, so that four
+beside each other would line up. Most then stood to the left of what they were on, and a semibreve at its foot. The owner
+saw it at once (29 December). A note's middle is worked out from its own head, stem and dot now, from side to side.
+Beside others the heads stay level, since that is how a stave is read. One that stands alone is in the middle from top to
+foot as well.
+
 **What was tested** is in `test/README.md` ("Resources: the ready-made activities", "The start menu", and the two Create
 pages' own parts).
 
@@ -2201,12 +2210,25 @@ mending it, and why.
 the ones put away as well, and each hole found in that had been closed where it was found. Four more were found, and the
 worst was the oldest: a piece that Undo had gone back through was kept as Undo had left it. So what is kept is no longer
 followed from change to change. It is worked out afresh from the page's own steps at every one (`src/ensemble/pieces.ts`):
-the piece on show as it is, every other as its newest step, and nothing taken off the device before it is safe in its
-other place. The device is given to that file as two functions, so every way it can fail is tried in a unit test.
+the piece on show as it is, every other as its newest step. A change is made on the device whole or not at all, so where it
+is refused what was there stays as it was; and what cannot be kept is named, once, and stays among the steps of Undo or
+Redo until the page is left. The device is given to that file as two functions, so one that refuses, or has little room, is
+tried in unit tests.
+
+That rule was itself found wanting when it was read. On a device with a little room left it had let a finished piece be
+written over by the one begun after it. To put the piece on show first is natural, since it is the one being worked on; but
+that piece is in front of the teacher, who is told of it, and the other was thought to be safe. So where there is not room
+for both it is the piece on show that is not kept, for as long as that is so.
+
+"Its newest step" had a hole of its own. A piece gone back past with Undo and come back to with Redo is on show at its
+first step, and a new step then forgets every one after it. So where another piece takes the place of one that Redo has
+come into, the piece as it was left is made a step before the new one. It is what is put away, and what Undo comes to.
 
 **A ninth piece still goes, and is told by its name.** To keep more than eight moves the edge and does not take it away. To
-let a teacher choose which goes is the list of pieces that the second part decided against. Saving is what keeps a piece
-for good, and the words say so while there is still time: Undo has the piece until the page is left.
+let a teacher choose which goes is the list of pieces that the second part decided against. The words say that it is the
+oldest, since several may have one name or none of their own, and that Undo has it until the page is left. Saving is what
+keeps a piece for good. A piece from a newer version of the app never goes so: this page could not bring it back to be
+saved.
 
 **A page that the browser brings back is loaded again, not joined to what is there.** The browser may keep a page whole as
 it is left and show it again on Back. It is then older than what another page has kept since, and its first change wrote
@@ -2216,12 +2238,36 @@ anything but what this page left on it, the page is loaded again and shows what 
 **A line told waits for the press to end.** The page speaks by putting a line between the toolbar and the lanes, which moves
 what is under it. A box gives up what was typed in it as the next press goes down, and the line it told then took the lane
 from under the pointer. Room kept for a line at all times would cost every window that much of its lanes. A message laid
-over the page covers what is being done, and has to be put away. Waiting costs nothing when nothing is pressed.
+over the page covers what is being done, and has to be put away. Waiting costs nothing when nothing is pressed. It was a
+line told that waited, at first, and then a handle that kept the lanes still, and each let something else move under the
+next press. So it is one rule for the whole page now: while anything is pressed nothing on it is laid out again, and when
+the press is over it is laid out once. A finger's press is not over as the finger is lifted. The browser makes a press of
+it a moment later, on whatever is there by then, so the page waits for that one, or until it can no longer come. And the
+lanes are not taken from a finger that holds or slides them, however long: they go on with the beat once it is lifted, and
+the last of two. Space held down on a button is such a press too, since it does its work as the key comes up.
 
-**The toolbar gives way to a part's settings, and to nothing else.** A low window has not the room for the toolbar, those
-settings and a lane. The lane is what the settings are about, so it is the toolbar that goes with the page; but only while
-they are open. It had gone whenever the piece's own settings were, which sent Pause out of the window as a teacher
-pressed the button beside it.
+**A double press is told by who can tell it.** A second tap, meant for the button that was there, lands on the one that has
+come there since. A mouse's double press is counted by the computer, at the speed its owner has set, and two quick presses
+on two buttons are two presses. A finger's has no such setting, and whether it is counted is left to each browser (the one
+these pages are tested in counts two taps within 0.4 seconds and about 20 px). So two taps within 0.4 seconds and 32 px are
+taken for one, whatever the browser says, and a third with them. (It was 24 px. A finger that comes down between two
+buttons is given to one of them, and its press is said to be there: 31 px from the first, where the finger was 23 away.)
+The second is kept from a list or a box as it goes down, since a list opens then, and a box brings a phone's keyboard up.
+Where both are on one thing that opens with a press and shuts with the next, it is left open: whoever pressed twice asked
+for it once. And a tap on nothing counts where a menu was open: the first puts it away, or the second would.
+
+**The toolbar gives way to a part's settings, only where there is no room for both, and to nothing else.** A low window may
+not have the room for the toolbar, those settings and a lane. The lane is what the settings are about, so it is the
+toolbar that goes with the page; but only while they are open. It had gone whenever the piece's own settings were, which
+sent Pause out of the window as a teacher pressed the button beside it. In how low a window was a height at first, and
+then a height in lines of text, and each was wrong somewhere: how tall the two are depends on how wide the window is, on
+the size of the text, on the part, and on what is open in them. So they are measured, and the toolbar stays while there is
+room between them for half a lane. With both open, what the last press opened is brought into sight, and the toolbar with
+it as far as the window has room.
+
+**On a phone, what puts the settings away stays with them.** They are a sheet at the foot of the window there, and it is
+seldom high enough for all that is in it. Its row with Close, Settings and More was scrolled out of it by the page itself,
+as it brought into sight what Settings had opened. On a phone held upright that row stays at the sheet's top.
 
 **A practice view follows what is heard until it is moved.** Taken back at every beat, a teacher could not show a class the
 line that comes next. Never following again, the class would be left behind. So a view that has been moved is left alone

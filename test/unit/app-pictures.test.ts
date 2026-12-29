@@ -24,7 +24,7 @@ describe('the app\'s pictures on the pages that have not got its sprite', () => 
         const back = [...read('index.html').matchAll(/<a class="back" href="#"([^>]*)>(.*?)<\/a>/gs)];
         expect(back).toHaveLength(3);
         for (const [, attributes, inside] of back) {
-            expect(attributes).toBe(' aria-label="Back to the menu" title="Back to the menu"');
+            expect(attributes).toBe(' aria-label="Back to the menu" title="Back to the menu" aria-description=""');
             expect(inside).toBe(`${appPicture('out')}<span>Menu</span>`);
         }
     });

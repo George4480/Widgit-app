@@ -107,8 +107,11 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
             // Every beat as wide as in a whole bar, so a short last bar is short, not stretched.
             bars.style.setProperty('--beats', String(def.beatsPerBar));
             bars.replaceChildren(content);
-            /** How many of the cues have run: a sound that goes on from the one before it has the rest of them. */
-            let done = 0;
+            /**
+             * How many of the cues have run, and how far into the rhythm the sound playing now begins, in seconds: a sound
+             * that goes on from it has the rest of both, and the next one that goes on, however many there have been.
+             */
+            let done = 0, into = 0;
             run = (over) => {
                 // Rhythm's own sounds, timed by the tune: its count-in, and each note hummed for as long as it lasts.
                 const track = phraseTrack(def, { beat: beatSwitch.checked });
@@ -141,9 +144,9 @@ export function rhythmPractice(dialog: HTMLDialogElement) {
                     status.textContent = def.countIn ? 'Count-in.' : 'Playing rhythm.';
                     follow(cells[0], true);
                 }
-                const from = over ? Math.min(over.at, seconds) : 0;
-                const rest = cues.map((cue, i): Cue => ({ at: cue.at - from, run: () => { done = i + 1; cue.run(); } })).slice(done);
-                void player.play(track.samples.subarray(Math.min(Math.round(from * SAMPLE_RATE), track.samples.length - 1)), rest, over);
+                into = over ? Math.min(into + over.at, seconds) : 0;
+                const rest = cues.map((cue, i): Cue => ({ at: cue.at - into, run: () => { done = i + 1; cue.run(); } })).slice(done);
+                void player.play(track.samples.subarray(Math.min(Math.round(into * SAMPLE_RATE), track.samples.length - 1)), rest, over);
                 // (Where the beat came in or went, it was Stop all along.)
                 if (!over) since = performance.now();
             };

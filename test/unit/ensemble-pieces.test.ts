@@ -10,9 +10,20 @@ import { demoArrangement } from '../../src/teach/arrangement-demo';
 const SMALL: Arrangement = (({ parts, ...rest }) => ({ ...rest, parts: parts.slice(1, 2) }))(demoArrangement('piece-small'));
 /** A piece told from every other by its name; the same name twice is the same piece in everything but its id. */
 const named = (title: string, id = `piece-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`): Arrangement => ({ ...SMALL, title, id });
-const NOTHING: NotKept = { refused: [], over: [] };
+/** The same, of one part to eight: how many, its name decides, so that a piece takes now more room and now less. */
+const sized = (title: string, id?: string): Arrangement => {
+    const many = 1 + [...title].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1009, 7) % 8;
+    return { ...named(title, id), parts: Array.from({ length: many }, (_, i) => ({ ...SMALL.parts[0], id: `part-${i + 1}` })) };
+};
+/** What is told, by the names of the pieces. */
+interface Telling { readonly refused: readonly string[]; readonly over: readonly string[] }
+const telling = (gone: readonly NotKept[]): Telling => ({
+    refused: gone.filter((g) => g.why === 'refused').map((g) => g.title), over: gone.filter((g) => g.why === 'over').map((g) => g.title),
+});
+const NOTHING: Telling = { refused: [], over: [] };
 
-type Refuses = (name: string, text: string, held: ReadonlyMap<string, string>) => boolean;
+/** Whether a device refuses a text under a name, or to take off what is there (null). */
+type Refuses = (name: string, text: string | null, held: ReadonlyMap<string, string>) => boolean;
 class Fake {
     readonly held = new Map<string, string>();
     /** What was asked of it since this was last read: a name, `off` before one taken off, `no` before one refused. */
@@ -20,7 +31,7 @@ class Fake {
     constructor(public refuses: Refuses = () => false) {}
     read = (name: string): string | null => this.held.get(name) ?? null;
     write = (name: string, text: string | null): boolean => {
-        const no = text !== null && this.refuses(name, text, this.held);
+        const no = this.refuses(name, text, this.held);
         this.wrote.push(`${no ? 'no ' : text === null ? 'off ' : ''}${name === KEPT ? 'on show' : 'away'}`);
         if (no) return false;
         if (text === null) this.held.delete(name); else this.held.set(name, text);
@@ -31,18 +42,26 @@ class Fake {
     get shown(): string | null { const text = this.held.get(KEPT); return text === undefined ? null : titleOf(text); }
 }
 const titleOf = (text: string): string => { const file = JSON.parse(text); return file.format === 1 ? file.piece.title : text; };
-const room = (most: number): Refuses => (name, text, held) => [...held].reduce((n, [k, t]) => n + (k === name ? 0 : t.length), text.length) > most;
+/** The first, and what is done to it until it is longer: a piece that grows as it is written. */
+const growing = (title: string, id?: string): Arrangement => (/ in full$/.test(title)
+    ? { ...named(title, id), parts: Array.from({ length: 8 }, (_, i) => ({ ...SMALL.parts[0], id: `part-${i + 1}` })) } : named(title, id));
+const room = (most: number): Refuses => (name, text, held) => text !== null && [...held].reduce((n, [k, t]) => n + (k === name ? 0 : t.length), text.length) > most;
+/** How much is on a device; and how much these pieces are, put away. */
+const amount = (device: Fake): number => [...device.held.values()].reduce((n, t) => n + t.length, 0);
+const amountAway = (...pieces: Arrangement[]): number => JSON.stringify(pieces.map((p) => writePiece(p, new Date().toISOString()))).length;
 
 /** The page's own doings, each followed by what the page then does: it is shown, and keeps what it has. */
-const pageOn = (device: Fake) => {
+const pageOn = (device: Fake, piece = named) => {
     const pieces = new Pieces(device, (arr) => (arr.parts.length > 8 ? 'It has too many parts.' : null));
     const why = pieces.find();
-    const then = (act: () => void): NotKept => { act(); return pieces.keep(); };
+    /** What was last told of, whole. */
+    let gone: readonly NotKept[] = [];
+    const then = (act: () => void): Telling => { act(); gone = pieces.keep(); return telling(gone); };
     return {
-        pieces, why,
-        make: (title: string) => then(() => pieces.put(named(title))),
+        pieces, why, get gone() { return gone; },
+        make: (title: string) => then(() => pieces.put(piece(title))),
         fresh: () => then(() => pieces.put(null)),
-        open: (title: string) => then(() => { const arr = named(title, 'piece-from-a-file'); pieces.opening(arr); pieces.put(arr); }),
+        open: (title: string) => then(() => { const arr = piece(title, 'piece-from-a-file'); pieces.opening(arr); pieces.put(arr); }),
         undo: (n = 1) => { let last = NOTHING; for (let i = 0; i < n; i++) last = then(() => { pieces.go(-1); }); return last; },
         redo: (n = 1) => { let last = NOTHING; for (let i = 0; i < n; i++) last = then(() => { pieces.go(1); }); return last; },
         save: () => pieces.filed(pieces.now!),
@@ -127,7 +146,7 @@ describe('a piece put away is kept with all that was done to it', () => {
     it('the device is written to once for each change, and not for the page being shown again; a piece on its way out is put away before it is let go', () => {
         const device = new Fake(), page = pageOn(device);
         const wrote = () => device.wrote.splice(0);
-        expect(page.pieces.keep()).toEqual(NOTHING);
+        expect(page.pieces.keep()).toEqual([]);
         expect(wrote(), 'an empty page, on a device with nothing on it').toEqual([]);
         page.make('Autumn');
         page.pieces.keep();
@@ -141,23 +160,11 @@ describe('a piece put away is kept with all that was done to it', () => {
         again.pieces.keep();
         expect(wrote()).toEqual([]);
         expect(again.pieces.stale).toBe(false);
-        // Room for the two pieces there are, but not for one of them in both places at once: it stays where it is until
-        // another is on show there, and is put away then.
-        device.refuses = room([...device.held.values()].reduce((n, t) => n + t.length, 0) + 60);
+        // Brought back by Undo, it is on show there before it is off the list.
         again.fresh();
-        expect([wrote(), device.shown, device.away]).toEqual([['no away'], 'Winter', ['Autumn']]);
-        expect(again.pieces.losing()).toBeNull();
-        device.refuses = room([...device.held.values()].reduce((n, t) => n + t.length, 0) * 1.6);
-        expect(again.make('Spring')).toEqual(NOTHING);
-        expect([wrote(), device.shown, device.away]).toEqual([['away', 'on show'], 'Spring', ['Autumn', 'Winter']]);
-        // And where it is only once its place has been taken that there is room for it, it is put away after that.
-        const long = `Summer ${'x'.repeat(4000)}`, little = new Fake(), last = pageOn(little);
-        last.make(long);
-        little.refuses = room(little.held.get(KEPT)!.length * 1.8);
-        expect(last.fresh()).toEqual(NOTHING);
-        little.wrote.splice(0);
-        expect(last.make('Easter')).toEqual(NOTHING);
-        expect([little.wrote, little.shown, little.away]).toEqual([['no away', 'on show', 'away'], 'Easter', [long]]);
+        wrote();
+        again.undo();
+        expect([wrote(), device.shown, device.away]).toEqual([['on show', 'away'], 'Winter', ['Autumn']]);
     });
 
     it('Undo and Redo say whether what they put on show is the same piece still', () => {
@@ -219,6 +226,27 @@ describe('a piece that is not kept is told of, by its name, and no other', () =>
         expect(device.away).toEqual([3, 4, 5, 6, 7, 8, 9, 10].map((n) => `Lesson ${n}`));
     });
 
+    it('one that goes for want of room is there for Undo until the page is left, also where a new step had forgotten it', () => {
+        const page = pageOn(new Fake());
+        page.make('Lesson 1');
+        page.make('Lesson 1, named');
+        // Gone back past, and another begun: no step has it, and the device does.
+        page.undo(2);
+        for (let n = 2; n <= ASIDE_MOST; n++) { page.make(`Lesson ${n}`); expect(page.fresh(), `lesson ${n}`).toEqual(NOTHING); }
+        expect(page.all()).not.toContain('Lesson 1, named');
+        page.make('Lesson 9');
+        expect(page.fresh()).toEqual({ refused: [], over: ['Lesson 1, named'] });
+        expect(page.gone).toEqual([{ title: 'Lesson 1, named', why: 'over', by: 'Undo' }]);
+        // What has just been put away is what Undo brings back first, as it is told.
+        expect(page.all().slice(-4)).toEqual([null, 'Lesson 1, named', 'Lesson 9', null]);
+        expect(page.pieces.losing(), 'it was told, and is not asked about').toBeNull();
+        page.undo(2);
+        expect(page.pieces.now!.title).toBe('Lesson 1, named');
+        page.save();
+        expect(page.redo()).toEqual(NOTHING);
+        expect(page.pieces.losing()).toBeNull();
+    });
+
     it('on a device that keeps nothing: each as it is put away, once; and leaving asks for the last of them that can still be brought back', () => {
         const page = pageOn(new Fake(() => true));
         expect(page.make('Autumn 1')).toEqual(NOTHING);
@@ -231,8 +259,8 @@ describe('a piece that is not kept is told of, by its name, and no other', () =>
         expect(page.fresh()).toEqual({ refused: ['Autumn 2'], over: [] });
         expect(page.pieces.losing()).toEqual({ title: 'Autumn 2', saved: true, by: 'Undo' });
         for (const n of [1, 2, 3]) expect(page.make(`Winter ${n}`), 'told once').toEqual(NOTHING);
-        // Gone back through, it is asked for as it was left, and not as it was first begun.
-        expect(page.undo(3)).toEqual({ refused: ['Winter 3'], over: [] });
+        // Gone back through, it is told by the name it had on show last; and asked for as it was left, not as it was first begun.
+        expect(page.undo(3)).toEqual({ refused: ['Winter 1'], over: [] });
         expect(page.pieces.losing(), 'of two, the last that was on show').toEqual({ title: 'Winter 3', saved: false, by: 'Redo' });
         expect(page.undo()).toEqual(NOTHING);
         page.save();
@@ -243,27 +271,322 @@ describe('a piece that is not kept is told of, by its name, and no other', () =>
         expect(page.pieces.losing()).toBeNull();
     });
 
-    it('where only the last could not be put away, what was put away before it is on the device still, and is not said to be lost', () => {
+    it('told to be saved, it can be: the next step does not forget it, and Undo takes back that step first', () => {
+        const page = pageOn(new Fake(() => true));
+        page.open('Winter');
+        page.open('Spring');
+        page.make('Spring concert');
+        expect(page.undo()).toEqual(NOTHING);
+        // By the name it had on show, which is the name it is told to be put away by; and by its newest where leaving asks.
+        expect(page.undo()).toEqual({ refused: ['Spring'], over: [] });
+        expect(page.pieces.losing()).toEqual({ title: 'Spring concert', saved: true, by: 'Redo' });
+        expect(page.make('Winter, faster')).toEqual(NOTHING);
+        expect(page.all()).toEqual([null, 'Spring concert', 'Winter', 'Winter, faster']);
+        page.save();
+        expect(page.pieces.losing()).toEqual({ title: 'Spring concert', saved: true, by: 'Undo' });
+        // Another begun on an empty page: that page is what Undo comes to first, and the pieces are before it.
+        const other = pageOn(new Fake(() => true));
+        other.make('Autumn 1');
+        other.make('Autumn 2');
+        expect(other.undo(2)).toEqual({ refused: ['Autumn 1'], over: [] });
+        expect(other.gone[0].by).toBe('Redo');
+        other.make('Easter');
+        expect(other.all()).toEqual(['Autumn 2', null, 'Easter']);
+        expect(other.fresh()).toEqual({ refused: ['Easter'], over: [] });
+        expect(other.all()).toEqual(['Autumn 2', null, 'Easter', null]);
+        // It is before the whole of the piece it was gone back to, and not between two steps of that.
+        const whole = pageOn(new Fake(() => true));
+        whole.make('Winter 1');
+        whole.make('Winter 2');
+        whole.open('Spring');
+        whole.make('Spring concert');
+        whole.undo(2);
+        whole.make('Winter 3');
+        expect(whole.all()).toEqual([null, 'Spring concert', 'Winter 1', 'Winter 2', 'Winter 3']);
+        // With nothing before the step that forgets it, it is before that.
+        const first = new Fake(), last = pageOn(first);
+        last.make('Autumn');
+        first.refuses = () => true;
+        const loaded = pageOn(first);
+        loaded.make('Autumn, faster');
+        loaded.open('Easter');
+        expect(loaded.undo(2)).toEqual(NOTHING);
+        loaded.make('Autumn, slower');
+        expect(loaded.all()).toEqual(['Autumn', 'Autumn, slower']);
+    });
+});
+
+describe('nothing comes off a device before what is to stand in its place is on it', () => {
+    it('no room to put away the piece there is: it keeps its place, and the one on show is the one that is not kept, for as long as there is no room', () => {
         const device = new Fake(), page = pageOn(device);
         for (const name of ['Autumn', 'Winter']) { page.make(name); page.fresh(); }
         page.make('Spring');
-        page.save();
         device.refuses = (name) => name === ASIDE;
-        expect(page.fresh(), 'a file has the one that is not kept').toEqual(NOTHING);
-        expect(device.away).toEqual(['Autumn', 'Winter']);
-        expect(page.pieces.losing()).toBeNull();
-        page.make('Summer');
         expect(page.fresh()).toEqual(NOTHING);
-        expect([device.shown, device.away], 'it stays where it was, on a page with nothing on it').toEqual(['Summer', ['Autumn', 'Winter']]);
-        expect(page.pieces.losing()).toBeNull();
-        // Something is wanted in its place: now it is on the device no longer, and is told.
-        expect(page.make('Easter')).toEqual({ refused: ['Summer'], over: [] });
-        expect([device.shown, device.away]).toEqual(['Easter', ['Autumn', 'Winter']]);
-        expect(page.pieces.losing()).toEqual({ title: 'Summer', saved: false, by: 'Undo' });
-        // Room again: it is put away with the rest.
+        expect([device.shown, device.away], 'it stays where it was, on a page with nothing on it').toEqual(['Spring', ['Autumn', 'Winter']]);
+        for (const name of ['Summer', 'Summer, faster']) {
+            device.wrote = [];
+            expect(page.make(name)).toEqual(NOTHING);
+            expect([device.shown, device.away, page.pieces.kept]).toEqual(['Spring', ['Autumn', 'Winter'], false]);
+            // (A long piece takes time to write: what has been refused is tried once, before and after the other is out of its way.)
+            expect(device.wrote, `${name}: tried once, and put back as it was`).toEqual(['no away', 'on show', 'no away', 'on show']);
+            expect(page.pieces.losing()).toEqual({ title: name, saved: false, by: null });
+        }
+        // Loaded again, it is what is on show.
+        expect(pageOn(device).all()).toEqual(['Autumn', 'Winter', 'Spring']);
+        // Room again: all of them are kept.
         device.refuses = () => false;
+        expect(page.make('Summer, slower')).toEqual(NOTHING);
+        expect([device.shown, device.away, page.pieces.kept]).toEqual(['Summer, slower', ['Autumn', 'Winter', 'Spring'], true]);
+        expect(page.pieces.losing()).toBeNull();
+    });
+
+    it('gone back past with Undo, a piece is not given up for the one begun after it', () => {
+        const device = new Fake(), page = pageOn(device, growing);
+        page.make('Concert');
+        page.make('Concert in full');
+        // There is room for it as it is, and not for it as one put away (that is longer: a list of texts), nor for another.
+        device.refuses = room(amount(device) + 20);
+        page.undo(2);
+        expect([device.shown, device.away]).toEqual(['Concert in full', []]);
+        expect(page.make('Easter')).toEqual(NOTHING);
+        expect([device.shown, device.away, page.pieces.kept]).toEqual(['Concert in full', [], false]);
+        expect(page.pieces.losing()).toEqual({ title: 'Easter', saved: false, by: null });
+        expect(pageOn(device).all()).toEqual(['Concert in full']);
+    });
+
+    it('a piece that has outgrown the room is there as it was before, whatever is put on show after it', () => {
+        const device = new Fake(), page = pageOn(device, growing);
+        page.make('Concert');
+        device.refuses = room(amount(device) + 300);
+        expect(page.make('Concert in full')).toEqual(NOTHING);
+        expect([device.shown, page.pieces.kept]).toEqual(['Concert', false]);
+        expect(page.fresh()).toEqual({ refused: ['Concert in full'], over: [] });
+        expect([device.shown, device.away], 'New').toEqual(['Concert', []]);
+        expect(page.pieces.losing()).toEqual({ title: 'Concert in full', saved: false, by: 'Undo' });
+        expect(page.make('Easter')).toEqual(NOTHING);
+        expect([device.shown, device.away, page.pieces.kept], 'another begun').toEqual(['Concert', [], false]);
+        // Room for the two of them, but not for the one that is longer: the other is kept, and this one is as it was before.
+        device.refuses = room(amount(device) + amountAway(named('Concert')) + 100);
         expect(page.make('Easter, faster')).toEqual(NOTHING);
-        expect([device.shown, device.away], 'and so is the one a file has').toEqual(['Easter, faster', ['Autumn', 'Winter', 'Spring', 'Summer']]);
+        expect([device.shown, device.away, page.pieces.kept]).toEqual(['Easter, faster', ['Concert'], true]);
+        expect(page.pieces.losing(), 'and it is asked about still').toEqual({ title: 'Concert in full', saved: false, by: 'Undo' });
+        // Come back to, there is no more of it there than there was; and the other keeps its place.
+        expect(page.undo(3)).toEqual(NOTHING);
+        expect([page.pieces.now!.title, device.shown, device.away, page.pieces.kept]).toEqual(['Concert in full', 'Easter, faster', ['Concert'], false]);
+        device.refuses = () => false;
+        page.redo(3);
+        expect([device.shown, device.away, page.pieces.losing()]).toEqual(['Easter, faster', ['Concert in full'], null]);
+    });
+
+    it('where one piece has outgrown the room, what is there of the others stays, also what a file has', () => {
+        const device = new Fake(), page = pageOn(device, growing);
+        page.open('Song');
+        page.fresh();
+        page.make('Concert');
+        // Room for one piece more, and not for one of eight parts.
+        device.refuses = room(amount(device) + amountAway(named('Easter')) * 1.5);
+        page.make('Concert in full');
+        expect(page.fresh()).toEqual({ refused: ['Concert in full'], over: [] });
+        expect(page.make('Easter')).toEqual(NOTHING);
+        expect([device.shown, device.away, page.pieces.kept]).toEqual(['Easter', ['Song', 'Concert'], true]);
+    });
+
+    it('there is room for each of two pieces once, and not for one of them twice: each is moved, and none is let go', () => {
+        const device = new Fake(), page = pageOn(device);
+        page.make('Autumn');
+        page.fresh();
+        page.make('Winter');
+        device.refuses = room(amountAway(named('Autumn'), named('Winter')) + 20);
+        for (const [act, shown, away] of [['fresh', null, ['Autumn', 'Winter']], ['undo', 'Winter', ['Autumn']], ['undo', null, ['Autumn', 'Winter']], ['undo', 'Autumn', ['Winter']], ['redo', null, ['Winter', 'Autumn']], ['redo', 'Winter', ['Autumn']]] as const) {
+            expect(page[act](), act).toEqual(NOTHING);
+            expect([device.shown, device.away, page.pieces.kept], act).toEqual([shown, away, true]);
+        }
+        // Where what was made room for is refused all the same, what made the room is put back.
+        device.refuses = (name, text) => name === ASIDE && text !== null && text.includes('Winter');
+        device.wrote = [];
+        expect(page.fresh()).toEqual(NOTHING);
+        expect([device.wrote, device.shown, device.away]).toEqual([['no away', 'off on show', 'no away', 'on show'], 'Winter', ['Autumn']]);
+        // One that may not be on show there is kept among those put away.
+        const other = new Fake(), back = pageOn(other);
+        for (const name of ['Autumn', 'Winter']) { back.make(name); back.fresh(); }
+        other.refuses = (name, text) => name === KEPT && text !== null;
+        expect(back.undo()).toEqual(NOTHING);
+        expect([back.pieces.now!.title, other.shown, other.away, back.pieces.kept]).toEqual(['Winter', null, ['Autumn', 'Winter'], true]);
+        // Changed, it is not; and it is there as it was before.
+        expect(back.make('Winter, faster')).toEqual(NOTHING);
+        expect([other.shown, other.away, back.pieces.kept]).toEqual([null, ['Autumn', 'Winter'], false]);
+        expect(back.fresh()).toEqual({ refused: [], over: [] });
+        expect(other.away).toEqual(['Autumn', 'Winter, faster']);
+    });
+
+    it('a piece that a file has gives way to one that is nowhere else; and one from a file does not take the place of one that is safe here', () => {
+        const device = new Fake(), page = pageOn(device);
+        page.open('Song');
+        device.refuses = room(amount(device) + 20);
+        expect(page.fresh()).toEqual(NOTHING);
+        expect(device.shown, 'nothing wants its place').toBe('Song');
+        expect(page.make('Bell')).toEqual(NOTHING);
+        expect([device.shown, device.away, page.pieces.kept]).toEqual(['Bell', [], true]);
+        // Put away, with another opened over it that there is no room for: gone back to, it is there still.
+        const other = new Fake(), back = pageOn(other);
+        back.make('Concert');
+        back.fresh();
+        other.refuses = room(amount(other) + 300);
+        back.open('Song');
+        expect([other.shown, other.away, back.pieces.kept, back.pieces.onFile, back.pieces.losing()]).toEqual([null, ['Concert'], false, true, null]);
+        back.undo(2);
+        expect([other.shown, other.away, back.pieces.kept, back.pieces.losing()]).toEqual(['Concert', [], true, null]);
+    });
+
+    it('a device that will not take off what is there: the piece is there twice, and is not said to be gone', () => {
+        const device = new Fake(), page = pageOn(device);
+        page.make('Autumn');
+        device.refuses = (_, text) => text === null;
+        expect(page.fresh()).toEqual(NOTHING);
+        expect([device.shown, device.away, page.pieces.stale]).toEqual(['Autumn', ['Autumn'], false]);
+        device.refuses = () => false;
+        page.make('Winter');
+        expect([device.shown, device.away]).toEqual(['Winter', ['Autumn']]);
+        device.refuses = (_, text) => text === null;
+        page.undo(2);
+        expect([page.pieces.now!.title, page.pieces.kept, page.pieces.stale]).toEqual(['Autumn', true, false]);
+        expect([device.shown, device.away].flat()).toEqual(expect.arrayContaining(['Autumn', 'Winter']));
+    });
+});
+
+describe('Redo into a piece', () => {
+    it('shows it as it was first begun: as it was left, it is on the device until Redo has come to that, or it is changed', () => {
+        const device = new Fake(), page = pageOn(device);
+        page.make('Winter');
+        page.fresh();
+        for (const n of [1, 2, 3]) page.make(`Spring ${n}`);
+        page.undo(4);
+        expect([device.shown, device.away]).toEqual(['Winter', ['Spring 3']]);
+        page.redo(2);
+        expect([page.pieces.now!.title, device.shown, device.away]).toEqual(['Spring 1', 'Spring 1', ['Winter', 'Spring 3']]);
+        expect(pageOn(device).all(), 'left now, it is before the one on show when it is come back to').toEqual(['Winter', 'Spring 3', 'Spring 1']);
+        page.redo();
+        expect([device.shown, device.away]).toEqual(['Spring 2', ['Winter', 'Spring 3']]);
+        page.redo();
+        expect([device.shown, device.away], 'come to').toEqual(['Spring 3', ['Winter']]);
+        // Undone on this page, a piece is kept as it is undone to: that was asked for.
+        page.undo(2);
+        expect([device.shown, device.away]).toEqual(['Spring 1', ['Winter']]);
+        // Come into again, and changed: what was undone is forgotten, as a new step forgets it.
+        page.undo();
+        page.redo();
+        expect([device.shown, device.away]).toEqual(['Spring 1', ['Winter', 'Spring 3']]);
+        device.wrote = [];
+        page.make('Spring 4');
+        expect([device.shown, device.away]).toEqual(['Spring 4', ['Winter']]);
+        expect(device.wrote, 'as it was left, it is there until the change is').toEqual(['on show', 'away']);
+        // Come into, and left again: it is kept once, as it was left.
+        page.undo(3);
+        page.redo(2);
+        expect([device.shown, device.away]).toEqual(['Spring 1', ['Winter', 'Spring 4']]);
+        page.undo();
+        expect([device.shown, device.away]).toEqual([null, ['Winter', 'Spring 4']]);
+    });
+
+    it('that is put away before Redo has come to where it was left: it is put away as it was left, and Undo comes to that first', () => {
+        for (const [how, by, on] of [
+            ['New', (page: ReturnType<typeof pageOn>) => page.fresh(), null],
+            ['a file opened', (page: ReturnType<typeof pageOn>) => page.open('Easter'), 'Easter'],
+        ] as const) {
+            const device = new Fake(), page = pageOn(device);
+            page.make('Winter');
+            page.open('Spring 1');
+            for (const n of [2, 3, 4]) page.make(`Spring ${n}`);
+            page.undo(4);
+            page.redo();
+            expect([device.shown, device.away], how).toEqual(['Spring 1', ['Winter', 'Spring 4']]);
+            expect(by(page), `${how}: nothing is lost, and nothing is told`).toEqual(NOTHING);
+            expect([device.shown, device.away], how).toEqual([on, ['Winter', 'Spring 4']]);
+            expect(page.pieces.before!.title, how).toBe('Spring 4');
+            expect(page.all(), `${how}: what was undone between the two is forgotten`).toEqual([null, 'Winter', 'Spring 1', 'Spring 4', on]);
+            page.undo();
+            expect([device.shown, device.away], `${how}, undone`).toEqual(['Spring 4', on === null ? ['Winter'] : ['Winter', on]]);
+        }
+        // And where it was as it was left when it was put away, it is there once.
+        const page = pageOn(new Fake());
+        for (const n of [1, 2]) page.make(`Spring ${n}`);
+        page.undo(2);
+        page.redo(2);
+        page.fresh();
+        expect(page.all()).toEqual([null, 'Spring 1', 'Spring 2', null]);
+        // On a device that keeps nothing it is told of, and leaving asks for it: Undo has it.
+        const none = pageOn(new Fake(() => true));
+        for (const n of [1, 2, 3]) none.make(`Spring ${n}`);
+        none.undo(3);
+        none.redo();
+        expect(none.fresh()).toEqual({ refused: ['Spring 1'], over: [] });
+        expect(none.pieces.losing()).toEqual({ title: 'Spring 3', saved: false, by: 'Undo' });
+        none.undo();
+        expect(none.pieces.now!.title).toBe('Spring 3');
+    });
+
+    it('that is on the device only as it was before: it is so still, beside the step on show, and is not the step that Redo goes through', () => {
+        // Eight parts, then one, and then eight again with more to them: for the last there is no more room, nor for the
+        // first as Undo passes it.
+        const device = new Fake(), page = pageOn(device, growing), last = `Song ${'once more '.repeat(200)}in full`;
+        for (const name of ['Song in full', 'Song', last]) {
+            page.make(name);
+            if (name === 'Song') device.refuses = room(amount(device) + 300);
+        }
+        page.undo(3);
+        expect([page.pieces.now, device.shown, device.away]).toEqual([null, 'Song', []]);
+        // Room for the first beside the second, and none for the last, even by itself.
+        device.refuses = room(writePiece(growing('Song in full'), new Date().toISOString()).length + amountAway(named('Song')) + 100);
+        page.redo();
+        expect([page.pieces.now!.title, device.shown, device.away]).toEqual(['Song in full', 'Song in full', ['Song']]);
+        page.redo();
+        expect([page.pieces.now!.title, device.shown, device.away]).toEqual(['Song', 'Song', ['Song']]);
+        // Gone back past again, and another begun: it is there as it was before still.
+        page.undo(2);
+        page.make('Easter');
+        expect([device.shown, device.away]).toEqual(['Easter', ['Song']]);
+    });
+
+    it('that the device had nothing of: of the steps Redo goes through, it has the one on show', () => {
+        const device = new Fake(() => true), page = pageOn(device, growing);
+        for (const name of ['Song 1', 'Song 2', 'Song 3 in full']) page.make(name);
+        page.undo(3);
+        // Room for the first two, and not for the last.
+        device.refuses = room(writePiece(growing('Song 3 in full'), new Date().toISOString()).length - 100);
+        page.redo();
+        expect([device.shown, device.away]).toEqual(['Song 1', []]);
+        page.redo();
+        expect([device.shown, device.away]).toEqual(['Song 2', []]);
+    });
+
+    it('and out of it again, on a device that puts no more away: it is on show there as it was left, in the place of the step gone through', () => {
+        const device = new Fake(), page = pageOn(device, growing);
+        page.make('Winter');
+        page.fresh();
+        page.make('Song 1');
+        page.make('Song 2');
+        device.refuses = room(amount(device) + amountAway(named('Song 1')) + 100);
+        page.make('Song 3 in full');
+        page.undo(3);
+        page.redo(2);
+        expect([device.shown, device.away]).toEqual(['Song 2', ['Winter', 'Song 1']]);
+        device.refuses = (name) => name === ASIDE;
+        expect(page.undo(2)).toEqual(NOTHING);
+        expect([device.shown, device.away]).toEqual(['Song 3 in full', ['Winter', 'Song 1']]);
+    });
+
+    it('on a device that keeps nothing: leaving asks for the one on show, and then for it as it was left', () => {
+        const page = pageOn(new Fake(() => true));
+        page.make('Winter');
+        page.make('Winter, faster');
+        page.undo(2);
+        expect(page.redo()).toEqual(NOTHING);
+        expect(page.pieces.losing()).toEqual({ title: 'Winter', saved: false, by: null });
+        page.save();
+        expect(page.pieces.losing()).toEqual({ title: 'Winter, faster', saved: false, by: 'Redo' });
+        page.redo();
+        page.save();
         expect(page.pieces.losing()).toBeNull();
     });
 });
@@ -298,12 +621,36 @@ describe('a piece on the device that this page cannot show is never written over
         expect([device.shown, JSON.parse(device.held.get(ASIDE)!)]).toEqual(['Autumn', two]);
     });
 
+    it('nine of them, or two that are longer than there is room for: none goes for a piece made here, which is the one that is not kept', () => {
+        for (const all of [Array.from({ length: ASIDE_MOST + 1 }, (_, i) => later(i + 1)), [later(ASIDE_ROOM - 100), later(ASIDE_ROOM - 90)]]) {
+            const device = new Fake();
+            device.held.set(ASIDE, JSON.stringify(all.slice(0, -1)));
+            device.held.set(KEPT, all.at(-1)!);
+            const page = pageOn(device);
+            for (const name of ['Autumn 1', 'Autumn 2']) {
+                expect(page.make(name), name).toEqual(NOTHING);
+                expect([...JSON.parse(device.held.get(ASIDE)!), device.held.get(KEPT)], name).toEqual(all);
+                expect([page.pieces.kept, page.pieces.losing()], name).toEqual([false, { title: name, saved: false, by: null }]);
+            }
+            expect(page.fresh()).toEqual({ refused: ['Autumn 2'], over: [] });
+        }
+    });
+
+    it('gone from a device that will not put back what it held a moment ago (as none is known to do), it stops nothing: it has no name to tell', () => {
+        const device = new Fake((name, text) => name === ASIDE || text === later());
+        device.held.set(KEPT, later());
+        const page = pageOn(device);
+        expect(page.make('Autumn')).toEqual(NOTHING);
+        expect([device.shown, page.pieces.kept, page.pieces.losing()]).toEqual(['Autumn', true, null]);
+        expect(page.make('Autumn, faster')).toEqual(NOTHING);
+    });
+
     it('longer than there is room for among those put away, it is there still; and where it cannot be put away, it keeps its place and the piece on show has none', () => {
         const long = later(ASIDE_ROOM + 1), device = new Fake();
         device.held.set(KEPT, long);
         pageOn(device).make('Autumn');
         expect([device.shown, JSON.parse(device.held.get(ASIDE)!)]).toEqual(['Autumn', [long]]);
-        for (const refuses of [(name: string) => name === ASIDE, (_: string, text: string) => text.length > ASIDE_ROOM + 200] as Refuses[]) {
+        for (const refuses of [(name) => name === ASIDE, (_, text) => text !== null && text.length > ASIDE_ROOM + 200] as Refuses[]) {
             const other = new Fake(refuses);
             other.held.set(KEPT, long);
             const page = pageOn(other);
@@ -327,36 +674,69 @@ const numbers = (seed: number) => () => {
 describe('whatever is pressed, in whatever order, on whatever device', () => {
     const LATER = '{"file":"seesong-piece","format":7}';
     const LENGTH = writePiece(named('A 1'), new Date().toISOString()).length;
-    const devices: Record<string, (random: () => number, moves: () => number) => Refuses> = {
-        'keeps everything': () => () => false,
-        'keeps nothing': () => () => true,
-        'has room for three pieces and a little more': () => room(LENGTH * 3.6),
-        'will not keep the ones put away': () => (name) => name === ASIDE,
-        'will not keep the one on show': () => (name) => name === KEPT,
-        'is full for a while': (_, moves) => () => moves() > 25 && moves() < 55,
-        'refuses now and then': (random) => () => random() < 0.3,
+    interface Kind {
+        readonly refuses: (random: () => number, moves: () => number) => Refuses;
+        readonly piece?: typeof named;
+        /** It has never room for them all. */
+        readonly full?: boolean;
+        /** It may refuse to put back what was there a moment ago, as no device is known to. */
+        readonly fickle?: boolean;
+    }
+    const devices: Record<string, Kind> = {
+        'keeps everything': { refuses: () => () => false },
+        'keeps nothing': { refuses: () => () => true, full: true },
+        'has room for one piece and a little more': { refuses: () => room(LENGTH * 1.4), full: true },
+        'has room for three pieces and a little more': { refuses: () => room(LENGTH * 3.6), full: true },
+        'has room for a few, some of them eight times as long as others': { refuses: () => room(LENGTH * 14), piece: sized, full: true },
+        'has room for one of the longest and a little more': { refuses: () => room(LENGTH * 9), piece: sized, full: true },
+        'will not keep the ones put away': { refuses: () => (name) => name === ASIDE, full: true },
+        'will not keep the one on show': { refuses: () => (name) => name === KEPT, full: true },
+        'will not take off what is there': { refuses: () => (_, text) => text === null },
+        'is full for a while': { refuses: (_, moves) => () => moves() > 25 && moves() < 55 },
+        'refuses now and then': { refuses: (random) => () => random() < 0.3, fickle: true },
     };
-    for (const [what, refusal] of Object.entries(devices)) {
-        it(`one that ${what}: Undo and Redo bring back what was there; every piece is on the device as it was left, or as it was saved, or is told of; and what is asked is so`, () => {
-            const seen = { told: 0, asked: 0, brought: 0, over: 0, later: 0 };
+    for (const [what, { refuses, piece = named, full = false, fickle = false }] of Object.entries(devices)) {
+        it(`one that ${what}: Undo and Redo bring back what was there; what was safe is safe still; and what is not is told of, asked about, and there until the page is left`, () => {
+            const seen = { told: 0, asked: 0, brought: 0, over: 0, later: 0, again: 0, left: 0, rest: 0, safe: 0, older: 0 };
             for (let seed = 1; seed <= 30; seed++) {
                 const random = numbers(seed);
                 let move = 0;
-                const device = new Fake(refusal(numbers(seed + 1000), () => move));
+                const device = new Fake(refuses(numbers(seed + 1000), () => move));
                 // One walk in three begins with a piece on the device that this page cannot show.
                 if (seed % 3 === 0) device.held.set(KEPT, LATER);
-                // What there should be, worked out by itself: each piece by a letter, each state of it by a number.
-                interface Made { newest: string; file: string | null; told: 'refused' | 'over' | null }
+                // What there should be, worked out by itself: each piece by a letter, each state of it by a number. A piece
+                // that Redo has come into has as it was `left` too, until that is come to or the piece is changed.
+                // (`before`: what the device had of it then). `states`: every name it has had.
+                interface Made { newest: string; file: string | null; told: 'refused' | 'over' | null; left: string | null; before: string[]; states: Set<string | null> }
+                const making = (title: string, file: string | null = null): Made => ({ newest: title, file, told: null, left: null, before: [], states: new Set([title]) });
                 let steps: ({ of: Made; title: string } | null)[] = [null], at = 0, made: Made[] = [], letter = 0, count = 0;
                 const files: string[] = [];
-                let page = pageOn(device);
+                let page = pageOn(device, piece);
                 const now = () => steps[at];
-                const put = (step: { of: Made; title: string } | null) => { steps = [...steps.slice(0, at + 1), step]; at = steps.length - 1; };
+                // A new step forgets what was undone. But a piece that Redo has come into, and that another takes the place of,
+                // is there still as it was left: that is what Undo comes to first.
+                const put = (step: { of: Made; title: string } | null) => {
+                    const on = steps[at], left = on && on.of !== step?.of && on.of.left !== null ? [{ of: on.of, title: on.of.left }] : [];
+                    seen.rest += left.length;
+                    steps = [...steps.slice(0, at + 1), ...left, step];
+                    at = steps.length - 1;
+                };
+                const onDevice = () => new Set([...device.away, device.shown]);
+                /** Whether a name is this piece's and no other's: a file that is opened twice makes two of one name. */
+                const its = (m: Made, title: string | null): title is string => m.states.has(title) && !made.some((o) => o !== m && o.states.has(title));
+                /** How many times it is another piece, or an empty page, from one step to the next. */
+                const turns = (all: typeof steps) => all.filter((s, i) => i === 0 || s === null || all[i - 1]?.of !== s.of).length;
+                let did = '';
                 for (move = 1; move <= 80; move++) {
-                    const r = random(), was = now();
-                    let told = NOTHING, did = '';
+                    // Undo is pressed a few times on end, as it is by hand, and often Redo after it; and where Redo has come
+                    // into a piece, New or Open now and then.
+                    const into = did === 'Redo' && (now()?.of.left ?? null) !== null && random() < 0.35;
+                    const r = into ? 0.42 + random() * 0.16 : did === 'Undo' && random() < 0.65 ? 0.6 : (did === 'Undo' || did === 'Redo') && random() < 0.6 ? 0.8 : random();
+                    const was = now(), before = onDevice(), from = steps;
+                    const had = new Map(made.map((m) => [m, [...before].filter((title) => its(m, title))]));
+                    let told = NOTHING;
                     if (r < 0.42) {
-                        const of = was?.of ?? { newest: '', file: null, told: null };
+                        const of = was?.of ?? making('');
                         if (!was) { made.push(of); letter++; count = 0; }
                         const title = `${was ? was.title.split(' ')[0] : `P${letter}`} ${++count}.${move}`;
                         put({ of, title });
@@ -368,50 +748,93 @@ describe('whatever is pressed, in whatever order, on whatever device', () => {
                         // A file: one of those saved so far (it may be opened twice), or one from elsewhere.
                         const title = files.length > 0 && random() < 0.7 ? files[Math.floor(random() * files.length)] : `F${++letter} 1.${move}`;
                         if (title === was?.title) continue;
-                        const of: Made = { newest: title, file: title, told: null };
+                        const of = making(title, title);
                         made.push(of); put({ of, title });
                         told = page.open(title); did = `open ${title}`;
-                    } else if (r < 0.78) { if (at === 0) continue; at--; told = page.undo(); did = 'Undo'; seen.brought++;
+                    } else if (r < 0.75) { if (at === 0) continue; at--; told = page.undo(); did = 'Undo'; seen.brought++;
                     } else if (r < 0.88) { if (at === steps.length - 1) continue; at++; told = page.redo(); did = 'Redo'; seen.brought++;
                     } else if (r < 0.93) { if (!was) continue; was.of.file = was.title; files.push(was.title); page.save(); did = 'Save';
                     } else {
                         // The page loaded again: what was put away is before the piece on show.
                         const names = [...device.away, device.shown === LATER ? null : device.shown].filter((n) => n !== LATER);
-                        page = pageOn(device); did = 'loaded again';
+                        page = pageOn(device, piece); did = 'loaded again';
                         expect(page.all(), `seed ${seed}, move ${move}: ${did}`).toEqual(names);
                         made = [];
-                        steps = names.map((title) => { if (title === null) return null; const of: Made = { newest: title, file: null, told: null }; made.push(of); return { of, title }; });
+                        steps = names.map((title) => { if (title === null) return null; const of = making(title); made.push(of); return { of, title }; });
                         at = steps.length - 1;
                         letter++;
                     }
                     const where = `seed ${seed}, move ${move}, ${did}`;
-                    const on = now(), there = new Set([...device.away, device.shown]);
-                    expect([page.pieces.now?.title ?? null, page.pieces.undo, page.pieces.redo], where).toEqual([on?.title ?? null, at, steps.length - 1 - at]);
-                    for (const step of steps) if (step) step.of.newest = step.title;
+                    const on = now(), there = onDevice();
+                    for (const m of made) if (m !== on?.of || steps !== from || on.title === m.left) m.left = null;
+                    if (did === 'Redo' && on && was?.of !== on.of && on.of.newest !== on.title) { on.of.left = on.of.newest; on.of.before = had.get(on.of)!; seen.left++; }
+                    for (const step of steps) if (step) { step.of.newest = step.title; step.of.states.add(step.title); }
                     if (on) on.of.newest = on.title;
+                    const wants = (m: Made): string[] => (m.left === null ? [m.newest] : [m.newest, m.left]);
+                    const safe = (m: Made, title = m.newest) => there.has(title) || m.file === title;
+
+                    // Undo and Redo go through what was there. A new step forgets what it always has; but a piece that no step
+                    // has any more and that is not safe is a step again, and what Undo would come to first is so still.
+                    if (page.pieces.undo + page.pieces.redo + 1 !== steps.length) {
+                        const names = page.all(), there_ = steps, first = steps[at - 1];
+                        let next = 0, to = -1;
+                        steps = names.map((name, i) => {
+                            if (next < there_.length && (there_[next]?.title ?? null) === name) { if (next === at) to = i; return there_[next++]; }
+                            const of = made.find((m) => m !== on?.of && m.newest === name && !safe(m) && !there_.some((s) => s?.of === m));
+                            expect(of, `${where}: ${name}, a step again, is one that no step had and that is not safe`).toBeDefined();
+                            seen.again++;
+                            return { of: of!, title: name! };
+                        });
+                        expect(next, `${where}: every step there was is there still`).toBe(there_.length);
+                        expect(turns(steps), `${where}: none is between two steps of one piece`).toBe(turns(there_) + steps.length - there_.length);
+                        at = to;
+                        expect(steps[at - 1], `${where}: what Undo comes to first`).toBe(first);
+                    }
+                    expect([page.pieces.now?.title ?? null, page.pieces.undo, page.pieces.redo], where).toEqual([on?.title ?? null, at, steps.length - 1 - at]);
+
                     // What the device has is what the page says it has.
                     expect(page.pieces.kept, `${where}: whether the piece on show is kept`).toBe(on === null || there.has(on.title));
                     expect(page.pieces.stale, where).toBe(false);
-                    expect(there.has(LATER), `${where}: the piece that this page cannot show`).toBe(seed % 3 === 0);
+                    if (!fickle) expect(there.has(LATER), `${where}: the piece that this page cannot show`).toBe(seed % 3 === 0);
+                    expect(device.away.length).toBeLessThanOrEqual(ASIDE_MOST);
                     if (seed % 3 === 0 && device.away.length === ASIDE_MOST) seen.later++;
-                    // What is told is so: that piece is not on show, not on the device, and in no file.
+
+                    // What is told is so: that piece is not on show, not on the device, and in no file. It has the name it had on show.
+                    const over = new Set<string>();
                     for (const [kind, names] of Object.entries(told) as ['refused' | 'over', readonly string[]][]) for (const name of names) {
-                        const of = made.filter((m) => m !== on?.of && m.newest === name);
+                        const of = made.filter((m) => m !== on?.of && (m === was?.of ? was.title : m.newest) === name);
                         expect(of.length, `${where}: ${name}, told as ${kind}, is one put away`).toBeGreaterThan(0);
-                        expect(there.has(name), `${where}: ${name}, told as ${kind}, is not on the device`).toBe(false);
-                        expect(of.some((m) => m.file !== name), `${where}: ${name}, told as ${kind}, is in no file`).toBe(true);
+                        expect(of.some((m) => !safe(m)), `${where}: ${name}, told as ${kind}, is not on the device, and in no file`).toBe(true);
                         if (kind === 'over') { expect(device.away.length, `${where}: there is no more room`).toBe(ASIDE_MOST); seen.over++; }
-                        for (const m of of) m.told = kind;
+                        for (const m of of) { m.told = kind; if (kind === 'over') over.add(m.newest); }
                         seen.told++;
                     }
-                    const safe = (m: Made) => there.has(m.newest) || m.file === m.newest;
                     const twin = (m: Made) => made.some((o) => o !== m && o.newest === m.newest && (o === on?.of || o.told !== null || safe(o)));
+                    // Nothing goes without a word, and all of it can be come to.
+                    for (const m of made) if (m !== on?.of && !safe(m)) {
+                        expect(m.told !== null || twin(m), `${where}: ${m.newest} is not on the device (${[...there].join(', ')}), and nothing was told`).toBe(true);
+                        expect(steps.some((s) => s?.title === m.newest), `${where}: ${m.newest} is not on the device, and neither Undo nor Redo has it`).toBe(true);
+                    }
+                    // Whatever the device refuses, nothing that was safe goes for it.
+                    if (!fickle) for (const m of made) for (const title of wants(m)) if (title !== on?.title && before.has(title)) {
+                        expect(safe(m, title) || over.has(title) || twin(m), `${where}: ${title} was on the device (${[...before].join(', ')}), and is not (${[...there].join(', ')})`).toBe(true);
+                        seen.safe++;
+                    }
+                    // Nor does what is there of a piece from before, where it cannot be there as it is to be. And beside the
+                    // piece on show there is nothing of it but that: no step that Redo has only gone through.
+                    if (!fickle) for (const m of made) {
+                        const wanted = m === on?.of ? m.left : m.newest, was_ = m === on?.of ? m.before : had.get(m) ?? [];
+                        if (wanted === null) continue;
+                        if (was_.some((title) => its(m, title)) && m.file !== wanted && !over.has(wanted) && !twin(m)) {
+                            expect(there.has(wanted) || [...there].some((title) => (m === on?.of ? was_ : [...m.states]).includes(title!)), `${where}: of ${wanted} there was ${was_.join(', ')} on the device (${[...before].join(', ')}), and there is nothing (${[...there].join(', ')})`).toBe(true);
+                            if (!there.has(wanted)) seen.older++;
+                        }
+                        if (m === on?.of) for (const title of device.away) if (its(m, title)) expect([wanted, ...was_], `${where}: ${title}, put away beside ${on.title}`).toContain(title);
+                    }
                     for (const m of made) if (safe(m) || m === on?.of) m.told = null;
-                    // Nothing goes without a word.
-                    for (const m of made) if (m !== on?.of && !safe(m) && m.told === null) expect(twin(m), `${where}: ${m.newest} is not on the device (${[...there].join(', ')}), and nothing was told`).toBe(true);
+
                     // And what leaving asks about is just that: one that is lost, with the way to it.
                     const asked = page.pieces.losing();
-                    const reach = (m: Made) => steps.some((s) => s?.of === m);
                     if (asked) {
                         seen.asked++;
                         expect(there.has(asked.title), `${where}: ${asked.title}, asked about, is not on the device`).toBe(false);
@@ -420,25 +843,28 @@ describe('whatever is pressed, in whatever order, on whatever device', () => {
                         else expect(places.some((i) => (asked.by === 'Undo' ? i < at : i > at)), `${where}: ${asked.by} comes to ${asked.title}`).toBe(true);
                     } else {
                         if (on) expect(safe(on.of), `${where}: the piece on show`).toBe(true);
-                        for (const m of made) if (m !== on?.of && reach(m) && !safe(m)) expect(m.told === 'over' || twin(m), `${where}: ${m.newest} would be lost, and nothing is asked`).toBe(true);
+                        for (const m of made) if (m !== on?.of && !safe(m)) expect(m.told === 'over' || twin(m), `${where}: ${m.newest} would be lost, and nothing is asked`).toBe(true);
                     }
                 }
             }
             // The walks came to what they are for.
-            expect(seen.brought).toBeGreaterThan(300);
+            expect(seen.brought).toBeGreaterThan(500);
+            expect(seen.left, 'Redo came into a piece, as it was first begun').toBeGreaterThan(20);
+            expect(seen.rest, 'and was put away then, as it was left').toBeGreaterThan(8);
             if (what === 'keeps everything') expect([seen.asked, seen.over > 0, seen.later > 0], 'nothing to ask; some past the eighth, and past the one that this page cannot show').toEqual([0, true, true]);
-            else expect(seen.asked, 'something was asked about').toBeGreaterThan(20);
+            else expect(seen.asked, 'something was asked about').toBeGreaterThan(10);
+            if (full) expect(seen.again, 'something would have been forgotten').toBeGreaterThan(20);
+            if (what !== 'keeps nothing' && !fickle) expect(seen.safe, 'something was safe').toBeGreaterThan(300);
         });
     }
 });
 
 describe('what is told of pieces that are not kept', () => {
-    it('is by their names, of one or of two, with what can be done; and nothing where there is nothing to tell', () => {
-        expect(notKeptWords(NOTHING)).toBe('');
-        expect(notKeptWords({ refused: ['Autumn'], over: [] })).toBe('This device could not keep "Autumn": save it before you leave.');
-        expect(notKeptWords({ refused: ['Autumn', 'Winter'], over: [] })).toBe('This device could not keep "Autumn" and "Winter": save them before you leave.');
-        expect(notKeptWords({ refused: [], over: ['Lesson 1'] })).toBe('"Lesson 1" is no longer kept: there was no room for it.');
-        expect(notKeptWords({ refused: ['Autumn'], over: ['Lesson 1', 'Lesson 2'] }))
-            .toBe('This device could not keep "Autumn": save it before you leave. "Lesson 1" and "Lesson 2" are no longer kept: there was no room for them.');
+    it('is by their names, with what can be done, one after the other; and nothing where there is nothing to tell', () => {
+        expect(notKeptWords([])).toBe('');
+        expect(notKeptWords([{ title: 'Autumn', why: 'refused', by: 'Undo' }])).toBe('This device could not keep "Autumn": save it before you leave.');
+        expect(notKeptWords([{ title: 'My piece', why: 'over', by: 'Undo' }])).toBe('There is no more room for the oldest, "My piece": Undo has it until you leave.');
+        expect(notKeptWords([{ title: 'Lesson 1', why: 'over', by: 'Redo' }, { title: 'Autumn', why: 'refused', by: 'Undo' }]))
+            .toBe('There is no more room for the oldest, "Lesson 1": Redo has it until you leave. This device could not keep "Autumn": save it before you leave.');
     });
 });

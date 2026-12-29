@@ -1827,6 +1827,41 @@ test.describe('Notation Create: what the tune is for @notation-make', () => {
         }
     });
 
+    test('forced colours: "High" on the High C key is whole: the ground the system puts behind the letter under it is not laid over it', async ({ page }) => {
+        for (const colorScheme of ['light', 'dark'] as const) {
+            await page.emulateMedia({ forcedColors: 'active', colorScheme });
+            await startMaking(page);
+            const high = page.locator('.stave-key small');
+            await expect(high).toHaveText('High');
+            await high.scrollIntoViewIfNeeded();
+            const clip = (await high.boundingBox())!, drawn = () => page.screenshot({ clip, animations: 'disabled' });
+            const asItIs = await drawn();
+            // Drawn over everything round it, it is no different; and there is a word there to see.
+            await high.evaluate((e) => { e.style.position = 'relative'; e.style.zIndex = '1'; });
+            expect((await drawn()).equals(asItIs), `${colorScheme}: nothing is over it`).toBe(true);
+            await high.evaluate((e) => { e.style.visibility = 'hidden'; });
+            expect((await drawn()).equals(asItIs), `${colorScheme}: it is seen`).toBe(false);
+        }
+    });
+
+    test('on the narrowest phones Time and Key are on one line, and Bell colours is beside its switch: there the picture stands for the word Time, which is its name still', async ({ page }) => {
+        await startMaking(page);
+        for (const width of [320, 344, 354, 355, 390]) {
+            await page.setViewportSize({ width, height: 740 });
+            const seen = await page.locator('.stave-panel').evaluate((panel) => {
+                const middle = (e: Element) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+                const [time, key, colours] = ['stave-time', 'stave-key', 'stave-colours'].map((id) => panel.querySelector(`#${id}`)!);
+                const words = panel.querySelector('label[for="stave-colours"]')!.lastElementChild!, all = document.createRange();
+                all.selectNodeContents(words);
+                return { timeAndKey: Math.abs(middle(time) - middle(key)) < 2, linesOfBellColours: new Set([...all.getClientRects()].map((r) => Math.round(r.top))).size, besideItsSwitch: Math.abs(middle(words) - middle(colours)) < 2,
+                    theWordTime: panel.querySelector('label[for="stave-time"] > span')!.getBoundingClientRect().width > 1, wide: document.documentElement.scrollWidth - innerWidth };
+            });
+            expect(seen, `at ${width} px`).toEqual({ timeAndKey: true, linesOfBellColours: 1, besideItsSwitch: true, theWordTime: width > 354, wide: 0 });
+            await expect(page.locator('label[for="stave-time"] img'), `at ${width} px: the picture`).toBeVisible();
+            await expect(page.getByRole('combobox', { name: 'Time', exact: true })).toBeVisible();
+        }
+    });
+
     test('each tile does what its name says: the tune is practised here, the PDF is made, and the video opens', async ({ page }) => {
         await startMaking(page);
         for (const name of ['C', 'E', 'G']) await pitchKey(page, name).click();
@@ -1871,8 +1906,11 @@ test.describe('Notation Create on a phone @notation-make', () => {
         await expect(said(page)).toHaveText('A, held 3 beats, in bar 1, beat 3.');
         expect(eventsOf(await boardMusic(page)), 'G, scale point 5, a minim; A, scale point 6, a dotted minim; three rests fill bar 2').toEqual([[5, 2], [6, 3], [null, 1], [null, 1], [null, 1]]);
         const tiles = await lengths(page).locator('.stave-length').evaluateAll((ts) => ts.map((t) => {
-            const r = t.getBoundingClientRect();
-            return { x: r.x, y: r.y, w: r.width, h: r.height };
+            const r = t.getBoundingClientRect(), drawn = [...t.querySelectorAll('svg > *')].map((e) => e.getBoundingClientRect()), head = drawn[0];
+            return {
+                x: r.x, y: r.y, w: r.width, h: r.height, head: head.y + head.height / 2 - r.y,
+                before: Math.min(...drawn.map((d) => d.left)) - r.left, after: r.right - Math.max(...drawn.map((d) => d.right)),
+            };
         }));
         const under = (await keys(page).boundingBox())!;
         for (const [i, t] of tiles.entries()) {
@@ -1886,6 +1924,9 @@ test.describe('Notation Create on a phone @notation-make', () => {
             const apart = Math.max(Math.abs(radio.x - t.x), Math.abs(radio.y - t.y), Math.abs(radio.width - t.w), Math.abs(radio.height - t.h));
             expect(apart, `${NOTE_LENGTHS[i]}: the radio button is the whole tile (${JSON.stringify(radio)} against ${JSON.stringify(t)})`).toBeLessThan(0.01);
             expect(t.y, `${NOTE_LENGTHS[i]}: in one row`).toBe(tiles[0].y);
+            // The note, its stem and its dot with it, is in the middle of its tile, and the four heads are level.
+            expect(Math.abs(t.before - t.after), `${NOTE_LENGTHS[i]}: ${t.before} px before the note and ${t.after} after it`).toBeLessThanOrEqual(1);
+            expect(Math.abs(t.head - tiles[0].head), `${NOTE_LENGTHS[i]}: its head level with the first's`).toBeLessThanOrEqual(0.6);
             expect(t.y + t.h, `${NOTE_LENGTHS[i]}: over the keys`).toBeLessThanOrEqual(under.y);
             expect(t.x + t.w, `${NOTE_LENGTHS[i]}: on the screen`).toBeLessThanOrEqual(390);
         }

@@ -85,14 +85,19 @@ export const TIME_DIGITS = { size: 2.85, nudge: 0.15 } as const;
  */
 export interface NoteIcon {
     readonly kind: HeadKind;
-    /** The same box for every note, so the heads line up side by side. */
+    /**
+     * The room it is drawn in, as large for every note. From side to side the note is in the middle of it, its stem and
+     * its dot with it. From top to foot a note with none beside it is in the middle too; of notes side by side the heads
+     * are level, as on a stave, and those with stems are in the middle.
+     */
     readonly viewBox: string;
     readonly head: string;
     readonly stem: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
     readonly dot: { readonly cx: number; readonly cy: number; readonly r: number } | null;
 }
 
-export const NOTE_ICON_BOX = '-0.95 -3.6 2.35 4.3';
+/** That room, in stave spaces. */
+export const NOTE_ICON_ROOM = { width: 2.35, height: 4.3 } as const;
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
@@ -104,8 +109,13 @@ function ellipsePath(rx: number, ry: number, tilt: number): string {
     return `M${at(0)}${arc(Math.PI / 2)}${arc(Math.PI)}${arc((3 * Math.PI) / 2)}${arc(0)}Z`;
 }
 
-/** The note of `beats` beats (1 to 4), drawn as the stave draws it (NOTE's sizes), for a button. */
-export function noteIcon(beats: number): NoteIcon {
+/** How far an ellipse turned by its tilt reaches from its middle. */
+const reach = ({ rx, ry, tilt }: { rx: number; ry: number; tilt: number }) => ({
+    across: Math.hypot(rx * Math.cos(tilt), ry * Math.sin(tilt)), down: Math.hypot(rx * Math.sin(tilt), ry * Math.cos(tilt)),
+});
+
+/** The note of `beats` beats (1 to 4), drawn as the stave draws it (NOTE's sizes), for a button. `alone`: no other stands beside it. */
+export function noteIcon(beats: number, alone = false): NoteIcon {
     const kind = headKindOf(beats), wide = kind === 'semibreve';
     const shape = wide ? NOTE.wide : NOTE.head;
     let head = ellipsePath(shape.rx, shape.ry, shape.tilt);
@@ -115,7 +125,11 @@ export function noteIcon(beats: number): NoteIcon {
         x: r4(shape.rx * NOTE.stem.inset - NOTE.stem.width / 2), y: -NOTE.stem.length, width: NOTE.stem.width, height: r4(NOTE.stem.length + foot),
     };
     const dot = kind === 'dotted' ? { cx: r4(shape.rx + NOTE.dot.gap), cy: 0, r: NOTE.dot.r } : null;
-    return { kind, viewBox: NOTE_ICON_BOX, head, stem, dot };
+    // The note's middle, from the middle of its head: a stem and a dot put it to the right, and a stem puts it up.
+    const left = reach(shape).across, right = Math.max(left, stem ? stem.x + stem.width : 0, dot ? dot.cx + dot.r : 0);
+    const x = (right - left) / 2, y = wide && alone ? 0 : (reach(NOTE.head).down - NOTE.stem.length) / 2;
+    const { width, height } = NOTE_ICON_ROOM;
+    return { kind, viewBox: [x - width / 2, y - height / 2, width, height].map(r4).join(' '), head, stem, dot };
 }
 
 export interface SceneStave {

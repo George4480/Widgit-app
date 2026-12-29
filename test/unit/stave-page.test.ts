@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-    BAR_REST_PATH, BOX_LOOK, FLAT_PATH, GHOST_ALPHA, HOLD, LIT_LOOK, MINIM_REST_PATH, NOTE, NOTE_ICON_BOX, REST_PATH, REST_SHAPES,
-    SHARP_PARTS, TIE, TIME_DIGITS, noteIcon, paintLitBox, paintScene, sceneUpTo, staveScene,
+    BAR_REST_PATH, BOX_LOOK, FLAT_PATH, GHOST_ALPHA, HOLD, LIT_LOOK, MINIM_REST_PATH, NOTE, NOTE_ICON_ROOM, REST_PATH, REST_SHAPES,
+    SHARP_PARTS, TIE, TIME_DIGITS, noteIcon, paintLitBox, paintScene, sceneUpTo, staveScene, type NoteIcon,
 } from '../../src/notation/stave-page';
 import { CLEF_BALL, CLEF_PATH, INK } from '../../src/notation/stave';
 import {
@@ -723,13 +723,22 @@ describe('a note drawn by itself, for the button that chooses its length', () =>
         const u = x * c + y * s, v = -x * s + y * c;
         return Math.abs((u / rx) ** 2 + (v / ry) ** 2 - 1) < 1e-3;
     };
-    const box = NOTE_ICON_BOX.split(' ').map(Number);
-    const [left, top, width, height] = box;
+    /** How much of its room is left on each side of the note: its head, its stem and its dot together. */
+    const spare = (icon: NoteIcon) => {
+        const [left, top, width, height] = icon.viewBox.split(' ').map(Number), look = icon.kind === 'semibreve' ? NOTE.wide : NOTE.head;
+        const c = Math.cos(look.tilt), s = Math.sin(look.tilt), halfW = Math.hypot(look.rx * c, look.ry * s), halfH = Math.hypot(look.rx * s, look.ry * c);
+        const parts = [[-halfW, -halfH, halfW, halfH]];
+        if (icon.stem) parts.push([icon.stem.x, icon.stem.y, icon.stem.x + icon.stem.width, icon.stem.y + icon.stem.height]);
+        if (icon.dot) parts.push([icon.dot.cx - icon.dot.r, icon.dot.cy - icon.dot.r, icon.dot.cx + icon.dot.r, icon.dot.cy + icon.dot.r]);
+        return {
+            left: Math.min(...parts.map((p) => p[0])) - left, right: left + width - Math.max(...parts.map((p) => p[2])),
+            top: Math.min(...parts.map((p) => p[1])) - top, foot: top + height - Math.max(...parts.map((p) => p[3])),
+        };
+    };
 
     it('draws the note of each length as the stave does: a crotchet\'s head filled, a minim\'s and a dotted minim\'s hollow, a semibreve\'s wider and hollow', () => {
-        const icons = [1, 2, 3, 4].map(noteIcon);
+        const icons = [1, 2, 3, 4].map((beats) => noteIcon(beats));
         expect(icons.map((i) => i.kind)).toEqual(['crotchet', 'minim', 'dotted', 'semibreve']);
-        expect(icons.map((i) => i.viewBox), 'the same box for each, so they line up').toEqual([NOTE_ICON_BOX, NOTE_ICON_BOX, NOTE_ICON_BOX, NOTE_ICON_BOX]);
         const heads = icons.map((i) => ellipsesOf(i.head));
         expect(heads.map((h) => h.length), 'a hole in each hollow head').toEqual([1, 2, 2, 2]);
         for (const [n, head] of heads.entries()) {
@@ -778,21 +787,21 @@ describe('a note drawn by itself, for the button that chooses its length', () =>
         expect(scene.heads.map((h) => [h.stem !== null, h.dot !== null])).toEqual([[true, false], [true, true], [true, false], [false, false]]);
     });
 
-    it('keeps each note inside its box: the head, the stem and the dot', () => {
-        for (const beats of [1, 2, 3, 4]) {
-            const icon = noteIcon(beats);
-            const look = icon.kind === 'semibreve' ? NOTE.wide : NOTE.head;
-            const c = Math.cos(look.tilt), s = Math.sin(look.tilt);
-            const halfW = Math.hypot(look.rx * c, look.ry * s), halfH = Math.hypot(look.rx * s, look.ry * c);
-            const parts = [[-halfW, -halfH, halfW, halfH]];
-            if (icon.stem) parts.push([icon.stem.x, icon.stem.y, icon.stem.x + icon.stem.width, icon.stem.y + icon.stem.height]);
-            if (icon.dot) parts.push([icon.dot.cx - icon.dot.r, icon.dot.cy - icon.dot.r, icon.dot.cx + icon.dot.r, icon.dot.cy + icon.dot.r]);
-            for (const [x0, y0, x1, y1] of parts) {
-                expect(x0, `${icon.kind}: inside on the left`).toBeGreaterThan(left);
-                expect(y0, `${icon.kind}: inside at the top`).toBeGreaterThanOrEqual(top);
-                expect(x1, `${icon.kind}: inside on the right`).toBeLessThan(left + width);
-                expect(y1, `${icon.kind}: inside at the foot`).toBeLessThan(top + height);
-            }
+    it('has each note in the middle of its room, all of it inside, and every room as large as the next', () => {
+        for (const alone of [false, true]) for (const beats of [1, 2, 3, 4]) {
+            const icon = noteIcon(beats, alone), at = `${icon.kind}${alone ? ' alone' : ''}`, { left, right, top, foot } = spare(icon);
+            expect(icon.viewBox.split(' ').slice(2).map(Number), `${at}: its room`).toEqual([NOTE_ICON_ROOM.width, NOTE_ICON_ROOM.height]);
+            expect(Math.min(left, right, top, foot), `${at}: inside it`).toBeGreaterThan(0.1);
+            expect(left, `${at}: as much room on its left as on its right`).toBeCloseTo(right, 3);
+            // Beside others a semibreve, which has no stem, stands where their heads do.
+            if (alone || icon.stem) expect(top, `${at}: as much over it as under it`).toBeCloseTo(foot, 3);
         }
+    });
+
+    it('has the heads of notes side by side level, a semibreve\'s with those that have stems', () => {
+        const tops = [1, 2, 3, 4].map((beats) => Number(noteIcon(beats).viewBox.split(' ')[1]));
+        expect(tops, 'the middle of every head is at 0, and as far down its room').toEqual(tops.map(() => tops[0]));
+        // Alone there is nothing for it to be level with.
+        expect(Number(noteIcon(4, true).viewBox.split(' ')[1])).toBeCloseTo(-NOTE_ICON_ROOM.height / 2, 3);
     });
 });

@@ -291,8 +291,8 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
     const beatsField = byId('make-beats-field'), beatsNote = byId('make-beats-note'), beatsChoice = byId<HTMLSelectElement>('make-beats');
     // The note of the length chosen, drawn as Notation's length keys draw it.
     if (beatsNote && beatsChoice) {
-        beatsChoice.onchange = () => beatsNote.replaceChildren(noteSvg(Number(beatsChoice.value)));
-        beatsNote.replaceChildren(noteSvg(Number(beatsChoice.value)));
+        beatsChoice.onchange = () => beatsNote.replaceChildren(noteSvg(Number(beatsChoice.value), true));
+        beatsChoice.onchange(new Event('change'));
     }
     const scaleField = byId('make-scale-field'), scaleBox = byId<HTMLInputElement>('make-pentatonic');
     if (scaleField && scaleBox) {

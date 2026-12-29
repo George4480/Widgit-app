@@ -249,8 +249,6 @@ function morph(have: Node, want: Node): void {
         return;
     }
     if (!(have instanceof Element) || !(want instanceof Element)) return;
-    // What is told in a part's settings is shown and put away by showTold alone.
-    if (have.hasAttribute('data-told') && have.getAttribute('data-told') === want.getAttribute('data-told')) return;
     const typing = have instanceof HTMLInputElement && document.activeElement === have && typedIn(have);
     for (const a of [...have.attributes]) if (!want.hasAttribute(a.name)) have.removeAttribute(a.name);
     for (const a of [...want.attributes]) if (have.getAttribute(a.name) !== a.value) have.setAttribute(a.name, a.value);
@@ -304,7 +302,6 @@ function setOff(button: HTMLButtonElement, off: boolean): void {
     if (off) button.setAttribute('aria-disabled', 'true');
     else button.removeAttribute('aria-disabled');
 }
-const isOff = (button: HTMLButtonElement): boolean => button.getAttribute('aria-disabled') === 'true';
 
 // ---- The page's own elements, made once ----
 
@@ -391,6 +388,8 @@ const handleGrip = el('span', { class: 'ens-handle-grip', 'aria-hidden': 'true' 
 const handle = el('div', { class: 'ens-handle', role: 'slider', tabindex: 0, hidden: true, 'data-key': 'handle' }, handleGrip, handleSays);
 /** Half as wide as what a finger may press of it, of which the grip is the middle. */
 const HANDLE_HALF = 22;
+/** Where the handle is on the page now: the beat it is on, and how far along the lanes its grip is. */
+let handleAt = { beat: 0, x: 0 };
 const sizer = el('div', { class: 'ens-sizer' }, canvas, ring, handle);
 const scroller = el('div', { class: 'ens-scroll', tabindex: 0, role: 'group', 'aria-label': 'The beats of the piece. Scroll to see more of it.' }, sizer);
 /** What each part does on the beat on show: it describes the drawing. (With a name of its own it would be read as its name.) */
@@ -505,10 +504,13 @@ function paint(): void {
 }
 
 /**
- * The chosen part's handle while it is being slid: the beat the part would come in on if it were let go here, and how far
- * from the grip it was taken hold of, so that it goes as far as the pointer does and a hand that shakes moves nothing.
+ * The chosen part's handle while it is being slid: the beat it was on as it was taken hold of, the beat the part would
+ * come in on if it were let go here, and how far from the grip it was taken hold of, so that it goes as far as the pointer
+ * does and a hand that shakes moves nothing.
  */
-let sliding: { readonly id: string; at: number; readonly pointer: number; readonly off: number } | null = null;
+let sliding: { readonly id: string; readonly from: number; at: number; readonly pointer: number; readonly off: number } | null = null;
+/** Whether it is by a pointer that the handle was last taken hold of, and not moved with the keyboard since, or left. */
+let held = false;
 
 /** Put the handle where the chosen part comes in (while it is slid, where it would), and say where that is. */
 function placeHandle(arr: Arrangement): void {
@@ -523,6 +525,7 @@ function placeHandle(arr: Arrangement): void {
     // The grip is on the beat's own edge. At the lanes' left, where half of what a finger presses would be outside them
     // and out of its reach, the whole of that is inside, with the grip at its side.
     const x = boundaryOf(g, area, at), middle = Math.max(HANDLE_HALF, x);
+    handleAt = { beat: at, x };
     handle.style.left = `${middle}px`;
     handleGrip.style.translate = `${x - middle}px`;
     handle.style.top = `${area.rect.y}px`;
@@ -532,7 +535,13 @@ function placeHandle(arr: Arrangement): void {
     handle.setAttribute('aria-valuemax', String(lengthOf(arr)));
     handle.setAttribute('aria-valuenow', String(at + 1));
     handle.setAttribute('aria-valuetext', beatSaid(arr, at));
+    // Where it would come in stands at the handle's right, or at its left where the lanes' window ends before it does. Where
+    // there is not the room at either, as on a small phone or in larger text, it is moved along by what would be cut off.
     handleSays.textContent = slid ? beatSaid(arr, at) : '';
+    const right = scroller.scrollLeft + scroller.clientWidth - middle, left = middle - scroller.scrollLeft;
+    const needs = handleSays.offsetWidth + 15, onLeft = left > right && needs > right;
+    handle.classList.toggle('says-left', onLeft);
+    handleSays.style.translate = `${onLeft ? Math.max(0, needs - left) : Math.min(0, right - needs)}px`;
 }
 
 /** A part comes in on a beat: said as a teacher counts it. Where it is told is the part's inspector. */
@@ -550,18 +559,22 @@ const slideStep = (arr: Arrangement, part: Part): number => (part.music.bars && 
 
 // The handle is slid with a pointer, a beat at a time (it stops on the beats' edges and nowhere between); let go, the
 // part comes in there, as one step. Nothing changes while it is being slid, and a slide that is cancelled changes nothing.
+// It is a press as any other is (pressing): what was typed before it is taken as the handle is given the focus, and is
+// shown once it is let go of. The slide is from where the handle is seen to be.
 handle.addEventListener('pointerdown', (e) => {
-    const arr = piece();
-    const part = arr?.parts.find((p) => p.id === chosen);
-    if (!arr || !part || !drawn || e.button !== 0) return;
+    if (e.button !== 0) return;
     e.preventDefault();
-    handle.focus();
+    pressing = held = true;
+    // (Where it is pressed it is in sight: the page is not to be scrolled under the finger for the rest of it.)
+    handle.focus({ preventScroll: true });
+    const arr = piece();
+    if (!arr || chosen === null || !drawn) return;
     handle.setPointerCapture(e.pointerId);
-    const g = partsGeometryOf(drawn.width, drawn.height, drawn.frame);
-    sliding = { id: part.id, at: part.entry.at, pointer: e.pointerId, off: alongLanes(e) - boundaryOf(g, g.areas[arr.parts.indexOf(part)], part.entry.at) };
+    sliding = { id: chosen, from: handleAt.beat, at: handleAt.beat, pointer: e.pointerId, off: alongLanes(e) - handleAt.x };
     handle.classList.add('sliding');
     placeHandle(arr);
 });
+handle.addEventListener('blur', () => { held = false; });
 handle.addEventListener('pointermove', (e) => {
     const arr = piece();
     if (!arr || !sliding || !drawn) return;
@@ -583,14 +596,17 @@ function letGo(e: PointerEvent, keep: boolean): void {
     const arr = piece();
     const was = sliding;
     sliding = null;
+    // The click of a finger comes later than its letting go, when the handle may be elsewhere: it is not one on the lane.
+    lastPress = { on: handle, x: e.clientX, y: e.clientY, at: e.timeStamp };
     handle.classList.remove('sliding');
     if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
     if (!arr || !was) return;
     const part = arr.parts.find((p) => p.id === was.id);
-    if (keep && part && was.at !== part.entry.at) enter(arr, part, was.at, 'handle');
+    if (keep && part && was.at !== was.from) enter(arr, part, was.at, 'handle');
     else placeHandle(arr);
 }
-handle.addEventListener('pointerup', (e) => letGo(e, true));
+// (Nothing here is done by a click, so what has waited for the press need not wait for a finger's.)
+handle.addEventListener('pointerup', (e) => { pressOver(); letGo(e, true); });
 handle.addEventListener('pointercancel', (e) => letGo(e, false));
 /** Give a slide up where it is, with the button or the finger still down: the part stays where it was, and letting go moves nothing. */
 function giveUpSlide(): boolean {
@@ -613,6 +629,7 @@ handle.addEventListener('keydown', (e) => {
     const to = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? part.entry.at - by : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? part.entry.at + by : e.key === 'Home' ? 0 : null;
     if (to === null) return;
     e.preventDefault();
+    held = false;
     if (to < 0) { say(`"${part.name}" comes in on the first beat already.`); return; }
     enter(arr, part, to, 'handle');
     keepInView();
@@ -628,11 +645,12 @@ function scrollLanesTo(x: number, width: number): void {
 /**
  * Scroll the lanes so the beat on show is in the window; before the first beat, to where the piece starts. While a part
  * is being moved by its handle it is the handle that stays in sight: the lanes keep still under a finger that holds it,
- * go with it where the keyboard moves it, and catch up with the beat once it is let go of or left.
+ * go with it where the keyboard moves it, and catch up with the beat once it is let go of or left. (The browser may take
+ * a handle that a pointer has hold of for one that the keyboard is on, where a key was the last thing used before.)
  */
 function keepInView(): void {
     if (!drawn || sliding) return;
-    if (handle.matches(':focus-visible')) { scrollLanesTo(handle.offsetLeft, handle.offsetWidth); return; }
+    if (!held && handle.matches(':focus-visible')) { scrollLanesTo(handle.offsetLeft, handle.offsetWidth); return; }
     if (beat < 0) { scroller.scrollLeft = 0; return; }
     const g = partsGeometryOf(drawn.width, drawn.height, drawn.frame);
     if (g.areas.length === 0) return;
@@ -666,11 +684,19 @@ window.addEventListener('resize', () => {
     widthShown = window.innerWidth;
     requestAnimationFrame(() => { render(); chosenInSight(); });
 });
+/** The window is higher or lower than it was, or the text larger: the toolbar may have the room to stay now, or have it no more. */
+function shareAgain(): void {
+    const stayed = staysOver(controls);
+    shareWindow();
+    if (staysOver(controls) !== stayed) chosenInSight();
+}
+window.addEventListener('resize', shareAgain);
+new ResizeObserver(shareAgain).observe(controls);
 
 /** The pictures of the piece on show, loading or loaded: the lanes are drawn again once they are in. */
 let pictures: Promise<void> = Promise.resolve();
 function loadPictures(arr: Arrangement): void {
-    pictures = loadLanePictures(cardsOfPiece(arr, fitOf(arr))).then(() => { if (piece() === arr) paint(); });
+    pictures = loadLanePictures(cardsOfPiece(arr, fitOf(arr))).then(() => { if (piece() !== arr) return; if (pressing) waits ??= { focus: undefined }; else paint(); });
 }
 
 // A press on a lane chooses its part; a press on the ruler shows that beat.
@@ -719,11 +745,54 @@ function chosenInSight(): void {
     shown?.scrollIntoView({ block: 'nearest' });
 }
 
+/** The last press on something that can be pressed, or on nothing (`on` null) where it put a menu away: what it was on, where, and when. */
+let lastPress: { readonly on: Element | null; readonly x: number; readonly y: number; readonly at: number } | null = null;
 /**
- * Whether a press is the second of a double press. What opens with one press and shuts with the next is left open by
- * it: a teacher who presses twice, as a file is opened, has asked for it once.
+ * How soon after a tap, and how near to a press, another is the second of a double one: in thousandths of a second, and in
+ * pixels. (A finger that comes down between two buttons is given to one of them, and its press is said to be on that: up
+ * to 31 pixels from the first, where the finger was 23 away.)
  */
-const secondPress = (e: MouseEvent): boolean => e.detail > 1;
+const DOUBLE = { within: 400, near: 32 };
+/**
+ * Whether a press is one of a pair with the last. The browser counts a mouse's presses, at the speed the person has set
+ * for a double one. Whether it counts a finger's taps, and how near they must be, is its own affair, so for those when
+ * they fall is asked as well.
+ */
+const pairsWithLast = (e: MouseEvent): boolean => lastPress !== null && Math.hypot(e.clientX - lastPress.x, e.clientY - lastPress.y) <= DOUBLE.near
+    && (e.detail > 1 || (!byMouse && e.timeStamp - lastPress.at <= DOUBLE.within));
+/**
+ * What a press opens may move what is under it. The second press of a double press was meant for what the first was on,
+ * and is not one on what has come there since: a double tap on "More" would move the part up a lane.
+ */
+const meantForTheLast = (e: MouseEvent, on: Element | null): boolean => pairsWithLast(e) && on !== lastPress!.on;
+/** Whether the press being done now is a finger's quick second on one thing. */
+let again = false;
+/**
+ * Whether a press is the second of a double press on one thing. What opens with one press and shuts with the next is left
+ * open by it: a teacher who presses twice, as a file is opened, has asked for it once.
+ */
+const secondPress = (e: MouseEvent): boolean => e.detail > 1 || again;
+/** What a press is on that does something once it is let go: the words beside a list or a box press that. */
+const pressedOn = (e: MouseEvent): Element | null => (e.target instanceof Element ? e.target.closest('button, a, canvas, label') : null);
+document.addEventListener('click', (e) => {
+    again = false;
+    // The page's own press, on a link to a file or on the chooser of files, is no hand's.
+    if (!e.isTrusted) return;
+    // By the keyboard, or by a program that presses for a teacher, it is on what has the focus, wherever that is.
+    const on = e.detail > 0 ? pressedOn(e) : null;
+    // (On nothing too: that press would put away the menu the first has opened.)
+    if (e.detail > 0 && meantForTheLast(e, on)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        // It was meant for what the first was on, and so would a third be.
+        lastPress = { ...lastPress!, at: e.timeStamp };
+        return;
+    }
+    again = on !== null && pairsWithLast(e);
+    lastPress = on === null && menuFor === null ? null : { on, x: e.clientX, y: e.clientY, at: e.timeStamp };
+}, true);
+// A list opens as the press goes down, and a box takes the focus then, which on a phone brings the keyboard up.
+document.addEventListener('mousedown', (e) => { if (meantForTheLast(e, pressedOn(e))) e.preventDefault(); }, true);
 
 /**
  * The picture on a lane's head: how its part is shown. For cards, the first card of the cards it is shown with, so
@@ -789,9 +858,9 @@ function menuOf(part: Part, index: number, count: number): HTMLDivElement {
     const id = part.id;
     const isOpen = menuFor === id;
     const button = tile('more', 'More', 'More: move, copy or remove', { class: 'ens-menu-button', 'aria-haspopup': 'menu', 'aria-expanded': isOpen ? 'true' : 'false', 'data-key': `menu:${id}` });
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (e) => {
         const here = live(id);
-        if (!here) return;
+        if (!here || secondPress(e)) return;
         // Whether it is open is asked when it is pressed: a press elsewhere may have put it away since it was made.
         if (menuFor === id) { menuFor = null; render(`menu:${id}`); return; }
         menuFor = id;
@@ -835,9 +904,9 @@ function menuOf(part: Part, index: number, count: number): HTMLDivElement {
         const to = i < 0 ? (on ? 0 : items.length - 1) : (i + (on ? 1 : items.length - 1)) % items.length;
         items[to]?.focus();
     });
-    // The focus taken out of it (Tab, or Shift and Tab) puts it away, as leaving a menu does.
+    // The focus taken out of it (Tab, or Shift and Tab) puts it away, as leaving a menu does. (Taken by a press: below.)
     wrap.addEventListener('focusout', (e) => {
-        if (menuFor === id && e.relatedTarget instanceof Node && !wrap.contains(e.relatedTarget)) dropMenu();
+        if (!pressing && menuFor === id && e.relatedTarget instanceof Node && !wrap.contains(e.relatedTarget)) dropMenu();
     });
     return wrap;
 }
@@ -852,12 +921,16 @@ function move(id: string, by: -1 | 1, focus: string): void {
     commit(movePart(here.arr, id, by), `"${here.part.name}" is lane ${to + 1} of ${most}.`, null, focus);
 }
 
-// A press anywhere else puts an open menu away, where it stands (dropMenu): what is being pressed is not touched, so
-// the press does what it was for as well.
-document.addEventListener('pointerdown', (e) => {
-    if (menuFor === null || (e.target instanceof Element && e.target.closest('.ens-menu-at'))) return;
-    dropMenu();
-});
+// A press anywhere else puts an open menu away, where it stands (dropMenu): what is being pressed is not touched, so the
+// press does what it was for as well. On a wide window the list hangs over the lanes, and goes as the press goes down. On
+// a narrow one it is laid in the sheet, which is lower without it: gone as the finger goes down, it left something else
+// under the finger as it came up. There it goes once the press has done what it was for.
+for (const on of ['pointerdown', 'click'] as const) {
+    document.addEventListener(on, (e) => {
+        if (menuFor === null || (on === 'pointerdown' && lanesFirst) || (e.target instanceof Element && e.target.closest('.ens-menu-at'))) return;
+        dropMenu();
+    });
+}
 
 // ---- The inspector ----
 
@@ -1040,7 +1113,8 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
     const why = lanesOfPiece(arr, lengthOf(arr)).lanes[index].why;
     if (why !== undefined) more = true;
     const rest = tile('settings', 'Settings', 'Settings: name, look and sound', { class: 'ens-more', 'aria-expanded': more ? 'true' : 'false', 'data-key': `more:${id}` });
-    rest.addEventListener('click', () => {
+    rest.addEventListener('click', (e) => {
+        if (secondPress(e)) return;
         const here = live(id);
         more = !more;
         tell(null);
@@ -1048,6 +1122,8 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
         say(more && here ? `The name of "${here.part.name}", how it is shown and what plays it are open.` : 'Its name, look and sound are put away.');
         render(`more:${id}`);
         chosenInSight();
+        // On a phone they open under what the sheet has room for, or, on its side, the window.
+        inspector.querySelector('.ens-insp-more')?.scrollIntoView({ block: 'nearest' });
         toldInSight();
     });
     const swatch = el('span', { class: 'ens-swatch' });
@@ -1085,8 +1161,10 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
 
 // ---- Showing the piece ----
 
+/** That the piece is before its first beat: the longest that is said of a beat, which its place keeps room for (`.ens-beat`). */
+const beforeLabel = (arr: Arrangement): string => `Before beat 1 of ${lengthOf(arr)}`;
 /** Which beat is on show, in words. */
-const beatLabel = (arr: Arrangement): string => (beat < 0 ? `Before beat 1 of ${lengthOf(arr)}` : `Beat ${beat + 1} of ${lengthOf(arr)}`);
+const beatLabel = (arr: Arrangement): string => (beat < 0 ? beforeLabel(arr) : `Beat ${beat + 1} of ${lengthOf(arr)}`);
 
 /** What a part does on the beat on show, in words, as the timeline shows it: one line as long as the piece. */
 const doing = (arr: Arrangement, part: Part): string => partAt(arr, part, beat, lengthOf(arr)).words;
@@ -1107,16 +1185,14 @@ function showPlay(): void {
 /**
  * What changes with the beat on show, and nothing else: its words, the buttons that step from it, what each part does
  * on it, and the lanes. It is all that is done on each beat while the piece plays, so a box being typed in keeps its
- * place.
+ * place. (The lanes stay as they are while a change waits for a press to be over: drawn, it would move what is pressed.)
  */
 function showBeat(arr: Arrangement): void {
     where.textContent = counting ? `Count-in: ${counting.count} of ${counting.of}` : beatLabel(arr);
     showPlay();
-    setOff(first, beat < 0);
-    setOff(earlier, beat < 0);
-    setOff(later, beat >= lengthOf(arr) - 1);
+    showOff(first, earlier, later);
     morphKids(now, arr.parts.map((p) => el('li', { text: `${p.name}: ${doing(arr, p)}` })));
-    paint();
+    if (waits === null) paint();
 }
 
 /** The choices of a list that is on the page for good, and the one the piece has. */
@@ -1130,8 +1206,8 @@ function setChoices<T extends string | number>(select: HTMLSelectElement, choice
 const barsSaid = (arr: Arrangement, by: Part): string => `${arr.time} beats in a bar, as "${by.name}" is written`;
 
 /**
- * Whether the toolbar or the settings stay over the lanes as the page is scrolled, or go with it. Which, in a window of
- * which size, is said in one place, the page's styles (ensemble.css).
+ * Whether the toolbar or the settings stay over the lanes as the page is scrolled, or go with it. It is said in one place,
+ * the page's styles (ensemble.css): in a window of which size, and what becomes of the toolbar where it has no room.
  */
 const staysOver = (what: HTMLElement): boolean => getComputedStyle(what).position !== 'static';
 
@@ -1139,53 +1215,90 @@ const staysOver = (what: HTMLElement): boolean => getComputedStyle(what).positio
 const onPage = (node: Element): boolean => document.body.contains(node) && node.closest('[hidden]') === null;
 
 /**
- * Whether something is being pressed, by the mouse or a finger, that does what it does as the press ends; and whether
- * what is told waits for that. (A list opens as it is pressed, and the browser may never say that the press has ended.)
+ * Whether something is being pressed, by the mouse, a finger or Space, that does what it does as the press ends; and
+ * whether the page is to be shown again once it has, with where the focus is to go then (render).
+ *
+ * A press made straight after typing in a box takes what was typed as it goes down. Were the page shown again then, a
+ * line that is told, or a longer name, would move what is under the pointer before it came up, and the press would be
+ * lost, or would be on something else. So what has changed is shown once the press is over, and until then the page is as
+ * it was pressed. (A list opens as it is pressed, and the browser may never say that the press has ended: it is no press.)
  */
-let pressing = false, toldWaits = false;
+let pressing = false;
+let waits: { readonly focus: string | undefined } | null = null;
+/** Whether the piece has ended while something was held: the lanes go back to its start once that is let go of. */
+let startWaits = false;
+/** Whether the last press was a mouse's, or a finger's or a pen's. */
+let byMouse = false;
+document.addEventListener('pointerdown', (e) => { byMouse = e.pointerType === 'mouse'; }, true);
 
 /**
  * What is told next, or that nothing is. What was told of something typed, as the press went down that is now doing its
  * work, has been seen by nobody: it is told as well, and first; but where that press has changed the piece (`changed`),
  * only why something was refused, since what else would be told is of the piece as it was. (Told in the settings of a
- * part that are put away now, it is told by the toolbar.)
+ * part that are put away now, it is told by the toolbar; and on a page with no piece on it, by the buttons that begin one.)
  */
 function tell(next: Told | null, changed = false): void {
-    const unseen = toldWaits && told !== null && (told.refused || !changed) ? told : null;
+    const unseen = told !== null && told !== toldSeen && (told.refused || !changed) ? told : null;
     if (unseen === null) { told = next; return; }
-    const at_ = next?.where ?? (['start', 'file', chosen].includes(unseen.where) ? unseen.where : 'piece');
+    const at_ = piece() === null ? 'start' : next?.where ?? (['file', chosen].includes(unseen.where) ? unseen.where : 'piece');
     told = { where: at_, text: [unseen.text, next?.text].filter(Boolean).join(' '), refused: unseen.refused || next?.refused === true };
 }
-document.addEventListener('mousedown', (e) => { pressing = e.button === 0 && !(e.target instanceof HTMLSelectElement); }, true);
-for (const over of ['mouseup', 'contextmenu', 'pointercancel', 'dragend', 'keydown']) {
-    document.addEventListener(over, () => {
-        pressing = false;
-        // After the click that this makes, which may tell something else.
-        if (toldWaits) setTimeout(() => { if (toldWaits) showTold(); });
-    }, true);
+/**
+ * The press is over. What waits is shown after the click that the press makes, which may change more and show the page
+ * itself. The mouse's click comes as its button comes up. A finger's comes a moment after the finger is `lifted` (as a
+ * press of the mouse, down and up, that the browser makes for it), or never, where the finger was held long or has slid
+ * something: until it has come, or would have, the page is still as it was pressed.
+ */
+function pressOver(lifted = false): void {
+    clearTimeout(lifting);
+    if (lifted) { lifting = window.setTimeout(pressOver, CLICK_COMES); return; }
+    pressing = false;
+    if (waits !== null) setTimeout(() => { if (waits !== null) render(waits.focus); });
 }
+/** How long after a finger is lifted its click may come, in thousandths of a second: a browser may first wait for a second tap. */
+const CLICK_COMES = 400;
+let lifting = 0;
+for (const down of ['pointerdown', 'mousedown'] as const) document.addEventListener(down, (e) => { clearTimeout(lifting); pressing = e.button === 0 && !(e.target instanceof HTMLSelectElement); }, true);
+for (const over of ['mouseup', 'dragend'] as const) document.addEventListener(over, () => pressOver(), true);
+// Space presses a button as the key comes up: held as the piece ended, it was on Pause as it went down and on Play then.
+let bySpace = false;
+document.addEventListener('keydown', (e) => { pressOver(); pressing = bySpace = e.key === ' ' && e.target instanceof HTMLButtonElement; }, true);
+document.addEventListener('keyup', (e) => { if (bySpace && e.key === ' ') { bySpace = false; pressOver(); } }, true);
+// A finger that begins to slide the lanes along, or the page, has its pointer cancelled there and then, and is down still:
+// its press is over as the last finger is lifted. (A pen that does has been taken for one that is lifted.)
+document.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') pressOver(); }, true);
+for (const over of ['touchend', 'touchcancel'] as const) document.addEventListener(over, (e) => { if (e.touches.length === 0) pressOver(over === 'touchend'); }, { capture: true, passive: true });
+// The browser's menu keeps the end of a mouse's press to itself. A finger held still asks for that menu as well (on
+// Android, after half a second), and is down all the while: its press goes on.
+document.addEventListener('contextmenu', () => { if (byMouse) pressOver(); }, true);
+// The end of a mouse's press that the browser told nobody of: it is moved with nothing held down. (A finger held still has
+// the browser say that of a mouse too, as it asks for the menu.)
+document.addEventListener('mousemove', (e) => { if (byMouse && pressing && e.buttons === 0) pressOver(); }, true);
 
 /**
- * What is told beside a control, where its place is on the page now; and how much of the window the toolbar and the
- * settings then keep over the lanes, so that what is brought into sight stops clear of both.
- *
- * It is a line of the page, which moves what is under it. A press made straight after typing in a box takes the change
- * as it goes down: were the line to come or go then, what is under the pointer as it comes up would be something else,
- * and the press would be lost. So it waits until the press is over.
+ * The window shared out between the toolbar, a part's settings and the lanes. The toolbar stays over the lanes while there
+ * is room between it and the settings for half of the lane they are of, or more; where there is not, it goes with the
+ * page until there is, or the settings are closed. That is measured: how high the two are depends on how wide the window
+ * is, on the text's size, on the part, and on what is open in them. And how much of the window the two then keep over the
+ * lanes, so that what is brought into sight stops clear of both.
  */
-function showTold(): void {
-    toldWaits = pressing;
-    if (!pressing) {
-        for (const place of main.querySelectorAll<HTMLElement>('[data-told]')) {
-            const here = told !== null && place.dataset.told === told.where;
-            place.textContent = here ? told.text : '';
-            place.hidden = !here;
-            place.classList.toggle('refused', here && told.refused);
-        }
-    }
-    main.style.setProperty('--sheet', `${chosen !== null && staysOver(inspector) ? inspector.offsetHeight + 24 : 0}px`);
+function shareWindow(): void {
+    const between = window.innerHeight - controls.offsetHeight - inspector.offsetHeight - 8;
+    main.classList.toggle('ens-no-room', !inspector.hidden && between < bandShown / 2);
+    main.style.setProperty('--sheet', `${!inspector.hidden && staysOver(inspector) ? inspector.offsetHeight + 24 : 0}px`);
     main.style.setProperty('--controls', `${staysOver(controls) ? controls.offsetHeight : 0}px`);
-    if (pressing || told === toldSeen) return;
+}
+
+/** What is told beside a control, where its place is on the page now. */
+function showTold(): void {
+    for (const place of main.querySelectorAll<HTMLElement>('[data-told]')) {
+        const here = told !== null && place.dataset.told === told.where;
+        place.textContent = here ? told.text : '';
+        place.hidden = !here;
+        place.classList.toggle('refused', here && told.refused);
+    }
+    shareWindow();
+    if (told === toldSeen) return;
     toldSeen = told;
     toldInSight();
     // Told in a part's settings, it has made them grow over that part's lane.
@@ -1198,14 +1311,40 @@ function toldInSight(): void {
 }
 
 /**
+ * What the page keeps of the piece beside it (the beat on show, the part chosen, its menu, what is heard) made to fit
+ * the piece as it is now, and the piece kept on the device. It is done at once, whatever of it waits to be shown.
+ */
+function follow(arr: Arrangement | null): void {
+    if (arr === null) {
+        // Nothing is left of the last piece. The next one opens before its first beat.
+        beat = -1;
+        chosen = menuFor = hear = null;
+    } else {
+        beat = Math.max(-1, Math.min(beat, lengthOf(arr) - 1));
+        if (chosen !== null && !arr.parts.some((p) => p.id === chosen)) chosen = null;
+        if (menuFor !== null && menuFor !== chosen) menuFor = null;
+        // A part that was being heard alone, or left out, and is no longer in the piece: every part is heard.
+        if (hearingWords(arr) === null) hear = null;
+    }
+    tellNotKept(pieces.keep());
+}
+
+/**
  * Show the arrangement on show, all of it: called after every change. What is on the page stays the same elements, with
  * what has changed of them changed (morphKids). `focus` is the control to put the focus on, by its key, where a change
- * moves it; with none, the focus stays where it is.
+ * moves it; with none, the focus stays where it is. While something is being pressed, it waits until that is over.
  */
 function render(focus?: string): void {
-    arrange();
     const arr = piece();
-    tellNotKept(pieces.keep());
+    follow(arr);
+    // The two boxes have what the piece has at once: they are as wide whatever is in them.
+    if (arr !== null) {
+        setBox(title, arr.title);
+        setBox(tempo, String(arr.tempo));
+    }
+    if (pressing) { waits = { focus: focus ?? waits?.focus }; return; }
+    waits = null;
+    arrange();
     const active = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const key = focus ?? active?.dataset.key;
 
@@ -1217,20 +1356,13 @@ function render(focus?: string): void {
     tools.hidden = arr === null && pieces.undo + pieces.redo === 0;
     addMore.parentElement!.hidden = arr === null;
     fileBox.hidden = arr === null;
-    setOff(undo, pieces.undo === 0);
-    setOff(redo, pieces.redo === 0);
+    showOff(undo, redo);
 
     if (arr !== null) {
         const length = lengthOf(arr);
-        beat = Math.max(-1, Math.min(beat, length - 1));
-        if (chosen !== null && !arr.parts.some((p) => p.id === chosen)) chosen = null;
-        if (menuFor !== null && menuFor !== chosen) menuFor = null;
-        // A part that was being heard alone, or left out, and is no longer in the piece: every part is heard.
-        if (hearingWords(arr) === null) hear = null;
 
         // The toolbar.
-        setBox(title, arr.title);
-        setBox(tempo, String(arr.tempo));
+        where.dataset.widest = beforeLabel(arr);
         const fixed = timeFixedBy(arr);
         if (fixed) {
             // Its bars are a part's own: shown, and not to be chosen. Whose they are is under the pointer, and a press says it.
@@ -1268,7 +1400,6 @@ function render(focus?: string): void {
         hearing.hidden = heard === null;
         hearing.title = hearingWords(arr) ?? '';
         hearingSays.replaceChildren(...(heard === null ? [] : [drawing(pictureMarkup(heard.alone ? 'loud' : 'notHeard')), quiet(heard.before), el('b', { text: heard.name }), quiet(heard.after)]));
-        setOff(addMore, arr.parts.length >= PARTS_MOST);
         fit.setAttribute('aria-pressed', fitted ? 'true' : 'false');
 
         // The lanes' heads, level with their lanes.
@@ -1314,14 +1445,10 @@ function render(focus?: string): void {
         })]);
         // What each part does on the beat on show, for whoever cannot see the lanes; and the lanes.
         showBeat(arr);
-        setOff(smaller, column <= COLUMN.least);
-        setOff(larger, column >= COLUMN.most);
+        showOff(addMore, smaller, larger);
     } else {
         // No piece: nothing of the last one is left on the page, in sight or out of it.
-        chosen = null;
-        menuFor = null;
         drawn = null;
-        hear = null;
         handle.hidden = true;
         heads.replaceChildren();
         inspector.replaceChildren();
@@ -1331,6 +1458,8 @@ function render(focus?: string): void {
     }
 
     showTold();
+    // The piece is before its first beat again, or on the one that was pressed: the lanes are there.
+    if (startWaits) { startWaits = false; keepInView(); }
 
     // The focus stays on what had it, which is the same element as before. It is moved only where the change says so
     // (`focus`), and where what had it has gone from the page or out of sight: then to the button that adds a board.
@@ -1393,7 +1522,7 @@ function sound(planOf: (arr: Arrangement, mix: Mix) => Playing, over: TakeOver |
     const of = arr.time ?? arr.countIn;
     const cues: Cue[] = [
         ...plan.counts.map((c): Cue => ({ at: c.at, run: () => { counting = { count: said[c.count - 1], of }; showBeat(arr); } })),
-        ...plan.beats.map((b): Cue => ({ at: b.at, run: () => { counting = null; beat = b.beat; showBeat(arr); keepInView(); } })),
+        ...plan.beats.map((b): Cue => ({ at: b.at, run: () => { counting = null; beat = b.beat; showBeat(arr); if (!pressing) keepInView(); } })),
         { at: plan.ends, run: () => ended(arr) },
     ];
     void player.play(plan.samples, cues, over, pace);
@@ -1407,7 +1536,8 @@ function ended(arr: Arrangement): void {
     beat = -1;
     say('The piece has ended.');
     render();
-    keepInView();
+    // (A part's handle that is held has the lanes where it is, and they are left there with it.)
+    if (pressing) startWaits = !held; else keepInView();
 }
 
 /**
@@ -1439,6 +1569,8 @@ play.addEventListener('click', () => {
     const arr = piece();
     if (!arr) return;
     menuFor = null;
+    // Held down as the piece came to its end, it says Pause still, and is pressed for that: the piece is not begun again.
+    if (shownPlaying && !playing) { render('play'); return; }
     if (playing) {
         pause();
         say(`Paused: ${beatLabel(arr).toLowerCase()}.`);
@@ -1462,17 +1594,21 @@ const say = (text: string): void => { said.textContent = text !== '' && text ===
 function commit(next: Arrangement | null, words: string, note: Told | null, focus?: string): void {
     // A piece that is the one on show already is no step: Undo would have nothing to show for it.
     const changed = !sameAs(next, piece());
+    let opens = false;
     if (changed) {
         // A piece whose ending has just come to be said (a step kept its length for it) shows where that is set: what
         // is told of it names that list ("Ends"), which is put away until it is asked for or, as here, until it matters.
         // Only where the toolbar is in sight: opened out of sight, the press that is told of would put it away.
-        if (next?.ends !== undefined && piece()?.ends === undefined && staysOver(controls)) pieceMore = true;
+        opens = !pieceMore && next?.ends !== undefined && piece()?.ends === undefined && staysOver(controls);
+        if (opens) pieceMore = true;
         pieces.put(next);
         if (next) loadPictures(next);
     }
     tell(note, changed);
     say([words, note?.text].filter(Boolean).join(' '));
     render(focus);
+    // With its lists open the toolbar may not have the room to stay where it is seen: they are put away again.
+    if (opens && !staysOver(controls)) { pieceMore = false; render(focus); }
     // What was changed while the piece plays is heard from the beat it had reached.
     if (changed) carryOn();
 }
@@ -1510,7 +1646,7 @@ const putAway = (was: Arrangement, next: Arrangement | null, by: 'Undo' | 'Redo'
  * What is told of pieces that are not kept, as they go: after whatever else is told, or by itself. Each is told once. The
  * one on show is not among them: that the device is not keeping it stands among its notes for as long as it is so.
  */
-function tellNotKept(gone: NotKept): void {
+function tellNotKept(gone: readonly NotKept[]): void {
     const words = notKeptWords(gone);
     if (words === '') return;
     told = { where: told?.where ?? (piece() === null ? 'start' : 'file'), text: [told?.text, words].filter(Boolean).join(' '), refused: true };
@@ -1544,6 +1680,25 @@ function step(by: 'Undo' | 'Redo'): void {
     carryOn();
 }
 
+/**
+ * When a button has nothing to do. It is asked as the button is shown and again as it is pressed, of the piece as it is
+ * then, and not of the page: what a press took of something typed, as it went down, is not shown there yet.
+ */
+const nothingToDo = new Map<HTMLButtonElement, () => boolean>([
+    [undo, () => pieces.undo === 0],
+    [redo, () => pieces.redo === 0],
+    [first, () => beat < 0],
+    [earlier, () => beat < 0],
+    [later, () => { const arr = piece(); return arr === null || beat >= lengthOf(arr) - 1; }],
+    [smaller, () => column <= COLUMN.least],
+    [larger, () => column >= COLUMN.most],
+    [addMore, () => (piece()?.parts.length ?? 0) >= PARTS_MOST],
+]);
+const isOff = (button: HTMLButtonElement): boolean => nothingToDo.get(button)?.() === true;
+/** Show whether these buttons have anything to do. */
+function showOff(...buttons: readonly HTMLButtonElement[]): void {
+    for (const b of buttons) setOff(b, isOff(b));
+}
 /** A button of the toolbar. Off, a press says why it does nothing; otherwise it does what it is for. */
 function press(button: HTMLButtonElement, off: string, act: () => void): void {
     button.addEventListener('click', () => { if (isOff(button)) say(off); else act(); });
@@ -1573,14 +1728,19 @@ ending.addEventListener('change', () => {
 // What is set once for a piece is put away until it is asked for, and stays open once it has been.
 pieceSet.addEventListener('click', (e) => {
     if (secondPress(e)) return;
-    pieceMore = !pieceMore;
+    // As they were seen to be when they were pressed: something typed, taken as the press went down, may have opened them.
+    pieceMore = pieceSettings.hidden;
     tell(null);
     menuFor = null;
     say(pieceMore ? 'The count-in, the steady beat and where the piece ends are open.' : 'The count-in, the steady beat and where the piece ends are put away.');
+    // Where the toolbar had no room to stay, the page was put where it is, and not where the lane chosen is.
+    const away = !staysOver(controls) && !lanesFirst;
     render();
-    chosenInSight();
-    // They open under the button, which on a phone may be at the foot of the window.
-    if (pieceMore) pieceSettings.scrollIntoView({ block: 'nearest' });
+    if (pieceMore || away) chosenInSight();
+    // They open under the button, which on a phone may be at the foot of the window. Where the toolbar goes with the page
+    // it is the toolbar that is kept in sight, they in it, opened or put away: Settings and Pause can be pressed again.
+    const over = staysOver(controls) || lanesFirst;
+    if (pieceMore || !over) (over ? pieceSettings : controls).scrollIntoView({ block: 'nearest' });
     toldInSight();
 });
 press(undo, 'There is nothing to undo.', () => step('Undo'));
