@@ -1,5 +1,6 @@
 import type { AssetRecord, ModelAlignment, ModelAudio, ModelVersions, PageSource, SourceNames } from './project/model';
 import type { BoardResource } from './project/resources';
+import type { BoardKept } from './geometry/board-grid';
 
 export interface SymbolTile {
     /**
@@ -285,6 +286,8 @@ export interface ScaffoldConfig {
 
 export interface GridConfig {
     contentThreshold: number;
+    /** The grid of a board made from cards: how many go across its page and how many down, and the pages that run on. Left out where it is the first one (four and six) and none does. */
+    board?: BoardKept;
 }
 
 /**

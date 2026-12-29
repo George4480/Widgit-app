@@ -43,7 +43,7 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 | `mode` | text | `"karaoke"` (the default) or `"board"` (a printable board) |
 | `sourceFiles` | object | the names the board and song files had: `pdfName`, `imageNames`, `audioVocalName`, `audioBackingName`. Hints for people, never used to identify a file; volatile |
 | `styleConfig` | object | the presentation settings (`StyleConfig` in `src/types.ts`) |
-| `gridConfig` | object | the tile detection sensitivity (`contentThreshold`) |
+| `gridConfig` | object | the tile detection sensitivity (`contentThreshold`), and, for a board made from cards that is not on the first grid, `board` (below) |
 | `scaffold` | object | the staged scaffold removal settings |
 | `latencyOffset` | number | the timing correction in seconds (`0` for none): a positive one draws every picture that much before its tap, so the pictures lead the music |
 | `currentView` | text | the stage the project was left on: `upload-view`, `loading-view`, `define-symbols-view`, `order-view`, `sync-view` or `result-view` |
@@ -57,6 +57,8 @@ How a See Song project is stored: the JSON file the app saves today (format 0.2.
 | `resources` | list | 0.2.1, a board made from cards only: the music it was made with (section 2.8) |
 | `timing` | object | 0.2.2, only in a project that holds one: the backing track's place against the full track (section 2.9) |
 | `versions` | object | 0.2.3, only in a project that holds one: the Reduced vocal version of the song, with the level of its singing (section 2.10) |
+
+`gridConfig.board` is the grid the cards of a made board are laid on: `{ "across": 5, "down": 3 }`, two whole numbers from 1 to 8 (`src/geometry/board-grid.ts`; since 29 December 2026). It says where the next card goes and which empty places are drawn, and moves nothing: each tile's own box says where it is. Beside the two may stand `runsOn`, a list of `true` and `false`, one for each page after the first: whether the app began that page because the one before it was full, so that another grid joins the two again. Of a page that the list does not reach it is not known, and it is left out where nothing is known. A file without `board` is on the first grid, 4 across and 6 down, as every board was before, and a board on that grid with no `runsOn` is written without it. One that cannot be read is left out with a warning, and so is a `runsOn` that is not such a list; the tiles stay where they are.
 
 Keys that start with an underscore are ignored (a person may keep a note under one) and are not kept on save. Any other key the build does not know is reported and not kept.
 
@@ -345,6 +347,7 @@ The rules that keep this safe:
 2. A new format keeps writing every field the previous build reads, in the shape it reads it, until a release removes one with a changelog entry.
 3. `npm run compat-check` builds each older build listed in `test/compat-refs.json`, opens every committed saved file in it, and compares what a re-save loses with the list written there. A loss not on the list fails the check, and so does a listed loss that nothing shows.
 4. A new value of a setting the file already has needs no format step where every older build reads it as a value it has, and that value shows the project as it should be seen there. The two lanes styles (section 2.2) are such values: every build listed in `test/compat-refs.json` reads them as the sheet, as its code shows, and saved again there they are the sheet. No committed saved file is in lanes, so `npm run compat-check` does not open one.
+   A new key inside a settings object needs none either where every older build keeps a key it does not know there, and shows the project as it should be seen without it. `gridConfig.board` is such a key: every build listed in `test/compat-refs.json` keeps it, as its code shows, with every tile where it is. What such a build does not know is where the next card goes: it puts it in one of the 4 by 6 places.
 5. **A file says the oldest format that holds everything in it** (`formatOf`, `src/project/model.ts`). 0.2.2 adds one optional section, so a project without it is written as 0.2.1, byte for byte as before, and a build from before 0.2.2 opens it without a word about a newer version. Only a project that holds a track correction is written as 0.2.2, only one that holds a Reduced vocal as 0.2.3, and only one with a page read wider than its PDF shows it as 0.2.4 (with or without the others: a file's format is the newest thing in it). A build reads every format up to the newest it knows (`NEWEST_FORMAT`) without that warning.
 
 ## 7. The package (`.seesong`), slice A+

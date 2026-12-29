@@ -28,7 +28,8 @@ import {
 } from "./src/project";
 import { pi } from "./src/ui/pictograms";
 import { fitInside, resizeKeepingRatio, type Box } from "./src/geometry/keep-shape";
-import { BOARD_GRID, firstFreeCell, gridCells, nextFreeSlots, rowAcross, slotClearOf } from "./src/geometry/grid-slots";
+import { FIRST_GRID, gridOf, withGrid, type BoardGrid, type BoardKept } from "./src/geometry/board-grid";
+import { BOARD_GRID, boardCells, firstFreeCell, nextFreeSlots, rowAcross, slotClearOf } from "./src/geometry/grid-slots";
 import { ownPicturesSaid, unreadSaid } from "./src/teach/own-pictures";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
 import { placeOf, type Place, type PlaceLink } from "./src/teach/place";
@@ -38,6 +39,7 @@ import { boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type DrawnTune } from 
 import type { PitchDefinition } from "./src/music/pitch";
 import { cardsOf, lanesOf, type Lanes } from "./src/teach/lanes";
 import { boardLanes } from "./src/teach/board-lanes";
+import { GridsTried, whichRunOn } from "./src/teach/lay-again";
 import { readingOrder } from "./src/teach/reading-order";
 import { LANES_STYLES, isLanesStyle, type LanesStyle } from "./src/lanes/layout";
 import { drawLanes } from "./src/lanes/draw";
@@ -3723,19 +3725,29 @@ function showPlace(place: Place) {
     for (const guide of document.querySelectorAll<HTMLElement>('#global-help-panel .guide')) guide.hidden = guide.dataset.guide !== place.guide;
 }
 
-/** A blank white page of the given size, as the page image a board with nothing behind it has. */
+/**
+ * A blank white page of the given size, as the page image a board with nothing behind it has. The browser takes a moment
+ * to make one, so the last is kept: every blank page of a board can be the same sheet. Undo and Redo put a board back page
+ * by page, and what is pressed while they wait for a sheet (Save, Video, PDF) has only the pages there are so far; the grid
+ * of one card a page can bring sixty back in one step.
+ *
+ * It is drawn. Where the browser has nothing to draw it on, or no picture to give of it (a tablet with no memory left), it
+ * is described to the browser instead, which takes none. A sheet that could not be had stopped Undo between two pages, and
+ * the cards of those still to come were gone from the board and from what was saved then; Add page did nothing.
+ */
+let blankSheet: { readonly width: number; readonly height: number; readonly image: Promise<HTMLImageElement> } | null = null;
 function blankPageImage(width: number, height: number): Promise<HTMLImageElement> {
+    if (blankSheet?.width === width && blankSheet.height === height) return blankSheet.image;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (ctx) { ctx.fillStyle = 'white'; ctx.fillRect(0, 0, width, height); }
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('A blank page could not be made.'));
-        img.src = canvas.toDataURL();
-    });
+    const described = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="white"/></svg>`)}`;
+    const image = decodeImage(ctx ? canvas.toDataURL() : described).catch(() => decodeImage(described));
+    blankSheet = { width, height, image };
+    image.catch(() => { blankSheet = null; });   // the next one asked for is tried again (and one made ready ahead may fail)
+    return image;
 }
 
 function updatePageLabels() {
@@ -3768,7 +3780,6 @@ function updateMakeUI() {
     else if (tray && filled) tray.hidden = false;
     // The controls are shown once the maker has filled the tray (it fills the tray, then shows them), and only while a board is being made.
     if (controls) controls.hidden = !(makeActive && filled);
-    showMakePages();
     showMakeLayout();
 }
 
@@ -3792,6 +3803,7 @@ function showMakeLayout() {
         if (own) own.hidden = !made;
     }
     document.body.classList.toggle('make-cards', made && view?.style.display === 'block');
+    showMakePages();
 }
 // The page shows a view by writing its style, and the maker fills the tray when its cards are ready: the layout follows
 // the Define view coming and going, and the tray being filled.
@@ -3820,6 +3832,8 @@ function showMakePages() {
     const at = appState.currentPageIndex, last = appState.pages.length - 1;
     document.getElementById('make-prev')?.setAttribute('aria-disabled', String(at <= 0));
     document.getElementById('make-next')?.setAttribute('aria-disabled', String(at >= last));
+    // A grid is chosen on the board on show: not while its video is, nor on a page that a file has opened elsewhere.
+    gridShown?.(document.body.classList.contains('make-cards') && canChooseGrid() ? boardGrid() : null, projectGeneration);
 }
 {
     const own = document.getElementById('page-indicator');
@@ -3862,23 +3876,24 @@ async function addOwnPictures(files: readonly File[]) {
     const generation = projectGeneration;
     if (files.length > 1) tellMake(`Adding ${files.length} pictures…`);
     const { pictures, unread } = await readPictures(files);
-    const cells = gridCells(BOARD_GRID);
-    // A page for every picture that may not fit is made before any is placed. From here on nothing waits, so a card
-    // pressed meanwhile cannot be given the same slot.
     const size = appState.pages[0];
-    const spare: HTMLImageElement[] = [];
-    if (size) for (let i = 0; i < Math.ceil(pictures.length / cells.length); i++) spare.push(await blankPageImage(size.width, size.height));
-    const first = appState.pages[0];
-    if (generation !== projectGeneration || !makeActive || !first) return;
+    const paper = size && await blankPageImage(size.width, size.height);   // one sheet of it does for every page they need
+    if (generation !== projectGeneration || !makeActive || !paper) return;
 
-    const pagesBefore = appState.pages.length;
-    const slots = nextFreeSlots(cells, appState.pages.map((p) => p.symbols.map(boxOf)), appState.currentPageIndex, pictures.length);
+    // From here there is nothing to wait for: they go on the board as it is now, on the grid it has now.
+    const cells = boardCells(boardGrid());
+    const slots = nextFreeSlots(cells, pageBoxes(), appState.currentPageIndex, pictures.length);
+    const pagesBefore = appState.pages.length, ranOn = whichRunOn(pageBoxes(), boardGrid());
     if (slots.length > 0) {
         saveHistoryState();
         slots.forEach((slot, i) => {
-            while (appState.pages.length <= slot.page) appState.pages.push({ image: spare.shift()!, width: first.width, height: first.height, symbols: [], sequence: [] });
+            while (appState.pages.length <= slot.page) appState.pages.push({ image: paper, width: size.width, height: size.height, symbols: [], sequence: [] });
             appState.pages[slot.page].symbols.push({ ...fitInside(cells[slot.cell], pictureShape(pictures[i])), customImage: pictures[i] });
         });
+        // A page begun here runs on from the one before it, which was full.
+        if (appState.pages.length > pagesBefore) {
+            appState.gridConfig = withGrid(appState.gridConfig, { ...boardGrid(), runsOn: [...ranOn, ...Array<boolean>(appState.pages.length - pagesBefore).fill(true)] });
+        }
         // The page the first of them went to is shown, with the pictures put on it selected.
         const shown = appState.pages[slots[0].page].symbols.length, here = slots.filter((slot) => slot.page === slots[0].page).length;
         appState.currentPageIndex = slots[0].page;
@@ -3896,6 +3911,86 @@ async function addOwnPictures(files: readonly File[]) {
     });
     if (said.inSight) tellMake(said.text);
     else announceMake(said.text);
+}
+
+/** The grid the board is on: how many cards go across its page and how many down, and which of its pages run on (src/geometry/board-grid.ts). */
+const boardGrid = (): BoardKept => gridOf(appState.gridConfig);
+/** Every page's tiles, as boxes in the page's own pixels. */
+const pageBoxes = (): Box[][] => appState.pages.map((p) => p.symbols.map(boxOf));
+
+/**
+ * The tile of the board each entry of the song's list was made from: its step's, or (an order nobody set has no steps) the
+ * one it is named after. Undefined for one whose tile has gone.
+ */
+function songTiles(): (SymbolTile | undefined)[] {
+    const steps = new Map(appState.globalSequence.map((step) => [step.id, step]));
+    return appState.symbols.map((entry) => {
+        const step = entry.occurrenceId ? steps.get(entry.occurrenceId) : undefined;
+        if (step) return appState.pages[step.page]?.symbols[step.sym];
+        return entry.id ? appState.pages[entry.pageIndex ?? -1]?.symbols.find((tile) => tile.id === entry.id) : undefined;
+    });
+}
+
+/** The grids chosen on the board (src/teach/lay-again.ts), and the project it is in: another project's begins anew. */
+let gridsChosen = { generation: -1, tried: new GridsTried() };
+function gridsTried(): GridsTried {
+    if (gridsChosen.generation !== projectGeneration) gridsChosen = { generation: projectGeneration, tried: new GridsTried() };
+    return gridsChosen.tried;
+}
+/** The page to look at once Undo or Redo has put the board back on another grid: null where it is on the one it was on. */
+const pageOfGridPutBack = (): number | null => gridsTried().putBack({ pages: pageBoxes(), grid: boardGrid() });
+/** Who hears the grid as the strip of pages shows the board (the Grid button). */
+let gridShown: Parameters<MakeDoor['onGrid']>[0] | null = null;
+/**
+ * Whether the board can be put on another grid: its pages are blank paper of the size a board is made on, and each of its
+ * tiles has a picture of its own, as a card has. A project can be opened on any page, and these stay as they are: a sheet
+ * that was uploaded, whose tiles are windows on the page's picture, or were each put over their own place on it; a tune
+ * written on the stave, whose tiles are its line and that line's beats; and a page of another size, as one made from a
+ * video is, where a place of the grid could be off the page.
+ */
+function canChooseGrid(): boolean {
+    const board = boardNeedsOfApp();
+    return !isStaveBoard() && appState.pages.every((page, i) => page.width === BOARD_GRID.width && page.height === BOARD_GRID.height
+        && !page.source && boardFilesOf(board, [i]).length === 0 && page.symbols.every((tile) => !!tile.customImage));
+}
+
+/**
+ * The board on another grid, with the cards already on it laid again in their order (one undo step). A video made from it
+ * keeps its order, its timings and its marks: each step, and each entry of the song's list, goes with its own tile.
+ */
+function chooseBoardGrid(to: BoardGrid): void {
+    const before = appState.pages, tileOf = songTiles();
+    // Only on the board on show: a square can be pressed while its video is being made, or a file opened.
+    if (!document.body.classList.contains('make-cards') || !canChooseGrid()) return;
+    void blankPageImage(before[0].width, before[0].height);   // for Undo, which may need more pages than there are
+    const chosen = gridsTried().choose({ pages: pageBoxes(), grid: boardGrid(), current: appState.currentPageIndex }, to);
+    saveHistoryState();
+    const went = new Map<SymbolTile, { page: number; sym: number }>();
+    appState.pages = chosen.pages.map((laid, page) => ({
+        ...(before[page] ?? before[0]), sequence: [],   // a page more is the same blank paper
+        symbols: laid.map(({ page: was, tile, box }, sym) => {
+            const symbol = before[was].symbols[tile];
+            went.set(symbol, { page, sym });
+            return Object.assign(symbol, box);
+        }),
+    }));
+    appState.globalSequence = appState.globalSequence.flatMap((step) => {
+        const at = went.get(before[step.page]?.symbols[step.sym]);
+        return at ? [{ ...step, ...at }] : [];
+    });
+    appState.symbols.forEach((entry, i) => {
+        const tile = tileOf[i], at = tile && went.get(tile);
+        if (at) Object.assign(entry, boxOf(tile), { pageIndex: at.page });
+    });
+    appState.gridConfig = withGrid(appState.gridConfig, { ...to, runsOn: chosen.runsOn });
+    appState.currentPageIndex = chosen.current;
+    appState.interaction.selectedIndices.clear();
+    updatePageLabels();
+    updateToolbarUI();
+    resizeCanvas(); drawCanvas();
+    saveHistoryState();
+    const cards = went.size, pages = appState.pages.length;
+    announceMake(`Grid: ${to.across} across, ${to.down} down.${cards > 0 ? ` ${cards} ${cards === 1 ? 'card' : 'cards'} on ${pages} ${pages === 1 ? 'page' : 'pages'}.` : ''}`);
 }
 
 /** A blank page like the others, after the last one, and the Define view moved to it (one undo step). */
@@ -3943,8 +4038,8 @@ function hideMakeNotice() {
 document.addEventListener('pointerdown', hideMakeNotice, true);
 document.addEventListener('keydown', hideMakeNotice, true);
 
-/** The blank project a made board begins as: one blank A4 page on the Define view, with any song already added. */
-async function startMakeProject() {
+/** The blank project a made board begins as: one blank A4 page on the Define view, on `grid`, with any song already added. */
+async function startMakeProject(grid: BoardGrid) {
     projectGeneration++;
     forgetTilePictures();
     latestOpened = ++projectsBegun;
@@ -3957,6 +4052,7 @@ async function startMakeProject() {
         appState.pages = [{ image: await blankPageImage(BOARD_GRID.width, BOARD_GRID.height), width: BOARD_GRID.width, height: BOARD_GRID.height, symbols: [], sequence: [] }];
         appState.currentPageIndex = 0;
         appState.interaction.selectedIndices.clear();
+        appState.gridConfig = withGrid(appState.gridConfig, grid);
         await recordSources();
         await loadSongForSync();
         beginHistory();
@@ -3973,9 +4069,15 @@ async function startMakeProject() {
 }
 
 const makeDoor: MakeDoor = {
-    start: () => startMakeProject(),
-    pageTiles: () => appState.pages.map((p) => p.symbols.map(boxOf)),
+    start: (grid = FIRST_GRID) => startMakeProject(grid),
+    pageTiles: pageBoxes,
     currentPage: () => appState.currentPageIndex,
+    grid: boardGrid,
+    chooseGrid: chooseBoardGrid,
+    onGrid(listener) {
+        gridShown = listener;
+        listener(boardGrid(), projectGeneration);
+    },
     placeTile(pageIdx, box, picture) {
         const page = appState.pages[pageIdx];
         if (!page) return;
@@ -4097,6 +4199,7 @@ function clearCurrentPageSymbols() {
         appState.interaction.selectedIndices.clear();
         appState.interaction.isDragging = false;
         updateToolbarUI();
+        showMakePages();   // the board has a grid once its last tile with no picture has gone
         drawCanvas();
         saveHistoryState();
     }
@@ -4118,6 +4221,7 @@ function deleteSelectedSymbols() {
     appState.interaction.selectedIndices.clear();
     appState.interaction.isDragging = false;
     updateToolbarUI();
+    showMakePages();   // as for Clear page
     drawCanvas();
     saveHistoryState();
 }
@@ -4236,13 +4340,13 @@ function drawCanvas() {
     ctx.clearRect(0, 0, page.width, page.height);
     ctx.drawImage(page.image, 0, 0);
     if (makeActive) {
-        // The page's grid as faint dashed guides, for the slots nothing is in yet.
+        // The grid the board is on as faint dashed guides, for the slots nothing is in yet.
         ctx.save();
         ctx.setLineDash([10 / dScale, 8 / dScale]);
         ctx.strokeStyle = '#b9b6d6';
         ctx.lineWidth = 3 / dScale;
         const boxes = page.symbols.map(boxOf);
-        for (const cell of gridCells({ ...BOARD_GRID, width: page.width, height: page.height })) {
+        for (const cell of boardCells(boardGrid(), page)) {
             if (firstFreeCell([cell], boxes) === 0) ctx.strokeRect(cell.x, cell.y, cell.width, cell.height);
         }
         ctx.restore();
@@ -8884,8 +8988,12 @@ function drawPhraseLineFrame(ctx: CanvasRenderingContext2D, w: number, h: number
     // flat margin to the gap: the active tile draws 1.12x scale plus a ring
     // pad and a drop shadow that both bleed a few px past its own box, and
     // without this room it can visually collide with its neighbour.
-    const tileSize = Math.min(w / (n + 1.4), h * 0.42);
-    const gap = tileSize * 1.12 + 20 * k;
+    const size = Math.min(w / (n + 1.4), h * 0.42), step = size * 1.12 + 20 * k;
+    // Five or more in a row are wider than the frame with those: the first and the last, lit, stood partly outside it,
+    // and of eight the last was hardly in it. The row is as large as the frame holds with a lit tile's ring at either
+    // end (drawModeTile's: 12 and its line) and a little paper past it.
+    const held = Math.min(1, (w - 44 * k) / ((n - 1) * step + size * 1.12));
+    const tileSize = size * held, gap = step * held;
     const x0 = w / 2 - (n - 1) * gap / 2 + ease * w * 0.5;
     const look = modeLook();
     const activePos = line.indexOf(cur.idx);
@@ -9242,10 +9350,14 @@ function drawSheetFrame(ctx: CanvasRenderingContext2D, w: number, h: number, tim
     const page = appState.pages[pageIdx];
     if (!page || !page.image) return;
 
-    const box = pageContentBox(pageIdx);
+    // The sheet is as wide in the picture as its tiles. A page of cards alone (no sheet behind them) shows more of its paper
+    // where that would cut the tallest of them off: one card across, or the last card, on a page by itself.
+    const k = frameScale(ctx), tight = pageContentBox(pageIdx);
+    const tallest = !page.source && page.symbols.every((s) => !!s.customImage) ? Math.max(...page.symbols.map((s) => s.height)) : 0;
+    const wide = Math.max(tight.w, w * tallest / (h - 28 * k)), spare = page.width - wide;
+    const box = { ...tight, w: wide, x: spare < 0 ? spare / 2 : Math.min(spare, Math.max(0, tight.x - (wide - tight.w) / 2)) };
     const scale = w / box.w;                 // fit the sheet content to canvas width
     const sheetPxH = box.h * scale;          // full cropped sheet height in canvas px
-    const k = frameScale(ctx);
 
     // Target scroll places a tile's centre ~38% down the viewport.
     const anchor = h * 0.38;
@@ -12037,7 +12149,8 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
     const draft = toDraft(model);
 
     // Pages: a plain backdrop, so work can continue without the original
-    // board, and each tile's own picture, decoded.
+    // board, and each tile's own picture, decoded. A page with no board behind it, whose every tile has a picture of its
+    // own, misses nothing: it is the blank paper that it was made as (a board of cards).
     const pages: ProjectPage[] = [];
     for (let pi = 0; pi < draft.pages.length; pi++) {
         const pageData = draft.pages[pi];
@@ -12045,9 +12158,12 @@ async function prepareProject(model: ProjectModel, loading: LoadContext, syncFil
         canvas.width = pageData.width;
         canvas.height = pageData.height;
         const ctx = canvas.getContext('2d');
+        const blank = !pageData.source && boardFilesOf(model, [pi]).length === 0 && pageData.tiles.every((t) => !!t.picture);
         if (ctx) {
-            ctx.fillStyle = "#f5f5f5";
+            ctx.fillStyle = blank ? "white" : "#f5f5f5";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        if (ctx && !blank) {
             ctx.fillStyle = "#ccc";
             ctx.font = "16px sans-serif";
             ctx.textAlign = "center";
@@ -13421,7 +13537,7 @@ async function applyHistorySnapshotNow(snapshotStr: string) {
         // Undo and Redo can take away the page shown or the tile selected (Add page, Add tile): the view goes back to a
         // page that is there, and says so, and only tiles still there stay selected. A press on the board, or a picture
         // chosen for the selected tile, used to throw on what had gone (KD81).
-        appState.currentPageIndex = Math.max(0, Math.min(appState.currentPageIndex, appState.pages.length - 1));
+        appState.currentPageIndex = pageOfGridPutBack() ?? Math.max(0, Math.min(appState.currentPageIndex, appState.pages.length - 1));
         const selected = appState.interaction.selectedIndices;
         selected.clear();
         appState.pages[appState.currentPageIndex]?.symbols.forEach((sym, i) => { if (sym.id && selectedIds.has(sym.id)) selected.add(i); });

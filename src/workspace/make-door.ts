@@ -4,17 +4,31 @@
 
 import type { BoardResource } from '../project/resources';
 import type { ClearedMark } from '../project/marks';
+import type { BoardGrid, BoardKept } from '../geometry/board-grid';
 import type { Box } from '../geometry/keep-shape';
 import type { BoardInput, BoardMarks } from '../teach/compile-board';
 import type { SetDoor } from './open-made';
 
 /** What the page lends: the parts of itself a board being made has to go through. */
 export interface MakeDoor {
-    /** Start the project: one blank page on the Define view. */
-    start(): Promise<void>;
+    /** Start the project: one blank page on the Define view, on this grid (the first one if left out). */
+    start(grid?: BoardGrid): Promise<void>;
     /** Every page's tiles, as boxes in the page's own pixels. */
     pageTiles(): Box[][];
     currentPage(): number;
+    /** The grid the board is on: how many cards go across its page and how many down, and which of its pages run on. */
+    grid(): BoardKept;
+    /**
+     * Put the board on another grid, with the cards already on it laid again in their order (one undo step), and say so.
+     * Pages are added where they need more, and one they leave empty goes.
+     */
+    chooseGrid(grid: BoardGrid): void;
+    /**
+     * Hear the grid whenever the strip of pages shows the board: a card placed, Undo and Redo, a project that opens.
+     * Null where there is none to choose: the tiles of a sheet that was uploaded are parts of its page. `board` tells
+     * one board from another: it is another number once another project is open.
+     */
+    onGrid(listener: (grid: BoardGrid | null, board: number) => void): void;
     /** Put a picture on a page in a box (one undo step), and show that page. */
     placeTile(page: number, box: Box, picture: HTMLImageElement): void;
     /** Replace the pictures on the board, each by the one the map gives for it (keyed by the picture as a data URL; a picture not in the map stays), as one undo step. */

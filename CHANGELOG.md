@@ -4,6 +4,97 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — How many cards go across a board and how many down is chosen on the page
+
+**Where this comes from:** the owner, 28 December: the grid should not be settled, columns and rows, before you start;
+you should be able to change it. Every board made from cards (Rhythm's two pages and Pitch's three) was four
+across and six down, and could be nothing else.
+
+| | Was | Now |
+|---|---|---|
+| The board's grid | 4 across, 6 down | Any from one card to 8 across and 8 down. It begins at 4 by 6 |
+| How it is chosen | | **Grid**, at the start of the strip over the page. Its picture is the page with the grid it has. It opens eight by eight squares; a press on one takes that many across and that many down |
+| When | | Before the first card, or at any time |
+| The places nothing is in yet | 24, drawn on the page | As many as the grid has |
+| A full page | "Add a page to keep going" | "Add a page, or choose a bigger grid, to keep going" |
+
+- **The cards keep their order.** They are laid again one after another, larger or smaller, on as many pages as they
+  need. Pages come and go with them: one that the app began, since the one before it was full, runs on from that one on
+  any grid; one that a teacher began stays a page of its own. It is one step of Undo.
+- **Grids can be tried one after another.** Each is laid from the board as it was before the first, so the grid it had
+  gives it back as it was, with a place that had been left empty. A card put down since goes on from there.
+- **A teacher's own pictures** go into the grid's places too, each in its own shape.
+- **The board is kept with its grid,** and with which of its pages run on, in its file and on the page. The next board of
+  the same kind begins on the grid chosen last on that device; each kind has its own.
+- **The music is the same from any grid,** and so are a piece in Ensemble and the lanes. In the two styles that show the
+  board's own rows (Follow the sheet, Phrase line) the rows are the grid's.
+- **On paper** it is one A4 sheet for each page. A card is 40 mm wide on the first grid, 21 mm at 8 by 8, and 88 mm at 2
+  by 3.
+- **There is no Grid** where the cards are not on one: the stave, and a tune from it that is opened on another page; See
+  Song; a sheet that was uploaded; and a page of another size, as one made from a video has.
+- **By keyboard, mouse or finger.** Each square is a button with its two numbers as its name; the arrows, Home, End,
+  Page Up and Page Down move between them. A finger may slide over them and lift where the block is right. A double press
+  does what one does.
+
+**On a phone Video and Ensemble stand side by side.** They took a line each, and the owner asked for one (29 December).
+The strip is three lines there now, with Grid in it: 154 px tall, where it was 198. At 320 px what is round the two
+words gives way a little, so that both are kept. From 601 px wide they stand at the strip's end, as they did. In larger
+text they are side by side where the phone has the width for both words: from about 350 px with text a quarter larger, 380
+with half as large again, 440 with twice as large. On a narrower one they keep a line each.
+
+**The Phrase line style** shows one row of the board at a time. A row of five cards or more was wider than the picture,
+for a sheet uploaded in See Song as well: of eight, 55 px of 640 were outside it on each side, most of the first card
+and of the last with them. Such a row is now drawn as large as the picture holds: five cards about 7 per cent smaller,
+six 12, eight 20. A row of up to four is as it was, to the pixel. (This is in See Song's part of the page. A board of
+cards had no such row before.)
+
+**The Follow the sheet style** makes the page as wide as the picture. One card across was then taller than the picture,
+and so was a last card alone on a page: a card was lit with a quarter to two fifths of it out of sight. It was so
+before, too, where one card was left for the last page. The page of a board of cards is drawn smaller there now, so that
+its tallest card is seen whole. A sheet that was uploaded is as it was. (In See Song's part.)
+
+**A board of cards is on white paper wherever it is seen.** Once its video had been made, or its file opened, each of its
+pages was grey, with "Drop original background PDF or images to recover the background visualization." behind the cards,
+and so was its PDF. A board of cards has no such picture to recover. (In See Song's part; older than this.)
+
+**Undo and Redo put a board of many pages back in one go.** Each blank page was made anew, one after another, and Save or
+PDF pressed meanwhile had only the pages there were so far. It was so before with many pictures of a teacher's own.
+
+**A blank page is there also where the browser cannot draw one.** A tablet with no memory left has nothing to draw a page
+on, or gives no picture of it. Undo or Redo stopped at the first page they needed: the cards of that page and of those after
+it were gone from the board, and from a file saved then, and nothing was said. Add page did nothing. The page is
+described to the browser instead now, which takes no such memory. (Older than this; a grid only needs more pages at once.
+The browser was made to fail for it: no such tablet was tried.)
+
+**In the file** the grid is one more setting, `gridConfig.board` (`docs/project-format.md`). A board on 4 by 6 is saved
+as it always was, but for which of its pages run on where the app has begun some. An older version of the app opens a
+board on another grid with its cards where they are, and keeps the setting; it puts the next card in one of the 4 by 6
+places. A grid that cannot be read is said, and the cards are left where they were.
+
+**Not as tidy as it could be**
+- With more or fewer across than before, places left empty between two cards close up. (With as many across as before
+  they stay, unless a card has been put by hand where it stands in no place.) The grid it had gives them back, until
+  something else is changed.
+- With one card on a page, a card taken off leaves its page empty until another grid is chosen, or a card is put there.
+- The page stays upright. Eight across are small on it: 78 px of the page's 794. A page on its side would hold them
+  larger.
+- In a window about 610 to 767 px wide the strip is 6 px taller, so that Video and Ensemble do not touch its edge. On a
+  narrow phone in larger text it is taller than it was: at 360 px, with text half as large again, 252 px, was 198. Nothing
+  in it stands outside it any more, as the two buttons between pages did in some windows.
+- The picture on Grid is drawn here, and stands in like the others until the owner has made one.
+- In rows of one, two or three cards, Phrase line's small picture of the next row touches the ring of the last card as
+  it lights. That is older than this, and is told to See Song's side.
+- Nothing here was tried on a real phone or tablet, with a finger, or with a screen reader; or by a teacher.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `make-layout.spec.ts`, the strip | five buttons; the note's length alone at its start | six; Grid at its start, after the note's length | the new button |
+| `make-layout.spec.ts`, which words give way | the ways' and Add page's, at widths written down | Grid's as well, and never more than the line needs | the room is measured, and not reckoned from the window's width |
+| `make-layout.spec.ts`, the strip on a phone | Make my video, then Use in Ensemble under it, each as wide as the strip | the two side by side on its last line | the owner, 29 December |
+| `rhythm-make.spec.ts`, the strip's order, and what a full page says | without the grid | with it | as above |
+
 ## Unreleased — What a second reading of the Ensemble page and the practice views found, and what was mended
 
 **Where this comes from:** the second part of stage 3 (below) went onto `main` on the owner's word while four readers who

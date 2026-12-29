@@ -2279,3 +2279,75 @@ and a change of it means making the sound again. The Ensemble page had met the s
 is heard, and goes on from where the last sound had come to. The practice view does so now.
 
 **What was tested** is in `test/README.md` ("The Ensemble page", "Notation: Practise the pitch" and "Practise the rhythm").
+
+## The grid of a board of cards is chosen on the page (29 December 2026; a draft PR)
+
+**What was asked.** The owner, on 28 December: the grid should not be settled, columns and rows, before you start; you
+should be able to change it. Every board of cards was four across and six down, written once in the code, and the page,
+the video, the paper and the places drawn on it all read that one line.
+
+**One grid, held by the board.** How many across and how many down is a setting of the project (`gridConfig.board`), and
+everything that needs a place asks the board: the next card, the teacher's own pictures, the places drawn, a page that
+is full, the video made from it. The cells are worked out from the two numbers (`boardCells`,
+`src/geometry/grid-slots.ts`): as large as the page holds, square as the cards are, and as far apart, for their size, as
+they always were. Four by six is to the pixel what it was, and a board on it is saved without the setting (until the
+app has begun a page of it, below), so no file that exists says anything new.
+
+**Squares to press, not two boxes to fill.** The choice could have been two lists, a row of ready sizes, or edges to
+drag on the page. Lists are words, and the owner's rule is pictures first. Ready sizes decide for the teacher what the
+owner has just asked not to have decided. Edges on the page would be a second meaning for a press where cards are moved.
+A block of squares is the picture of the board itself: one press says both numbers, and it can be seen before it is
+taken. Teachers know it from putting a table into a document.
+
+**At any time, since a grid that has to be right first is still decided before you start.** So the cards are laid again
+when it changes, and that had to be safe to try:
+- *The order is the music.* A board is read across and then down, so cards that stayed where they lay on the page would
+  have been read in another order on another grid. Each is laid in its turn, and the tune is the same from any grid.
+- *A page is a thought.* Cards that ran on from a full page follow on. A page that someone began, however full the one
+  before it is, stays a page of its own. Which it was cannot be read off the board for long: a card taken off the end of
+  a page that ran on leaves it looking as if it had been ended there. So the app writes down which pages it began itself
+  (`runsOn`), beside the grid. Where nothing is written, as on a board that no grid was ever chosen on, a page with cards
+  on it runs on if the last place of the one before it is taken.
+- *A place left empty between two cards means something only in its own row.* With as many across as before it stays.
+  With more or fewer the rows are others, and it closes up. (It closes up too once a card has been put by hand where it
+  stands in no place: then the rows are what the eye reads, and no longer the grid's.)
+- *Trying is free.* A teacher looks for the right size by trying one after another. Each try is laid from the board as
+  it was before the first, not from the last try, so nothing wears away: the first grid chosen again gives the board
+  back, its empty places and cards moved by hand among it. The first change of anything else ends the trying.
+- It is one step of Undo, pages and all.
+
+**No larger than eight by eight.** Eight across on an upright page makes cards of 21 mm on paper and 78 of the page's
+794 px. Smaller than that a pupil's finger or eye has little to hold. A board made from cards may have 64 cards in its
+video, which is one such page.
+
+**The strip had to make room.** A sixth button took a second line of the strip, and 48 px of the page, on tablets. The
+widths at which a word gives way to its picture were written down for five buttons, in one browser's letters. They are
+measured now: the strip tries itself with every word, and lets one after another go until it is one line, first the ways
+between pages, then Add page, then Grid. In ordinary text it is one line at every width from 768 px up. In larger text,
+where no word is left to give way, what a board is for takes a second line, under the ways between pages. On a phone Video
+and Ensemble took a line each. The owner asked for the two on one row (29 December), and they are: the strip is three
+lines there, where it was four, and the page has 44 px more.
+
+**Where the board's own rows are the video.** Phrase line shows one row at a time, and was drawn for rows of up to four.
+A row of five or more, which a sheet uploaded in See Song could always have, ran out of the picture at both ends. It is
+held inside it now. Follow the sheet makes the page as wide as the picture: with one card across, or with the last card
+alone on its page, that card was taller than the picture, and was sung with up to two fifths of it out of sight. A page of
+cards alone is drawn so that its tallest is seen whole. The other styles draw one card, or a row of their own making, and
+were looked at with grids of 8 by 2, 5 by 4 and 2 by 2.
+
+**What reaches into See Song's part,** at the owner's direct request, as with pictures of one's own in December:
+- `src/types.ts` and `src/project/defaults.ts`: the setting and how a file's is read. `src/geometry/board-grid.ts` is
+  new.
+- `index.tsx`: the places drawn on the page ask the board's grid; a row of the Phrase line is held inside the picture; a
+  card is seen whole in Follow the sheet; a board of cards that is opened, as it is after its video, has the white paper
+  it was made on; and Undo and Redo look at the page a grid was chosen from.
+- `docs/project-format.md`: the setting, and why it needs no new format number.
+
+**Choices that are the owner's**
+- **A page on its side.** Eight across and four down would be 115 px a card there, 30 mm on paper, where it is 78 px on
+  the page upright. The PDF, the pictures in the ZIP and the page on the screen would all have to turn.
+- **The grid a new board begins on.** It is the one chosen last for that kind of board on that device. It could always
+  be 4 by 6.
+- **The picture on Grid** is drawn by the app, since it shows the grid the board has.
+
+**What was tested** is in `test/README.md` ("Rhythm: the board maker").
