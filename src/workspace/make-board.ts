@@ -19,8 +19,8 @@ import { RHYTHM_LIMITS, shapeOf, type RhythmEvent } from '../music/rhythm';
 import { isLanesStyle, type LanesStyle } from '../lanes/layout';
 import { lanesBook } from '../teach/board-lanes';
 import { boardOnStave, type BoardOnStave } from '../teach/board-stave';
-import { compileAgain, madeFromCards, NEAR } from '../teach/compile-again';
-import { BoardError, NO_CARD, NO_CARD_OPENED, compileBoard, scheduleOf, type BoardPage, type CompiledAudio, type Played } from '../teach/compile-board';
+import { compileAgain, madeFromCards, NEAR, type Cues } from '../teach/compile-again';
+import { BoardError, NO_CARD, NO_CARD_OPENED, compileBoard, scheduleOf, type BoardPage, type CompiledAudio, type Played as AsPlayed } from '../teach/compile-board';
 import { DEFAULT_INSTRUMENT, INSTRUMENTS } from '../teach/instruments';
 import { DEFAULT_PITCH_SOUND, PITCH_SOUNDS } from '../teach/pitch-sounds';
 import { madeFromOther } from '../teach/place';
@@ -254,13 +254,19 @@ interface OpenBoard {
     leave(): void;
     /** Whether it came from a file, or is a video this page has made of a board that did. */
     readonly fromFile: boolean;
-    /** What a video opened here plays on each of its tiles (playedOn), by the tile's id: the card a tile is whose picture looks like none. */
-    readonly played: ReadonlyMap<string, HeldCard>;
+    /** What a video opened here plays on each of its tiles (playedOn). */
+    readonly played: Played;
+    /** Whether a song came with it. */
+    readonly songs: boolean;
+    /** What the cues of its video were worked out from, once its audio has been made again (compile-again.ts). */
+    cues?: Cues;
     /** What is on it that is none of this page's cards, once it has been read; and what has been told of that (ofItsPictures), once it has. */
     looks: LooksRead;
     told: string;
 }
 type HeldCard = Pick<CardPicture, 'card' | 'beats'>;
+/** What a video plays, by the tile's id: the card a tile is whose picture looks like none (`as`); and the tiles that have a cue of which that could not be told (`untold`). */
+interface Played { readonly as: ReadonlyMap<string, HeldCard>; readonly untold: ReadonlySet<string> }
 interface Asked {
     /** Without the words. */
     readonly bare: boolean;
@@ -270,13 +276,14 @@ interface Asked {
     readonly pictures: Promise<boolean>;
     /** The box, the tray and what is kept on the device go back to what the board shows. */
     goBack(): void;
-    /** They did not come: all goes back, and that is told. */
-    giveUp(): void;
 }
-function newBoard(fromFile = false, played: OpenBoard['played'] = new Map()): OpenBoard {
+function newBoard(from: Partial<Pick<OpenBoard, 'fromFile' | 'played' | 'songs'>> = {}): OpenBoard {
     let leave = () => {};
     const gone = new Promise<void>((resolve) => { leave = resolve; }), none = new Set<string>();
-    return { turn: Promise.resolve(), inHand: 0, read: Promise.resolve(), reading: false, gone, leave, fromFile, played, looks: { unread: none, unsure: none, others: none }, told: '' };
+    return {
+        turn: Promise.resolve(), inHand: 0, read: Promise.resolve(), reading: false, gone, leave, fromFile: false, played: { as: new Map(), untold: none }, songs: false,
+        looks: { unread: none, unsure: none, others: none }, told: '', ...from,
+    };
 }
 /**
  * A project that opens is another board, with a queue of its own. What was pressed on the one before and still waits, for
@@ -319,11 +326,15 @@ async function showAsAsked(door: MakeDoor, set: ResourceSet, here: () => boolean
     } catch { came = false; }
     if (!still()) return true;
     current.asked = undefined;
-    if (!came) { asked.giveUp(); return false; }
-    if (swaps.size > 0) door.repicture(swaps);
+    if (!came) asked.goBack();
+    else if (swaps.size > 0) door.repicture(swaps);
     const [what, words] = set.id === 'rhythm' ? ['cards', 'syllables'] : ['hands', 'words'];
-    door.say(asked.bare ? `Showing the ${what} without their ${words}.` : `Showing the ${what} with their ${words}.`);
-    return true;
+    const did = !came ? 'The pictures could not be fetched, so the cards were not changed. Check the connection and try again.' : `Showing the ${what} ${asked.bare ? 'without' : 'with'} their ${words}.`;
+    // What there is to say of the pictures is said with it, where nobody has been told: each thing said takes the last away.
+    const { says } = ofItsPictures(door, set), more = says !== '' && says !== current.told;
+    if (more) current.told = says;
+    if (more || !came) door.tell(more ? `${did} ${says}` : did); else door.say(did);
+    return came;
 }
 
 /**
@@ -402,10 +413,6 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
                 bare, from,
                 pictures: Promise.all([board.read, ...set.cards.map((c) => cardPicture(c.id, bare))]).then(() => true, () => false),   // every card's: those beside the board and the next one placed go that way too
                 goBack: () => show(from),
-                giveUp() {
-                    show(from);
-                    door.tell('The pictures could not be fetched, so the cards were not changed. Check the connection and try again.');
-                },
             };
             void asked.pictures.then(() => { if (current === board && board.asked === asked) return inTurn((here) => showAsAsked(door, set, here)); });
         };
@@ -438,8 +445,8 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
      * Another board is open (boardOpened). Which card each of its pictures is that this page has not drawn is found out by
      * how each looks. Then, where every card on it is shown one way, with its word or without, the box and the next card are
      * that way too. (The box as the teacher last left it is kept on the device all the same.) What on it cannot sound is told
-     * where the board is on show (`onShow`), and is seen; of a video it is said beside its audio (wireAudio), or on the board
-     * before the next is made of it (build).
+     * where the board is on show (`onShow`), and is seen, with what the box did if it was pressed meanwhile (showAsAsked); of
+     * a video it is said beside its audio (wireAudio), or on the board before the next is made of it (build).
      */
     const readCards = (onShow: boolean) => {
         go.disabled = false;
@@ -448,9 +455,11 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
             const looks = await learnByLook(set, picturesOn(door), bareWord);
             if (current !== board) return;
             board.looks = looks;
-            if (!board.asked) asOnBoard();
-            const { says } = ofItsPictures(door, set);
-            if (says && onShow) { board.told = says; door.tell(says); }
+            if (board.asked) return;
+            asOnBoard();
+            const { says } = ofItsPictures(door, set), notice = byId('make-notice');
+            // (What the box has just said, that its pictures did not come, stays with it.)
+            if (says && onShow) { board.told = says; door.tell([notice?.textContent, says].filter(Boolean).join(' ')); }
         };
         board.reading = true;
         board.read = read().catch((e) => { console.error('The cards of the board could not be read:', e); }).finally(() => { board.reading = false; });
@@ -492,7 +501,7 @@ function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
  * cards. It is the card its picture is; where that is none, the one the video that was opened plays there.
  */
 function cardOf<T extends { readonly id?: string; readonly picture?: string }>(tile: T, set: ResourceSet): T & { card?: string; beats?: number } {
-    const is: HeldCard | undefined = (tile.picture === undefined ? undefined : cardOfPicture(tile.picture)) ?? current.played.get(tile.id ?? '');
+    const is: HeldCard | undefined = (tile.picture === undefined ? undefined : cardOfPicture(tile.picture)) ?? current.played.as.get(tile.id ?? '');
     return is && set.cards.some((c) => c.id === is.card) ? { ...tile, card: is.card, ...(is.beats === undefined ? {} : { beats: is.beats }) } : tile;
 }
 
@@ -502,16 +511,19 @@ function cardOf<T extends { readonly id?: string; readonly picture?: string }>(t
  * placed (src/teach/place.ts).
  */
 function ofItsPictures(door: MakeDoor, set: ResourceSet): { says: string; none: boolean } {
-    const { looks, fromFile } = current, tiles = door.tiles().flatMap((page) => page.tiles), silent = tiles.filter((t) => cardOf(t, set).card === undefined);
-    const howMany = (which: ReadonlySet<string>) => silent.filter((t) => which.has(t.picture)).length;
-    const none = tiles.length > 0 && silent.length === tiles.length, unread = howMany(looks.unread), others = howMany(looks.others);
-    const says = howMany(looks.unsure) > 0 ? 'Some of the cards could not be checked, so they may not sound. Check the connection and open the board again.'
-        : unread === 1 ? 'How long one of the cards is held could not be read, so it will not sound. Take it off and place it again.'
-            : unread > 1 ? `How long ${unread} of the cards are held could not be read, so they will not sound. Take them off and place them again.`
-                : none ? (fromFile ? NO_CARD_OPENED : NO_CARD)
-                    : others === 1 ? 'One of the cards is not this page\'s, so it will not sound.'
-                        : others > 1 ? `${others} of the cards are not this page's, so they will not sound.` : '';
-    return { says, none };
+    const { looks, fromFile, played } = current, tiles = door.tiles().flatMap((page) => page.tiles), silent = tiles.filter((t) => cardOf(t, set).card === undefined);
+    const none = tiles.length > 0 && silent.length === tiles.length;
+    // (One that sounds as the video played it may be another card, moved in See Song.)
+    if (tiles.some((t) => looks.unsure.has(t.picture))) return { says: 'Some of the cards could not be checked, so they may not sound as they should. Check the connection and open the board again.', none };
+    /** The sentence for one of the silent, or for more. */
+    const of = (which: (t: (typeof silent)[number]) => boolean, one: string, more: (many: number) => string) => { const many = silent.filter(which).length; return many === 0 ? '' : many === 1 ? one : more(many); };
+    const unread = of((t) => looks.unread.has(t.picture), 'How long one of the cards is held could not be read, so it will not sound. Take it off and place it again.',
+        (many) => `How long ${many} of the cards are held could not be read, so they will not sound. Take them off and place them again.`);
+    if (none) return { says: unread || (fromFile ? NO_CARD_OPENED : NO_CARD), none };
+    const others = of((t) => looks.others.has(t.picture), 'One of the cards is not this page\'s, so it will not sound.', (many) => `${many} of the cards are not this page's, so they will not sound.`);
+    const untold = of((t) => played.untold.has(t.id ?? '') && !looks.unread.has(t.picture) && !looks.others.has(t.picture), 'Which card one of the pictures stands for could not be told, so it will not sound.',
+        (many) => `Which cards ${many} of the pictures stand for could not be told, so they will not sound.`);
+    return { says: [unread, others, untold].filter(Boolean).join(' '), none };
 }
 
 /** What the audio is chosen to be. It is set on the Result view (the Audio button, below Style) and is what the board is made with: these are the first choices. */
@@ -531,7 +543,7 @@ function keepKey(tonic: number): void {
 /** Whether a set's cards are scale points (bells, hand signs), heard in a key, rather than written pitches. */
 const inAKey = (set: ResourceSet) => set.cards.every((c) => Object.hasOwn(CARD_NOTES, c.id));
 /** A board of this page's cards as it is to be played: with the audio as it is chosen now. */
-const playedAs = (set: ResourceSet): Played => ({
+const playedAs = (set: ResourceSet): AsPlayed => ({
     title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', set: set.id, tempo: audio.tempo, instrument: audio.instrument, sound: audio.sound,
     beat: audio.beat, countIn: audio.countIn, ...(inAKey(set) ? { tonic: audio.tonic } : {}),
 });
@@ -550,18 +562,23 @@ function cardOfEvent(set: ResourceSet, event: RhythmEvent | PitchEvent): string 
 }
 
 /**
- * The card that each tile of a project plays, by the tile's id, from the music it was made with (`music`): a cue that starts
- * as one of its notes does is that note's. So it is known of a card whose length cannot be read, and of one that has been
- * given another picture. (A cue tapped by hand in See Song starts with none of them, and says nothing.)
+ * The card that each tile of a project plays, from the music it was made with (`music`): a cue that starts as one of its
+ * notes does is that note's. So it is known of a card whose length cannot be read, and of one that has been given another
+ * picture. A cue moved in See Song, or tapped again by hand, starts with none of them. While there are as many cues as
+ * notes, and none is on the note of another, they are the notes in their order. Otherwise nothing says which it is; and
+ * where a note is left that no cue plays, it may have been that one's.
  */
-function playedOn(door: MakeDoor, set: ResourceSet, music: BoardResource): Map<string, HeldCard> {
-    const { events } = scheduleOf(music), played = new Map<string, HeldCard>();
-    for (const { tile, start, end } of door.cues()) {
-        const i = end > start && !played.has(tile) ? events.findIndex((e) => Math.abs(e.start - start) < NEAR) : -1;
-        const event = music.definition.events[i], card = event && cardOfEvent(set, event);
-        if (card !== undefined) played.set(tile, { card, ...(set.timing === 'held' ? { beats: event.beats } : {}) });
-    }
-    return played;
+function playedOn(door: MakeDoor, set: ResourceSet, music: BoardResource): Played {
+    const { events } = scheduleOf(music), cues = door.cues().filter((cue) => cue.end > cue.start), as = new Map<string, HeldCard>(), untold = new Set<string>();
+    const onNote = cues.map(({ start }) => events.findIndex((e) => Math.abs(e.start - start) < NEAR));
+    const inOrder = cues.length === events.length && onNote.every((note, i) => note < 0 || note === i);
+    const left = !inOrder && events.some((_, i) => !onNote.includes(i));
+    cues.forEach(({ tile }, i) => {
+        const event = music.definition.events[inOrder ? i : onNote[i]], card = event && cardOfEvent(set, event);
+        if (card === undefined) { if (left) untold.add(tile); }
+        else if (!as.has(tile)) as.set(tile, { card, ...(set.timing === 'held' ? { beats: event.beats } : {}) });
+    });
+    return { as, untold };
 }
 
 /** The board this page is making a video of, while that opens. */
@@ -570,10 +587,10 @@ let making: OpenBoard | undefined;
  * A project has opened: it is another board, and nothing that was still to be done to the one before is done to it. The word
  * box, pressed there and waiting for its pictures, goes back unsaid. `ours`: its music, where it was made from this page's cards.
  */
-function boardOpened(door: MakeDoor, set: ResourceSet, ours: BoardResource | undefined): void {
+function boardOpened(door: MakeDoor, set: ResourceSet, ours: BoardResource | undefined, songs: boolean): void {
     current.asked?.goBack();
     current.leave();
-    current = newBoard(making ? making.fromFile : true, ours && playedOn(door, set, ours));
+    current = newBoard({ fromFile: making ? making.fromFile : true, songs, ...(ours ? { played: playedOn(door, set, ours) } : {}) });
 }
 
 /**
@@ -678,8 +695,8 @@ async function build(door: MakeDoor, set: ResourceSet): Promise<void> {
 /**
  * The video on show made again in place, with the audio as it is chosen now and everything else about it as it is
  * (src/teach/compile-again.ts). `cards`: whether the page has cards, which say what a video is that has no music to go by;
- * a tune on the stave has none. Answers whether it was made, and what there is to say: why it was not, or what of its
- * pictures could not be used; or undefined where it was wanted no longer.
+ * a tune on the stave has none. Answers whether it was made, and what there is to say: why it was not, what of its
+ * pictures could not be used, or whose song it had; or undefined where it was wanted no longer.
  */
 async function again(door: MakeDoor, set: ResourceSet, cards: boolean): Promise<{ made: boolean; says: string } | undefined> {
     const board = current, here = () => current === board;
@@ -699,13 +716,15 @@ async function again(door: MakeDoor, set: ResourceSet, cards: boolean): Promise<
     if (!here() || !video) return undefined;
     let made;
     try {
-        made = compileAgain({ ...playedAs(set), video, lanesOwed, ...(cards ? { cardOf: (tile) => { const { card, beats } = cardOf(tile, set); return card === undefined ? undefined : { card, beats }; } } : {}) });
+        made = compileAgain({ ...playedAs(set), video, songHeld: board.songs, cues: board.cues, lanesOwed, ...(cards ? { cardOf: (tile) => { const { card, beats } = cardOf(tile, set); return card === undefined ? undefined : { card, beats }; } } : {}) });
     } catch (e) {
         if (e instanceof BoardError) return { made: false, says: e.message };
         throw e;
     }
     const result = await opened(openDoor, made);
     if (result.ok === false) return result.message ? { made: false, says: result.message } : undefined;
+    board.cues = made.cues;
+    if (made.instead) says = [`This video was saved with another song, "${made.instead}". These are the board's own sounds.`, says].filter(Boolean).join(' ');
     if (made.cleared.length) door.marksCleared(made.cleared);
     // What is so of the lanes now (lanesBook has the rule). "Came" is said of what the page shows, not of what was asked of it.
     const book = lanesBook(lanesOwed, video.settings.style, made.lanes, door.shownStyle() ?? made.project.styleConfig?.presentationMode);
@@ -785,8 +804,8 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker, readCards?:
         } finally { running = false; }
         if (opens === before) {
             status.textContent = done ? [done.made ? 'The audio is ready.' : '', done.says].filter(Boolean).join(' ') : '';
-            // Until its audio is made a video that has been opened cannot be played, and why is said here.
-            if (atOpening && done?.made === false && !panel.open) turn();
+            // What there is to say of a video as it opens is in sight: why it cannot be played, its audio not being made, or that it plays another song than it had.
+            if (atOpening && done?.says && !panel.open) turn();
         }
         if (queued) { queued = false; void run(true); return; }
         // A change made meanwhile is still to come: what waits, waits for that one too.
@@ -831,7 +850,7 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker, readCards?:
         if (again) return;
         opens++;
         const ours = music?.set === set.id ? music : undefined;
-        boardOpened(door, set, ours);
+        boardOpened(door, set, ours, songs);
         elsewhere = !!music && !ours;
         justOpened = false;
         // A change to the one before that was still to be made goes with it.
@@ -870,8 +889,9 @@ function wireAudio(door: MakeDoor, set: ResourceSet, own?: OwnMaker, readCards?:
                 status.textContent = note.says;
             }
             door.say(note.says);
-        } else if (ours && !songs && view === 'result-view') {
-            // Its tracks did not come with it: they are made again.
+        } else if (ours && !songs && (view === 'result-view' || (view !== 'define-symbols-view' && door.cues().some((cue) => cue.end > cue.start)))) {
+            // Its tracks did not come with it: they are made again. (So they are for a video saved in See Song while its cues
+            // were being moved. Where none is timed yet they are the teacher's to time.)
             justOpened = true;
             hold();
             void run();
@@ -973,7 +993,7 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
         const beats = set.timing === 'held' ? Number(beatsChoice?.value ?? 1) : 0;
         return inTurn(async (here) => {
             // It is shown the word box's way. While the cards on the board are still to follow the box it is as they are,
-            // so that nothing is waited for, and it goes with them (showAsAsked) or stays with them (giveUp).
+            // so that nothing is waited for, and it goes with them (showAsAsked) or stays with them (goBack).
             const bare = set.bare === true && (current.asked?.from ?? bareWord);
             let picture: HTMLImageElement;
             try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, bare) : await cardPicture(cardId, bare); } catch (e) { if (here()) door.tell((e as Error).message); return; }

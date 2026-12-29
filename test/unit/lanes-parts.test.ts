@@ -1181,6 +1181,19 @@ describe('the names of pitches: none on any lane where one is in do re mi', () =
         for (const lane of lanesOfPiece(asCards(withNotes, 'pitches')).lanes) if (lane.id !== NOTES_ID) expect(lane).not.toHaveProperty('instead');
     });
 
+    it('that a stave or a stave card has lost its pitch names is said of it, and of no lane that has none to lose or keeps them', () => {
+        const SAID = 'Shown with no pitch names, because the piece has do re mi in it.';
+        const said = (arr: Arrangement) => lanesOfPiece(arr).lanes.map((l) => l.nameless ?? null);
+        const unnamed = done(setShown(EXAMPLE, TUNE_ID, { ...STAVE, names: false }));
+        // The drum's line, the tune's stave, the bells and the fruit; then a part of note cards after them.
+        expect(said(EXAMPLE), 'a tune with its names on').toEqual([null, SAID, null, null]);
+        expect(said(unnamed), 'a tune whose teacher has them off').toEqual([null, null, null, null]);
+        expect(said(asCards(withNotes, 'notation')), 'stave cards').toEqual([null, SAID, null, null, SAID]);
+        // Written note cards are shown as other cards: that is said, and holds this.
+        expect(said(asCards(withNotes, 'pitches')), 'written note cards').toEqual([null, SAID, null, null, null]);
+        for (const arr of [without, noBells(asCards(withNotes, 'notation')), noBells(asCards(withNotes, 'pitches'))]) expect(said(arr).filter(Boolean), 'no bells').toEqual([]);
+    });
+
     it('what a part does on a beat is still said by its pitch: it is all a reader has of the note', () => {
         for (const set of ['notation', 'pitches']) {
             const arr = asCards(withNotes, set);

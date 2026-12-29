@@ -185,22 +185,26 @@ const plain = (t: string): string => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
 /** The titles Create gives its boards before a teacher names them ("My Syllable board"): one for each kind, and none of them a name of a board's own. */
 const USUAL_TITLES: ReadonlySet<string> = new Set(RESOURCE_SETS.map((set) => plain(set.boardTitle)));
 
+/** What Save calls the file of a project that has no title yet, as a board has none until its video is made (index.tsx, projectFileBase). */
+const NO_TITLE = plain('see-song');
+
 /**
  * What a part brought from a board is called.
  *
  * Its file's name, where that is a name of its own: as the board's own title has it, where the file is named after the
  * title (Save keeps a title's letters and digits and nothing else of it), and as the file has it where a teacher has
- * named the file something else. With no such file, the board's title, where that is a name of its own. A board still
- * under the title Create gives every board of its kind ("My Syllable board") has no name of its own, whatever its file
- * is called after it: it is called what it is.
+ * named the file something else. With no file, or one whose name says nothing, the board's title, where that is a name
+ * of its own. A board still under the title Create gives every board of its kind ("My Syllable board") has no name of
+ * its own, whatever its file is called after it: it is called what it is.
  */
 export function nameFor(resource: BoardResource, file?: string): string {
     const kind = resource.stave ? 'Tune' : (Object.hasOwn(KIND_NAMES, resource.set) ? KIND_NAMES[resource.set] : 'Part');
     const own = (name: string): boolean => plain(name) !== '' && !USUAL_TITLES.has(plain(name));
     const title = String(resource.definition.title ?? '').replace(/\s+/g, ' ').trim();
-    const base = file === undefined ? '' : fileBase(file);
+    const given = file === undefined ? '' : fileBase(file);
+    const base = plain(given) === NO_TITLE ? '' : given;
     if (own(base)) return (plain(base) === plain(title) ? title : base).slice(0, NAME_MOST).trim();
-    if (own(title) && (file === undefined || plain(base) === '')) return title.slice(0, NAME_MOST).trim();
+    if (own(title) && plain(base) === '') return title.slice(0, NAME_MOST).trim();
     return kind;
 }
 

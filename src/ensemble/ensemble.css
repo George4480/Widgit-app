@@ -211,9 +211,11 @@ input[type="text"], input[type="number"], select {
 .ens-swatch { flex: none; align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--text); }
 .ens-kind { color: var(--text-muted); font-size: 0.95rem; }
 /* Two lines of settings: where the part lies in the piece and what is heard of it; then, once asked for, what it is
-   called, how it is shown and what plays it. As many across as fit at a width a box can be read at, never past the side. */
+   called, what plays it and how it is shown. As many across as fit at a width a box can be read at, never past the side;
+   a list whose chosen words are too long for that has two columns, for as long as they are chosen (page.ts, field). */
 .ens-insp-fields { container-type: inline-size; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10.5em, 100%), 1fr)); gap: 10px 14px; align-items: end; }
 @container (min-width: 22em) { .ens-insp-fields > .ens-repeats { grid-column: span 2; } }
+@container (min-width: 22em) and (max-width: 64em) { .ens-insp-fields > .ens-long { grid-column: span 2; } }
 .ens-why { color: var(--warn); font-size: 0.95rem; line-height: 1.4; }
 .ens-heard { margin: 0; font-size: 0.95rem; line-height: 1.4; }
 .ens-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -252,8 +254,6 @@ input[type="text"], input[type="number"], select {
     .ens-head { border-left-width: 6px; }
     .ens-inspector { position: fixed; left: 0; right: 0; bottom: 0; max-height: 64vh; max-height: 64dvh; overflow-y: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
         border-left-width: 2px; border-top: 8px solid var(--lane, var(--border-strong)); }
-    .ens-insp-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .ens-insp-fields > .ens-repeats { grid-column: 1 / -1; }
     /* What can be done with the part is under its name, in the order it is tabbed through: its name, look and sound;
        its menu; Close. The menu's choices are laid in the sheet under them. The sheet scrolls what does not fit in it,
        and so cuts off anything hung outside it: a list over the lanes could not be seen or pressed here. */
@@ -303,10 +303,19 @@ dialog.ens-ask .actions { display: flex; flex-wrap: wrap; justify-content: flex-
     .ens-handle-grip { forced-color-adjust: none; background: Highlight; border-color: Canvas; }
 }
 
-/* A small phone: where a part comes in, in a piece with bars, is two boxes with a word before each, 175 pixels in all.
-   Half of the sheet's width holds them from 400 pixels up; under that the second box lay over the list beside it (38
-   pixels over at 320, 11 at 375, 3 at 390). Here they have a line of their own, and are no wider than they need be. */
-@media (max-width: 399px) {
-    .ens-insp-fields .ens-entry { grid-column: 1 / -1; }
+/* On a phone a part's settings are two to a line, each half of it, so that what a rehearsal changes is in the window
+   without the sheet being scrolled. One whose words are too long for half has a line of its own for as long as they are
+   chosen, and one that is alone on its line has the whole of it. In the largest text each has a line. */
+@media (max-width: 700px) {
+    .ens-insp-fields { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .ens-insp-fields > .ens-field { flex: 1 1 calc(50% - 5px); }
+    .ens-insp-fields select { padding-inline: 10px; }
+    .ens-insp-fields > .ens-repeats { flex-basis: 100%; }
     .ens-entry-boxes input { flex: 0 1 5em; }
+    @container (max-width: 31.5em) { .ens-insp-fields > .ens-long { flex-basis: 100%; } }
+    /* (Where a part comes in, in a piece with bars, is two boxes with a word before each, 175 pixels in all: half of a
+       small phone let the second lie over the list beside it. The boxes are no wider than they need be.) */
+    @container (max-width: 22.95em) { .ens-insp-fields > .ens-entry { flex-basis: 100%; } }
+    @container (max-width: 21.5em) { .ens-insp-fields > .ens-longish { flex-basis: 100%; } }
+    @container (max-width: 16.5em) { .ens-insp-fields > .ens-field { flex-basis: 100%; } }
 }

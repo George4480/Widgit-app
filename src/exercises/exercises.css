@@ -207,8 +207,8 @@ main[data-result="right"] .status { color: var(--success); }
     --step: calc(var(--slot) * var(--lift) / var(--range)); align-items: flex-end; min-height: calc(var(--slot) * (1 + var(--lift))); }
 .slots.stairs .slot { --rise: 0; width: var(--slot); margin-bottom: calc(var(--rise) * var(--step));
     transition: margin-bottom 0.25s ease, transform 0.12s, box-shadow 0.12s, border-color 0.12s; }
-/* After a wrong answer, the pupil's own card at its own step, see-through, over the right one: both shapes show. Its
-   shade says how far off it is (data-off, in steps, set by the page): one step away, its colours a little muted; two,
+/* After a wrong answer, the pupil's own card at its own step, see-through, over the right one or clear of it: both show.
+   Its shade says how far off it is (data-off, in steps, set by the page): one step away, its colours a little muted; two,
    paler; three or more, grey. The further off, the fainter. Nothing tints it: a colour marks a scale point. */
 .slots.stairs .slot img.yours { position: absolute; left: 5px; top: 5px; width: calc(100% - 10px); height: calc(100% - 10px); opacity: 0.45;
     filter: saturate(0.6); transform: translateY(calc(-1 * var(--shift) * var(--step))); pointer-events: none; }
@@ -323,7 +323,9 @@ main[data-result="right"] .status { color: var(--success); }
     background: var(--on, var(--primary)); border: 2px solid var(--surface); }
 .settings .pick input:checked + .card::after { content: ""; position: absolute; top: -5px; right: -1px; width: 5px; height: 10px; border: solid var(--ink); border-width: 0 2.5px 2.5px 0;
     transform: rotate(45deg); }
-.speeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* The three tempos side by side, and fewer to a line where larger text leaves a card no room for its word: the longest,
+   beside its drawing here and under it in a narrow window (below). */
+.speeds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(3.4em + 48px, 100%), 1fr)); gap: 6px; }
 .speeds .card { flex-direction: row; gap: 8px; min-height: 44px; }
 .speeds .pic svg { width: 36px; height: 20px; }
 /* Where do is in Pitch: its two ways side by side, each with its drawing, and under them the keys do can be fixed in. No
@@ -367,6 +369,7 @@ main[data-result="right"] .status { color: var(--success); }
    than a third of the column). */
 @media (max-width: 999px) {
     .keys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .speeds { grid-template-columns: repeat(auto-fit, minmax(min(4em, 100%), 1fr)); }
     .speeds .card { flex-direction: column; gap: 0; padding: 4px; }
 }
 

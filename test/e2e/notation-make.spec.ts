@@ -1103,7 +1103,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(eventsOf(now), 'a tune written now is the board\'s: A is re in G, and two rests fill its bar of 3/4').toEqual([[2, 1], [null, 1], [null, 1]]);
     });
 
-    test('a board made from the stave cards before the stave opens as it was made, its audio made again from its cards, with its tune on the stave', async ({ page }) => {
+    test('a board made from the stave cards before the stave opens as it was made, its audio made again from the music in its file, with its tune on the stave', async ({ page }) => {
         test.setTimeout(120_000);
         const card = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
         const made = compileBoard({

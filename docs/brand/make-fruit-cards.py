@@ -14,8 +14,8 @@ wide. The syllables are the teacher's to show or not, so two pictures of each ca
 The last are what the app drew until 29 December 2026, name and all, small: a board saved before then has the card as it
 was, and the app knows it by putting it beside these (src/workspace/card-pictures.ts). They are never shown. Each of their
 points is the plain mean of the 16 by 16 it stands for, which is how the app makes a tile small to put beside them, and they
-are written at a higher quality than the cards: the nearer they are to what a board has, the smaller a mark of the teacher's
-own on such a card can be and still be seen to be one.
+are written at a higher quality than the cards, so that a board's card is far nearer its small copy than it need be to be
+known by it.
 
 Shh has no name on it, so shh.jpg is the supplied card scaled down as every other card is (make-card-art.py), and only
 its picture without the word is made here. Needs Pillow. With Pillow 13.0.0 it reproduces the committed files byte for byte.

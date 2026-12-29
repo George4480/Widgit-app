@@ -35,7 +35,7 @@ export interface MakeDoor {
     placeTile(page: number, box: Box, picture: HTMLImageElement): void;
     /** Replace the pictures on the board, each by the one the map gives for it (keyed by the picture as `tiles` gives it; a picture not in the map stays), as one undo step. */
     repicture(map: ReadonlyMap<string, HTMLImageElement>): void;
-    /** The video on show, all that Save would write of it, to be made again in place; undefined where the Result view is not showing. */
+    /** The video on show, all that Save would write of it, to be made again in place; undefined where the board is on show. */
     video(): Promise<ProjectDraft | undefined>;
     /** The style (presentation) the video on show is in, where the Result view is showing; undefined elsewhere. A look: none of the work `video` does. */
     shownStyle(): string | undefined;

@@ -1898,6 +1898,32 @@ test.describe('ready-made activities @resources', () => {
         }
     });
 
+    test('the three tempos to choose from: each word is inside the edges of its own card at every size of the browser\'s text, and in ordinary text the three are side by side in every window', async ({ page }) => {
+        const browser = await page.context().newCDPSession(page);
+        for (const standard of [16, 20, 24, 28, 32]) {
+            await browser.send('Page.setFontSizes', { fontSizes: { standard } });
+            for (const [width, height] of [[320, 568], [360, 640], [390, 844], [600, 960], [768, 1024], [999, 700], [1000, 700], [1024, 768], [1280, 720]] as const) {
+                await page.setViewportSize({ width, height });
+                await open(page, '#rhythm');
+                await page.getByRole('button', { name: 'Teaching settings', exact: true }).click();
+                const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
+                const group = dialog.locator('details.group').filter({ has: page.locator('.speeds') });
+                if (!await group.evaluate((g: HTMLDetailsElement) => g.open)) await group.locator('summary').click();
+                await expect(group.locator('.speeds .card').first()).toBeVisible();
+                const cards = await group.locator('.speeds .card').evaluateAll((all) => all.map((card) => {
+                    const box = card.getBoundingClientRect(), words = document.createRange(), edge = parseFloat(getComputedStyle(card).borderLeftWidth);
+                    words.selectNodeContents([...card.childNodes].reverse().find((n) => n.textContent!.trim() !== '')!);
+                    const word = words.getBoundingClientRect();
+                    return { says: words.toString().trim(), top: Math.round(box.top), out: Math.max(box.left + edge - word.left, word.right - (box.right - edge)) };
+                }));
+                const size = `${width} x ${height}, the browser's text at ${standard} px`;
+                expect(cards.map((c) => c.says), size).toEqual(['Slow', 'Steady', 'Quick']);
+                expect(cards.filter((c) => c.out > 0.5), `${size}: words that come out of their card`).toEqual([]);
+                if (standard === 16) expect(cards.map((c) => c.top), `${size}: side by side`).toEqual(Array(3).fill(cards[0].top));
+            }
+        }
+    });
+
     // KD116, found by a third reading of this work and not mended. It is on the site as it stands, and was before
     // this work. Where the window is too short for the check's parts one over another and too narrow for the pad to
     // stand beside the words (a phone 320 px wide and under about 500 px tall; a small phone on its side), the words
@@ -2146,7 +2172,7 @@ test.describe('ready-made activities @resources', () => {
         // Every note after the first a wrong one.
         const chosen = r.sequence.map((id, i) => (i === 0 ? id : r.choices.find((c) => c !== id)!));
         for (const id of chosen.slice(1)) await choice(page, id).click();
-        await expect(page.locator('.status')).toContainText('The right notes are shown, with yours over them.');
+        await expect(page.locator('.status')).toContainText('The right notes are shown, and yours too, fainter.');
         const slots = page.locator('.slot');
         for (let i = 1; i < r.sequence.length; i++) {
             const want = await page.evaluate(([a, b]) => (window as any).__seesongTest.exercises.answerCard(a, b, true) as string, [r.sequence[i], chosen[i]] as const);
@@ -2216,7 +2242,7 @@ test.describe('ready-made activities @resources', () => {
         r = await heardAll(page);
         const wrong = r.choices.find((id) => id !== r.sequence[1])!;
         await choice(page, wrong).click();
-        await expect(page.locator('.status')).toHaveText(new RegExp(`^Not yet: it was .*; yours is shown over it\\.`));
+        await expect(page.locator('.status')).toHaveText(new RegExp(`^Not yet: it was .*; yours is shown too, fainter\\.`));
         const want = await page.evaluate(([a, b]) => (window as any).__seesongTest.exercises.answerCard(a, b, true) as string, [r.sequence[1], wrong] as const);
         await expect(page.locator('.slot').nth(1).locator('img')).toHaveAttribute('src', want);
     });
@@ -2261,7 +2287,7 @@ test.describe('ready-made activities @resources', () => {
         expect(stepOf(picks[1]), 'the next below it').toBeLessThan(stepOf(r.sequence[2]));
         expect(off(picks[2], r.sequence[3]), 'the far card more than three steps off').toBeGreaterThan(3);
         for (const id of picks) await choice(page, id).click();
-        await expect(page.locator('.status')).toContainText('The right notes are shown, with yours over them.');
+        await expect(page.locator('.status')).toContainText('The right notes are shown, and yours too, fainter.');
         const check = async (when: string) => {
             const looks: { opacity: number; colour: number }[] = [];
             for (const [k, right] of r.sequence.slice(1).entries()) {

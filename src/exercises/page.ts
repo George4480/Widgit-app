@@ -569,9 +569,9 @@ function drawRound(startAtOnce: boolean): void {
         p.answered = true;
         p.results.push({ right: result.right, replays: p.replays, points: result.points });
         if (speed) (speed.firstElementChild as HTMLElement).style.width = `${Math.round((100 * result.points) / mostFor(round))}%`;
-        // A tune on the stave, or a Pitch tune on its staircase, answered wrongly keeps the pupil's notes, drawn
-        // see-through over the right ones: melodic dictation is about the melody's shape, so the two shapes are seen
-        // together. Otherwise a wrong card is replaced by the right one.
+        // A tune on the stave, or a Pitch tune on its staircase, answered wrongly keeps the pupil's notes, see-through,
+        // each at its own height with the right one: melodic dictation is about the melody's shape, so the two shapes
+        // are seen together. Otherwise a wrong card is replaced by the right one.
         both = !result.right && (look === 'stave' || stairs);
         cells().forEach((cell, i) => {
             if (i === 0) return;
@@ -580,11 +580,11 @@ function drawRound(startAtOnce: boolean): void {
             else if (!result.marks[i]) show(i, round.sequence[i]);
         });
         const found = result.marks.slice(1).filter(Boolean).length;
-        const shown = both ? 'The right notes are shown, with yours over them.' : 'The right cards are shown.';
+        const shown = both ? 'The right notes are shown, and yours too, fainter.' : 'The right cards are shown.';
         status.textContent = result.right ? `Yes! +${result.points}`
             : found > 0 ? `Nearly: +${result.points}. ${shown}`
             : kind === 'dictation' ? `Not yet. ${shown}`
-            : `Not yet: it ${reading ? 'is' : 'was'} ${nameOf(look, round.sequence[last])}${both ? '; yours is shown over it' : ''}.`;
+            : `Not yet: it ${reading ? 'is' : 'was'} ${nameOf(look, round.sequence[last])}${both ? '; yours is shown too, fainter' : ''}.`;
         root.dataset.result = result.right ? 'right' : 'wrong';
         score.textContent = `Score ${p.results.reduce((s, r) => s + r.points, 0)}`;
         for (const b of choices.querySelectorAll('button')) b.disabled = true;

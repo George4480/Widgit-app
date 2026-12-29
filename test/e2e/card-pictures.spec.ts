@@ -14,10 +14,11 @@ import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { PitchEvent } from '../../src/music/pitch';
 import type { RhythmEvent } from '../../src/music/rhythm';
-import { captureDownload, hook, loadProject, openFile, saveAll, undoInfo, untilOpened } from './support/app';
-import { holdDecodes, setAudio } from './support/audio';
+import { captureDownload, hook, loadProject, openApp, openFile, saveAll, undoInfo, untilOpened } from './support/app';
+import { holdDecodes, openAudio, setAudio } from './support/audio';
+import { fixtureFile } from './support/fixtures';
 import { SENT_KEY } from '../../src/teach/board-sent';
-import { makePng } from './characterisation/upload-define-helpers';
+import { chooseFiles, makePng } from './characterisation/upload-define-helpers';
 import { loadAndWait, saveAnyway } from './migration/helpers';
 import { expect, test } from './support/test';
 
@@ -161,7 +162,8 @@ const keepTold = (page: Page, where: 'make-notice' | 'resource-live' | 'audio-st
 const told = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).told);
 const NOT_READY = 'The board is not ready yet. Press Ensemble again in a moment.';
 const NO_CARD = 'None of the pictures on this board is a card this page can play. Add a card first, or open the board on the page it was made on.';
-const UNSURE = 'Some of the cards could not be checked, so they may not sound. Check the connection and open the board again.';
+const UNSURE = 'Some of the cards could not be checked, so they may not sound as they should. Check the connection and open the board again.';
+const NOT_FETCHED = 'The pictures could not be fetched, so the cards were not changed. Check the connection and try again.';
 const ANOTHERS = 'One of the cards is not this page\'s, so it will not sound.';
 /** A picture as a teacher's photo is: like no card, and as large as one unless it is said. */
 const photo = (width = 1024, height = 1024) => makePng(width, height, (x, y) => [x % 256, y % 256, 128]);
@@ -862,7 +864,7 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
         await startMaking(page);
         await put(page, ['Beet', 'Cherry']);
         await video(page);
-        const project = await saveAnyway(page), WHY = 'This video was timed to another recording, so its audio was not made again.';
+        const project = await saveAnyway(page), WHY = 'This video was timed to another recording, "assembly.mp3", so its audio was not made again.';
         project.sourceFiles.audioVocalName = 'assembly.mp3';
         [[1.2, 2.9], [2.9, 4.4]].forEach(([st, et], i) => Object.assign(project.timings[i], { st, et }));
         const kept = async () => { const now = await saveAnyway(page); return { timings: now.timings, music: now.resources }; }, as = { timings: project.timings, music: project.resources };
@@ -910,7 +912,7 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
         expect(await video(page), 'nothing says that it is a card').toEqual([2]);
     });
 
-    test('such a picture is the card whose note starts just as its first step does: it is not one that comes by there again, one tapped by hand near a note, nor one that is not timed, though the first note starts with the video', async ({ page }) => {
+    test('such a picture is the card whose note its first step has: it is not one that comes by there again, nor one that is not timed, though the first note starts with the video', async ({ page }) => {
         const mark = `data:image/png;base64,${photo().toString('base64')}`;
         await startMaking(page);
         await put(page, ['Beet', 'Cherry', 'Avocado', 'Pineapple']);
@@ -925,7 +927,170 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
         await startMaking(page);
         await loadAndWait(page, JSON.stringify(project), { name: 'game.json' });
         await backToBoard(page);
-        expect(await video(page)).toEqual([1, 2]);
+        expect(await video(page)).toEqual([1, 2, 3]);
+    });
+
+    test('it is that card still where the cues have been moved in See Song: one nudged, or each tapped again by hand; and where two have changed places, the card whose note is heard on it now', async ({ page }) => {
+        const mark = `data:image/png;base64,${photo().toString('base64')}`;
+        await startMaking(page);
+        await put(page, ['Beet', 'Cherry', 'Avocado', 'Pineapple']);
+        await video(page);
+        const file = await repictured(await saveAnyway(page), async (src) => ([cardFile('cherry'), cardFile('avocado')].includes(src) ? mark : src));
+        for (const [how, move, plays] of [
+            ['one nudged', ([beet, cherry]: any[]) => { beet.et += 0.04; cherry.st += 0.04; }, [1, 2, 4, 3]],
+            ['each tapped by hand', (all: any[]) => all.forEach((cue, i) => Object.assign(cue, { st: 2.9 + 0.81 * i, et: 2.9 + 0.81 * (i + 1) })), [1, 2, 4, 3]],
+            ['two changed round', ([, cherry, avocado]: any[]) => { [cherry.st, cherry.et, avocado.st, avocado.et] = [avocado.st, avocado.et, cherry.st, cherry.et]; }, [1, 4, 2, 3]],
+        ] as const) {
+            const project = JSON.parse(file);
+            move(project.timings);
+            await startMaking(page);
+            await loadAndWait(page, JSON.stringify(project), { name: 'game.json' });
+            await expect(audioStatus(page), how).toHaveText('The audio is ready.');
+            await backToBoard(page);
+            expect(await video(page), how).toEqual(plays);
+        }
+    });
+
+    test('where nothing says which card it was, a cue being gone as well, that is said on the board before its next video is made', async ({ page }) => {
+        const mark = `data:image/png;base64,${photo().toString('base64')}`;
+        await startMaking(page);
+        await put(page, ['Beet', 'Cherry', 'Avocado', 'Pineapple']);
+        await video(page);
+        const made = await saveAnyway(page);
+        for (const [theirs, says, left] of [
+            [['cherry'], 'Which card one of the pictures stands for could not be told, so it will not sound.', [1, 4, 3]],
+            [['cherry', 'avocado'], 'Which cards 2 of the pictures stand for could not be told, so they will not sound.', [1, 3]],
+        ] as const) {
+            const project = JSON.parse(await repictured(made, async (src) => (theirs.some((id) => cardFile(id) === src) ? mark : src)));
+            project.globalSequence.pop();
+            project.timings.pop();
+            project.timings.forEach((cue: any, i: number) => Object.assign(cue, { st: 2.9 + 0.81 * i, et: 2.9 + 0.81 * (i + 1) }));
+            await startMaking(page);
+            await loadAndWait(page, JSON.stringify(project), { name: 'game.json' });
+            await expect(audioStatus(page), 'the video itself is whole').toHaveText('The audio is ready.');
+            await backToBoard(page);
+            await page.locator('#btn-make-video').click();
+            await expect(notice(page)).toHaveText(says);
+            await expect(notice(page)).toBeInViewport();
+            expect(await video(page), 'and the next press makes it').toEqual(left);
+        }
+    });
+
+    for (const [kind, what, cards, music] of [
+        ['rhythm', 'fruit', ['Beet', 'Cherry', 'Avocado'], [1, 2, 4]],
+        ['pitch', 'bells', [['Do', 1], ['Mi', 2]], ['1:1', '3:2']],
+    ] as const) {
+        test(`a song of the teacher's own that a board of ${what} was given in See Song stays the video's: a tempo chosen under Audio changes neither it nor the cues timed to it, and why is said; the board makes a video of its own`, async ({ page }) => {
+            // The board is saved before its video. In See Song it has their song, and its cards are timed to it by hand.
+            await startMaking(page, kind);
+            await put(page, cards);
+            const project = await saveAnyway(page);
+            project.globalSequence = project.pages[0].symbols.map((_: unknown, sym: number) => ({ id: `o${sym + 1}`, page: 0, sym }));
+            project.timings = project.globalSequence.map(({ id }: { id: string }, i: number) => ({ id, st: 1.2 + 0.9 * i, et: 2.1 + 0.9 * i, dir: '' }));
+            project.currentView = 'result-view';
+            await openApp(page);
+            await chooseFiles(page, [fixtureFile('audio/song8-full-44k.wav')]);
+            await loadAndWait(page, JSON.stringify(project), { name: 'class.json' });
+            const { buffer } = await saveAll(page);
+
+            await startMaking(page, kind);
+            await openFile(page, { name: 'class.seesong', mimeType: 'application/octet-stream', buffer });
+            const its = async () => {
+                const { timings, audio, sourceFiles, resources = [] } = await saveAnyway(page);
+                return { timings, audio, sourceFiles, resources, plays: await page.locator('#sync-audio-player').getAttribute('src') };
+            };
+            const before = await its();
+            expect([before.sourceFiles.audioVocalName, before.plays !== null, before.timings]).toEqual(['song8-full-44k.wav', true, project.timings]);
+            await openAudio(page);
+            await page.locator('#audio-tempo').fill('100');
+            await expect(audioStatus(page)).toHaveText('This video has its own song, "song8-full-44k.wav", so its audio was not changed.');
+            await expect(audioStatus(page)).toBeInViewport();
+            expect(await its()).toEqual(before);
+            await backToBoard(page);
+            expect(await video(page)).toEqual(music);
+            expect((await saveAnyway(page)).resources[0].definition.tempo, 'at the tempo chosen').toBe(100);
+        });
+    }
+
+    test('a video saved with another song\'s name, its cues still on the board\'s beat, has the board\'s own sounds as it opens; that it had another is said, in sight, and said once', async ({ page }) => {
+        await startMaking(page);
+        await put(page, ['Beet', 'Cherry']);
+        await video(page);
+        const project = await saveAnyway(page);
+        project.sourceFiles.audioVocalName = 'assembly.mp3';
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(project), { name: 'board.json' });
+        await expect(audioStatus(page)).toHaveText('The audio is ready. This video was saved with another song, "assembly.mp3". These are the board\'s own sounds.');
+        await expect(audioStatus(page)).toBeInViewport();
+        await expect(page.locator('#btn-toggle-audio')).toHaveAttribute('aria-expanded', 'true');
+        await setAudio(page, { tempo: 100 });
+        expect(await heard(page)).toEqual([1, 2]);
+    });
+
+    test('a video saved in See Song while its order or its cues were on show has its audio made again as it opens; one in which nothing is timed yet, which is the teacher\'s to time, has none made', async ({ page }) => {
+        await startMaking(page);
+        await put(page, ['Beet', 'Cherry']);
+        await video(page);
+        const made = await saveAnyway(page), untimed = made.timings.map((cue: any) => ({ ...cue, st: 0, et: 0 }));
+        for (const currentView of ['order-view', 'sync-view']) {
+            for (const timings of [made.timings, untimed]) {
+                const when = `${currentView}, ${timings === untimed ? 'nothing timed' : 'timed'}`;
+                await startMaking(page);
+                await loadAndWait(page, JSON.stringify({ ...made, currentView, timings }), { name: 'board.json' });
+                if (timings === untimed) await page.waitForTimeout(700);
+                else await expect(audioStatus(page), when).toHaveText('The audio is ready.');
+                expect((await hook(page, 'getView')).view, when).toBe(currentView);
+                expect((await hook(page, 'getFiles')).vocal, when).toBe(timings === untimed ? null : 'my-board-full.wav');
+                expect((await saveAnyway(page)).timings, when).toEqual(timings);
+            }
+        }
+    });
+
+    test('a card shown in the count-in has no time with no count-in, and the video does not stand still on it: its own time comes back when a count-in is chosen again', async ({ page }) => {
+        await startMaking(page);
+        await put(page, ['Beet', 'Cherry']);
+        await video(page);
+        const project = await saveAnyway(page);
+        project.globalSequence.unshift({ ...project.globalSequence[0], id: 'o99' });
+        project.timings.unshift({ id: 'o99', st: 2.2, et: 3, dir: '' });
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(project), { name: 'board.json' });
+        await expect(audioStatus(page)).toHaveText('The audio is ready.');
+        const times = async () => (await hook(page, 'getTimings')).map(({ start, end }: { start: number; end: number }) => [start, end]);
+        /** The video as each of the two notes sounds, which are two cards. */
+        const asTheySound = async () => Promise.all((await times()).slice(1).map(([start, end]: number[]) => hook(page, 'exportFrameAt', 'single', (start + end) / 2, 360)));
+        const [beet, cherry] = await asTheySound();
+        expect(cherry).not.toBe(beet);
+        await setAudio(page, { countIn: 0 });
+        expect(await times()).toEqual([[0.001, 0.001], [0, 0.75], [0.75, 1.5]]);
+        expect(await asTheySound(), 'each card is shown as its note sounds').toEqual([beet, cherry]);
+        await setAudio(page, { countIn: 4 });
+        expect(await times()).toEqual([[2.2, 3], [3, 3.75], [3.75, 4.5]]);
+        expect(await asTheySound()).toEqual([beet, cherry]);
+    });
+
+    test('where the pictures an opened video\'s cards are known by cannot be fetched, that is said on the board before its next video, though each of them would sound: a card moved in See Song would have the sound of another', async ({ page }) => {
+        await startMaking(page);
+        await put(page, ['Beet', 'Cherry', 'Avocado']);
+        await video(page);
+        const project = await saveAnyway(page), [beet, cherry, avocado] = project.globalSequence;
+        project.globalSequence = [cherry, beet, avocado];
+        project.timings.forEach((cue: any, i: number) => { cue.id = project.globalSequence[i].id; });
+        // The page shows its cards without their syllables, and has not drawn the ones the video has.
+        await startMaking(page);
+        await label(page).click();
+        await expect(box(page)).not.toBeChecked();
+        await page.route(/\/(beet|cherry|avocado|pineapple|shh)-[\w-]{8}\.jpg$/, (route) => route.abort());
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(project), { name: 'board.json' });
+        await expect(audioStatus(page), 'the video plays its own music').toHaveText('The audio is ready.');
+        expect(await heard(page)).toEqual([1, 2, 4]);
+        await backToBoard(page);
+        await page.locator('#btn-make-video').click();
+        await expect(notice(page)).toHaveText(UNSURE);
+        await expect(notice(page)).toBeInViewport();
+        await page.locator('#btn-make-video').click();
+        await expect(page.locator('#result-view'), 'the next press makes it').toBeVisible({ timeout: 20_000 });
     });
 
     test('a video of another page\'s cards: the Audio panel says where its audio is changed, with the way there, and goes on saying it once the making of the video before has ended, and at a change of tempo, which changes nothing', async ({ page }) => {
@@ -1379,8 +1544,10 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
             const come = page.waitForResponse((r) => r.url() === asked[4]);
             letGo();
             await come;
+            // What is to be said is waited for, however long the reading takes; then there is time for anything else to be.
+            await expect.poll(() => told(page), what).toEqual(says);
             await page.waitForTimeout(500);
-            expect(await told(page), what).toEqual(says);
+            expect(await told(page), `${what}: that, and no more`).toEqual(says);
             await page.unroute(BARE);
         }
         await neverLetGo(page, BARE);
@@ -1584,8 +1751,20 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
             // The page's seconds, twenty times as fast.
             await page.addInitScript(() => { const every = window.setInterval; window.setInterval = ((what: TimerHandler, ms?: number, ...rest: unknown[]) => every(what, ms === 1000 ? 50 : ms, ...rest)) as typeof window.setInterval; });
         });
+        /** The page's seconds counted out by hand instead: none goes by but where `seconds(n)` lets it. */
+        const byHand = (page: Page) => page.addInitScript(() => {
+            const every = window.setInterval, clear = window.clearInterval, ticks = new Map<number, () => void>();
+            let last = 1e6;
+            window.setInterval = ((what: () => void, ms?: number, ...rest: unknown[]) => { if (ms !== 1000) return every(what, ms, ...rest); ticks.set(++last, what); return last; }) as typeof window.setInterval;
+            window.clearInterval = ((id?: number) => { if (id === undefined || !ticks.delete(id)) clear(id); }) as typeof window.clearInterval;
+            (window as any).seconds = (n: number) => { for (let i = 0; i < n; i++) for (const tick of [...ticks.values()]) tick(); };
+            (window as any).counting = () => ticks.size;
+        });
+        const seconds = (page: Page, n: number) => page.evaluate((n) => (window as any).seconds(n), n);
 
         test('pictures that neither come nor fail are given up, and what waited for them goes on: what could not be checked is said on the board, where it is seen, and the next press makes the video', async ({ page }) => {
+            // By hand: on a busy machine they were given up before Video had been pressed, and there was no waiting to see.
+            await byHand(page);
             await startMaking(page);
             await put(page, ['Beet', 'Avocado', 'Cherry']);
             const file = await withAnothers(await saveAnyway(page));
@@ -1594,6 +1773,9 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
             await loadAndWait(page, file, { name: 'board.json' });
             await page.locator('#btn-make-video').click();
             await expect(page.locator('#loading-view')).toBeVisible();
+            await seconds(page, 14);
+            await expect(page.locator('#loading-view'), 'they are waited for still').toBeVisible();
+            await seconds(page, 1);
             await expect(notice(page)).toHaveText(UNSURE);
             await expect(notice(page)).toBeInViewport();
             expect(await video(page)).toEqual([1, 2]);
@@ -1606,7 +1788,7 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
             await expect.poll(() => asked.length).toBe(1);
             await label(page).click();
             await put(page, ['Cherry']);
-            await expect(notice(page)).toHaveText('The pictures could not be fetched, so the cards were not changed. Check the connection and try again.');
+            await expect(notice(page)).toHaveText(NOT_FETCHED);
             await expect(box(page)).toBeChecked();
             expect(await onBoard(page)).toEqual(['beet', 'cherry']);
         });
@@ -1639,15 +1821,7 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
         });
 
         test('the quiet is counted from the last picture asked for: one asked for again, late, has all of it', async ({ page }) => {
-            // The page's seconds, counted out by hand.
-            await page.addInitScript(() => {
-                const every = window.setInterval, clear = window.clearInterval, ticks = new Map<number, () => void>();
-                let last = 1e6;
-                window.setInterval = ((what: () => void, ms?: number, ...rest: unknown[]) => { if (ms !== 1000) return every(what, ms, ...rest); ticks.set(++last, what); return last; }) as typeof window.setInterval;
-                window.clearInterval = ((id?: number) => { if (id === undefined || !ticks.delete(id)) clear(id); }) as typeof window.clearInterval;
-                (window as any).seconds = (n: number) => { for (let i = 0; i < n; i++) for (const tick of [...ticks.values()]) tick(); };
-                (window as any).counting = () => ticks.size;
-            });
+            await byHand(page);
             const cherry = /\/cherry-bare-[\w-]{8}\.jpg$/;
             await page.route(cherry, (route) => route.abort());
             const shh = await heldBack(page, /\/shh-bare-[\w-]{8}\.jpg$/);
@@ -1656,10 +1830,10 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
             await expect.poll(() => shh.asked.length).toBe(1);
             await page.unroute(cherry);
             const again = await heldBack(page, cherry);
-            await page.evaluate(() => (window as any).seconds(10));
+            await seconds(page, 10);
             await label(page).click();
             await expect.poll(() => again.asked.length, 'the one that failed is asked for again, for the board and beside it').toBe(2);
-            await page.evaluate(() => (window as any).seconds(10));
+            await seconds(page, 10);
             shh.letGo();
             again.letGo();
             await expect.poll(() => onBoard(page)).toEqual(['beet-bare']);
@@ -1723,6 +1897,31 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
         await expect(notice(page)).toHaveText(ANOTHERS);
         await expect(notice(page)).toBeInViewport();
         expect(await video(page)).toEqual([1, 2]);
+    });
+
+    test('the box pressed while an opened board is still being read, with a card on it that cannot sound: what the box did and what cannot sound are said together, where they are seen; so they are where the pictures do not come', async ({ page }) => {
+        await startMaking(page);
+        await put(page, ['Beet', 'Avocado', 'Cherry']);
+        const file = await withAnothers(await saveAnyway(page));
+        for (const come of [true, false]) {
+            let answer = () => {};
+            const held = new Promise<void>((resolve) => { answer = resolve; });
+            await page.route(BARE, async (route) => { await held; await (come ? route.continue() : route.abort()); });
+            await startMaking(page);
+            await loadAndWait(page, file, { name: 'board.json' });
+            await keepTold(page);
+            await label(page).click();
+            answer();
+            const both = come ? `Showing the cards without their syllables. ${ANOTHERS}` : `${NOT_FETCHED} ${UNSURE}`;
+            await expect(notice(page), come ? 'they come' : 'they do not').toHaveText(both);
+            await expect(notice(page)).toBeInViewport();
+            await expect.poll(() => onBoard(page)).toEqual(come ? ['beet-bare', '?', 'cherry-bare'] : ['beet', '?', 'cherry']);
+            await page.waitForTimeout(400);
+            expect((await told(page)).at(-1), 'nothing said since').toBe(both);
+            await page.unroute(BARE);
+            expect(await video(page), 'told once: the next press makes the video').toEqual([1, 2]);
+            await page.evaluate(() => localStorage.clear());
+        }
     });
 
     test('another file opened while a video waits for the board before to be read: the video is let go, and the new board is not covered while one is made of it', async ({ page }) => {
@@ -1805,7 +2004,7 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
         await startMaking(page);
         await put(page, ['Beet', 'Cherry']);
         await label(page).click();
-        await expect(notice(page)).toHaveText('The pictures could not be fetched, so the cards were not changed. Check the connection and try again.');
+        await expect(notice(page)).toHaveText(NOT_FETCHED);
         await expect(box(page)).toBeChecked();
         expect(await onBoard(page)).toEqual(['beet', 'cherry']);
         expect(await inTray(page)).toEqual(WITH);
@@ -1824,7 +2023,7 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
             await startMaking(page);
             await put(page, cards);
             await label(page).click();
-            await expect(notice(page)).toHaveText('The pictures could not be fetched, so the cards were not changed. Check the connection and try again.');
+            await expect(notice(page)).toHaveText(NOT_FETCHED);
             await expect(box(page)).toBeChecked();
             expect(await inTray(page)).toEqual(WITH);
             expect(await page.locator('#resource-tray .tray-card img').evaluateAll((all) => all.filter((img) => (img as HTMLImageElement).naturalWidth === 0).length), 'none is a broken picture').toBe(0);
