@@ -2,16 +2,16 @@
 // Notation's stave, src/workspace/stave-maker.ts), and what the makers share. Types only, in a file of their own, so
 // the two makers can both use them without importing each other.
 
+import type { ProjectDraft } from '../project/draft';
 import type { BoardResource } from '../project/resources';
 import type { ClearedMark } from '../project/marks';
 import type { BoardGrid, BoardKept } from '../geometry/board-grid';
 import type { Box } from '../geometry/keep-shape';
-import type { BoardInput, BoardMarks } from '../teach/compile-board';
 import type { SetDoor } from './open-made';
 
 /** What the page lends: the parts of itself a board being made has to go through. */
 export interface MakeDoor {
-    /** Start the project: one blank page on the Define view, on this grid (the first one if left out). */
+    /** Start the project: one blank page on the Define view, on this grid (the first one if left out). Where a file has been opened already, that is the project. */
     start(grid?: BoardGrid): Promise<void>;
     /** Every page's tiles, as boxes in the page's own pixels. */
     pageTiles(): Box[][];
@@ -29,22 +29,23 @@ export interface MakeDoor {
      * one board from another: it is another number once another project is open.
      */
     onGrid(listener: (grid: BoardGrid | null, board: number) => void): void;
+    /** Hear Undo and Redo, once the board is as they put it back. */
+    onPutBack(listener: () => void): void;
     /** Put a picture on a page in a box (one undo step), and show that page. */
     placeTile(page: number, box: Box, picture: HTMLImageElement): void;
-    /** Replace the pictures on the board, each by the one the map gives for it (keyed by the picture as a data URL; a picture not in the map stays), as one undo step. */
+    /** Replace the pictures on the board, each by the one the map gives for it (keyed by the picture as `tiles` gives it; a picture not in the map stays), as one undo step. */
     repicture(map: ReadonlyMap<string, HTMLImageElement>): void;
-    /** The project's own settings now (its style, grid, timing correction), for a board made again from the Result view; undefined where the Result view is not showing. */
-    settings(): Promise<BoardInput['settings'] | undefined>;
-    /** The style (presentation) the video on show is in, where the Result view is showing; undefined elsewhere. A look: none of the work `settings` does. */
+    /** The video on show, all that Save would write of it, to be made again in place; undefined where the Result view is not showing. */
+    video(): Promise<ProjectDraft | undefined>;
+    /** The style (presentation) the video on show is in, where the Result view is showing; undefined elsewhere. A look: none of the work `video` does. */
     shownStyle(): string | undefined;
-    /** The board as it is: each page and each tile's box and picture (a data URL). */
-    snapshot(): { width: number; height: number; tiles: { x: number; y: number; width: number; height: number; picture: string }[] }[];
-    /**
-     * The round loop and the canon's marks on the video now, and the tile of `snapshot()` at each place they name: for a
-     * board made again from the Result view, whose marks go with their cards into the video made again.
-     */
-    marks(): BoardMarks;
-    /** Say which marks could not go with their cards into a video made again (the note under the app bar). */
+    /** The board as it is: each page and each tile's box and picture (a data URL), and its id once it has one. To make the video from: a photo chosen from the device is written out afresh each time, which holds the page for about a second. */
+    snapshot(): { width: number; height: number; tiles: { id?: string; x: number; y: number; width: number; height: number; picture: string }[] }[];
+    /** The same, for whatever only asks which card each picture is: every picture by its address on the page. A card's is its data URL; a picture chosen from the device since the board opened has another kind. Nothing is written out. */
+    tiles(): ReturnType<MakeDoor['snapshot']>;
+    /** The cues of the project that is open: the tile each is on, by its id, and when it starts and ends, in seconds (0 and 0 for one that is not timed). */
+    cues(): { tile: string; start: number; end: number }[];
+    /** Say which marks could not go with their cues into a video made again (the note under the app bar). */
     marksCleared(cleared: readonly ClearedMark[]): void;
     /**
      * The page's door for opening a made project; `busy` shows the message, or null to come back to the Define view.
@@ -65,7 +66,7 @@ export interface MakeDoor {
     /**
      * Hear each project that opens: the music a board made from cards was made with (its file's, format 0.2.1), whether
      * its tracks came with it (they are held already), the view it opened on, and whether it is the video on show made
-     * again (through `openDoor(true)`).
+     * again (through `openDoor(true)`). One that opened before the maker was ready to hear is told then.
      */
     onOpened(listener: (opened: { music?: BoardResource; songs: boolean; view: string; again: boolean }) => void): void;
     /**
@@ -88,18 +89,10 @@ export interface MakerHistory {
     redo(): void;
 }
 
-/**
- * What the Audio panel asks of a maker that makes its board on a page of its own (Notation's stave) rather than from the
- * tray: to make the video on show again with the audio as it is now, and whether a project that opened is one of its own.
- */
+/** What the Audio panel tells a maker that makes its board on a page of its own (Notation's stave) rather than from the tray. */
 export interface OwnMaker {
-    /** Make the video on show again with the audio chosen now; false where it could not be made. */
-    again(): Promise<boolean>;
-    /**
-     * A project opened: its music, or null where it has none made from this maker's cards. True where it is this maker's
-     * board (it then makes its video again itself); otherwise the maker keeps nothing of the board before it.
-     */
-    opened(music: BoardResource | null): boolean;
+    /** A project opened: its music, or null where it has none made from this maker's cards. Where that is no board of this maker's, it keeps nothing of the one before. */
+    opened(music: BoardResource | null): void;
 }
 
 /** What Notation's stave shares with the other makers: the audio chosen on the Result view, and the Audio panel. */

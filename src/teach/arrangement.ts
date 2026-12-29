@@ -10,7 +10,8 @@
 // - `partOf` brings a board's music in as a part. It is a copy: nothing done to the part reaches the board, and the
 //   board is not touched by being read. What the copy's numbers mean is said from what the board was made as, and a
 //   digest of the board's music as it was is kept, so the copy can be told from the board as it is later.
-// - `laneOf` is what a part's lane shows: its cards, each on its own beat of the piece, or its tune on the stave. A
+// - `laneOf` is what a part's lane shows: its cards, each on its own beat of the piece, its tune on the stave, or its
+//   rhythm on one line, with what it is played on (asked for by the owner on 29 December 2026). A
 //   part that has not come in yet shows nothing: waiting is not resting (the owner, 28 December 2026: a Shh on each of
 //   those beats "conflates two different musical states"), and where it comes in is the arrangement's to say
 //   (placementOf). A part that plays once and then shows rests has a rest on each beat that is left: they are not
@@ -27,12 +28,12 @@ import { LEVELS } from '../audio/levels';
 import { SAMPLE_RATE, addHits, peakOf, type Hit, type Voice } from '../audio/synth';
 import { beatsPerLine, type LanesStyle } from '../lanes/layout';
 import {
-    ARRANGEMENT_VERSION, lengthOf, levelsOf, musicAsPlayed, ownBeats, passesOf, placedEvents, placementOf, scheduleOf, stateAt, timedEvents,
-    validateArrangement,
+    lengthOf, levelsOf, musicAsPlayed, ownBeats, passesOf, placedEvents, placementOf, scheduleOf, stateAt, timedEvents, validateArrangement, versionOf,
     type Arrangement, type Hear, type Part, type PartMusic, type PartState, type Placement, type Representation, type Tonal,
 } from '../music/arrangement';
 import { frequencyOf, midiOf, type PitchDefinition } from '../music/pitch';
 import { shapeOf, type RhythmDefinition } from '../music/rhythm';
+import { lineNoteOf, saidOf, type DrawnRhythm, type LineNote } from '../notation/rhythm-line';
 import { FREE, isBeatsPerBar, keyOfTune, pitchNameOf, staveKeyOf, tuneOf, type DrawnTune, type TuneNote } from '../notation/stave-board';
 import type { BoardResource } from '../project/resources';
 import { boardOnStave } from './board-stave';
@@ -43,7 +44,7 @@ import { REST_CARD, bellOf, saidCards, type LaneItem, type Lanes } from './lanes
 import { BELL_CARDS, noteKey } from './pitch-cards';
 import { pitchSoundFor } from './pitch-sounds';
 import { SECTION_OF, type Section } from './place';
-import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, SYLLABLE_RESOURCES, resourceSetFor } from './resource-sets';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, NOTATION_RESOURCES, RESOURCE_SETS, SYLLABLE_RESOURCES, resourceSetFor } from './resource-sets';
 
 /** Something about a part that cannot be done, in words a teacher can act on. */
 export class PartError extends Error {
@@ -88,8 +89,9 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
  * A board of cards has no bars; its bells and hand signs are scale points and its tonic is where do sounds; its note
  * cards are written pitches with no do. A rhythm has no pitch, and is given none.
  *
- * It starts as it was made: heard on the board's own instrument or sound, at full level; shown as the board showed it;
- * coming in on the piece's first beat and played once. Nothing repeats until a teacher says so.
+ * It starts as it was made: heard on the board's own instrument or sound, at full level; shown as the board showed it,
+ * but for a rhythm of syllables, which is written on one line with what plays it under it; coming in on the piece's
+ * first beat and played once. Nothing repeats until a teacher says so.
  *
  * `id` names the part for good in its arrangement, and `name` is what its lane is called: the board's title if left out,
  * or as much of it as a part's name holds. `on` is when it is brought in, and `file` the name of the file it came from,
@@ -128,10 +130,11 @@ export function partOf(resource: BoardResource, as: { readonly id: string; reado
     // Checked as a piece of this one part, in the part's own tempo and time: what is wrong with it is wrong in any piece.
     const def = music.definition;
     const [wrong] = validateArrangement({
-        version: ARRANGEMENT_VERSION, id: 'piece', title: 'A piece', tempo: def.tempo, countIn: def.countIn, time: music.bars ? def.beatsPerBar : null, beat: true, parts: [part],
+        version: versionOf({ parts: [part] }), id: 'piece', title: 'A piece', tempo: def.tempo, countIn: def.countIn, time: music.bars ? def.beatsPerBar : null, beat: true, parts: [part],
     });
     if (wrong) throw new PartError(`This board cannot be a part of a piece as it is: ${wrong.path.replace(/^parts\[0\]\.?/, '') || 'it'} ${wrong.message}`);
-    return part;
+    // (A rhythm the line cannot write keeps the board's cards.)
+    return resource.set === 'syllables' && music.kind === 'rhythm' && music.definition.events.every((e) => lineNoteOf(e) !== null) ? { ...part, shown: { as: 'line' } } : part;
 }
 
 /** The most characters a part's name holds (src/music/arrangement.ts): a board's title may be twice as long. */
@@ -145,10 +148,11 @@ export interface PartItem extends LaneItem {
     readonly event: { readonly id: string; readonly pass: number } | null;
 }
 
-/** What a part's lane shows: cards, each on its beat of the piece; or its tune as the stave draws it; or why it cannot be shown so. */
+/** What a part's lane shows: cards, each on its beat of the piece; its tune as the stave draws it; its rhythm on one line; or why it cannot be shown so. */
 export type LaneContent =
     | { readonly ok: true; readonly as: 'cards'; readonly items: readonly PartItem[] }
     | { readonly ok: true; readonly as: 'stave'; readonly tune: DrawnTune }
+    | { readonly ok: true; readonly as: 'line'; readonly rhythm: DrawnRhythm }
     | { readonly ok: false; readonly why: string };
 
 const no = (why: string): LaneContent => ({ ok: false, why });
@@ -168,6 +172,15 @@ const WRITTEN_CARDS: Readonly<Record<string, ReadonlyMap<number, string>>> = {
     notation: new Map(Object.entries(CARD_PITCHES).filter(([id]) => id.startsWith('staff-')).map(([id, midi]) => [midi, id])),
     pitches: new Map(Object.entries(CARD_PITCHES).filter(([id]) => id.startsWith('pitch-')).map(([id, midi]) => [midi, id])),
 };
+/**
+ * Each card with a pitch's name on it, without the name: the picture of the stave card of its pitch that shows the note
+ * alone. A written note card is its pitch's name and nothing else, so the stave card stands in its place.
+ */
+const UNNAMED: ReadonlyMap<string, string> = new Map(Object.values(WRITTEN_CARDS).flatMap((cards) =>
+    [...cards].map(([midi, card]): [string, string] => [card, `${WRITTEN_CARDS.notation.get(midi)!}-bare`])));
+
+/** Whether a part's lane is do re mi: the bells, or the hand signs. */
+export const inSolfa = ({ shown }: Pick<Part, 'shown'>): boolean => shown.as === 'cards' && Object.hasOwn(SCALE_CARDS, shown.set);
 
 /**
  * The card each event of a part's music is shown with in a set, by the event's id; a string saying why not where the
@@ -225,6 +238,46 @@ function cardsOfMusic(part: Part, set: string): Map<string, string | 'said' | nu
     return `"${part.name}" is a tune, and these cards are not for a tune.`;
 }
 
+/**
+ * What a part writes, once through (`once`), as it falls in the piece: from the beat it comes in on, each time it is
+ * played, up to the piece's end, where the last note may be cut short.
+ *
+ * Resting to the end is written: a rest in each box, so the lane goes on to the end of the piece. Nothing is written
+ * for the beats before it comes in, or after a part that plays once has finished. The stave itself fills an empty box
+ * of a bar with a rest; a drawing of the piece writes those only among the part's own beats (placementOf, restsOf),
+ * since waiting is not resting and neither is having finished.
+ */
+function writtenIn<N extends TuneNote>(arr: Arrangement, part: Part, once: readonly N[]): N[] {
+    const end = lengthOf(arr), own = ownBeats(part), passes = passesOf(part);
+    const notes: N[] = [];
+    for (let pass = 0, from = part.entry.at; own > 0 && pass < passes && from < end; pass++, from += own) {
+        for (const n of once) {
+            const at = from + n.at;
+            if (at >= end) break;
+            notes.push({ ...n, at, beats: Math.min(n.beats, end - at) });
+        }
+    }
+    if (part.entry.whenShorter === 'silent') for (let b = part.entry.at + own; b < end; b++) notes.push({ at: b, beats: 1, step: null } as N);
+    return notes;
+}
+
+/** A part's rhythm as it is written on one line, where it falls in the piece: in the piece's bars, or with none where it has none. */
+function lineOf(arr: Arrangement, part: Part): LaneContent {
+    const m = part.music;
+    if (m.kind !== 'rhythm') return no(`"${part.name}" is a tune: a line has no places for its pitches.`);
+    const time = arr.time;
+    if (time !== null && !isBeatsPerBar(time)) return no(`A line is written here in 2, 3 or 4 beats in a bar, and this piece has ${time}.`);
+    const once: LineNote[] = [];
+    let at = 0;
+    for (const e of m.definition.events) {
+        const note = lineNoteOf(e, at);
+        if (!note) return no(`"${part.name}" has a beat that cannot be written on a line here: its sounds are not on the quarters or the thirds of the beat.`);
+        once.push(note);
+        at += e.beats;
+    }
+    return { ok: true, as: 'line', rhythm: { time: isBeatsPerBar(time) ? time : FREE, notes: writtenIn(arr, part, once) } };
+}
+
 /** A part's tune as the stave draws it, where it falls in the piece. */
 function staveOf(arr: Arrangement, part: Part, shown: Extract<Representation, { as: 'stave' }>): LaneContent {
     // The stave writes pitches: the tune where it sounds in this piece, which is its own music's unless a teacher has
@@ -250,23 +303,7 @@ function staveOf(arr: Arrangement, part: Part, shown: Extract<Representation, { 
         else if (!isBeatsPerBar(time)) return no(`The stave here writes 2, 3 or 4 beats in a bar, and this piece has ${time}.`);
         else made = (notes) => ({ time, tonic: read.tune.key.tonic, colours: read.tune.colours, names: shown.names, notes });
     }
-    const end = lengthOf(arr);
-    const own = ownBeats(part);
-    const notes: TuneNote[] = [];
-    const passes = passesOf(part);
-    for (let pass = 0, from = part.entry.at; own > 0 && pass < passes && from < end; pass++, from += own) {
-        for (const n of once) {
-            const at = from + n.at;
-            if (at >= end) break;
-            notes.push({ at, beats: Math.min(n.beats, end - at), step: n.step });
-        }
-    }
-    // Resting to the end is written: a rest in each box, so the stave goes on to the end of the piece. Nothing is written
-    // for the beats before it comes in, or after a part that plays once has finished. The stave itself fills an empty box
-    // of a bar with a rest; a drawing of the piece writes those only among the part's own beats (placementOf, restsOf),
-    // since waiting is not resting and neither is having finished.
-    if (part.entry.whenShorter === 'silent') for (let b = part.entry.at + own; b < end; b++) notes.push({ at: b, beats: 1, step: null });
-    return { ok: true, as: 'stave', tune: made(notes) };
+    return { ok: true, as: 'stave', tune: made(writtenIn(arr, part, once)) };
 }
 
 /** How a piece's lanes are laid out, for a piece with no bars: a layout of a video's pages, or how many beats one line of the drawing holds. */
@@ -286,6 +323,7 @@ const lineBeatsOf = (line: PieceLine): number => (typeof line === 'number' ? Mat
 export function laneOf(arr: Arrangement, part: Part, line: PieceLine = 'lanes'): LaneContent {
     const shown = part.shown;
     if (shown.as === 'stave') return staveOf(arr, part, shown);
+    if (shown.as === 'line') return lineOf(arr, part);
     const cut = arr.time ?? lineBeatsOf(line);
     const cards = cardsOfMusic(part, shown.set);
     if (typeof cards === 'string') return no(cards);
@@ -434,15 +472,26 @@ export interface PartLane {
     /** The section its lane is of, for its label's picture: its cards' own, and Notation's for the stave. Null for cards this version does not know. */
     readonly section: Section | null;
     /**
+     * The first of the cards it is shown with, as its lane shows them, for the picture on its head: syllables and fruit
+     * characters, both Rhythm's, are told apart by it. A rhythm on one line has the card of one crotchet: Rhythm's own
+     * picture is a drum, and beside "Clap" or "Shaker" under the line it would name another thing to pick up. Null for
+     * the stave, and for cards this version does not know.
+     */
+    readonly card: string | null;
+    /**
      * What it shows. Cards on their beats: `lengths` where each is a note that says how long it is (bells, hand signs and
      * note cards, which are held), `ties` where a held sound is cards tied together (a rhythm's, and a tune's syllables).
-     * Or its tune as the stave draws it. Or null, where it cannot be shown so, and `why`.
+     * Or its tune as the stave draws it. Or its rhythm on one line, with what `plays` it to write under it ('' where this
+     * version has not got its sound). Or null, where it cannot be shown so, and `why`.
      */
     readonly content:
         | { readonly as: 'cards'; readonly items: readonly PartItem[]; readonly lengths: boolean; readonly ties: boolean }
         | { readonly as: 'stave'; readonly tune: DrawnTune }
+        | { readonly as: 'line'; readonly rhythm: DrawnRhythm; readonly plays: string }
         | null;
     readonly why?: string;
+    /** What its lane shows in the place of the cards it is set to, and why, where the piece has them shown another way. */
+    readonly instead?: string;
     /**
      * How far its lane reaches, in beats of the piece: to the end of what it shows. A stave written in bars is drawn to
      * the end of its last bar, the rests that fill it included, as written music is.
@@ -461,9 +510,10 @@ export interface PieceLanes {
     readonly lanes: readonly PartLane[];
 }
 
-/** The section a part's lane is of: its cards' own; Notation's for the stave. */
+/** The section a part's lane is of: its cards' own; Notation's for the stave, and Rhythm's for a rhythm on a line. */
 function sectionOf(shown: Representation): Section | null {
     if (shown.as === 'stave') return 'notation';
+    if (shown.as === 'line') return 'rhythm';
     const set = resourceSetFor(shown.set);
     return set ? SECTION_OF[set.id] : null;
 }
@@ -475,25 +525,39 @@ function sectionOf(shown: Representation): Section | null {
  */
 export function lanesOfPiece(arr: Arrangement, line: PieceLine = 'lanes'): PieceLanes {
     const end = lengthOf(arr);
+    // No pitch is named over do re mi. Where a lane is the bells or the hand signs, a pitch's name on any other lane would
+    // stand straight over one of them and be read as what it is, and do is the first note of a key, whichever key that is.
+    // So a stave has no names under its notes, a stave card shows its note alone, and a written note card is shown as the
+    // stave card of its pitch. Each part keeps its own choice: a piece with no such lane shows it.
+    const solfa = arr.parts.some(inSolfa);
     const lanes = arr.parts.map((part): PartLane => {
-        const base = { id: part.id, name: part.name, section: sectionOf(part.shown), placement: placementOf(arr, part) };
+        const cards = part.shown.as === 'cards' ? part.shown.set : null;
+        const unnamed = solfa && cards !== null && Object.hasOwn(WRITTEN_CARDS, cards);
+        const set = unnamed ? NOTATION_RESOURCES : cards === null ? undefined : resourceSetFor(cards);
+        const first = part.shown.as === 'line' ? SYLLABLE_RESOURCES.cards[0].id : set?.cards[0].id;
+        const base = {
+            id: part.id, name: part.name, section: sectionOf(part.shown), placement: placementOf(arr, part),
+            card: first === undefined ? null : unnamed ? UNNAMED.get(first)! : first,
+            ...(unnamed && cards !== NOTATION_RESOURCES.id ? { instead: 'Shown on the stave, with no pitch names, because the piece has do re mi in it.' } : {}),
+        };
         const lane = laneOf(arr, part, line);
         if (lane.ok === false) return { ...base, content: null, why: lane.why, beats: 0 };
         if (lane.as === 'cards') {
-            const last = lane.items[lane.items.length - 1];
-            const set = part.shown.as === 'cards' ? resourceSetFor(part.shown.set) : undefined;
+            const items = unnamed ? lane.items.map((i) => ({ ...i, card: UNNAMED.get(i.card) ?? i.card })) : lane.items;
+            const last = items[items.length - 1];
             const held = set?.timing === 'held';
             // A held card says how long it is in the corner its set's pictures leave free, as Create's own video writes it.
             const corner = set?.badge === 'top-right' ? { corner: 'top-right' as const } : {};
-            return { ...base, content: { as: 'cards', items: lane.items, lengths: held, ties: !held, ...corner }, beats: last ? last.at + last.beats : 0 };
+            return { ...base, content: { as: 'cards', items, lengths: held, ties: !held, ...corner }, beats: last ? last.at + last.beats : 0 };
         }
         // The stave goes on to the end of the piece where the part does (one that repeats to it, or rests to it), and
         // to the end of the part's own music where it plays once or a set number of times; in bars, its lines go on to
         // the end of that bar, with nothing written after the part's last beat (the drawing leaves the stave's own
-        // rests out there: restsOf).
+        // rests out there: restsOf). So does a rhythm's one line.
         const upTo = base.placement.to;
-        const time = lane.tune.time;
-        return { ...base, content: { as: 'stave', tune: lane.tune }, beats: time === FREE ? upTo : Math.ceil(upTo / time) * time };
+        const time = lane.as === 'stave' ? lane.tune.time : lane.rhythm.time;
+        const content = lane.as === 'stave' ? { as: lane.as, tune: solfa ? { ...lane.tune, names: false } : lane.tune } : { as: lane.as, rhythm: lane.rhythm, plays: instrumentFor(part.sound.voice)?.name ?? '' };
+        return { ...base, content, beats: time === FREE ? upTo : Math.ceil(upTo / time) * time };
     });
     return { time: arr.time, beats: end, lanes };
 }
@@ -527,6 +591,12 @@ export function partAt(arr: Arrangement, part: Part, beat: number, line: PieceLi
         if (!item) return { state, words: 'is playing' };
         if (item.card === REST_CARD) return { state, words: 'a rest' };
         return { state, words: `${CARD_NAMES.get(item.card) ?? item.card}${item.tied ? ' (tied on)' : ''}${held(item.at, item.beats)}` };
+    }
+    if (lane.as === 'line') {
+        const note = lane.rhythm.notes.find((n) => n.at <= at && at < n.at + n.beats);
+        if (!note || note.step === null) return { state, words: 'a rest' };
+        // One held over a bar line is written as two notes tied: it is said as the one sound it is.
+        return { state, words: note.broken ? saidOf(note.broken) : `${note.beats === 1 ? 'a crotchet' : 'a sound'}${held(note.at, note.beats)}` };
     }
     const note = lane.tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
     if (!note || note.step === null) return { state, words: 'a rest' };

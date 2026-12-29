@@ -26,7 +26,7 @@ import { expect, test } from './support/test';
 /** The styles as the page has them, and with the two lanes first, as a board they can show has them. */
 const PAGE_ORDER = ['Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical', 'Lanes', 'Lanes grid'];
 const LANES_FIRST = ['Lanes', 'Lanes grid', 'Conveyor', 'Follow the sheet', 'Spotlight', 'Phrase line', 'Now / Next', 'Vertical'];
-const WHY_E_FLAT = 'The lanes show the board on the stave. Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.';
+const WHY_E_FLAT = 'The lanes show the board on the stave. The key is E flat, which has three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.';
 const E_FLAT = 63, F = 65;
 
 /** Each style in the order the page holds it: its name, whether it is offered, and whether it is shown at all. */
@@ -573,11 +573,11 @@ test.describe('The Audio panel of a board made from cards @lanes', () => {
             // The longest thing the line says (src/workspace/make-board.ts) is too long to stand beside the name: it goes
             // under the name, the whole width of the row, and nothing runs out of the panel. The row is taller then, and
             // a setting reached going back up is still clear of it.
-            await audioStatus(page).evaluate((el) => { el.textContent = 'This board no longer matches the music it was made with, so its audio was not made again.'; });
+            await audioStatus(page).evaluate((el) => { el.textContent = 'The audio is ready. How long 12 of the cards are held could not be read, so they will not sound. Take them off and place them again.'; });
             await audioPanel(page).evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
             const long = await look(page);
             expect([long.underTheName, long.seen, long.rowOnTop, long.sideways <= 0], 'the longest line: under the name, in sight, the row on top, nothing sideways').toEqual([true, true, true, true]);
-            expect(long.head.bottom - long.head.top, 'the row at its tallest is no taller than what the keyboard is kept clear by').toBeLessThanOrEqual(96);
+            expect(long.head.bottom - long.head.top, 'the row at its tallest is no taller than what the keyboard is kept clear by').toBeLessThanOrEqual(116);
             await page.locator('#audio-beat').focus();
             for (let i = 0; i < 5; i++) {
                 await page.keyboard.press('Shift+Tab');

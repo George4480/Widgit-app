@@ -23,17 +23,17 @@
 //   - A tune sounds where it was made. Its tonic may be put where another part's is, for this piece, by a teacher's
 //     choice and no other way; its own music is not changed, and the choice to put it back is always there.
 //   - A part is named by the name of the file it was brought from, where a teacher gave it one of its own, and
-//     otherwise by what it is ("Syllables", "Bells", "Tune"); a name already taken is given a number.
+//     otherwise by what it is ("Rhythm", "Bells", "Tune"); a name already taken is given a number.
 //
 // Pure: no page, no file. The page reads a file and gives its board's music here.
 
 import {
-    ARRANGEMENT_LIMITS, ARRANGEMENT_VERSION, endsBy, lengthOf, ownBeats, passesOf, placementOf, tonicOf, validateArrangement,
+    ARRANGEMENT_LIMITS, endsBy, lengthOf, ownBeats, passesOf, placementOf, tonicOf, validateArrangement, versionOf,
     type Arrangement, type Part, type Representation, type WhenShorter,
 } from '../music/arrangement';
 import { KEY_RANGE, PITCH_LIMITS, keyName } from '../music/pitch';
 import type { BoardResource } from '../project/resources';
-import { PartError, laneOf, partOf } from './arrangement';
+import { PartError, inSolfa, laneOf, partOf } from './arrangement';
 import { INSTRUMENTS } from './instruments';
 import { PITCH_SOUNDS } from './pitch-sounds';
 import { RESOURCE_SETS, resourceSetFor } from './resource-sets';
@@ -131,10 +131,12 @@ function settled(arr: Arrangement, repeats?: Repeats): { readonly arr: Arrangeme
 /**
  * An arrangement as the model takes it, or why not. What the steps here refuse in their own words never reaches this;
  * what does is said as the model says it (a piece too long to play, most often). Its ending is settled first: `repeats`
- * is given by the steps that change how the parts repeat, which can leave it with nothing to say where it ends.
+ * is given by the steps that change how the parts repeat, which can leave it with nothing to say where it ends. And it
+ * says the version its parts need, which a step may have changed either way.
  */
 function checked(next: Arrangement, said?: string, repeats?: Repeats): Edit {
-    const { arr, note: also } = settled(next, repeats);
+    const { arr: its, note: also } = settled(next, repeats);
+    const arr = { ...its, version: versionOf(its) };
     const note = [said, also].filter((n): n is string => n !== undefined).join(' ') || undefined;
     const problems = validateArrangement(arr);
     if (problems.length === 0) return done(arr, note);
@@ -161,7 +163,7 @@ const NO_PART = 'That part is not in the piece any more.';
 
 /** What a part is called from what it is, where its file gives it no name of its own. */
 const KIND_NAMES: Readonly<Record<string, string>> = {
-    rhythm: 'Fruit', syllables: 'Syllables', pitch: 'Bells', handsigns: 'Hand signs', notation: 'Stave cards', pitches: 'Note cards',
+    rhythm: 'Fruit', syllables: 'Rhythm', pitch: 'Bells', handsigns: 'Hand signs', notation: 'Stave cards', pitches: 'Note cards',
 };
 
 /**
@@ -258,7 +260,7 @@ export function addPart(arr: Arrangement | null, resource: BoardResource, bringi
     if (arr === null) {
         const d = resource.definition;
         return checked({
-            version: ARRANGEMENT_VERSION, id: bringing.pieceId ?? 'my-piece', title: PIECE_TITLE,
+            version: versionOf({ parts: [part] }), id: bringing.pieceId ?? 'my-piece', title: PIECE_TITLE,
             tempo: d.tempo, countIn: d.countIn, time: its, beat: resource.sound.beat, parts: [part],
         });
     }
@@ -400,8 +402,8 @@ export interface ShownChoice {
     readonly label: string;
 }
 
-/** Whether two ways of showing a part are the same lane: the same cards, or the stave (whatever its colours and names). */
-export const sameLane = (a: Representation, b: Representation): boolean => (a.as === 'stave' ? b.as === 'stave' : b.as === 'cards' && a.set === b.set);
+/** Whether two ways of showing a part are the same lane: the same cards, the stave (whatever its colours and names), or one line. */
+export const sameLane = (a: Representation, b: Representation): boolean => (a.as === 'cards' ? b.as === 'cards' && a.set === b.set : a.as === b.as);
 
 const CARDS_OFFERED: readonly { readonly set: string; readonly label: string }[] = [
     { set: 'syllables', label: 'Syllables' },
@@ -413,20 +415,27 @@ const CARDS_OFFERED: readonly { readonly set: string; readonly label: string }[]
 ];
 
 /**
- * The ways a part can be shown in this piece, each one that its music has the cards or the notes for: a rhythm as
- * syllables or fruit; a tune on the stave, as bells, hand signs or note cards, or as the syllables of its rhythm. The
+ * The ways a part can be shown in this piece, each one that its music has the cards or the notes for: a rhythm on one
+ * line, as syllables or as fruit; a tune on the stave, as bells, hand signs or note cards, or as the syllables of its rhythm. The
  * way it is shown now is among them wherever it can be shown at all. A tune's stave keeps the colours and names it has,
  * or is written with its pitches named and no colours where it has not been on the stave before.
+ *
+ * Written note cards are pitch names and nothing else, and no pitch is named over do re mi (lanesOfPiece): where another
+ * part is shown as bells or hand signs they would look as the stave cards do, so they are offered only to a part that is
+ * set so already.
  */
 export function shownChoices(arr: Arrangement, part: Part): ShownChoice[] {
     const stave: Representation = part.shown.as === 'stave' ? part.shown : { as: 'stave', colours: false, names: true };
     // One rule decides: a way is offered where the part's lane can be drawn that way (a rhythm has no pitches for the
-    // stave or the bells; a tune has no fruit).
+    // stave or the bells; a tune has no fruit, and pitches that a line has no places for).
     const all: ShownChoice[] = [
         { shown: stave, label: 'The stave' },
+        { shown: { as: 'line' }, label: 'Notes on a line' },
         ...CARDS_OFFERED.map((c): ShownChoice => ({ shown: { as: 'cards', set: c.set }, label: c.label })),
     ];
-    return all.filter((c) => laneOf(arr, { ...part, shown: c.shown }).ok);
+    const solfa = arr.parts.some((p) => p.id !== part.id && inSolfa(p));
+    const names = (shown: Representation): boolean => shown.as === 'cards' && shown.set === 'pitches';
+    return all.filter((c) => laneOf(arr, { ...part, shown: c.shown }).ok && !(solfa && names(c.shown) && !names(part.shown)));
 }
 
 /** The piece with a part shown another way; refused, with why, where its music cannot be shown so. */
@@ -560,10 +569,13 @@ export function setEnds(arr: Arrangement, ends: number | null): Edit {
     return ends === arr.ends ? done(arr) : checked({ ...arr, ends });
 }
 
-/** What a tune's tonic is called on the page: where its do is, or its key. Null for a rhythm and for written pitches, which have none. */
+/**
+ * What a tune's tonic is called on the page: its key, as on the pages it is made on. (For bells and hand signs it is where
+ * do is put; do is the first note of the key, whichever is chosen, so it is never said to be on a pitch.) Null for a
+ * rhythm and for written pitches, which have none.
+ */
 export function tonicLabel(part: Pick<Part, 'music'>): string | null {
-    if (part.music.kind !== 'pitch' || part.music.tonal === 'written') return null;
-    return part.music.tonal === 'do' ? 'Do is on' : 'Key';
+    return part.music.kind !== 'pitch' || part.music.tonal === 'written' ? null : 'Key';
 }
 
 const pitchClass = (midi: number): number => ((midi % 12) + 12) % 12;
@@ -571,7 +583,7 @@ const pitchClass = (midi: number): number => ((midi % 12) + 12) % 12;
 /**
  * The one pitch do is put on for a name: the app's own do of that name where it has one (KEY_RANGE: the B flat below
  * middle C to the F above it, which is every do a board can be made with), and for the four names it has none of (F
- * sharp to A) the pitch just above them. So do on G is the G above middle C, where a tune written in G has its own do.
+ * sharp to A) the pitch just above them. So in the key of G it is the G above middle C, where a tune written in G has its own do.
  */
 export const doOn = (pitch: number): number => KEY_RANGE.low + ((pitchClass(pitch) - pitchClass(KEY_RANGE.low) + 12) % 12);
 
@@ -581,7 +593,7 @@ export const doOn = (pitch: number): number => KEY_RANGE.low + ((pitchClass(pitc
  * for a rhythm, which has no pitch, or for written pitches, which have no do. The tonic it has is among them.
  *
  * Each is a pitch, as a MIDI note number. For a tune with a do it is the one pitch the app has for that name (doOn):
- * "do on G" is one sound, however the lane is drawn and wherever the tune was made, and it is not offered where the
+ * the key of G is one sound, however the lane is drawn and wherever the tune was made, and it is not offered where the
  * lane cannot show the tune from there. A tune in a key is written on the stave, whose keys are filed under their own
  * numbers (STAVE_KEYS): for it, the nearest pitch of that name to where it was made from which it can be shown.
  */
@@ -619,7 +631,7 @@ export function setTonic(arr: Arrangement, id: string, tonic: number | null): Ed
     const part = found(arr, id);
     if (!part) return refused(NO_PART);
     if (part.music.kind !== 'pitch') return refused(`"${part.name}" is a rhythm: it has no pitch to move.`);
-    if (part.music.tonal === 'written') return refused(`"${part.name}" is written pitches, which have no do to put anywhere else. To change its notes, change its board where it was made and add it again.`);
+    if (part.music.tonal === 'written') return refused(`"${part.name}" is written pitches, which have no key to change. To change its notes, change its board where it was made and add it again.`);
     const own = part.music.definition.tonic;
     const to = tonic === null || tonic === own ? undefined : tonic;
     if (to === part.tonic) return done(arr);
@@ -628,18 +640,19 @@ export function setTonic(arr: Arrangement, id: string, tonic: number | null): Ed
     const moved: Part = to === undefined ? without(part, 'tonic') : { ...part, tonic: to };
     if (to !== undefined && laneOf(arr, part).ok) {
         const lane = laneOf(arr, moved);
-        if (lane.ok === false) return refused(`"${part.name}" cannot be shown as it is from ${keyName(to)}. ${lane.why}`);
+        if (lane.ok === false) return refused(`"${part.name}" cannot be shown as it is in ${keyName(to)}. ${lane.why}`);
     }
     return checked(withPart(arr, id, () => moved));
 }
 
-/** Where a tune's tonic is in this piece, in a few words: "do on C", "in G major", and where it was made if a teacher has moved it. Nothing for a rhythm; written pitches say that they are. */
+/** The key a tune is in, in this piece, in a few words: "in C" of bells, "in G major" of a tune on the stave, and the one it was made in if a teacher has moved it. Nothing for a rhythm; written pitches say that they are. */
 export function tonalSaid(part: Part): string | null {
     if (part.music.kind !== 'pitch') return null;
-    if (part.music.tonal === 'written') return 'written pitches, with no do';
+    if (part.music.tonal === 'written') return 'written pitches, with no key';
     const now = tonicOf(part)!;
     const own = part.music.definition.tonic;
-    const say = (tonic: number): string => (part.music.kind === 'pitch' && part.music.tonal === 'key' ? `in ${keyName(tonic)} major` : `do on ${keyName(tonic)}`);
+    const major = part.music.tonal === 'key' ? ' major' : '';
+    const say = (tonic: number): string => `in ${keyName(tonic)}${major}`;
     return now === own ? say(now) : `${say(now)} here (made ${say(own)})`;
 }
 
@@ -647,7 +660,7 @@ export function tonalSaid(part: Part): string | null {
 export interface TonalProposal {
     readonly part: string;
     readonly tonic: number;
-    /** What the press is called: `Try "Bells" with do on G`. */
+    /** What the press is called: `Try "Bells" in G`. */
     readonly label: string;
 }
 
@@ -670,8 +683,8 @@ export function tonalProposals(arr: Arrangement): TonalProposal[] {
             if (pitchClass(tonicOf(part)!) === to) continue;
             const choice = tonicChoices(arr, part).find((c) => pitchClass(c.value) === to);
             if (!choice) continue;
-            const where = part.music.kind === 'pitch' && part.music.tonal === 'key' ? `in ${keyName(choice.value)} major` : `with do on ${keyName(choice.value)}`;
-            out.push({ part: part.id, tonic: choice.value, label: `Try "${part.name}" ${where}` });
+            const major = part.music.kind === 'pitch' && part.music.tonal === 'key' ? ' major' : '';
+            out.push({ part: part.id, tonic: choice.value, label: `Try "${part.name}" in ${keyName(choice.value)}${major}` });
         }
         if (out.length > 0) return out;
     }
@@ -717,8 +730,9 @@ const KIND_WORDS: Readonly<Record<string, string>> = {
 
 /** What a part is, in a few words: what it was made as, and how long its own music is. */
 export function kindWords(part: Part): string {
-    // A part that was not brought from anywhere (the model allows one) is said by its music alone.
-    const made = part.from?.set;
+    // A part that was not brought from anywhere (the model allows one) is said by its music alone. So is a rhythm on a
+    // line: what stands in its lane is neither a syllable nor a fruit, whichever cards it was made of.
+    const made = part.shown.as === 'line' ? undefined : part.from?.set;
     const kind = made !== undefined && Object.hasOwn(KIND_WORDS, made) ? KIND_WORDS[made] : part.music.kind === 'rhythm' ? 'Rhythm' : 'Tune';
     return `${kind}, ${beats(ownBeats(part))}`;
 }

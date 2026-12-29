@@ -10,19 +10,19 @@
 // pages and tiles kept as they are laid out and a step, with its own timing, for each card in reading order, plus the
 // Backing track (the clicks) and the Full track (the clicks and the instrument on every syllable). A tile that is not
 // one of the area's cards (a picture the teacher added) is kept on its page and left out of the timing.
+//
+// A video already made is made again another way, from the music it holds (compile-again.ts).
 // Pure: no page, no audio context.
 
 import { sha256Bytes, toHex } from '../assets/sha256';
-import type { LanesStyle } from '../lanes/layout';
 import { LEVELS } from '../audio/levels';
 import { type Hit, mixHits, SAMPLE_RATE } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
 import { FIRST_GRID, withGrid, type BoardKept } from '../geometry/board-grid';
 import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../music/pitch';
-import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition } from '../music/rhythm';
-import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type BoardResource, type ProjectDraft, type SaveFile } from '../project';
-import { followCanon, followRound, placesByIdentity, type CanonMarks, type ClearedMark, type EntryKeys, type RoundLoop } from '../project/marks';
-import { boardInLanes, lanesStart, styleAgain } from './board-lanes';
+import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition, type Schedule } from '../music/rhythm';
+import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type BoardResource, type ProjectDraft, type ResourceSound, type SaveFile } from '../project';
+import { boardInLanes, lanesStart } from './board-lanes';
 import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
 import { pitchHitsOf } from './compile-pitch';
@@ -59,60 +59,35 @@ export interface BoardInput {
     readonly tonic?: number;
     /** Whether the Full track has the steady beat under the sounds (it does if left out). The Backing track is the beat either way. */
     readonly beat?: boolean;
-    /** The grid the board is on, kept with its video so that the board comes back on it; the first one if left out. Not asked where `settings` are given, which hold it. */
+    /** The grid the board is on, kept with its video so that the board comes back on it; the first one if left out. */
     readonly grid?: BoardKept;
-    /** The settings the project carries (its style, grid and so on), where a board is made again and what the person chose must stay. */
-    readonly settings?: ProjectDraft['settings'];
-    /**
-     * With `settings`: the lanes style the video they come from is owed, being on the conveyor only because the lanes
-     * could not show its board (none, if left out or false). Where it is owed one and they can show this board, the
-     * video goes back into it (styleAgain).
-     */
-    readonly lanesOwed?: LanesStyle | false;
     /** Beats of clicks before the first card; 4 if left out. */
     readonly countIn?: number;
     /** The cards the board is made from (a resource set's id), recorded with its music; the area's name if left out. */
     readonly set?: string;
-    /**
-     * The round loop and the canon's marks on the video a board is made again from (the Result view), and the tile each
-     * place they name is on. Each mark goes with its tile into the video made again; one whose tile is not a card of
-     * the board, or that the cards' order leaves out of order, is cleared and listed in `cleared`.
-     */
-    readonly marks?: BoardMarks;
     readonly date?: string;
 }
 
-/** Where a tile is on the board: its page, and its number among that page's tiles as `pages` lists them. */
-export interface TilePlace {
-    readonly page: number;
-    readonly tile: number;
-}
-
-/** The marks on a video: places in its two lists of tiles, and the tile of the board at each place (null for none). */
-export interface BoardMarks {
-    /** Places in the drawn order, `order`. */
-    readonly round: RoundLoop;
-    /** Places in the song's list of tiles, `list`. */
-    readonly canon: CanonMarks;
-    readonly order: readonly (TilePlace | null)[];
-    readonly list: readonly (TilePlace | null)[];
-}
+/** How a board's cards are played: what the Audio panel chooses, and the cards it chooses it for. */
+export type Played = Pick<BoardInput, 'title' | 'area' | 'set' | 'tempo' | 'instrument' | 'sound' | 'tonic' | 'beat' | 'countIn'>;
 
 export class BoardError extends Error {
     constructor(message: string) { super(message); this.name = 'BoardError'; }
 }
 
-export interface CompiledBoard {
+/** A made project, and its two tracks. */
+export interface CompiledAudio {
     readonly project: SaveFile;
     readonly full: Uint8Array;
     readonly backing: Uint8Array;
     readonly fileNames: { readonly full: string; readonly backing: string };
     readonly seconds: number;
+}
+
+export interface CompiledBoard extends CompiledAudio {
     /** How many cards were timed, and how many tiles were left out because they are not cards. */
     readonly timed: number;
     readonly skipped: number;
-    /** The marks (`marks`) that could not go with their tiles, to be said; none where no marks were given. */
-    readonly cleared: readonly ClearedMark[];
     /**
      * Whether See Song's lanes can show the board, and where they cannot show a board of bells, why not (boardInLanes).
      * A video starts in the lanes where they can.
@@ -126,143 +101,122 @@ export { readingOrder };
 
 const assetId = (bytes: Uint8Array): string => `sha256:${toHex(sha256Bytes(bytes))}`;
 
-/**
- * A board's two tracks, as WAV files named as a board's are, and their asset records: the Backing track is the beat; the
- * Full track the beat (unless `beat` is false) with the sounds.
- */
-export function boardTracks(clicks: readonly Hit[], sounds: readonly Hit[], seconds: number, beat: boolean | undefined) {
-    const backing = encodeWav(mixHits([...clicks], seconds), SAMPLE_RATE);
-    const full = encodeWav(mixHits([...(beat === false ? [] : clicks), ...sounds], seconds), SAMPLE_RATE);
-    const fileNames = { full: 'my-board-full.wav', backing: 'my-board-backing.wav' };
-    const fullId = assetId(full), backingId = assetId(backing);
-    const assets: AssetRecord[] = [
-        { id: fullId, kind: 'audio', bytes: full.length, name: fileNames.full },
-        { id: backingId, kind: 'audio', bytes: backing.length, name: fileNames.backing },
-    ];
-    return { full, backing, fileNames, assets, audio: { full: fullId, backing: backingId } };
-}
+/** What a board's two tracks are called: by this a saved video is known to be timed to the tracks made for it. */
+export const TRACK_NAMES = { full: 'my-board-full.wav', backing: 'my-board-backing.wav' } as const;
 
-/**
- * The marks of the video a board is made again from (`marks`), each moved to where its tile is on the board made again,
- * whose cue at each step is the tile `steps` gives. A mark is never moved onto another tile: one whose tile is not a cue
- * any more, or that the cues' order leaves out of order, is cleared and listed. With no marks, nothing is marked.
- */
-export function marksFollowing(marks: BoardMarks | undefined, steps: readonly TilePlace[], settings: ProjectDraft['settings']): {
-    round: RoundLoop; settings: ProjectDraft['settings']; cleared: ClearedMark[];
-} {
-    if (!marks) return { round: { start: -1, end: -1 }, settings, cleared: [] };
-    const cues: EntryKeys[] = steps.map((o) => ({ tile: `${o.page}/${o.tile}` }));
-    const keys = (tiles: readonly (TilePlace | null)[]): EntryKeys[] => tiles.map((t) => (t ? { tile: `${t.page}/${t.tile}` } : {}));
-    const r = followRound(marks.round, placesByIdentity(keys(marks.order), cues));
-    const c = followCanon(marks.canon, placesByIdentity(keys(marks.list), cues), marks.list.length);
-    return {
-        round: r.round,
-        settings: {
-            ...settings,
-            style: {
-                ...settings.style, canonEntries: c.marks.entries, canonStarts: c.marks.starts, canonEnds: c.marks.ends,
-                canonLoopStart: c.marks.loopStart, canonLoopEnd: c.marks.loopEnd,
-            },
-        },
-        cleared: [...r.cleared, ...c.cleared],
-    };
-}
 /** Middle C as a MIDI note: do of C major. */
 const C_MAJOR = 60;
 /** How loud an instrument's sound is on a rhythm board: a clap's level in the app's one table (src/audio/levels.ts). */
 const HIT_GAIN = LEVELS.clap;
 
+/** What is said of a board that has pictures and none that sounds; and of one from a file, which may have been made on another page. */
+export const NO_CARD = 'None of the pictures on this board is a card this page can play. Add a card first.';
+export const NO_CARD_OPENED = 'None of the pictures on this board is a card this page can play. Add a card first, or open the board on the page it was made on.';
+
+/** What `make` makes. Why it cannot be is said as a BoardError. */
+function orSay<T>(make: () => T): T {
+    try { return make(); } catch (e) { throw new BoardError((e as Error).message); }
+}
+
+/** What a rhythm or a tune is played with, as a project keeps it: a sound that is not known is a bell; an instrument that is not is refused. */
+export function soundOf(kind: BoardResource['kind'], { instrument, sound, beat }: Pick<Played, 'instrument' | 'sound' | 'beat'>): ResourceSound {
+    if (kind === 'pitch') return { sound: pitchSoundFor(sound ?? '') ? sound! : DEFAULT_PITCH_SOUND, beat: beat !== false };
+    if (!instrumentFor(instrument ?? '')) throw new BoardError(`There is no instrument called "${String(instrument).slice(0, 40)}".`);
+    return { instrument: instrument!, beat: beat !== false };
+}
+
+/** A rhythm or a tune that can be played, or a BoardError saying why it cannot. */
+export const playable = (kind: BoardResource['kind'], definition: unknown): BoardResource['definition'] => orSay(() => (kind === 'pitch' ? parsePitch(definition) : parseRhythm(definition)));
+
+/**
+ * Cards as a board's music, one event for each in the order they are given: what the tracks are made from, kept with the
+ * project so that the board can be opened and made again as it was (format 0.2.1 `resources`).
+ *
+ * The pitch model (src/music/pitch.ts) writes a tune as scale points in a key. Notation cards are written pitches, with no
+ * key signature: as a tune they are in C major, the key with no sharps or flats, so each sounds at the pitch written. Pitch
+ * cards are scale points already, in the key the teacher chose.
+ */
+export function musicOfCards(cards: readonly { readonly card: string; readonly beats?: number }[], input: Played): BoardResource {
+    const kind = input.area === 'pitch' ? 'pitch' : 'rhythm', sound = soundOf(kind, input);
+    if (cards.length > RHYTHM_LIMITS.events.max) throw new BoardError(`A board can be timed up to ${RHYTHM_LIMITS.events.max} cards long; this one has ${cards.length}. Take some off, or make a second board.`);
+    const written = (card: string) => Object.hasOwn(CARD_PITCHES, card);
+    const eventOf = kind === 'pitch'
+        ? ({ card, beats }: { card: string; beats?: number }) => ({ ...(written(card) ? scalePointOf(C_MAJOR, CARD_PITCHES[card])! : CARD_NOTES[card]), beats: beats ?? 1 })
+        : ({ card }: { card: string }) => ({ beats: CARD_LENGTH[card] ?? 1, onsets: CARD_BEATS[card] });
+    const definition = playable(kind, {
+        version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4,
+        ...(kind === 'pitch' ? { tonic: cards.some(({ card }) => written(card)) ? C_MAJOR : (input.tonic ?? C_MAJOR) } : {}),
+        events: cards.map((c, i) => ({ id: `card-${i + 1}`, ...eventOf(c) })),
+    });
+    return { id: 'board', kind, set: input.set ?? kind, definition: JSON.parse(JSON.stringify(definition)), sound };
+}
+
+/** When each event of a board's music starts and ends, and each of its beats and sounds. */
+export const scheduleOf = ({ kind, definition }: Pick<BoardResource, 'kind' | 'definition'>): Schedule => (
+    schedule(kind === 'pitch' ? toRhythm(definition as PitchDefinition) : definition as RhythmDefinition));
+
+/**
+ * A board's music as its two tracks, WAV files named as a board's are, with their asset records and how long they are:
+ * the Backing track is the beat; the Full track the beat (unless the music is played without it) with the sounds.
+ */
+export function tracksOf(music: BoardResource) {
+    const sched = scheduleOf(music);
+    let clicks: Hit[], sounds: Hit[], seconds: number;
+    if (music.kind === 'pitch') ({ clicks, bells: sounds, seconds } = orSay(() => pitchHitsOf(music.definition as PitchDefinition, music.sound.sound)));
+    else {
+        const voices = instrumentFor(music.sound.instrument ?? '')!.voices();
+        clicks = clickHits(sched);
+        sounds = sched.events.flatMap((e) => e.onsets).map((at, n) => ({ at, voice: voices[n % voices.length], gain: HIT_GAIN }));
+        seconds = tracksSeconds(sched);
+    }
+    const backing = encodeWav(mixHits([...clicks], seconds), SAMPLE_RATE);
+    const full = encodeWav(mixHits([...(music.sound.beat ? clicks : []), ...sounds], seconds), SAMPLE_RATE);
+    const fullId = assetId(full), backingId = assetId(backing);
+    const assets: AssetRecord[] = [
+        { id: fullId, kind: 'audio', bytes: full.length, name: TRACK_NAMES.full },
+        // With no sound on the board (every card a rest) the two tracks are one: the beat. It is listed once.
+        ...(backingId === fullId ? [] : [{ id: backingId, kind: 'audio' as const, bytes: backing.length, name: TRACK_NAMES.backing }]),
+    ];
+    return { full, backing, fileNames: TRACK_NAMES, seconds, assets, audio: { full: fullId, backing: backingId } };
+}
+
+/** A made project as a file, by the way Save goes. Throws a BoardError where the project is not whole. */
+export function fileOf(draft: ProjectDraft, date = GENERATED_AT): SaveFile {
+    const { model, issues } = buildModel(draft);
+    if (issues.length > 0) throw new BoardError(`The board could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);
+    return serialize(model, { date });
+}
+
 /** The project and tracks for a board. Throws a BoardError saying what is wrong (no cards, too many, a bad tempo or instrument). */
 export function compileBoard(input: BoardInput): CompiledBoard {
-    const pitch = input.area === 'pitch';
-    const instrument = pitch ? undefined : instrumentFor(input.instrument ?? '');
-    if (!pitch && !instrument) throw new BoardError(`There is no instrument called "${String(input.instrument).slice(0, 40)}".`);
-
-    const ordered: { page: number; tile: number; card: string; beats: number }[] = [];
+    const ordered: { page: number; tile: number; card: string; beats?: number }[] = [];
     let skipped = 0;
-    const known = pitch ? { ...CARD_NOTES, ...CARD_PITCHES } : CARD_BEATS;
+    const known = input.area === 'pitch' ? { ...CARD_NOTES, ...CARD_PITCHES } : CARD_BEATS;
     input.pages.forEach((page, p) => {
         for (const t of readingOrder(page.tiles)) {
             const { card, beats } = page.tiles[t];
-            if (card !== undefined && Object.hasOwn(known, card)) ordered.push({ page: p, tile: t, card, beats: pitch ? (beats ?? 1) : (CARD_LENGTH[card] ?? 1) });
+            if (card !== undefined && Object.hasOwn(known, card)) ordered.push({ page: p, tile: t, card, beats });
             else skipped++;
         }
     });
-    if (ordered.length === 0) throw new BoardError('Put at least one card on the board first.');
-    if (ordered.length > RHYTHM_LIMITS.events.max) throw new BoardError(`A board can be timed up to ${RHYTHM_LIMITS.events.max} cards long; this one has ${ordered.length}. Take some off, or make a second board.`);
+    if (ordered.length === 0) throw new BoardError(skipped > 0 ? NO_CARD : 'Put at least one card on the board first.');
+    const music = musicOfCards(ordered, input), { events } = scheduleOf(music);
+    const { full, backing, fileNames, seconds, assets, audio } = tracksOf(music);
 
-    let sched: ReturnType<typeof schedule>;
-    let clicks: Hit[], sounds: Hit[], seconds: number;
-    let definition: BoardResource['definition'];
-    // The board's tune where it is one of pitches: what the lanes are asked whether they can show (boardInLanes).
-    let tune: PitchDefinition | null = null;
-    try {
-        if (pitch) {
-            // The pitch model (src/music/pitch.ts) writes a tune as scale points in a key. Notation cards are written
-            // pitches, with no key signature: as a tune they are in C major, the key with no sharps or flats, so each
-            // sounds at the pitch written. Pitch cards are scale points already, in the key the teacher chose.
-            const written = ordered.some((o) => Object.hasOwn(CARD_PITCHES, o.card));
-            const tonic = written ? C_MAJOR : (input.tonic ?? C_MAJOR);
-            const noteOf = (card: string) => (Object.hasOwn(CARD_PITCHES, card) ? scalePointOf(C_MAJOR, CARD_PITCHES[card])! : CARD_NOTES[card]);
-            const def: PitchDefinition = parsePitch({
-                version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4, tonic,
-                events: ordered.map((o, i) => ({ id: `card-${i + 1}`, ...noteOf(o.card), beats: o.beats })),
-            });
-            definition = def;
-            tune = def;
-            sched = schedule(toRhythm(def));
-            ({ clicks, bells: sounds, seconds } = pitchHitsOf(def, input.sound));
-        } else {
-            const def: RhythmDefinition = parseRhythm({
-                version: 1, id: 'my-board', title: input.title, tempo: input.tempo, beatsPerBar: 4, countIn: input.countIn ?? 4,
-                events: ordered.map((o, i) => ({ id: `card-${i + 1}`, beats: o.beats, onsets: CARD_BEATS[o.card] })),
-            });
-            definition = def;
-            sched = schedule(def);
-            seconds = tracksSeconds(sched);
-            const voices = instrument!.voices();
-            let n = 0;
-            sounds = [];
-            for (const e of sched.events) for (const at of e.onsets) sounds.push({ at, voice: voices[n++ % voices.length], gain: HIT_GAIN });
-            clicks = clickHits(sched);
-        }
-    } catch (e) {
-        throw new BoardError((e as Error).message);
-    }
-    const { full, backing, fileNames, assets, audio } = boardTracks(clicks, sounds, seconds, input.beat);
-
-    // The marks on the video it is made again from go with their cards (KD83). Made again from the same board, every card
-    // is where it was; a mark is never moved onto another card, so one that cannot follow its own is cleared, and said.
-    // A video made for the first time starts in the lanes where they can show its board (a board of bells the stave can
-    // write), and on the conveyor where they cannot. Made again, it keeps the style it was given, but for the one the
-    // lanes come back to (styleAgain).
-    const set = input.set ?? (pitch ? 'pitch' : 'rhythm');
-    const lanes = boardInLanes(set, tune);
-    const given: ProjectDraft['settings'] = input.settings
-        ? { ...input.settings, style: styleAgain(input.settings.style, input.lanesOwed ?? false, lanes.ok) }
-        : { style: lanes.ok ? lanesStart() : defaultStyle(), grid: withGrid(defaultGrid(), input.grid ?? FIRST_GRID), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' };
-    const { round, settings, cleared } = marksFollowing(input.marks, ordered, given);
-
-    const draft: ProjectDraft = {
+    // It starts in the lanes where they can show its board (a board of bells the stave can write), and on the conveyor
+    // where they cannot.
+    const lanes = boardInLanes(music.set, music.kind === 'pitch' ? music.definition as PitchDefinition : null);
+    const project = fileOf({
         title: input.title,
         mode: 'karaoke',
         pages: input.pages.map((p) => ({ width: p.width, height: p.height, legacySequence: [], tiles: p.tiles.map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, picture: t.picture })) })),
-        steps: ordered.map((o, i) => ({ page: o.page, sym: o.tile, timing: { start: sched.events[i].start, end: sched.events[i].end, direction: '' } })),
-        round,
-        settings,
+        steps: ordered.map((o, i) => ({ page: o.page, sym: o.tile, timing: { start: events[i].start, end: events[i].end, direction: '' } })),
+        round: { start: -1, end: -1 },
+        settings: { style: lanes.ok ? lanesStart() : defaultStyle(), grid: withGrid(defaultGrid(), input.grid ?? FIRST_GRID), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' },
         names: { pdfName: '', imageNames: [], audioVocalName: fileNames.full, audioBackingName: fileNames.backing },
         assets,
         audio,
-        // What it was made from and how it was played, so the board can be opened and made again as it was (format 0.2.1).
-        resources: [{
-            id: 'board', kind: pitch ? 'pitch' : 'rhythm', set,
-            definition: JSON.parse(JSON.stringify(definition)),
-            sound: pitch
-                ? { sound: pitchSoundFor(input.sound ?? '') ? input.sound! : DEFAULT_PITCH_SOUND, beat: input.beat !== false }
-                : { instrument: instrument!.id, beat: input.beat !== false },
-        }],
-    };
-    const { model, issues } = buildModel(draft);
-    if (issues.length > 0) throw new BoardError(`The board could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);
-    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, seconds, timed: ordered.length, skipped, cleared, lanes };
+        resources: [music],
+    }, input.date);
+    return { project, full, backing, fileNames, seconds, timed: ordered.length, skipped, lanes };
 }

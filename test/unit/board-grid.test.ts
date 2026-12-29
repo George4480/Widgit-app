@@ -1,14 +1,16 @@
 // The grid of a board of cards, chosen by the teacher (src/geometry/board-grid.ts): the cells of any grid (grid-slots.ts
 // there), the cards already on the board laid again on another (src/teach/lay-again.ts), and the grid as a saved project
-// holds it (normalizeGrid, src/project/defaults.ts) and as its video is made with it (src/teach/compile-board.ts).
+// holds it (normalizeGrid, src/project/defaults.ts) and as its video is made with it (src/teach/compile-board.ts), and
+// made again (compile-again.ts).
 import { describe, expect, it } from 'vitest';
 import { FIRST_GRID, GRID_MOST, gridOf, readGrid, readRunsOn, sameGrid, withGrid, type BoardGrid, type BoardKept } from '../../src/geometry/board-grid';
 import { BOARD_GRID, boardCells, firstFreeCell, gridCells } from '../../src/geometry/grid-slots';
 import type { Box } from '../../src/geometry/keep-shape';
 import { AssetStore } from '../../src/assets';
-import { loadProject, migrate, type ProjectModel } from '../../src/project';
+import { loadProject, migrate, toDraft, type ProjectModel } from '../../src/project';
 import { defaultGrid, normalizeGrid } from '../../src/project/defaults';
 import type { Issue } from '../../src/project/issues';
+import { compileAgain } from '../../src/teach/compile-again';
 import { compileBoard } from '../../src/teach/compile-board';
 import { GridsTried, layAgain, whichRunOn, type BoardNow, type Laid } from '../../src/teach/lay-again';
 import { readingOrder } from '../../src/teach/reading-order';
@@ -457,8 +459,10 @@ describe('the grid a project holds', () => {
         expect(opened.ok && opened.issues).toEqual([]);
         expect(gridOf(seen[0].settings.grid)).toEqual(grid(3, 1));
 
-        const { settings } = seen[0], again = compileBoard({ ...input, settings: { ...settings, grid: withGrid(settings.grid, grid(2, 2)) } });
-        expect(gridOf(again.project.gridConfig!)).toEqual(grid(2, 2));
+        // Made again with its audio changed, it is still on the grid it is on by then.
+        const video = toDraft(seen[0]), turned = { ...video, settings: { ...video.settings, grid: withGrid(video.settings.grid, grid(2, 2)) } };
+        const again = (its: typeof video) => gridOf(compileAgain({ title: 'My board', video: its, tempo: 100, instrument: 'clap' }).project.gridConfig!);
+        expect([again(video), again(turned)]).toEqual([grid(3, 1), grid(2, 2)]);
         // Nothing else of the video depends on it.
         const { gridConfig: _a, ...one } = first.project, { gridConfig: _b, ...other } = compileBoard(input).project;
         expect(one).toEqual(other);

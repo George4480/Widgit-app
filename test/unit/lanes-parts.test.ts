@@ -12,7 +12,8 @@
 // with no rest drawn in it; finished is a dimmed, empty ground, on a stave's paper too; starting again is a line with
 // which time through it is; a rest of its own music is a rest, and nothing else is. The piece drawn is the example
 // (src/teach/arrangement-demo.ts): a drum that repeats, a tune on the stave, bells that come in on beat five, and fruit
-// that have finished after beat four.
+// that have finished after beat four. Its drum is drawn in its cards but where a rhythm on one line is what is tested (at
+// the end): what a line has that a stave has not is what plays it, written under it and always in sight.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardsOfPiece, frameOf } from '../../src/ensemble/frame';
 import {
@@ -23,19 +24,21 @@ import {
     partsSizeFor, type PartsFit, type PartsGeometry, type PartsShape, type Rect,
 } from '../../src/lanes/layout';
 import { lengthOf, type Arrangement } from '../../src/music/arrangement';
-import { FREE, STAVE_KEYS, STAVE_PAGE, signsRoomOf, type StaveKey } from '../../src/notation/stave-board';
-import { paintLitBox, paintScene, type Scene } from '../../src/notation/stave-page';
+import { LINE, type LineScene } from '../../src/notation/rhythm-line';
+import { FREE, STAVE_KEYS, STAVE_PAGE, signsRoomOf, staveTop, type StaveKey } from '../../src/notation/stave-board';
+import { NOTE, paintLitBox, paintScene, type Scene } from '../../src/notation/stave-page';
 import type { BoardResource } from '../../src/project/resources';
 import { lanesOfPiece, partAt } from '../../src/teach/arrangement';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
-import { addPart, duplicatePart, setEntry, setShown, setWhenShorter, type Edit } from '../../src/teach/arrangement-edit';
+import { addPart, duplicatePart, removePart, setEntry, setShown, setTime, setVoice, setWhenShorter, type Edit } from '../../src/teach/arrangement-edit';
 import { REST_CARD } from '../../src/teach/lanes';
 import { cardBoard } from '../e2e/support/boards';
 import { contrastRatio, luminance, parseColour } from '../e2e/support/colour';
 import { recorder, type Call } from './recording-context';
 
 // The stave's own drawing is Notation's, tested with it (test/unit/stave-page.test.ts), and its shapes are Path2D, which
-// node has not got: the scene it is asked to draw is recorded on the context, and the lit box is watched.
+// node has not got: the scene it is asked to draw is recorded on the context, and the lit box is watched. So is a line's
+// (test/unit/rhythm-line.test.ts).
 vi.mock('../../src/notation/stave-page', async (real) => {
     const m = await real<typeof import('../../src/notation/stave-page')>();
     return {
@@ -44,6 +47,11 @@ vi.mock('../../src/notation/stave-page', async (real) => {
         paintLitBox: vi.fn(m.paintLitBox),
     };
 });
+
+vi.mock('../../src/notation/rhythm-line', async (real) => ({
+    ...await real<typeof import('../../src/notation/rhythm-line')>(),
+    paintLine: vi.fn((ctx: unknown, scene: unknown) => (ctx as { paintLine: (s: unknown) => void }).paintLine(scene)),
+}));
 
 beforeEach(() => {
     vi.mocked(paintScene).mockClear();
@@ -55,6 +63,7 @@ const S = P.space;
 const keyOf = (name: string): StaveKey => STAVE_KEYS.find((k) => k.name === name)!;
 const cards = (ties: boolean) => ({ as: 'cards', ties }) as const;
 const stave = (key: string) => ({ as: 'stave', key: keyOf(key) }) as const;
+const LINED = { as: 'line' } as const;
 const close = (a: number, b: number, by = 1e-6) => Math.abs(a - b) < by;
 
 // ---- Where things go ----
@@ -208,6 +217,9 @@ const SHAPES: Readonly<Record<string, PartsShape>> = {
     'two staves, in F and in D, in 3': { time: 3, lanes: [stave('F'), stave('D')] },
     'a stave and cards, no bars': { time: null, lanes: [stave('C'), cards(false)] },
     'cards alone, in 5': { time: 5, lanes: [cards(true)] },
+    'a rhythm on one line over bells, in 4': { time: 4, lanes: [LINED, cards(false)] },
+    'two rhythms on a line, no bars': { time: null, lanes: [LINED, LINED] },
+    'a rhythm on one line between two staves, in 3': { time: 3, lanes: [stave('D'), LINED, stave('F')] },
     'eight lanes in 2': { time: 2, lanes: [cards(true), stave('B♭'), cards(false), cards(true), cards(false), stave('C'), cards(true), cards(false)] },
 };
 
@@ -217,7 +229,7 @@ describe('a timeline: the whole piece on one line, each beat a column of the wid
     const wholeBars = (beats: number, time: number | null) => (time === null ? beats : Math.ceil(beats / time) * time);
 
     it('the key names used here are the stave\'s', () => {
-        expect(Object.values(SHAPES).flatMap((s) => s.lanes).every((l) => l.as === 'cards' || l.key !== undefined)).toBe(true);
+        expect(Object.values(SHAPES).flatMap((s) => s.lanes).every((l) => l.as !== 'stave' || l.key !== undefined)).toBe(true);
     });
 
     for (const [name, shape] of Object.entries(SHAPES)) {
@@ -349,15 +361,17 @@ const nameOf = (image: unknown): string => (image as { name?: string })?.name ??
 const BACKGROUND = '#ffffff';
 const LOOK = { background: BACKGROUND, card: (id: string) => pic(`card:${id}`), icon: (section: string) => pic(`icon:${section}`, 64, 64) };
 
-const EXAMPLE = demoArrangement();
 const done = (edit: Edit): Arrangement => { if (edit.ok === false) throw new Error(edit.why); return edit.arr; };
+/** The example as it is, its drum's rhythm on one line; and with it in its syllable cards, for the lanes of cards. */
+const ON_A_LINE = demoArrangement();
+const EXAMPLE = done(setShown(ON_A_LINE, 'part-1', { as: 'cards', set: 'syllables' }));
 
 interface Drawn { readonly calls: readonly Call[]; readonly g: PartsGeometry; readonly frame: PartsFrame; readonly w: number; readonly h: number; readonly r: ReturnType<typeof recorder> }
 
 /** The piece's timeline at `beat`, drawn: lanes `band` high, a ruler over them, each beat's column `column` wide, on a line of `beats` beats (the piece's own). */
-function timeline(arr: Arrangement, beat: number, column = 96, band = 112, beats = lengthOf(arr)): Drawn {
+function timeline(arr: Arrangement, beat: number, column = 96, band = 112, beats = lengthOf(arr), sight?: number): Drawn {
     const fit = { beats, band, labels: false, ruler: 32 } as const;
-    const frame = frameOf(arr, beat, LOOK, fit);
+    const frame = { ...frameOf(arr, beat, LOOK, fit), ...(sight === undefined ? {} : { sight }) };
     const size = partsSizeFor(partsShapeOf(frame), fit, column);
     const r = recorder();
     drawParts(r.ctx, size.width, size.height, frame);
@@ -1090,6 +1104,98 @@ describe('the lanes\' colours, and the lit box', () => {
     });
 });
 
+// Do is the first note of whatever key it is put in, and never a pitch. A piece's lanes are one over the other, beat by
+// beat, so a pitch written straight over a bell is read as what that bell is.
+describe('the names of pitches: none on any lane where one is in do re mi', () => {
+    const STAVE = { as: 'stave', colours: false, names: true } as const, BELLS_ID = 'part-3', TUNE_ID = 'part-2';
+    /** What each stave of the frame has written under its notes, down the lanes. */
+    const written = (arr: Arrangement) => [timeline(arr, 0), page(arr, 0)].map((d) =>
+        d.calls.filter((c) => c.name === 'paintScene').map((c) => (c.args[0] as Scene).names.map((n) => n.text).join(' ')));
+    /** The same on the page as on a page of a video. */
+    const both = (...staves: string[]) => [staves, staves];
+    const onStave = done(setShown(EXAMPLE, BELLS_ID, STAVE)), without = done(removePart(EXAMPLE, BELLS_ID)!);
+
+    it('none over the bells, nor over the hand signs', () => {
+        expect(EXAMPLE.parts.map((p) => p.shown)).toEqual([{ as: 'cards', set: 'syllables' }, STAVE, { as: 'cards', set: 'pitch' }, { as: 'cards', set: 'rhythm' }]);
+        expect(written(EXAMPLE)).toEqual(both(''));
+        expect(written(done(setShown(EXAMPLE, BELLS_ID, { as: 'cards', set: 'handsigns' })))).toEqual(both(''));
+    });
+
+    it('they are there in a piece with no such lane: its bells taken out, or put on the stave as well', () => {
+        expect(written(without)).toEqual(both('G A F♯ G'));
+        expect(written(onStave)).toEqual(both('G A F♯ G', 'C G'));
+    });
+
+    it('one lane of do re mi is enough, over the staves or under them, before it comes in and after it has finished', () => {
+        const again = done(duplicatePart(onStave, BELLS_ID)), id = again.parts.find((p) => !onStave.parts.some((q) => q.id === p.id))!.id;
+        const bells = done(setShown(again, id, { as: 'cards', set: 'pitch' })), its = bells.parts.find((p) => p.id === id)!, others = bells.parts.filter((p) => p.id !== id);
+        for (const parts of [[its, ...others], [...others, its]]) expect(written({ ...bells, parts })).toEqual(both('', ''));
+        for (const beat of [0, 4, 7]) expect(timeline(EXAMPLE, beat).calls.filter((c) => c.name === 'paintScene').map((c) => (c.args[0] as Scene).names)).toEqual([[]]);
+    });
+
+    it('what the part itself says is as its teacher left it, and is what counts where there are no bells', () => {
+        for (const arr of [EXAMPLE, without, onStave]) expect(arr.parts.find((p) => p.id === TUNE_ID)!.shown).toEqual(STAVE);
+        expect(written(done(setShown(without, TUNE_ID, { ...STAVE, names: false })))).toEqual(both(''));
+    });
+
+    // Cards with a pitch's name on them: the stave cards have it at their foot, and a written note card is nothing else.
+    const NOTES = cardBoard('notes.json', 'pitches', [['pitch-c4', 1], ['pitch-e4', 1], ['pitch-c5', 2]], { title: 'My Pitch card board' }).music;
+    const NOTES_ID = 'part-5';
+    const withNotes = done(addPart(EXAMPLE, NOTES, { file: 'notes.json' }));
+    const asCards = (arr: Arrangement, set: string) => done(setShown(arr, NOTES_ID, { as: 'cards', set }));
+    const noBells = (arr: Arrangement) => done(removePart(arr, BELLS_ID)!);
+    const laneOfNotes = (arr: Arrangement) => lanesOfPiece(arr).lanes.find((l) => l.id === NOTES_ID)!;
+    /** The pictures of its cards, the one on its lane's head, and the corner each length is written in. */
+    const seen = (arr: Arrangement) => {
+        const { content, card } = laneOfNotes(arr);
+        return content?.as === 'cards' ? { cards: content.items.map((i) => i.card), head: card, corner: (content as { corner?: string }).corner, lengths: content.lengths } : null;
+    };
+    const ALONE = { cards: ['staff-c4-bare', 'staff-e4-bare', 'staff-c5-bare'], head: 'staff-c4-bare', corner: 'top-right', lengths: true };
+
+    it.each(['pitch', 'handsigns'])('beside %s, a stave card is its note alone, and a written note card is that card too', (set) => {
+        const beside = done(setShown(withNotes, BELLS_ID, { as: 'cards', set }));
+        for (const its of ['notation', 'pitches']) {
+            const arr = asCards(beside, its);
+            expect(seen(arr), its).toEqual(ALONE);
+            // Drawn so on the page and in a video, and those are the pictures loaded for it: none with a name on it.
+            for (const d of [timeline(arr, 0), page(arr, 0)]) {
+                const drawn = cardsOf(d).map((c) => c.card);
+                expect(drawn).toEqual(expect.arrayContaining(ALONE.cards));
+                expect(drawn.filter((id) => /^(staff|pitch)-/.test(id) && !id.endsWith('-bare'))).toEqual([]);
+            }
+            expect(cardsOfPiece(arr).filter((id) => /^(staff|pitch)-/.test(id)).sort()).toEqual([...ALONE.cards].sort());
+        }
+    });
+
+    it('with no such lane they have their names, each in its own set\'s way', () => {
+        expect(seen(noBells(asCards(withNotes, 'notation')))).toEqual({ cards: ['staff-c4', 'staff-e4', 'staff-c5'], head: 'staff-c4', corner: 'top-right', lengths: true });
+        expect(seen(noBells(asCards(withNotes, 'pitches')))).toEqual({ cards: ['pitch-c4', 'pitch-e4', 'pitch-c5'], head: 'pitch-c4', corner: undefined, lengths: true });
+    });
+
+    it('that written note cards are on the stave is said, and only where they are; the part keeps its own choice', () => {
+        const SAID = 'Shown on the stave, with no pitch names, because the piece has do re mi in it.';
+        expect(laneOfNotes(asCards(withNotes, 'pitches')).instead).toBe(SAID);
+        expect(asCards(withNotes, 'pitches').parts.find((p) => p.id === NOTES_ID)!.shown).toEqual({ as: 'cards', set: 'pitches' });
+        // Stave cards are stave cards still, and with the bells gone the written note cards are themselves again.
+        for (const arr of [asCards(withNotes, 'notation'), noBells(asCards(withNotes, 'pitches'))]) expect(laneOfNotes(arr)).not.toHaveProperty('instead');
+        for (const lane of lanesOfPiece(asCards(withNotes, 'pitches')).lanes) if (lane.id !== NOTES_ID) expect(lane).not.toHaveProperty('instead');
+    });
+
+    it('what a part does on a beat is still said by its pitch: it is all a reader has of the note', () => {
+        for (const set of ['notation', 'pitches']) {
+            const arr = asCards(withNotes, set);
+            expect([0, 1, 2].map((b) => partAt(arr, arr.parts[4], b).words)).toEqual(['C', 'E', 'High C, held 2 beats (beat 1 of 2)']);
+        }
+    });
+
+    it('the picture on a lane\'s head is the first of its cards: a crotchet\'s for a rhythm on a line, none for the stave', () => {
+        expect(lanesOfPiece(EXAMPLE).lanes.map((l) => l.card)).toEqual(['ta', null, 'do', 'beet']);
+        expect(lanesOfPiece(ON_A_LINE).lanes[DRUM].card).toBe('ta');
+        const odd = { ...EXAMPLE, parts: EXAMPLE.parts.map((p) => (p.id === BELLS_ID ? { ...p, shown: { as: 'cards', set: 'kazoos' } as const } : p)) };
+        expect(lanesOfPiece(odd).lanes[BELLS]).toMatchObject({ card: null, section: null, content: null });
+    });
+});
+
 describe('words on the lanes', () => {
     it('which time through: 2nd, 3rd, 4th, and the teens', () => {
         expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111, 112].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st', '111th', '112th']);
@@ -1159,6 +1265,284 @@ describe('words on the lanes', () => {
                 // The beat before it comes in is the last of its bar wherever the part comes in on a bar's first beat.
                 if (time !== null && from % time === 0) expect(said[said.length - 1]).toBe(time);
             }
+        }
+    });
+});
+
+// A rhythm on one line with the untuned percussion it is played on under it, as the owner asked on 29 December 2026. What
+// is written on the line is test/unit/rhythm-line.test.ts's.
+describe('a lane that is a rhythm on one line', () => {
+    const linesIn = (d: Drawn) => d.calls.filter((c) => c.name === 'paintLine').map((c) => c.args[0] as LineScene);
+    /** What is written on the lanes in the size a line's instrument is: which words, where, and which call wrote them. */
+    const playsIn = (d: Drawn) => d.calls.map((c, at) => ({ c, at }))
+        .filter(({ c }) => c.name === 'fillText' && close(fontPx(String(c.state.font)), LINE.plays * S * d.g.scale))
+        .map(({ c, at }) => ({ words: c.args[0] as string, x: c.args[1] as number, y: c.args[2] as number, at, c }));
+    const widthOf = (d: Drawn, words: string) => { d.r.ctx.font = `700 ${LINE.plays * S * d.g.scale}px Andika`; return d.r.ctx.measureText(words).width; };
+    /** How far a word reaches over its baseline and under it, as a share of its size: the k of "Wood block", the p of "Clap". */
+    const OVER = 0.76, UNDER = 0.24;
+
+    it('is drawn on white paper as a stave is, on the columns the stave has', () => {
+        const d = timeline(ON_A_LINE, 0);
+        expect(d.frame.lanes.map((l) => l.content?.as)).toEqual(['line', 'stave', 'cards', 'cards']);
+        expect(partsShapeOf(d.frame)).toEqual({ time: 4, lanes: [LINED, stave('G'), cards(false), cards(true)] });
+        // The same frame as with its cards: nothing in it is moved by how the drum is shown.
+        const inCards = timeline(EXAMPLE, 0);
+        expect([d.w, d.h, d.g.layout, d.g.scale]).toEqual([inCards.w, inCards.h, inCards.g.layout, inCards.g.scale]);
+        const paper = paperOf(d, DRUM).rect, tune = paperOf(d, TUNE).rect;
+        expect(paper).toEqual({ ...tune, y: tune.y - laneRect(d, DRUM).height });
+        const [scene] = linesIn(d);
+        expect(linesIn(d)).toHaveLength(1);
+        expect(scene.boxes.map((b) => b.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect(scene.heads.map((h) => h.at)).toEqual([0, 1, 1, 2, 4, 5, 5, 6]);
+        expect(cardsOf(d).filter((c) => c.lane === DRUM)).toEqual([]);
+        // Its second time through is marked on it, as on any lane.
+        expect(textsOf(d).filter((t) => t.text === '2nd')).toHaveLength(1);
+    });
+
+    it('with no stave among the lanes it keeps room for its own clef, which is narrower, and for the time; with no bars, for the clef alone', () => {
+        const x0 = (time: number | null, lanes: PartsShape['lanes']) => { const g = partsGeometry(1280, 720, { time, lanes }); return { x: columnOf(g, g.areas[0], 0).x, u: S * g.scale }; };
+        for (const time of [4, 3, 2, null]) {
+            const none = x0(time, [cards(true), cards(false)]), line = x0(time, [LINED, cards(false)]), both = x0(time, [LINED, stave('C')]), alone = x0(time, [cards(true), stave('C')]);
+            const after = time === null ? P.lead : P.time;
+            expect(line.x - none.x, `${time}`).toBeCloseTo((LINE.clef.room + after) * line.u, 9);
+            expect(both.x, `${time}: beside a stave, the stave's`).toBeCloseTo(alone.x, 9);
+            expect(line.x).toBeLessThan(both.x);
+        }
+    });
+
+    it('lights its own box on the beat now while its part plays or rests, as a stave does, and none while it waits or once it has finished', () => {
+        const lit = (arr: Arrangement, beat: number) => {
+            vi.mocked(paintLitBox).mockClear();
+            const d = timeline(arr, beat);
+            const calls = vi.mocked(paintLitBox).mock.calls;
+            return [DRUM, TUNE].map((lane) => calls.filter((c) => { const r = c[1], a = laneRect(d, lane); return r.y >= a.y - 1e-9 && r.y < a.y + a.height; })
+                .map((c) => { expect(c[1]).toEqual(boxRectOf(d.g, d.g.areas[lane], beat)); return beat; }));
+        };
+        expect(lit(ON_A_LINE, 0)).toEqual([[0], [0]]);
+        // On the second beat of a sound that is held, too.
+        expect(lit(ON_A_LINE, 3)).toEqual([[3], [3]]);
+        expect(lit(ON_A_LINE, -1)).toEqual([[], []]);
+        const late = done(setEntry(done(setWhenShorter(ON_A_LINE, 'part-1', 'once')), 'part-1', 2));
+        expect([1, 2, 5, 6].map((beat) => lit(late, beat)[0])).toEqual([[], [2], [5], []]);
+        // Resting to the end, it is lit to the end.
+        expect(lit(done(setWhenShorter(late, 'part-1', 'silent')), 6)[0]).toEqual([6]);
+        // The lit box is the sheet's plain one, or its over colours where a stave beside it has them: one look down the frame.
+        const coloured = done(setShown(ON_A_LINE, 'part-2', { as: 'stave', colours: true, names: true }));
+        for (const [arr, colours] of [[ON_A_LINE, false], [coloured, true]] as const) {
+            vi.mocked(paintLitBox).mockClear();
+            timeline(arr, 0);
+            expect(vi.mocked(paintLitBox).mock.calls.map((c) => c[2])).toEqual([colours, colours]);
+        }
+    });
+
+    it('waiting, it is veiled and counted and nothing is written there; finished, it stops at its bar\'s end and is dimmed from its own', () => {
+        const late = done(setEntry(done(setWhenShorter(ON_A_LINE, 'part-1', 'once')), 'part-1', 2));
+        const d = timeline(late, 1);
+        expect(d.frame.lanes[DRUM]).toMatchObject({ from: 2, to: 6, beats: 8 });
+        const paper = paperOf(d, DRUM).rect, end = paper.x + paper.width;
+        expect(fillsOf(d, WAITING, STATES.veil)).toEqual([{ x: paper.x, y: paper.y, width: bound(d, 2) - paper.x, height: paper.height }]);
+        expect(fillsOf(d, FINISHED, STATES.veilFinished)).toEqual([{ x: bound(d, 6), y: paper.y, width: end - bound(d, 6), height: paper.height }]);
+        const [scene] = linesIn(d);
+        expect(scene.heads.map((h) => h.at)).toEqual([2, 3, 3, 4]);
+        expect(scene.rests).toEqual([]);
+        // Coming in later still, it finishes in the third bar and its line goes no further than that bar does.
+        const third = timeline(done(setEntry(late, 'part-1', 5)), 0);
+        expect(lengthOf(done(setEntry(late, 'part-1', 5)))).toBe(12);
+        expect(linesIn(third)[0].boxes.at(-1)!.index).toBe(11);
+        const first = timeline(done(setEntry(done(setWhenShorter(ON_A_LINE, 'part-1', 'once')), 'part-3', 8)), 0);
+        expect(linesIn(first)[0].boxes.map((b) => b.index)).toEqual([0, 1, 2, 3]);
+        expect(paperOf(first, DRUM).rect.width).toBeLessThan(paperOf(first, TUNE).rect.width);
+    });
+
+    it('has what plays it written under it: once, in bold, at the left of its paper, under the beats\' boxes and inside the paper', () => {
+        for (const [d, name] of [[timeline(ON_A_LINE, 0), 'a timeline'], [timeline(ON_A_LINE, 5, 36, 96), 'a narrow one'], [page(ON_A_LINE, 0), 'a page of a video']] as const) {
+            const plays = playsIn(d).filter((t) => t.words === 'Hand drum');
+            expect(plays, name).toHaveLength(1);
+            const [{ x, y, c }] = plays, paper = paperOf(d, DRUM).rect, box = boxRectOf(d.g, d.g.areas[DRUM], 0);
+            expect(x, name).toBeGreaterThan(paper.x);
+            expect(x, name).toBeLessThan(paper.x + S * d.g.scale);
+            expect(x + widthOf(d, 'Hand drum'), name).toBeLessThan(paper.x + paper.width);
+            // Its letters are between the boxes' foot and the paper's, on the line the pitches of a tune are written on
+            // under a stave, and as large as goes there: larger than those are.
+            const size = LINE.plays * S * d.g.scale, foot = box.y + box.height, room = paper.y + paper.height - foot;
+            expect(y - OVER * size, name).toBeGreaterThan(foot);
+            expect(y + UNDER * size, name).toBeLessThan(paper.y + paper.height);
+            expect(size, name).toBeGreaterThan(0.88 * room);
+            expect(LINE.plays, name).toBeGreaterThan(P.name.size);
+            expect(y, name).toBeCloseTo(d.g.areas[DRUM].origin.y + (staveTop(0) + P.name.y * S) * d.g.scale, 9);
+            expect([c.state.textAlign, c.state.textBaseline, c.state.fillStyle, c.state.globalAlpha], name).toEqual(['left', 'alphabetic', INK, 1]);
+            expect(String(c.state.font), name).toMatch(/^700 .*Andika/);
+        }
+    });
+
+    it('that name stays at the left of what is in sight as the timeline is scrolled, and never past the end of its paper', () => {
+        const at = (sight: number) => { const d = timeline(ON_A_LINE, 0, 96, 112, 8, sight); const [{ x }] = playsIn(d).filter((t) => t.words === 'Hand drum'); return { d, x, paper: paperOf(d, DRUM).rect }; };
+        const home = at(0), pad = home.x - home.paper.x;
+        expect(pad).toBeGreaterThan(0);
+        // Less scrolled than the paper's own edge is in, it has not moved.
+        expect(at(home.paper.x / 2).x).toBe(home.x);
+        for (const sight of [100, 250, 431.5]) expect(at(sight).x).toBeCloseTo(sight + pad, 9);
+        const far = at(5000);
+        expect(far.x + widthOf(far.d, 'Hand drum') + pad).toBeCloseTo(far.paper.x + far.paper.width, 6);
+        // On a frame with nothing said of what is in sight, a page of a video, it is at the left.
+        expect(playsIn(page(ON_A_LINE, 0)).map((t) => t.words)).toEqual(['Hand drum']);
+    });
+
+    it('on a line shorter than the name itself it is written from the paper\'s left edge, and whole: on white that goes on past the paper', () => {
+        const short = done(addPart(null, cardBoard('one.json', 'syllables', [['ta']], { instrument: 'woodblock' }).music, { file: 'one.json' }));
+        const d = timeline(short, 0, 36, 112, 8);
+        const [{ x, y, at, c }] = playsIn(d).filter((t) => t.words === 'Wood block'), paper = paperOf(d, 0).rect, end = x + widthOf(d, 'Wood block');
+        expect(x).toBeGreaterThan(paper.x);
+        expect(x).toBeLessThan(paper.x + S * d.g.scale);
+        expect(end).toBeGreaterThan(paper.x + paper.width);
+        // The last thing filled before it is its white, past its last letter; and nothing it is clipped to cuts it.
+        const white = d.calls.slice(0, at).filter((k) => k.name === 'fill').at(-1)!, [left, top, width, height] = white.path[0].args;
+        expect(white.state.fillStyle).toBe('#ffffff');
+        expect(left).toBeCloseTo(paper.x, 9);
+        expect(left + width).toBeGreaterThan(end);
+        expect(top).toBeLessThan(y - OVER * LINE.plays * S * d.g.scale);
+        expect(top + height).toBeCloseTo(paper.y + paper.height, 9);
+        for (const clip of c.state.clips as readonly (readonly { op: string; args: readonly number[] }[])[]) for (const { args: [cx, , cw] } of clip) expect(cx + cw).toBeGreaterThan(end);
+        // A piece of that one beat is a drawing narrower than the name: it is written smaller there, all of it inside the
+        // drawing, and no smaller than it must be. (In its size on every other line, its last letters were cut off.)
+        let smaller = 0;
+        for (const column of [28, 36, 48, 64, 96, 140]) for (const [voice, name] of [['woodblock', 'Wood block'], ['drum', 'Hand drum'], ['clap', 'Clap']]) {
+            const only = timeline(done(setVoice(short, 'part-1', voice)), 0, column), what = `${name} at ${column}`;
+            const written = only.calls.filter((k) => k.name === 'fillText' && k.args[0] === name);
+            expect(written, what).toHaveLength(1);
+            const font = String(written[0].state.font), start = written[0].args[1] as number, whole = LINE.plays * S * only.g.scale;
+            only.r.ctx.font = font;
+            // Its last letter, with as much white after it as there is before its first.
+            const right = start + only.r.ctx.measureText(name).width + (start - paperOf(only, 0).rect.x);
+            expect(right, what).toBeLessThanOrEqual(only.w + 1e-6);
+            if (fontPx(font) > whole - 1e-9) { expect(fontPx(font), what).toBeCloseTo(whole, 9); continue; }
+            smaller++;
+            expect(right, `${what}: as large as goes`).toBeCloseTo(only.w, 6);
+        }
+        expect(smaller, 'some are, and not all').toBeGreaterThan(0);
+        expect(smaller).toBeLessThan(18);
+        // One that has the room is held to its paper, as it is while a timeline is scrolled.
+        const clap = timeline(done(setVoice(short, 'part-1', 'clap')), 0, 96, 112, 8), said = playsIn(clap).find((t) => t.words === 'Clap')!, on = paperOf(clap, 0).rect;
+        expect(said.x + widthOf(clap, 'Clap')).toBeLessThan(on.x + on.width);
+    });
+
+    it('it is written over what is drawn on the paper there: on white of its own, after the veil of a wait and the lines of a repeat', () => {
+        const late = done(setEntry(ON_A_LINE, 'part-1', 4));
+        const d = timeline(late, 0);
+        const veil = d.calls.findIndex((c) => c.name === 'fillRect' && c.state.fillStyle === WAITING && close(c.state.globalAlpha as number, STATES.veil));
+        const [{ at, x, y }] = playsIn(d).filter((t) => t.words === 'Hand drum');
+        expect(veil).toBeGreaterThan(-1);
+        const u = S * d.g.scale, paper = paperOf(d, DRUM).rect;
+        const white = d.calls.findIndex((c, i) => i > veil && c.name === 'fill' && c.state.fillStyle === '#ffffff' && c.path[0]?.op === 'roundRect');
+        expect(veil).toBeLessThan(white);
+        expect(white).toBeLessThan(at);
+        const [left, top, width, height] = d.calls[white].path[0].args, box = boxRectOf(d.g, d.g.areas[DRUM], 0);
+        // As wide as the name and a little either side; from under the boxes to the paper's foot, past that of the letters.
+        expect(left).toBeLessThan(x);
+        expect(left + width).toBeGreaterThan(x + widthOf(d, 'Hand drum'));
+        expect(top).toBeGreaterThan(box.y + box.height);
+        expect(top).toBeLessThan(y - OVER * LINE.plays * u);
+        expect(top + height).toBeCloseTo(paper.y + paper.height, 9);
+        expect(top + height).toBeGreaterThan(y + UNDER * LINE.plays * u);
+        // Cut to the paper's own round corners: it does not stand square in them.
+        const clips = d.calls[white].state.clips as readonly (readonly { op: string; args: readonly number[] }[])[];
+        expect(clips[clips.length - 1]).toEqual([{ op: 'roundRect', args: [paper.x, paper.y, paper.width, paper.height, 8 * d.g.k] }]);
+        // A repeat's lines run down the whole lane: they too are under it.
+        const again = timeline(ON_A_LINE, 0, 96, 112, 8, 400);
+        const mark = again.calls.map((c) => c.name === 'fillRect' && c.state.fillStyle === INK && close(c.state.globalAlpha as number, STATES.repeat.alpha)).lastIndexOf(true);
+        expect(mark).toBeGreaterThan(-1);
+        expect(playsIn(again).find((t) => t.words === 'Hand drum')!.at).toBeGreaterThan(mark);
+    });
+
+    it('is what the part is played on now, and nothing is written for a sound this version has not got', () => {
+        const named = (voice: string) => { const d = timeline(done(setVoice(ON_A_LINE, 'part-1', voice)), 0); return playsIn(d).map((t) => t.words); };
+        expect(['clap', 'woodblock', 'claves', 'drum', 'shaker'].map(named)).toEqual([['Clap'], ['Wood block'], ['Claves'], ['Hand drum'], ['Shaker']]);
+        const unknown: Arrangement = { ...ON_A_LINE, parts: ON_A_LINE.parts.map((p) => (p.id === 'part-1' ? { ...p, sound: { ...p.sound, voice: 'theremin' } } : p)) };
+        const d = timeline(unknown, 0);
+        expect(playsIn(d)).toEqual([]);
+        // The rhythm is drawn all the same.
+        expect(linesIn(d)).toHaveLength(1);
+        // A rhythm in its cards has no name under it.
+        expect(playsIn(timeline(EXAMPLE, 0))).toEqual([]);
+    });
+
+    it('the notes of every line in a frame are one size: that of the one with the most sounds in a beat', () => {
+        const busy = cardBoard('busy.json', 'syllables', [['ta-ka-di-mi'], ['ta'], ['ta'], ['ta']], { instrument: 'claves' }).music;
+        const arr = done(addPart(ON_A_LINE, busy, { file: 'busy.json' }));
+        const sizes = (d: Drawn) => linesIn(d).map((s) => new Set(s.heads.map((h) => h.size)));
+        const alone = [...sizes(timeline(ON_A_LINE, 0, 48))[0]], both = sizes(timeline(arr, 0, 48));
+        expect(both).toHaveLength(2);
+        expect([both[0].size, both[1].size]).toEqual([1, 1]);
+        expect([...both[0]]).toEqual([...both[1]]);
+        expect([...both[0]][0]!).toBeLessThan(alone[0]!);
+    });
+
+    it('and a beat that two of them divide begins at one place in both', () => {
+        const busy = cardBoard('busy.json', 'syllables', [['ta'], ['ta-ka-di-mi'], ['ta'], ['ta']], { instrument: 'claves' }).music;
+        const d = timeline(done(addPart(ON_A_LINE, busy, { file: 'busy.json' })), 0), [drum, claves] = linesIn(d).map((s) => s.heads.filter((h) => h.at === 1).map((h) => h.x));
+        // The drum's two quavers on its second beat, and the four semiquavers under them.
+        expect([drum.length, claves.length]).toEqual([2, 4]);
+        expect(drum[0]).toBeCloseTo(claves[0], 9);
+        expect(drum[1]).toBeCloseTo(claves[2], 9);
+        const alone = linesIn(timeline(ON_A_LINE, 0))[0].heads.filter((h) => h.at === 1).map((h) => h.x);
+        expect(drum[0]).toBeLessThan(alone[0]);
+    });
+
+    it('where it starts again, the thin line of the mark never runs through its first note: in a narrow column the thick one says it alone', () => {
+        const busy = cardBoard('busy.json', 'syllables', [['ta-ka-di-mi'], ['ta'], ['ta'], ['ta']], { instrument: 'claves' }).music;
+        const arr = done(setWhenShorter(done(addPart(ON_A_LINE, busy, { file: 'busy.json' })), 'part-5', 'ostinato')), R = STATES.repeat;
+        const drawn = [28, 36, 44, 52, 64, 80, 96].map((column) => {
+            const d = timeline(arr, 0, column), k = d.g.k, lane = laneRect(d, 4), x = bound(d, 4);
+            const head = linesIn(d)[1].heads.find((h) => h.at === 4)!, note = d.g.areas[4].origin.x + (head.x - NOTE.head.rx * S * head.size!) * d.g.scale;
+            const [thick, thin, ...more] = fillsOf(d, INK, R.alpha).filter((f) => f.y >= lane.y && f.y < lane.y + lane.height);
+            expect(thick, `${column}`).toEqual({ x: x - (R.thick * k) / 2, y: lane.y + 6 * k, width: R.thick * k, height: lane.height - 12 * k });
+            expect(more).toEqual([]);
+            // Where it would stand clear of the note it is there, and where it would not it is not.
+            const clear = x + (R.thick / 2 + R.gap + R.thin) * k < note;
+            expect(thin !== undefined, `${column} px: the thin line is ${clear ? 'clear of' : 'over'} the note`).toBe(clear);
+            return clear;
+        });
+        expect(new Set(drawn), 'columns of both kinds').toEqual(new Set([true, false]));
+    });
+
+    it('in a piece with no bars the double line where it ends is drawn on its paper too, and on a stave\'s: with bars, a bar line of their own is there', () => {
+        const tune = done(setTime(done(addPart(null, cardBoard('drum.json', 'syllables', [['ta'], ['ta-di'], ['ta'], ['ta']], { instrument: 'drum' }).music, { file: 'drum.json' })), null));
+        const two = done(addPart(tune, cardBoard('late.json', 'syllables', [['ta'], ['ta']], { instrument: 'clap' }).music, { file: 'late.json' }));
+        const over = (d: Drawn, lane: number) => {
+            const after = paperOf(d, lane).at, { y, height } = paperOf(d, lane).rect;
+            return d.calls.slice(after).filter((c) => c.name === 'stroke' && close(c.state.globalAlpha as number, RULER.end.alpha) && close(c.path[0].args[1], y) && close(c.path[1].args[1], y + height))
+                .map((c) => [c.path[0].args[0], c.state.lineWidth as number]);
+        };
+        const marks = (d: Drawn) => [[bound(d, 4), RULER.end.thin * d.g.k], [bound(d, 4) + (RULER.end.gap + RULER.end.thick / 2) * d.g.k, RULER.end.thick * d.g.k]];
+        for (const d of [timeline(two, 0), timeline(two, 3, 36, 96), page(two, 0)]) {
+            // The first goes to the piece's end; the second, two beats long, has finished before it, and its paper with it.
+            expect(over(d, 0)).toEqual(marks(d));
+            expect(over(d, 1)).toEqual([]);
+            const paper = paperOf(d, 0).rect;
+            expect(bound(d, 4) + (RULER.end.gap + RULER.end.thick) * d.g.k).toBeLessThan(paper.x + paper.width);
+        }
+        // On the pages of a video before the last there is no end.
+        const long = done(setWhenShorter(done(addPart(tune, cardBoard('long.json', 'syllables', Array.from({ length: 12 }, () => ['ta']), { instrument: 'clap' }).music, { file: 'long.json' })), 'part-1', 'ostinato'));
+        expect([lengthOf(long), page(long, 0).g.layout.perPage]).toEqual([12, 8]);
+        expect([over(page(long, 0), 0), over(page(long, 0), 1)]).toEqual([[], []]);
+        expect([over(page(long, 9), 0).length, over(page(long, 9), 1).length]).toEqual([2, 2]);
+        // In bars, the line's own closing bar line stands there.
+        const barred = timeline(done(setTime(two, 4)), 0);
+        expect(over(barred, 0)).toEqual([]);
+        expect(linesIn(barred)[0].closed).toBe(true);
+        // A tune written with no bars.
+        const free: Arrangement = { ...ON_A_LINE, time: null, parts: [{ ...ON_A_LINE.parts[1], entry: { at: 0, whenShorter: 'once' }, music: { ...ON_A_LINE.parts[1].music, bars: false } }] };
+        const stave_ = timeline(free, 0);
+        expect(over(stave_, 0).map(([x]) => x)[0]).toBeCloseTo(bound(stave_, 8), 9);
+    });
+
+    it('in a piece with no bars, and in one of three beats, is written so', () => {
+        const drum = done(addPart(null, cardBoard('drum.json', 'syllables', [['ta'], ['ta-di'], ['ta-a']], { instrument: 'drum' }).music, { file: 'drum.json' }));
+        for (const time of [null, 3, 2] as const) {
+            const d = timeline(done(setTime(drum, time)), 0), [scene] = linesIn(d);
+            expect(scene.time?.digits ?? null).toEqual(time === null ? null : [String(time), '4']);
+            expect(scene.closed).toBe(time !== null);
+            expect(scene.ties).toHaveLength(time === 3 ? 1 : 0);
         }
     });
 });

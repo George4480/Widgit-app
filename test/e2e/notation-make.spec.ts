@@ -1128,6 +1128,16 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await blueBox(page, 'bar 1, beat 4: a rest.');
         await back(page).click();
         await expect(said(page)).toHaveText('Bar 1, beat 3: G, held on.');
+
+        // Its first step taken out in See Song, and its tempo changed here: what is heard is its music, all of it, and the
+        // step that is left is still on its beat. (There are no cards here to make it from, nor another page to open it on.)
+        const { project } = made;
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify({ ...project, globalSequence: project.globalSequence.slice(1), timings: project.timings.slice(1) }), { name: 'stave-cards.json' });
+        await setAudio(page, { tempo: 120 });
+        expect(await timings(page)).toEqual([[2.5, 3.5]]);
+        expect(await loudestNote(page, 2.05, 2.45), 'middle C').toBe(60);
+        expect(await loudestNote(page, 2.55, 3.45), 'G').toBe(67);
     });
 
     test('a change on the Audio panel makes the video again from the stave, keeping the style chosen', async ({ page }) => {

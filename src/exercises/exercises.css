@@ -119,6 +119,11 @@ img { display: block; }
 .level .cards img { width: var(--was); height: auto; aspect-ratio: 1; border-radius: 8px; background: #fff; }
 /* A switch in the settings with the app's own picture for what it is about, before its words. */
 .settings .switch .app-pic { width: 30px; height: 30px; }
+/* The switch for the cards' words has the cards it works on after its own words, or under them where a row has not the room. */
+.settings .switch.for-cards { flex-wrap: wrap; row-gap: 4px; }
+.settings .switch.for-cards input + span { flex: 1 1 5em; }
+.settings .switch .on-these { flex: none; margin-left: auto; display: flex; gap: 4px; }
+.settings .switch .on-these img { width: 36px; height: 36px; border-radius: 5px; background: #fff; }
 /* Keep the beat has no cards: its levels show the help they give, beat by beat. On a phone and in a low window it stands on
    the line of the level's name, so that its four levels are all in view there. */
 .help-pic { display: block; width: min(100%, 260px); height: auto; }
@@ -259,6 +264,12 @@ main[data-result="right"] .status { color: var(--success); }
 .settings h2 { grid-area: title; margin: 0; display: flex; align-items: center; gap: 12px; font-size: 1.45rem; }
 .settings form > .note { grid-area: note; align-self: center; }
 .settings form > .actions { grid-area: actions; align-self: center; }
+/* In larger text the three are too much for one row on a tablet: what the settings are for, in the room the other two left
+   of it, was a column of single words, and its last lay under Done. It has a row of its own there. (The window is measured
+   in the browser's own text: at its ordinary size 41em is less than 701 px, and the row is one at every width over that.) */
+@media (min-width: 701px) and (max-width: 41em) {
+    .settings form { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title actions" "note note" "cols cols"; grid-template-rows: auto auto minmax(0, 1fr); }
+}
 /* Done, in the settings. (Not the tap-timing check's Start and Done, which were made as wide and no longer stood
    side by side at 320 px.) On a wider screen it is 44 px tall, by a rule further down. */
 .settings form > .actions button { min-height: 48px; padding: 0 32px; font-size: 1.1rem; }
@@ -315,15 +326,16 @@ main[data-result="right"] .status { color: var(--success); }
 .speeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .speeds .card { flex-direction: row; gap: 8px; min-height: 44px; }
 .speeds .pic svg { width: 36px; height: 20px; }
-/* Where do is in Pitch: its two ways side by side, each with its drawing, and under them the keys do can stay on. No
-   key is ever greyed: a key pressed chooses "Do stays". */
+/* Where do is in Pitch: its two ways side by side, each with its drawing, and under them the keys do can be fixed in. No
+   key is ever greyed: a key pressed chooses "Fixed". (One under the other where a very large text leaves no room beside
+   each other for "Movable".) */
 .settings .do-choice { gap: 6px; }
 .group-label { margin: 0; font-weight: 700; }
-.do-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.do-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); gap: 8px; }
 .do-ways .card { justify-content: flex-start; padding: 8px 10px 10px; }
 .do-ways .pic { width: 100%; }
 .do-ways .pic svg { width: min(100%, 190px); height: auto; }
-.do-ways .sub { font-weight: 400; font-size: 0.92rem; }
+.do-ways .sub { font-weight: 400; font-size: 0.92rem; text-wrap: balance; }
 .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 .keys .card { min-height: 44px; padding: 4px 2px; font-size: 0.95rem; }
 .settings .tap-rule { margin: 0; padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface); border-left: 5px solid var(--accent); font-size: 0.92rem; line-height: 1.3; }
@@ -525,6 +537,6 @@ html[data-calm] .settings input[type="checkbox"] { transition: none; }
     .settings .pick input:checked + .card { border: 4px solid Highlight; }
     .settings .pick input:checked + .card::before, .settings .pick input:checked + .card::after { content: none; }
     /* This look paints a ground behind each line of words. The ground of the words under a way's name lay over the
-       name's last pixels, so "Do stays" read as "Do stavs": the two stand further apart here. */
+       name's last pixels, where a letter like y has its tail: the two stand further apart here. */
     .do-ways .card { gap: 6px; }
 }

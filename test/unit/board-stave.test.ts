@@ -8,7 +8,6 @@ import { KEYS, keyName, midiOf, type PitchDefinition, type PitchEvent } from '..
 import { DRAWN_HIGHEST, DRAWN_LOWEST, FREE, STAVE_KEYS, midiOfStep, type StaveKey } from '../../src/notation/stave-board';
 import { KEYS_ON_STAVE, boardOnStave, boardSummary, noteWords, signatureWords, staveKeyFor, type BoardOnStave } from '../../src/teach/board-stave';
 import { compileBoard } from '../../src/teach/compile-board';
-import { BELL_CARDS } from '../../src/teach/pitch-cards';
 
 type Music = Pick<PitchDefinition, 'tonic' | 'events'>;
 type Read = Extract<BoardOnStave, { ok: true }>;
@@ -100,14 +99,12 @@ describe('a board of bells on the stave', () => {
         expect(read(music(65, SCALE)).notes[7].step).toBe(DRAWN_HIGHEST);
     });
 
-    it('says where do is, as it is written and as it is said, and names each bell as its card is named', () => {
-        expect(read(music(58, SCALE)).doOn).toEqual({ written: 'B♭', spoken: 'B flat' });
-        expect(read(music(60, SCALE)).doOn).toEqual({ written: 'C', spoken: 'C' });
-        expect(read(music(62, SCALE)).doOn).toEqual({ written: 'D', spoken: 'D' });
-        expect(read(music(65, SCALE)).doOn).toEqual({ written: 'F', spoken: 'F' });
+    it('says its key, and each note\'s pitch, as it is said', () => {
+        expect(read(music(58, SCALE)).key).toBe('B flat');
+        expect(read(music(60, SCALE)).key).toBe('C');
+        expect(read(music(62, SCALE)).key).toBe('D');
+        expect(read(music(65, SCALE)).key).toBe('F');
         const r = read(music(62, SCALE));
-        expect(r.notes.map((n) => n.solfa)).toEqual(['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti', 'High do']);
-        expect(r.notes.map((n) => n.solfa)).toEqual(['1:0', '2:0', '3:0', '4:0', '5:0', '6:0', '7:0', '1:1'].map((k) => BELL_CARDS.cards[k].name));
         expect(r.notes.map((n) => n.spoken)).toEqual(['D', 'E', 'F sharp', 'G', 'A', 'B', 'C sharp', 'D']);
     });
 
@@ -154,12 +151,12 @@ describe('a board of bells on the stave', () => {
             expect(r.ok, keyName(tonic)).toBe(false);
             expect(r, keyName(tonic)).toEqual({
                 ok: false,
-                why: `Do is on ${keyName(tonic)}, a key of ${SIGNS[tonic]}. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.`,
+                why: `The key is ${keyName(tonic)}, which has ${SIGNS[tonic]}. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.`,
             });
             expect('tune' in r).toBe(false);
         }
         expect(refused(music(63, [[1, 0, 1]]))).toBe(
-            'Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
+            'The key is E flat, which has three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
         );
         // An empty board in such a key is refused too: the answer is about the key, not its notes.
         expect(boardOnStave(music(59, []), { keyed: true }).ok).toBe(false);
@@ -173,8 +170,8 @@ describe('a board of bells on the stave', () => {
         // One step inside each end is drawn.
         expect(read(music(65, [[1, 1, 1]])).notes[0].step).toBe(8);
         expect(read(music(58, [[1, 0, 1]])).notes[0].step).toBe(-3);
-        // A high re in C is the D on the fourth line: drawn, though no bell is made for it, and named by its syllable.
-        expect(read(music(60, [[2, 1, 1]])).notes[0]).toMatchObject({ step: 6, written: 'D', solfa: 'High re' });
+        // A high re in C is the D on the fourth line: drawn, though no bell is made for it.
+        expect(read(music(60, [[2, 1, 1]])).notes[0]).toMatchObject({ step: 6, written: 'D' });
     });
 });
 
@@ -191,10 +188,9 @@ describe('a board of written note cards on the stave', () => {
         expect(r.tune.time).toBe(FREE);
     });
 
-    it('says nothing of do or of scale points, and has no bell colours even where they are asked for: a written pitch has no do', () => {
+    it('says no key, and has no bell colours even where they are asked for: a written pitch has no do', () => {
         const r = read(WRITTEN, { keyed: false, colours: true });
-        expect(r.doOn).toBeNull();
-        expect(r.notes.every((n) => n.solfa === null)).toBe(true);
+        expect(r.key).toBeNull();
         expect(r.tune.colours).toBe(false);
         expect(r.tune.names).toBe(true);
     });
@@ -203,11 +199,11 @@ describe('a board of written note cards on the stave', () => {
 describe('what the view says of a board on the stave', () => {
     const TAIL = ' A board of cards has no bars, so the stave has no time signature and no bar lines, and a note held over the end of a line is tied.';
 
-    it('says how much there is, where do is and that it is the Key in Audio, and why there is no time signature and no bar lines', () => {
+    it('says how much there is, the key it is in and that it is the Key in Audio, and why there is no time signature and no bar lines', () => {
         expect(boardSummary(read(music(58, [[1, 0, 1], [3, 0, 2], [null, 0, 1], [5, 0, 2]]))))
-            .toBe(`The notes of your board on the stave: 3 notes, 6 beats, with do on B flat: the Key in Audio.${TAIL}`);
-        expect(boardSummary(read(music(60, [[1, 0, 1]])))).toBe(`The notes of your board on the stave: 1 note, 1 beat, with do on C: the Key in Audio.${TAIL}`);
-        expect(boardSummary(read(music(65, [[1, 0, 4]])))).toBe(`The notes of your board on the stave: 1 note, 4 beats, with do on F: the Key in Audio.${TAIL}`);
+            .toBe(`The notes of your board on the stave: 3 notes, 6 beats, in the key of B flat: the Key in Audio.${TAIL}`);
+        expect(boardSummary(read(music(60, [[1, 0, 1]])))).toBe(`The notes of your board on the stave: 1 note, 1 beat, in the key of C: the Key in Audio.${TAIL}`);
+        expect(boardSummary(read(music(65, [[1, 0, 4]])))).toBe(`The notes of your board on the stave: 1 note, 4 beats, in the key of F: the Key in Audio.${TAIL}`);
     });
 
     it('says nothing of do for written note cards: each is where its card writes it', () => {
@@ -216,10 +212,10 @@ describe('what the view says of a board on the stave', () => {
         expect(said).not.toMatch(/\bdo\b|Key/);
     });
 
-    it('reads each note out: its pitch, its scale point where the board has a do, the note it is written as, and its beats', () => {
+    it('reads each note out as the stave has it: its pitch, the note it is written as, and its beats; the scale point it is on the board is not put beside its pitch', () => {
         const r = read(music(58, [[1, 0, 2], [3, 0, 1], [4, 0, 3], [1, 1, 4]]));
         expect(r.notes.map(noteWords)).toEqual([
-            'B flat, Do: a minim, 2 beats', 'D, Mi: a crotchet, 1 beat', 'E flat, Fa: a dotted minim, 3 beats', 'B flat, High do: a semibreve, 4 beats',
+            'B flat: a minim, 2 beats', 'D: a crotchet, 1 beat', 'E flat: a dotted minim, 3 beats', 'B flat: a semibreve, 4 beats',
         ]);
         expect(read(music(60, [[1, 0, 1], [4, 0, 2]]), { keyed: false }).notes.map(noteWords)).toEqual(['C: a crotchet, 1 beat', 'F: a minim, 2 beats']);
     });

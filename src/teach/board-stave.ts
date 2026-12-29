@@ -8,7 +8,7 @@
 //
 // - A board has no bars. Its music says four beats in a bar because the format wants a number and the maker wrote 4:
 //   nobody chose it. So the tune has no time, and the stave draws it with no time signature and no bar lines.
-// - Bells and hand signs are written in the key do is on, with that key's signature, every note on the line or space
+// - Bells and hand signs are written in the board's key, with that key's signature, every note on the line or space
 //   its pitch has. The stave here writes keys of up to two sharps or flats; a board in any other key is not written in a
 //   nearer one. It is refused, in words that say which key it is in and which keys can be shown.
 // - Written note cards have no do. They are drawn where they are written, with no key signature (their pitches have no
@@ -17,12 +17,11 @@
 //
 // Pure: no page.
 
-import { KEYS, SOLFEGE, keyName, type PitchDefinition } from '../music/pitch';
+import { KEYS, keyName, type PitchDefinition } from '../music/pitch';
 import {
     DRAWN_HIGHEST, DRAWN_LOWEST, FREE, NOTE_NAMES, STAVE_KEYS, headKindOf, pitchNameOf, spokenPitchOf,
     type FreeTune, type StaveKey, type TuneNote,
 } from '../notation/stave-board';
-import { BELL_CARDS, noteKey } from './pitch-cards';
 
 /** The key the stave writes for a do on `tonic` (a MIDI note): the one of its keys on the same pitch, in any octave. */
 export const staveKeyFor = (tonic: number): StaveKey | undefined => STAVE_KEYS.find((k) => (((k.tonic - tonic) % 12) + 12) % 12 === 0);
@@ -56,16 +55,14 @@ export interface BoardNote {
     readonly spoken: string;
     /** The note it is written as, by its length: "crotchet", "minim", "dotted minim", "semibreve". */
     readonly note: string;
-    /** Its scale point's name ("Do", "High do"), where the board has a do; null for a written note card. */
-    readonly solfa: string | null;
 }
 
 export type BoardOnStave =
     | {
         readonly ok: true;
         readonly tune: FreeTune;
-        /** Where do is, where the board has one: as written ("B♭") and as said ("B flat"). Null for written note cards. */
-        readonly doOn: { readonly written: string; readonly spoken: string } | null;
+        /** The key the board is in, as it is said ("B flat"), which is where its do is put. Null for written note cards, which have none. */
+        readonly key: string | null;
         /** The notes that sound, in order (a rest is drawn and is not listed). */
         readonly notes: readonly BoardNote[];
         /** How many beats the board lasts. */
@@ -79,14 +76,18 @@ export type BoardOnStave =
  * `keyed`: its cards are scale points in a key (bells, hand signs); false for written note cards, which have no do.
  * `colours`: draw each note head in its scale point's bell colour. Only a keyed board has scale points, so it is never
  * on for written note cards.
+ * `names`: write each note's pitch under it (it is, unless this is false). Not where the board's own bells stand right
+ * under the stave, as in its lanes: a pitch's name straight over "do" says that do is that pitch.
  */
-export function boardOnStave(music: Pick<PitchDefinition, 'tonic' | 'events'>, look: { readonly keyed: boolean; readonly colours?: boolean }): BoardOnStave {
+export function boardOnStave(
+    music: Pick<PitchDefinition, 'tonic' | 'events'>, look: { readonly keyed: boolean; readonly colours?: boolean; readonly names?: boolean },
+): BoardOnStave {
     // Written note cards are filed under C, the key with no sharps or flats, so each is on its own line or space.
     const key = staveKeyFor(music.tonic);
     if (!key) {
         return {
             ok: false,
-            why: `Do is on ${keyName(music.tonic)}, a key of ${signatureWords(music.tonic)}. The stave here writes keys of up to two sharps or flats, `
+            why: `The key is ${keyName(music.tonic)}, which has ${signatureWords(music.tonic)}. The stave here writes keys of up to two sharps or flats, `
                 + `so it cannot write this board: choose ${orList(KEYS_ON_STAVE)} for Key.`,
         };
     }
@@ -107,20 +108,14 @@ export function boardOnStave(music: Pick<PitchDefinition, 'tonic' | 'events'>, l
                 };
             }
             notes.push({ at, beats: e.beats, step });
-            // The scale point as its bell is called ("Do", "High do"); one with no bell of its own, by its syllable.
-            const syllable = SOLFEGE[e.degree - 1];
-            const named = BELL_CARDS.cards[noteKey(e)]?.name ?? (e.octave > 0 ? `High ${syllable}` : syllable.charAt(0).toUpperCase() + syllable.slice(1));
-            listed.push({
-                at, beats: e.beats, step, written: pitchNameOf(step, key), spoken: spokenPitchOf(step, key), note: NOTE_NAMES[headKindOf(e.beats)],
-                solfa: look.keyed ? named : null,
-            });
+            listed.push({ at, beats: e.beats, step, written: pitchNameOf(step, key), spoken: spokenPitchOf(step, key), note: NOTE_NAMES[headKindOf(e.beats)] });
         }
         at += e.beats;
     }
     return {
         ok: true,
-        tune: { time: FREE, key, colours: look.keyed && look.colours === true, names: true, notes },
-        doOn: look.keyed ? { written: pitchNameOf(doStep, key), spoken: spokenPitchOf(doStep, key) } : null,
+        tune: { time: FREE, key, colours: look.keyed && look.colours === true, names: look.names !== false, notes },
+        key: look.keyed ? keyName(music.tonic) : null,
         notes: listed,
         beats: at,
     };
@@ -129,16 +124,19 @@ export function boardOnStave(music: Pick<PitchDefinition, 'tonic' | 'events'>, l
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
- * What the view of a board on the stave says of it, over the stave: how much there is, where do is and that it is the
+ * What the view of a board on the stave says of it, over the stave: how much there is, the key it is in and that it is the
  * Key chosen for the video's sound (a board with no do says nothing of one), and why the stave has no time signature and
  * no bar lines, so that their absence is not taken for a fault.
  */
 export function boardSummary(read: Extract<BoardOnStave, { ok: true }>): string {
     const much = `${count(read.notes.length, 'note')}, ${count(read.beats, 'beat')}`;
-    const where = read.doOn ? `${much}, with do on ${read.doOn.spoken}: the Key in Audio.` : `${much}, each where its card writes it.`;
+    const where = read.key !== null ? `${much}, in the key of ${read.key}: the Key in Audio.` : `${much}, each where its card writes it.`;
     return `The notes of your board on the stave: ${where} A board of cards has no bars, so the stave has no time signature and no bar lines, `
         + 'and a note held over the end of a line is tied.';
 }
 
-/** A note of the board as it is read out, in the list beside the stave: "B flat, Do: a minim, 2 beats". */
-export const noteWords = (n: BoardNote): string => `${n.spoken}${n.solfa ? `, ${n.solfa}` : ''}: a ${n.note}, ${count(n.beats, 'beat')}`;
+/**
+ * A note of the board as it is read out, in the list beside the stave: "B flat: a minim, 2 beats". It is what the stave
+ * shows, and no more: the scale point it is on the board is not put beside a pitch, in words or in the picture.
+ */
+export const noteWords = (n: BoardNote): string => `${n.spoken}: a ${n.note}, ${count(n.beats, 'beat')}`;

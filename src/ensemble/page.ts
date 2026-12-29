@@ -56,18 +56,18 @@
 // Making its videos is the next stage.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
-import { drawParts, partHue, partsGeometryOf, partsShapeOf, type PartsFrame } from '../lanes/draw';
+import { drawParts, lineHeadsTop, partHue, partsGeometryOf, partsShapeOf, type PartsFrame } from '../lanes/draw';
 import { BAND, beatAt, boundaryOf, cardRectOf, columnOf, partsSizeFor, type PartsFit, type PartsShape } from '../lanes/layout';
 import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../lanes/pictures';
 import { Player, type Cue, type TakeOver } from '../exercises/player';
 import { PIECE_FILE_MOST, pieceFileName, readPiece, writePiece } from '../music/arrangement-file';
 import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, lengthOf, levelsOf, plural, tonicOf, type Arrangement, type Hear, type Part, type WhenShorter } from '../music/arrangement';
 import { SECTION_PICTURES } from '../hub/section-pictures';
-import { resourceSetFor } from '../teach/resource-sets';
 import { CARD_FILES } from '../workspace/card-art';
-import { PartError, lanesOfPiece, mixerOf, partAt, playFrom, playOn, type Mix, type Playing } from '../teach/arrangement';
+import { PartError, lanesOfPiece, mixerOf, partAt, playFrom, playOn, type Mix, type PartLane, type Playing } from '../teach/arrangement';
 import { demoArrangement } from '../teach/arrangement-demo';
 import { SENT_KEY, readSent } from '../teach/board-sent';
+import { instrumentFor } from '../teach/instruments';
 import {
     LOUDNESS, NAME_MOST, TIMES, TITLE_MOST, WHEN_WORDS, addPart, beatSaid, countInChoices, duplicatePart, endChoices, fromWords, kindWords, loudnessOf, movePart,
     placementWords, removePart, renamePart, sameLane, setBeat, setCountIn, setEnds, setEntry, setLoudness, setShown, setTempo, setTime, setTimes, setTitle, setTonic,
@@ -490,7 +490,7 @@ function paint(): void {
     if (canvas.width !== pw) canvas.width = pw;
     if (canvas.height !== ph) canvas.height = ph;
     ctx.setTransform(dpr, 0, 0, dpr, -scroller.scrollLeft * dpr, 0);
-    drawParts(ctx, width, height, frame);
+    drawParts(ctx, width, height, { ...frame, sight: scroller.scrollLeft });
     drawn = { frame, width, height };
     // The ring round the chosen part's lane, the whole length of it.
     const lane = arr.parts.findIndex((p) => p.id === chosen);
@@ -530,6 +530,9 @@ function placeHandle(arr: Arrangement): void {
     handleGrip.style.translate = `${x - middle}px`;
     handle.style.top = `${area.rect.y}px`;
     handle.style.height = `${area.rect.height}px`;
+    // A rhythm on a line has its first sound close to the beat's edge, and what plays it written at the foot of its lane:
+    // the grip ends 3 px over the notes' heads, clear of both. What a finger presses is as tall as the lane still.
+    handleGrip.style.marginBottom = part.shown.as === 'line' ? `${area.rect.y + area.rect.height - lineHeadsTop(g, area) + 3}px` : '';
     handle.setAttribute('aria-label', `When "${part.name}" comes in`);
     handle.setAttribute('aria-valuemin', '1');
     handle.setAttribute('aria-valuemax', String(lengthOf(arr)));
@@ -794,16 +797,10 @@ document.addEventListener('click', (e) => {
 // A list opens as the press goes down, and a box takes the focus then, which on a phone brings the keyboard up.
 document.addEventListener('mousedown', (e) => { if (meantForTheLast(e, pressedOn(e))) e.preventDefault(); }, true);
 
-/**
- * The picture on a lane's head: how its part is shown. For cards, the first card of the cards it is shown with, so
- * syllables and fruit characters, both Rhythm's, are told apart; for the stave, Notation's own picture.
- */
-function pictureOf(part: Part, section: Section | null): { readonly url: string; readonly card: boolean } | null {
-    if (part.shown.as === 'cards') {
-        const first = resourceSetFor(part.shown.set)?.cards[0]?.id;
-        const file = first === undefined ? undefined : CARD_FILES[first];
-        if (file) return { url: file.url, card: true };
-    }
+/** The picture on a lane's head: how its part is shown. For cards, the first of the cards its lane shows; for the stave, Notation's own picture. */
+function pictureOf({ card, section }: PartLane): { readonly url: string; readonly card: boolean } | null {
+    const file = card === null ? undefined : CARD_FILES[card];
+    if (file) return { url: file.url, card: true };
     return section ? { url: lanePictureUrl(section), card: false } : null;
 }
 
@@ -811,18 +808,19 @@ function pictureOf(part: Part, section: Section | null): { readonly url: string;
  * A lane's head: a picture of how its part is shown, and its name. A press opens the part's settings, or puts them away.
  * Under the name, in pictures, is what its lane may not have in sight: that the part repeats, and that it is not heard
  * as the piece plays now (it is silent, or another is being heard alone), when its lane goes on showing what its group
- * plays. A reader has both in the head's own name.
+ * plays. A reader has both in the head's own name, and what plays a rhythm on a line, which is written under the line.
  */
-function headOf(part: Part, index: number, section: Section | null, band: number, heard: boolean): HTMLDivElement {
+function headOf(part: Part, index: number, lane: PartLane, band: number, heard: boolean): HTMLDivElement {
     const id = part.id;
     const isChosen = chosen === id;
     const repeats = part.entry.whenShorter === 'ostinato';
-    const picture = pictureOf(part, section);
+    const picture = pictureOf(lane);
     const icon = picture ? el('img', { class: `ens-head-icon${picture.card ? ' card' : ''}`, src: picture.url, alt: '' }) : el('span', { class: 'ens-head-icon' });
+    const played = part.shown.as === 'line' ? instrumentFor(part.sound.voice)?.name : undefined;
     // Its name says what it is and what it opens, and stays the same; whether its settings are open is its state.
     const pick = el('button', {
         type: 'button', class: 'ens-head-pick', 'aria-expanded': isChosen ? 'true' : 'false', 'aria-controls': inspector.id, 'data-key': `pick:${id}`,
-        'aria-label': `${part.name}: ${kindWords(part)}.${repeats ? ' Repeats.' : ''}${heard ? '' : ' Not heard now.'} Settings`, 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
+        'aria-label': `${part.name}: ${kindWords(part)}.${played ? ` Sound: ${played}.` : ''}${repeats ? ' Repeats.' : ''}${heard ? '' : ' Not heard now.'} Settings`, 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
     }, icon, el('span', { class: 'ens-head-words' }, el('span', { class: 'ens-head-name', text: part.name }), (repeats || !heard) && el('span', { class: 'ens-head-state' },
         repeats && el('span', { class: 'ens-head-repeats', title: 'Repeats' }, drawing(pictureMarkup('repeat'))),
         !heard && el('span', { class: 'ens-head-tag', title: 'Not heard' }, drawing(pictureMarkup('notHeard')), quiet('Not heard')))));
@@ -1110,7 +1108,7 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
     // The settings a rehearsal changes are always there. The part's name, how it is shown and what plays it are one
     // press away, and stay open once opened, from part to part. Where the part cannot be shown as it is set, they are
     // opened: that is where it is mended, and they stay open once it has been.
-    const why = lanesOfPiece(arr, lengthOf(arr)).lanes[index].why;
+    const { why, instead } = lanesOfPiece(arr, lengthOf(arr)).lanes[index];
     if (why !== undefined) more = true;
     const rest = tile('settings', 'Settings', 'Settings: name, look and sound', { class: 'ens-more', 'aria-expanded': more ? 'true' : 'false', 'data-key': `more:${id}` });
     rest.addEventListener('click', (e) => {
@@ -1151,6 +1149,8 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
             field('Sound', voice),
             tonic && tonicName !== null && field(tonicName, tonic),
         ),
+        // Where its lane shows other cards than the ones it is set to: what they are, and why, for as long as that is so.
+        instead !== undefined ? el('p', { class: 'ens-heard', 'data-key': `instead:${id}`, text: instead }) : null,
         // Which board it is, once it has been given another name.
         more && from !== '' && el('p', { class: 'ens-kind ens-from', 'data-key': `from:${id}`, text: from }),
         toldAt(id),
@@ -1409,7 +1409,7 @@ function render(focus?: string): void {
         const over = el('div', { class: 'ens-heads-ruler' });
         over.style.height = `${fitNow.ruler ?? 0}px`;
         const levels = levelsOf(arr, hear);
-        morphKids(heads, [over, ...arr.parts.map((p, i) => headOf(p, i, lanes[i].section, fitNow.band, (levels.get(p.id) ?? 0) > 0))]);
+        morphKids(heads, [over, ...arr.parts.map((p, i) => headOf(p, i, lanes[i], fitNow.band, (levels.get(p.id) ?? 0) > 0))]);
 
         // The part chosen.
         const index = arr.parts.findIndex((p) => p.id === chosen);
@@ -1873,7 +1873,7 @@ async function bringNow(files: readonly File[]): Promise<void> {
         added.push(`"${edit.arr.parts[edit.arr.parts.length - 1].name}" is added.`);
         if (edit.note) also.push(edit.note);
         // What the board holds that a part does not take is said, not left to be missed later.
-        if (read.pictures > 0) also.push(`"${file.name}" has ${read.pictures === 1 ? 'a picture of its own on it, which is' : `${read.pictures} pictures of its own on it, which are`} no part of its music: a part is the music, shown with its cards, and ${read.pictures === 1 ? 'the picture is' : 'the pictures are'} not in the piece.`);
+        if (read.pictures > 0) also.push(`"${file.name}" has ${read.pictures === 1 ? 'a picture on it that is not played, so it is' : `${read.pictures} pictures on it that are not played, so they are`} no part of its music: a part is the music, shown with its cards, and ${read.pictures === 1 ? 'the picture is' : 'the pictures are'} not in the piece.`);
         pieces.put(edit.arr);
     }
     const arr = piece();
@@ -2168,7 +2168,8 @@ function boardWaits(): boolean {
     pieces.put(edit.arr);
     loadPictures(edit.arr);
     const name = edit.arr.parts[edit.arr.parts.length - 1].name;
-    const pictures = read.pictures === 0 ? '' : ` ${read.pictures === 1 ? 'Your own picture on it is' : `Your ${read.pictures} own pictures on it are`} not in the piece.`;
+    // The teacher's own, a card of another page, or one whose length could not be read.
+    const pictures = read.pictures === 0 ? '' : ` ${read.pictures === 1 ? 'A picture on it could not be read as a card, so it is' : `${read.pictures} pictures on it could not be read as cards, so they are`} not in the piece.`;
     told = {
         where: 'file', refused: first !== '',
         text: `${first}"${name}" is added: a copy of your board.${edit.note ? ` ${edit.note}` : ''}${pictures}`,

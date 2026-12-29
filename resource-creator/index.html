@@ -1971,11 +1971,33 @@
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
         .make-field[hidden] { display: none; }
         /* The Pentatonic box: the box and its word are one touch target. It stands at the tray's end, or in the row over
-           the tray where it would have a row of the tray to itself (keepScaleBoxOffARowOfItsOwn in make-board.ts). */
+           the tray where it would have a row of the tray to itself (layOutControls in make-board.ts). */
         #make-scale-field { min-height: 44px; cursor: pointer; }
+        /* The word box shows one of the words it shows or hides, as the cards write it ("ta di", "do"), on a card's white;
+           struck out, with no white, while they are hidden. The box and its sign are one touch target. */
+        #make-word-field { min-height: 44px; cursor: pointer; }
+        #make-word-says { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; font-size: 1.2rem; white-space: nowrap;
+            color: #6b48e1; background: #fff; border: 2px solid transparent; border-radius: 9px; }
+        #make-word-field[data-set="handsigns"] #make-word-says { color: #d92f42; }
+        #make-word:not(:checked) + #make-word-says { color: var(--text-muted); background: none; border-color: var(--border-strong); text-decoration: line-through; }
+        /* Both boxes the size of the one on Notation's panel. They take no more room: a browser's own are 13 px and 7 px of
+           margin. Unticked they are white: the browser's dark box is hardly told from the panel. */
+        #make-pentatonic, #make-word { flex: none; width: 20px; height: 20px; margin: 0; color-scheme: light; cursor: pointer; }
         .resource-tray > .make-field { align-self: center; }
-        /* A line parts the cards from the boxes at the tray's end, as drawn. */
-        .resource-tray > :is(.tray-card, .tray-gap) + .make-field { margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }
+        /* A line parts the cards from the boxes at the tray's end, as drawn. (The word box is the first of them where the
+           scale's is not shown, or has gone to the row over the tray.) */
+        .resource-tray > :is(.tray-card, .tray-gap) + #make-scale-field { margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }
+        @media (min-width: 601px) {
+            .resource-tray > :is(.tray-card, .tray-gap, #make-scale-field[hidden]) + #make-word-field { margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }
+            /* Beside "Pentatonic", the word box is clear of that word: nearer its own sign than another box's name. */
+            #make-scale-field:not([hidden]) + #make-word-field { margin-left: 14px; }
+        }
+        /* On a phone the word box has no line before it, and it and its sign are 8 px nearer each other than elsewhere. So at
+           360 px, the width of most Android phones, it fits beside the last two cards, and takes no row of its own. */
+        @media (max-width: 600px) {
+            #make-word-field { gap: 4px; }
+            #make-word-says { padding: 0 8px; }
+        }
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
@@ -2009,6 +2031,9 @@
         @media (max-width: 600px) {
             .make-kinds { width: 100%; flex-wrap: wrap; }
             .make-kinds > * { flex: 1 1 auto; justify-content: center; text-align: center; }
+            /* From about 530 px Rhythm's five cards fill the tray, and their box stands here: beside the switch, which
+               gives it its room, and not on a row of its own. */
+            .make-kinds:has(+ #make-word-field) { width: auto; flex: 1 1 auto; }
         }
         #btn-make-video { min-height: 44px; }
 
@@ -2101,7 +2126,7 @@
         .stave-switch input::before { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; background: #c9c4fb; border-radius: 50%; }
         .stave-switch input:checked { background: #ffe45e; box-shadow: inset 0 0 0 2px #e0b400; }
         .stave-switch input:checked::before { left: 26px; background: #1a1640; }
-        .stave-check input { width: 20px; height: 20px; margin: 0; accent-color: #a9a3f8; cursor: pointer; }
+        .stave-check input { width: 20px; height: 20px; margin: 0; color-scheme: light; accent-color: #a9a3f8; cursor: pointer; }
         /* In the system's own colours a ground is not drawn, and these are told from the page by theirs alone: the keys and the
            buttons under them have an edge, and the switch, which is nothing but its grounds, is the system's own tick box. */
         @media (forced-colors: active) {
@@ -2554,12 +2579,12 @@
         .audio-panel-head #audio-status { margin: 0; }
         /* Where the panel scrolls inside itself (the Result view's two columns, whose condition this is), the row stays
            in sight over what scrolls under it, and a setting the keyboard reaches is brought clear of the row: by
-           96 px, which is the row at its tallest, with the longest thing the line says on two lines under the name.
+           116 px, which is the row at its tallest, with the longest thing the line says on three lines under the name.
            Where it is the page that scrolls, the row goes with the panel: the line is then just above the Sound and
            the Key. */
         @media (min-width: 900px) and (min-height: 540px) {
             .audio-panel-head { position: sticky; top: 0; }
-            #audio-settings-details { scroll-padding-top: 96px; }
+            #audio-settings-details { scroll-padding-top: 116px; }
         }
         .audio-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; color: var(--text); }
         .audio-panel .make-field { flex-wrap: wrap; min-height: 44px; }
@@ -3652,7 +3677,7 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Choose your cards</strong>
-                Press a card over the board to put it in the next empty slot. Where a card is a note that can be held, choose how long the next card is held first.
+                Press a card over the board to put it in the next empty slot. Where a card is a note that can be held, choose how long the next card is held first. Where there is a small box marked &ldquo;ta di&rdquo; or &ldquo;do&rdquo; after the cards, it shows the words on them or hides them.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #34a853; font-size: 0.9rem;">2. Change the board</strong>
@@ -3834,9 +3859,10 @@
                          note the stave writes for it (make-board.ts draws it). The length is written on the tile. -->
                     <label class="make-field" id="make-beats-field" for="make-beats" title="Note length" hidden><span class="vh">Note length</span><span id="make-beats-note" class="make-note" aria-hidden="true"></span>
                         <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
-                    <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time.
-                         It stands at the tray's end, after the Pentatonic box, where it fits there. -->
-                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
+                    <!-- The fruit cards and the hand signs: show them with or without their rhythm syllables, or their
+                         word. One kind on the board at a time. It stands at the tray's end, after the Pentatonic box, where
+                         it fits there. What it is called and what it shows are filled in by src/workspace/make-board.ts. -->
+                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span id="make-word-says" aria-hidden="true"></span></label>
                 </div>
                 <!-- A tray of cards over the page, for a board made from an area's own cards: a click drops the card into
                      the next empty slot of the page under it. Filled by src/workspace/make-board.ts, shown only while one is

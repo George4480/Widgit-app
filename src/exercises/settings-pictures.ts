@@ -31,7 +31,7 @@ const hop = (a: number, b: number) => {
 };
 
 /**
- * Do stays, drawn on step `i` of the eight (0 for the first key the settings offer, B flat, to 7 for F): the drawing
+ * Do fixed, drawn on step `i` of the eight (0 for the first key the settings offer, B flat, to 7 for F): the drawing
  * shows the key that is chosen. A step that is not one of the eight is drawn as the nearest.
  */
 export function doStaysOn(i: number): string {
@@ -53,9 +53,9 @@ export const SETTINGS_PICTURES = {
     slow: chevrons(1),
     steady: chevrons(2),
     quick: chevrons(3),
-    /** Do moves: where it was the last two rounds, as broken rings, and where it is now, with the hops between. */
+    /** Movable: where do was the last two rounds, as broken rings, and where it is now, with the hops between. */
     doMoves: svg('0 0 124 44', `${steps()}${disc(1, true)}${disc(4, true)}${disc(6)}<g ${LINE} stroke-width="1.8">${hop(1, 4)}${hop(4, 6)}</g>`),
-    /** Do stays: on one step, held there. Here on the third, C, where it is at first (doStaysOn draws it on any). */
+    /** Fixed: do on one step, held there. Here on the third, where it is at first (doStaysOn draws it on any). */
     doStays: doStaysOn(2),
 } as const;
 
