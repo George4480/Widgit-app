@@ -314,12 +314,12 @@ expected-fail test, and a fixed one only normal tests.
 | KD80 | fixed (pending release) | C12 | Matching a board to a project saved before boards were named by their contents read every file offered, one after another, with nothing on screen to say what it was reading and no way to stop it. Recorded in 0.2.0's changelog; numbered checking the owner's review of 18 December against the code. Files are now read one at a time, and once that takes a moment a note under the app bar says which ("Checking the pages of ... (1 of 2)"), with a Cancel that stops it with nothing changed and nothing said. | `known-defects/project-undo-settings.spec.ts` |
 | KD81 | fixed (pending release) | C13 | Undo of Add tile or Add page left the board pointing at what Undo took away. After Add tile and Undo, the removed tile stayed selected: a press on the board then failed, and a picture chosen for it was lost. After Add page and Undo on a symbol board, the page shown was the removed one ("Page 2 / 2" with one page), and a press failed; Redo brought the page back grey, as a placeholder, not white. Found by the owner's code review of #88; the page half found checking it. After Undo or Redo the view now goes back to a page that is there and its label says so; a tile stays selected only while it is there, known by its id rather than its place; and a page Redo brings back to a board is blank and white, as Add page made it. | `known-defects/project-undo-settings.spec.ts` |
 | KD82 | fixed (pending release) | C12 | Opening a project whose song could not be read kept the last project's song for the waveform, so the Sync view drew the earlier recording under this project's cues while the player had no sound. (A project file using a song held on the Upload view is by design, and the load report says so.) Found by the owner's code review of #90. The waveform is now drawn from the opened project's song or none, and without a song the Sync view's timeline is drawn empty. | `known-defects/project-undo-settings.spec.ts` |
-| KD83 | fixed (pending release) | C07 | A round loop marked on a made board's video was cleared whenever the board's audio was made again: by a new tempo or sound in the Audio panel, and as soon as a saved board was opened again, so the loop its file kept was lost too. Found by the owner's code review of #87. The round loop and the canon's marks now go with their cards into the video made again, by which card each is on, not by its place in the song: where the cards play in another order (a song whose order was edited elsewhere plays in the board's order when made again), a mark is never moved onto another card; one that cannot follow its own is cleared, and the note under the app bar says so. | `rhythm-make.spec.ts` |
+| KD83 | fixed (pending release) | C07 | A round loop marked on a made board's video was cleared whenever the board's audio was made again: by a new tempo or sound in the Audio panel, and as soon as a saved board was opened again, so the loop its file kept was lost too. Found by the owner's code review of #87. The round loop and the canon's marks now go with their cards into the video made again, by which card each is on, not by its place in the song: a mark is never moved onto another card; one that cannot follow its own is cleared, and the note under the app bar says so. (Until 29 December 2026 a song whose order was edited elsewhere played in the board's order when made again, and its marks were cleared. It keeps its order since, and its marks with it.) | `rhythm-make.spec.ts`, `compile-again.test.ts` |
 | KD84 | fixed (pending release) | C12 | Save all wrote a package whatever its size, though See Song refuses to open one over 256 MB, so a project with long recordings could be saved in a file it cannot open again. The refusal on opening rounded both sizes to whole megabytes ("It is 1 MB; a package may be at most 1 MB"). Found by the owner's code review of #90. A package is now held, as it is written, to every limit its readers hold it to: one over a limit is not written, and Save all says how large it would be and offers Save project instead. Sizes are said to a tenth of a megabyte, a size rounded up and a limit down, so a size over a limit never reads as no more than it. The test lowers the limit with a test hook rather than write 256 MB. | `package.spec.ts` |
 | KD85 | fixed (pending release) | C12 | A board made from an SVG picture was saved in its package but did not come back from it: the original was given back as a PNG, which the browser cannot draw, and the load report asked for the picture to be dropped on the page. Found by the owner's code review of #90. An original's type is read from its name, and .svg is now among the names known, so the board comes back drawn as it was saved. | `package.spec.ts` |
 | KD86 | fixed (pending release) | C10 | With no following voice left to come in (each entry cleared, as removing its step does), the canon's leader still sang its ending loop, but through the ending the preview and the video held the last tile instead of the loop. Found by the owner's code review of #96. With no following voice in, the preview and the video now draw the leader's own lane through its ending, on the tile of the loop it is singing; with no ending, the last tile is held after the line, as before. The review also found that the leader's ending does not count towards the video's length, so a video whose song ends with the line cuts it short: that is the behaviour Release 0 recorded as it was (C11, above), left as it is until the owner decides. | `known-defects/order-sync-stages.spec.ts` |
 | KD87 | fixed (pending release) | C12 | A save note that appeared while the board note (Putting the pictures back) was up went on top of it and hid its Cancel. Found by the owner's code review of #98. The notes under the app bar are now stacked one under the other whenever one shows or goes: the save note first, the board note under it, whichever came up first, and a note that goes lets the one under it move up. | `known-defects/project-undo-settings.spec.ts` |
-| KD88 | fixed (pending release) | C12 | A made board whose file said it was made from rhythm cards but whose music was a tune replaced the open project, then said "Failed to parse project file", with no load report. Found by the owner's code review of #87. Music must now suit the cards it names, a rhythm the Fruit characters or Syllables and a tune the other four sets. Music that does not is left out, and the load report says why and what can still be done: a rhythm board's audio can be made again from its cards on the Audio panel, but a held card (a bell, hand sign, stave or pitch card) is known only from the music, so a board of them cannot have its audio made again. Cards this build does not know are not checked against, and nothing is promised of them. | `rhythm-make.spec.ts`, `pitch-make.spec.ts` |
+| KD88 | fixed (pending release) | C12 | A made board whose file said it was made from rhythm cards but whose music was a tune replaced the open project, then said "Failed to parse project file", with no load report. Found by the owner's code review of #87. Music must now suit the cards it names, a rhythm the Fruit characters or Syllables and a tune the other four sets. Music that does not is left out, and the load report says why and what can still be done: a rhythm board's audio can be made again from its cards on the Audio panel, but a held card (a bell, hand sign, stave or pitch card) is known only from the music, so a board of them cannot have its audio made again (until 29 December 2026: held cards and their lengths are known by how they look since, so theirs can be made again too, and only a tune written on the stave needs its music). Cards this build does not know are not checked against, and nothing is promised of them. | `rhythm-make.spec.ts`, `pitch-make.spec.ts` |
 | KD89 | fixed (pending release) | C12 | Where the browser has no crypto.subtle (See Song opened from a file, or over plain HTTP), opening a package checked every file in it without letting the page answer: its progress was not drawn and its Cancel could not be pressed until the check was over. Found by the owner's code review of #90. The checks now pause for the page after each file and after each mebibyte of a long hash, and a Cancel stops them at the next pause. The ZIP's own CRC-32 check, before the files are checked, still runs in one go (about 0.8 s for a 256 MB package on the test machine). | `package.spec.ts` |
 | KD90 | fixed (pending release) | C11 | A video recorded as it plays went on recording while See Song was hidden (another tab or window in front), though a hidden page draws nothing: the file held the last picture for as long as the page was hidden (2 s hidden, 2.03 s of the video stood still), and it was offered with no word. Found by trying B3.5's faults on main. The recording now stops at once when See Song is hidden, nothing is offered, and the page says why and to keep See Song in front until the video is made. | `known-defects/result-exports.spec.ts` |
 | KD91 | fixed (pending release) | C11 | A progressive video whose file the browser did not take left the "Rendering…" screen up for good: the error escaped, so the export never ended, its pictures stayed held, and no other export could be made. Found by trying B3.5's faults on main. It now hands its file over inside the same wrapper as the other exports, so it ends as they do, and the page says the video was not saved. | `known-defects/result-exports.spec.ts` |
@@ -383,7 +383,7 @@ a screenshot of playback.
 `test/e2e/__goldens__/golden-board-lanes.spec.ts/lanes/` (24 files), drawn and compared as the frames above are; `npm
 run test:e2e -- golden` runs both files. In Lanes and Lanes grid: in the count-in, the middle of beats 0, 3, 4, 7, 8
 and 11, and a second after the music's end, at 640×360; beats 4 and 8 at 1280×720 (the held bell ringed with its
-length, and the bell written again on the next page); and beats 0 and 4 with do on B flat at 640×360.
+length, and the bell written again on the next page); and beats 0 and 4 in the key of B flat at 640×360.
 
 Key moments: half a second before the first tile (mid-way through the intro
 fades), the first tile, mid-way through tile 3, one frame either side of the
@@ -1263,15 +1263,31 @@ The audio of a board made from cards is set on the Result view: `support/audio.t
 
 What a board of cards says when a press changes nothing in sight (KD109) is tested in `rhythm-make.spec.ts` too. Whether words stand on the page in sight is asked of the page itself (`inSight`): an element a person can see, at least 40 by 12 px, not clipped and inside the window, which the status region a screen reader reads is not. The cases: "Put at least one card on the board first." in sight after Make my video on an empty board, under the strip of pages and close under it, within its width, hidden from a reader, letting a press through, its words readable at 4.5:1; still there after 1.2 s with nothing pressed; gone, and not left standing empty, at a key; shown again when asked again, and gone at a press that says nothing; gone when a card is set off with no press and no key, as a switch does it, and the card's own words not written out; "Every slot is full. Add a page to keep going." in sight on a full page, gone once a page is added; and at 390 x 800 and 768 x 1024, where the page is one long column, the notice at the top of the window, in view after the page is scrolled.
 
-`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; the length shown as the note the stave writes for it, in the list before its words, changing with the list, in step with it after a reload, and a press on it a press on the list (`@smoke`); and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and a tune on the stave taking none, its key being the stave's (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the switch in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the hand signs' "Show the word" box swaps the pictures of the tray and the board (one undo step).
+`test/e2e/pitch-make.spec.ts` (`@pitch-make`) tests the Pitch version at `/resource-creator-pitch/`: the Pitch tile, then Create, going there; the eight bell cards in order, with a length choice in place of an instrument; each card placed being held for the length chosen when it was placed, and the video's timings following from the tempo; and Back returning to the board with the lengths kept; the length shown as the note the stave writes for it, in the list before its words, changing with the list, in step with it after a reload, and a press on it a press on the list (`@smoke`); and the key chosen in the Audio panel (C at first), heard in the made song (do and sol measured by frequency in C and then in D, the timing the same), the next board starting in it, and a tune on the stave taking none, its key being the stave's (middle C heard as middle C). The pitch of each note, by frequency analysis, is `test/unit/compile-pitch-board.test.ts`, with every key offered for the bells and the hand signs and the written pitch of every stave and pitch card whatever key is given. The syllable cards (`/resource-creator-syllables/`) and the hand signs (`/resource-creator-handsigns/`) are screens of their own, reached by the switch in each maker's control row, and are tested in `rhythm-make.spec.ts` and `pitch-make.spec.ts`: a board never has both kinds of card, and the card lengths follow the card; the box for the hand signs' words, "do", swaps the pictures of the tray and the board (one undo step).
 
-The Pentatonic box (the owner, 22 December 2026) is tested in two places. `test/unit/pentatonic-cards.test.ts` tests which cards the scale leaves out (`src/teach/resource-sets.ts`): the degree of the scale each card that is a note is (a bell's or a hand sign's own, a written note's with do on C), none for a rhythm card or a name that is no card; fa and ti of the bells and the hand signs and F and B of the written notes, in the set's order; and what is left being do, re, mi, sol, la and the high do, two cards away and never an end of the row. `pitch-make.spec.ts` tests the tray:
+**What is said of do and of the key** (the owner, 29 December 2026: do is never a pitch; it is movable or fixed).
+`test/unit/do-and-key.test.ts` (5 tests) reads every string in `index.tsx` and `src/`, and the four pages, for do said to be
+a pitch or on one. The first test tries the search itself: on 52 ways of saying it, which it must find, and on thirteen
+things that are right ("Key of C", "Do, in the key of G.", "Do is a note of the scale"), which it must not. Then the
+sentences that are put together as the app runs, which no reading of its strings can hold: what See it on the stave says of
+a board in each of the eight keys, with the list of its notes a reader has, in which no solfa name stands beside a pitch;
+and what Ensemble says of bells made in C beside a tune in G, tried in G and put back. On the code before that day it names
+twelve sentences and two labels. What a video writes of its key, and that it writes no pitch over a bell, is read as it is
+drawn, in `notation-lanes.spec.ts` and, in every key the stave can write, in `lanes-draw.test.ts`. Of a piece in Ensemble
+`lanes-parts.test.ts` reads it: no pitch on any other lane where one is the bells or the hand signs, wherever that lane is and
+whether it waits, plays or has finished; the pitches there with no such lane; and each part's own choice kept.
+`ensemble.spec.ts` reads it on the page, for written note cards beside bells: the pictures on the lanes' heads, what the
+part's settings say and offer, and the note cards again once the bells are on the stave. Five deliberate faults put the old
+words, and the old pitches, back one at a time. Four were caught at first. The fifth, a label that ends in "on" over a list
+of pitches, made the search stricter; so did two readers, who wrote 71 ways of saying it.
+
+The Pentatonic box (the owner, 22 December 2026) is tested in two places. `test/unit/pentatonic-cards.test.ts` tests which cards the scale leaves out (`src/teach/resource-sets.ts`): the degree of the scale each card that is a note is (a bell's or a hand sign's own, a written note's in C major), none for a rhythm card or a name that is no card; fa and ti of the bells and the hand signs and F and B of the written notes, in the set's order; and what is left being do, re, mi, sol, la and the high do, two cards away and never an end of the row. `pitch-make.spec.ts` tests the tray:
 - the box at the tray's end, unticked at first, a touch target 44 px high; ticked by Space, the focus staying on it; "Pentatonic: Fa and Ti are put away." said, and the tray named "Bell cards, pentatonic"; six cards to press and two gaps, every place where it was and as big (measured from the tray's own corner, since the view slides up a few pixels as the page opens), a gap hidden from a reader and not a control; the strip of pages under the tray where it was, and the page not scrolling; the choice kept for the hand signs (with or without their words) and the written notes (F and B); taken off, every card back where it was, "Whole scale: F and B are back.", and not kept; no box on Rhythm's two kinds;
 - the board left alone: with do, fa and ti placed, the box ticked says the board keeps the 2 it already has, in sight as well as said (KD109), the three cards stay and nothing is added to Undo; with one left, "the one"; la placed after them; the video's music do, fa, la; nothing of the scale in the saved file; and the next board of bells opening on the kept choice;
 - the tray, the strip under it, the page's name in the bar and the side tool for a picture of one's own shown only once the cards are in the tray, with the cards' pictures held back, and the layout of a board of cards not on before that: the box is in the tray from the start and is not a card.
 - where the box stands: on a tablet held upright (820 x 1180), where the eight cards just fill a row, in the row over the tray, after the note's length and inside the row, a touch target 44 px high, the tray no taller than its one row of cards; ticked there by Space with the focus staying on it, and the tray filled again leaving it there; at 1280 x 720 back at the tray's end, after the last card and level with the cards, still ticked and still with the focus; at 820 again, in the row again; and no "ResizeObserver loop" told of by the browser on the way. (With the side tools in one column a tablet held sideways, 1024 px, has room for the box at the tray's end.) For the bells, the hand signs and the written note cards, at eleven widths from 390 to 1280 px: the box in sight, level with a card of the tray or else under the tray, and the tray ending under its cards.
 
-`test/e2e/make-kinds.spec.ts` (`@make`) tests that switch on the five screens that have it: a navigation landmark named "Cards" naming every kind of its section in the same order on each of their screens (Fruit characters | Syllables; Bells | Hand signs | Written note cards); the kind on show marked (`aria-current`) and not a link; each other a link to its screen and back; each part at least 44 px tall with text readable at 4.5:1; and, on a phone, the switch spanning its row, like Make my video under it, with no name wrapping or cut off, from 1280 px down to 320. The written note cards are one of Pitch's kinds since the owner's answer of 22 December 2026 (they were Notation's pair of the stave cards, and had no way in once Notation's Create became the stave): their screen is "Pitch: Create", its way back is Pitch, and their cards are as they were. With cards on the board the link to another kind asks first (KD104). And on each of the five screens the rail beside the board offers no Fill and no Match, which are See Song's tools for an uploaded sheet and emptied a board of cards (KD106), while it keeps Delete, Clear, the printable board's downloads and a picture of one's own, each on the rail; its three page buttons are not on the rail there, and the strip under the tray has them (Prev pg, Next pg, Add page); See Song's own page keeps both tools.
+`test/e2e/make-kinds.spec.ts` (`@make`) tests that switch on the five screens that have it: a navigation landmark named "Cards" naming every kind of its section in the same order on each of their screens (Fruit characters | Syllables; Bells | Hand signs | Written note cards); the kind on show marked (`aria-current`) and not a link; each other a link to its screen and back; each part at least 44 px tall with text readable at 4.5:1; and, on a phone, the switch spanning its row, like Make my video under it (at 600 px Rhythm's shares the row with the box for its cards' syllables, and the two fill it), with no name wrapping or cut off, from 1280 px down to 320. The written note cards are one of Pitch's kinds since the owner's answer of 22 December 2026 (they were Notation's pair of the stave cards, and had no way in once Notation's Create became the stave): their screen is "Pitch: Create", its way back is Pitch, and their cards are as they were. With cards on the board the link to another kind asks first (KD104). And on each of the five screens the rail beside the board offers no Fill and no Match, which are See Song's tools for an uploaded sheet and emptied a board of cards (KD106), while it keeps Delete, Clear, the printable board's downloads and a picture of one's own, each on the rail; its three page buttons are not on the rail there, and the strip under the tray has them (Prev pg, Next pg, Add page); See Song's own page keeps both tools.
 
 `test/e2e/board-grid.spec.ts` (`@board-grid`; the first test also `@smoke`, so Firefox and WebKit run it) tests the grid
 of a board of cards chosen on the page (`src/workspace/grid-chooser.ts`; `chooseBoardGrid` in `index.tsx`). 43 tests:
@@ -1303,7 +1319,7 @@ of a board of cards chosen on the page (`src/workspace/grid-chooser.ts`; `choose
   in See Song, on a tune from the stave opened elsewhere, on a page of another size, or on a sheet that was uploaded, be
   its file from this version or an older one, with its sheet's name or without, or with no tiles. The button's room in
   the strip goes with it, and a grid that was still waiting its turn when such a sheet was opened leaves the sheet's
-  tiles on their pictures.
+  tiles on their pictures. The card it was waiting for, pressed for the last board too, does not come with it.
 - *Where the browser has no memory left to draw a blank page:* it is made to give no picture of one, then nothing to draw
   it on. Add page has its page, white all over in the PDF; pictures of the teacher's own are put; and Undo from one page
   back to three has every card, in the file too. Where the page that is described to it fails as well, the next one asked
@@ -1329,7 +1345,101 @@ was not needed is out. Two faults of the page came to light on the way, and are 
 and Grid staying away after the last tile without a picture had been taken off. Nine more, in the lines that mend them:
 eight are caught, and the ninth was a line that did nothing, which is out.
 
-`test/e2e/make-layout.spec.ts` (`@make`) tests a board of cards laid out as the owner drew it on 22 December 2026 (the makers' rules in `resource-creator/index.html`; `layOutControls` in `src/workspace/make-board.ts`; `showMakeLayout` in `index.tsx`). Twelve cases of a screen at a window size (the bells, the hand signs and Rhythm's fruit, from 1366 x 768 to a 390 px phone) each check: where the five things stand that can move (the page's name, the kinds of card, the note's length, the Pentatonic box, Show the word), which is in the bar, in the row over the tray, at the tray's end or at the strip's start; that several in one place keep one order; that See Song's heading row, its caption, its three page buttons and the bar under its stage are not shown; the order down the page; the name clear of the logo, which keeps the bar's middle, and the note's length clear of the tools, or under 1000 px the name in the middle of the bar's foot; the nine side tools, each 44 px or more with its word whole; each strip button 44 px tall, and the page's count between its two ways on one line; and, in a window that fits the page, nothing scrolling, the columns of side tools, and the page running to the foot of the stage at no less than a height measured for that size (380 px at 1280 x 720, where it was 269), drawn to its frame's width. Further tests: the ways between pages in the strip's middle with Make my video at its end, and the note's length at the strip's start where it stands there; where the side tools change their columns (one from a window 760 px tall, two from 561, See Song's three below that), with no card under 44 px, no word cut off and nothing to scroll in the rail, at a two-row bar too; a window resized ending as one opened at that size, the focus staying on the note's length through each of its moves; each thing placed again when the tray alone changes size (a frame later, so that no size is changed while the browser reports sizes), and when the window does though the tray does not; the first frame that shows the tray having each thing in its place; the strip turning the pages (its three page buttons and the count a group named "Pages"; the count; a way that leads nowhere marked `aria-disabled`, doing nothing and saying nothing; Add page by the keyboard; a page turned said, "Page 1 of 2."; Undo followed); Tab through the bar in the order seen; the video's page with neither the name nor the note's length in the bar, and both back with the board, on Pitch and on Rhythm; a window too short for it all (900 x 600), where the column scrolls to the page and Make my video answers, which it could not be reached to do there before (KD111); a phone, where the strip is three lines (the two ways between pages, their pictures alone, 44 px each, with their names kept; the grid and Add page; Make my video and Use in Ensemble side by side, half each, to 600 px wide), 156 px at most; larger text, in which nothing stands outside the strip and words give way before it takes a line more; and See Song's own page and the stave's keeping their layout. KD110, which See Song's side mended, is tested in this file as an ordinary test: the Delete tool keeps its picture and its word once a card is on the board.
+`test/e2e/card-pictures.spec.ts` (`@card-pictures`, 82 tests) tests what is on a card's picture, how a card is known
+(`src/workspace/card-pictures.ts`), how a saved board and a saved video open, and what may be done to a board while its
+cards are still being read (`src/workspace/make-board.ts`; the owner, 29 December 2026; `docs/cohesion.md`, "The fruit
+cards"). How near is near enough was measured in Chromium, so five of them are `@smoke` too, and Firefox and WebKit run
+those: the box, a fruit board, a board of bells and one of written note cards saved before their videos, and a teacher's
+own pictures made from fruit cards.
+- *What is on it:* the fruit's name on no picture and still what the card is called, beside the board and to a reader;
+  the syllables at a card's foot, in their violet, read off each of the nine pictures, and nothing written on a card
+  that is without them.
+- *"ta di", the box:* the cards beside the board, the board's and the next one placed, in one step of Undo; Undo and
+  Redo taking the box with them; the box kept on the device for each page of cards by itself; the same music with the
+  syllables or without; nothing changed, and that said, where the pictures it asks for do not come, with cards on the
+  board, with none, and where it is the picture of a card that is only beside it; and in the activities the teacher's
+  switch for words doing it, where a level is chosen and where a card is, and on the three cards beside the switch
+  itself, one of each kind it works on.
+- *Boards that were saved before:* one with the fruit's names on its cards, before its video and after it, opening with
+  the pictures it has, each known, a card added to it heard with the rest, and the box changing them for the new ones; a
+  board of bells, of hand signs and of written note cards saved before its video, opened as it was saved and with every
+  picture written again as another file, making its video with each length as it was given; the same where a length is
+  written lower on the card, as Safari wrote it, and where a picture is drawn small as Firefox draws it, from four of
+  its points for each; one opened with its tracks and given a card; one saved in another browser with its video, whose
+  cards keep the pictures they came with, the one added having its note; and one made on another page, which is said.
+- *An opened video is played as it was saved:* with a card given another picture in See Song, its last card gone, two
+  steps changed about, or two cards moved and every step timed by hand, it is saved at once and has the sounds it had,
+  at another tempo too, each cue where its beat is then. The pictures the page does not show are held back for good
+  meanwhile. The next video of its board has what is on the board. One timed to another recording keeps its cues and its
+  music, says why in the Audio panel, open and in sight, and its board makes a video of its own. The teacher's one
+  picture on two of the cards, as for a guessing game, sounds as each did, and the box leaves it; in the next file
+  opened it is silent. It is the card whose note starts just as its first step does: not one that comes by there again,
+  one tapped by hand near a note, or one with no time. A video of another page's cards says where its audio is changed,
+  with the way there, and goes on saying it. A board that still holds another page's music is read like any other. Where
+  the teacher's own picture stands before the card it looks like, each sound stays on the tile it was on.
+- *A picture of the teacher's own is no card:* any picture; one made from a card, with a child's name on it, more
+  written on it or a sharp put in; something written on a held card, beside its length too, and on a fruit card as it
+  was before; and a card's very picture, drawn out again or the app's own file. Each stays as it is and makes no sound,
+  in the video, at another tempo, with the box pressed, and saved and opened again. A card's picture at another size
+  than a card's is no card either. Of a bell's very picture, which has no length on it, nothing is said as the board is
+  opened. Undo, Redo and the box do not write a photo out again, which held the page still.
+- *What on a board cannot sound is said:* cards of another page, counted, as the board opens, and before a video is made
+  of it where that has not been told, the next press making it, and again each time the board is opened; a board made on
+  another page, to Video and to Ensemble; a board with a photo and no more, to both, and to Video on a board whose card
+  has been taken off since; and what is told while the report on opening is over the page, read out again once that is
+  shut.
+- *What cannot be known is not guessed:* a card whose length is in letters that are not the app's (the font is refused,
+  as some networks do), or is one no card here has ("5 beats"), keeps its place, makes no sound, and the page says so,
+  in sight once the report on opening is shut. In the video made of that board it is silent, and in that video opened
+  again. Where the board's music says a length, that is the length. Where one card's picture does not come, the others
+  are known, and it is said if that card is on the board; opened again with the connection back, the board is whole. Do
+  is not taken for high do then, whose picture is nearly the same.
+- *A video whose music cannot be used:* of bells, of hand signs and of written note cards, its audio made again from the
+  cards in it, each its length; the report saying that its tempo and key went with it; and the panel then at the page's
+  own first choices, not at those of the file before it. With a tempo chosen before its cards have been read, saving
+  waits for the audio made at that tempo, and what cannot sound is said beside it; with Back pressed after that, no
+  video opens over the board; and another file opened after it is saved at once. A tempo chosen for the video before,
+  not made yet or waiting its turn, is not made for this one.
+- *A board opened early, or on a slow line:* opened while the page has not got its cards yet, or not the script that
+  lays them out, it stays and every card on it is known in the end; one with the fruit's names on it is read before the
+  pictures the page does not show have come. Meanwhile a card is placed at once; Video says that it is being made,
+  waits, and has every card; and Ensemble sends nothing and says that it is not ready. With the box pressed before its
+  pictures have come, a card is placed and the grid chosen at once, Ensemble has every card, the board goes the box's
+  way when they come, in one step of Undo, and a video asked for meanwhile has them so. Pressed twice, the last press
+  counts, and a board that is that way already keeps the very pictures it has.
+- *Which board it is done to:* the box, the box and a card, and Video, pressed on one board and still waiting for a
+  picture, are not done to the file opened after it, a board or a video. What is told once a board has been read is of
+  the board as it is by then, and nothing is told of one that is gone.
+- *A line that goes quiet* (the page's seconds go twenty times as fast there): pictures that neither come nor fail are
+  given up, and what waited for them goes on: the video is made and what could not be checked is said, or the box goes
+  back and a card placed meanwhile stays as the others are. Pictures that come slowly are waited for. The quiet is
+  counted from the last one asked for, and with none asked for nothing is counted.
+- *A browser that cannot draw a card for the video:* that is said, and the board is there as it was.
+
+Thirty deliberate faults were put into this as it was first written, one at a time: 22 were caught at once, six led to a
+check of their own, and two changed nothing the app does. How a saved board is opened was then written again, twice (29
+December), and 95 faults were put into what stands now, 29 of them in what the unit file below tests. 62 were caught at
+once. Of the other 33, three were in lines that did nothing, which are out, and three change nothing that a person could
+see. The other 27 are caught too now: two by files that had not been asked (`ensemble-send.spec.ts`,
+`rhythm-make.spec.ts`), the rest by the checks here and in the unit file, most of which are new or stricter for it.
+
+`test/unit/compile-again.test.ts` (30 tests) tests what a saved video's audio is made again from, with no page
+(`src/teach/compile-again.ts`):
+- *changed under Audio,* a video of each kind of card, and of a tune on the stave, is the very one its board would make
+  with the same tempo, sound, count-in, beat and key; it opens cleanly, the same each time it is made;
+- *changed in See Song,* it is as it was saved: a step played again, later or not at all; a card moved, given another
+  picture or taken off; a cue timed by hand, going with its beat, and one that was never timed, or never ended, left so;
+  its title, look, marks, grid and timing correction as they are; its two tracks the new ones alone, and other music in
+  its file in its place;
+- *its style* is the one it had, and the lanes again only where it was on the conveyor for want of them;
+- *timed to another recording,* it is refused and says so; tapped by hand to the board's own tracks, or with any cue
+  still on one of its notes, it is made again;
+- *with no music it can use,* or with nothing timed, it is made from its cards, in its own order: as its board made it,
+  the same video as its board would make; a mark past a picture that is no card stays on its own card, and one on that
+  picture is cleared, never put on a card, and said; with no card it is refused, saying what else can be done; and a
+  tune on the stave cannot be.
+
+`test/e2e/make-layout.spec.ts` (`@make`) tests a board of cards laid out as the owner drew it on 22 December 2026 (the makers' rules in `resource-creator/index.html`; `layOutControls` in `src/workspace/make-board.ts`; `showMakeLayout` in `index.tsx`). Fourteen cases of a screen at a window size (the bells, the hand signs and Rhythm's fruit, from 1366 x 768 to a 360 px phone) each check: where the five things stand that can move (the page's name, the kinds of card, the note's length, the Pentatonic box, the box for the words on the cards), which is in the bar, in the row over the tray, at the tray's end or at the strip's start; that several in one place keep one order; that See Song's heading row, its caption, its three page buttons and the bar under its stage are not shown; the order down the page; the name clear of the logo, which keeps the bar's middle, and the note's length clear of the tools, or under 1000 px the name in the middle of the bar's foot; the nine side tools, each 44 px or more with its word whole; each strip button 44 px tall, and the page's count between its two ways on one line; and, in a window that fits the page, nothing scrolling, the columns of side tools, and the page running to the foot of the stage at no less than a height measured for that size (380 px at 1280 x 720, where it was 269), drawn to its frame's width. Further tests: the ways between pages in the strip's middle with Make my video at its end, and the note's length at the strip's start where it stands there; where the side tools change their columns (one from a window 760 px tall, two from 561, See Song's three below that), with no card under 44 px, no word cut off and nothing to scroll in the rail, at a two-row bar too; a window resized ending as one opened at that size, the focus staying on the note's length through each of its moves; each thing placed again when the tray alone changes size (a frame later, so that no size is changed while the browser reports sizes), and when the window does though the tray does not; the first frame that shows the tray having each thing in its place; the strip turning the pages (its three page buttons and the count a group named "Pages"; the count; a way that leads nowhere marked `aria-disabled`, doing nothing and saying nothing; Add page by the keyboard; a page turned said, "Page 1 of 2."; Undo followed); Tab through the bar in the order seen; the video's page with neither the name nor the note's length in the bar, and both back with the board, on Pitch and on Rhythm; a window too short for it all (900 x 600), where the column scrolls to the page and Make my video answers, which it could not be reached to do there before (KD111); a phone, where the strip is three lines (the two ways between pages, their pictures alone, 44 px each, with their names kept; the grid and Add page; Make my video and Use in Ensemble side by side, half each, to 600 px wide), 156 px at most; larger text, in which nothing stands outside the strip and words give way before it takes a line more; the box for the syllables of Rhythm's cards, which takes no room from the page in any of eleven windows; the two boxes after the hand signs, each nearer its own word than the other's; and See Song's own page and the stave's keeping their layout. KD110, which See Song's side mended, is tested in this file as an ordinary test: the Delete tool keeps its picture and its word once a card is on the board.
 
 `test/e2e/place.spec.ts` (`@make`) tests where each version of the app page is in the site, and the ways out of it that can be seen (`src/teach/place.ts`, unit-tested in `test/unit/place.test.ts` against the start menu's views and the Resources page's routes). For See Song and each of the six Create pages: the tab's title; a navigation landmark named "Where you are" whose first card is the way back (See Song: Menu, to the start menu; a Create page: its section's name, to that section's page) and whose second, on a Create page only, is Resources (that section's ready-made activities); a board of cards' name, in place of See Song's "Refine Grid": a heading in the bar ("Rhythm: Create"), with no heading row over the stage, and how a board is begun said of the tray to a reader; and Help opening the one guide of what the page makes (See Song's, a board of cards', the stave's). With nothing made each way out goes straight there; with cards on the board, or a project open in See Song, each asks first (Stay here focused; Stay here and Escape keep the work; the action leaves), by mouse, by the keyboard and, on a phone, by touch. After a question is answered by staying (Stay here, Escape, or a click beside the question), the focus is on what asked it (KD105), also in a browser that does not focus a link it is clicked on, for a link and for the logo (the test takes the focus off before the click, as Safari leaves it); and the next Tab from there goes to the work, a board's first card or the stave, whose keys then write again, with Shift+Tab and the page's own order from the work as they were (the same on See Song's Sync view, where it is Record, in `c08-sync.spec.ts`). That Tab is kept only for a control that has the focus back: one that could not take it (out of sight while the question closed) has the page's own order when it is focused later. A Create page asks in its own words (`CreateWords` in `src/teach/place.ts`): Clear of its cards, by how many, with Undo bringing them back; Start Over of a board, or on the stave of a tune; a picture of one's own, which a board of cards has as a side tool in the place of the heading's panel (named as the panel was, opening the file chooser, and telling what the panel said, in sight and to a reader); and the rail's Delete, which says "Delete selected card", takes the selected card off and is brought back by Undo. See Song's rail keeps "Delete selected tile". What the browser does with a link is left to it: a Ctrl+click reaches the browser unanswered and nothing is asked (the page's part is what is read: the headless browser this suite runs in does not reliably report a tab opened that way, so a real tab is opened in the walkthrough on the full browser), and a download, a place on this page (the top of it too), a link to another tab and a click another handler answered do not ask, each let through by its own rule; a plain link to another page does ask, named by its own words, and so does a link to this page's own address that names no place on it, which the browser would load afresh. At seventeen sizes from 1920 x 950 to 320 x 640, with the tall windows from 1000 to 1100 px wide where the one-row bar is tightest, on three versions: each card a target of 44 px or more, not under anything, its word shown whole, under its picture, centred, readable on the bar at 4.5 : 1 and inside the bar; clear of the logo, the steps and the tools, word and all; from 1000 px leading the bar's left side on the tools' line, with 8 px or more before the logo, the steps ending 8 px or more before it too, the logo in the middle of the bar and the tools after it; under 1000 px in the top corners of the logo's row, the logo between them. And the other way: each area's activities have Create beside the way back (named "Rhythm: Create", to the page the start menu's Create door opens), a target 44 px tall and readable at 4.5 : 1; the round trip Resources, Create, Resources, the area's page; an activity's levels and a level being played have no such link; and at ten sizes from 1920 x 950 to 320 x 640 it is on one line, inside the bar, clear of the way back, the title and the settings, beside the way back above 700 px and at the end of the title's row on a phone; and it takes no height, each row of the bar being as tall as the tallest of its other parts, so a screen that fitted without it fits with it. It carries the picture of where it leads (the owner, 23 December 2026: "the icons need to be the same"): the drawing on the start menu's Create door, the same as the browser writes both out, in the words' colour and not read out; a Create page's way across has Resources' own pictogram; at each of the ten sizes the picture is inside the link, before its word above 700 px (28 px) and over its word on a phone (20 px), and the settings' button has its picture above 700 px and none on a phone. A level's cards are as large as their page has room for: every levels page (fifteen) at eleven window sizes, the cards one size on a page and square, each inside its level, the size what the rule gives for that window (as large as the row of the level with the most cards holds on one line, up to 64 px and never less than they were, in a window 600 px tall or more; up to 38 px on a phone by the screen's height; as they were in a shorter window), a level whose cards were one line still one line, and every page that was all in view still so. The settings fit the windows they are used in: all of it in view with nothing to scroll at 1280 x 720, 1366 x 602, 1280 x 600, 1024 x 700, 701 x 800 and 768 x 1024, Done in the first row beside the dialog's name, the dialog 568 px tall on a computer; at 900 x 600 the two columns scroll under that row, and the tap check and the last key reached by the keyboard are wholly in view with nothing over them (Done was a foot over the last settings, and the dialog needed a window 695 px tall where it had needed 602). On a phone Done is a foot still: at 320 x 640 it is in view before anything is scrolled, and the tap check reached by Tab is clear of it. The drawer the focus is in stays open when the window is widened and narrowed, with the focus still on its key, and the focus leaves a drawer's name when the screen becomes wide. With more contrast a row, a card and the tap check keep their ground when pointed at; in forced colours a way's name and the words under it stand 6 px apart; an off switch's edge is 3 to 1 or more on its row; the speeds are named Tempo; a way and a key chosen are in the device's own record and there after a reload. No rule of the page's styles names `:has()` in a list with a selector that does not (a browser that does not know it drops the whole list). In the bar, above 700 px the way back and the settings are each one line, and the settings' picture is shown from 721 px. The way back carries its section's own picture (the owner, 23 December 2026: "why are these not the rhythm logo?"): on a Resources page the section's name with its picture before it, 34 px (30 on a phone), loaded and not read out, the link still named "Back to Rhythm"; dragged by its picture with the mouse, it is dragged as a link with no file, on a Resources page and on a Create page (the picture by itself carries its file, which a Create page's board takes as a picture dropped on it); on a Create page the same file where a drawing of a way out was (See Song's own way back keeps that drawing); and the start menu's card for the section has that file and no other card has. At 320 px Rhythm's and Pitch's first row is one line, and Notation's is as tall as it was. `test/unit/section-pictures.test.ts` holds the three pictures the code names (`src/hub/section-pictures.ts`) to the start menu's cards: one for each section that has a page, each a file of its own, each on its own card alone. `test/unit/doors.test.ts` holds the start menu's page to the two drawings the code holds (`src/hub/doors.ts`): each on a door of every section and no door with another, each one SVG in the words' colour that is never read out and neither runs nor fetches anything, and the two told apart.
 
@@ -1403,14 +1513,14 @@ ordinary tests in `known-defects/project-undo-settings.spec.ts`.
 line, the clef and note inside the panel, the band above the stave free for the board maker's length (its widest label
 and the video's note), the lowest note clear of the pitch written under it, the notes named by their pitches (C to C,
 the C above named "High C") in ink, a pitch card's plate told from a stave card's, and the Notation board maker's set
-(named by pitch, never by solfa: in movable do a note on the stave is do only in C).
+(named by pitch, never by solfa: which note on the stave is do depends on the key).
 
 `test/unit/settings-pictures.test.ts` tests the teaching settings' small drawings and colours without a browser
 (`src/exercises/settings-pictures.ts`): each drawing is one SVG that is never read out, cannot take the focus and
 neither runs nor fetches anything; there is one for the dialog, one for each of its four groups, one for each speed and
 one for each way do can be, and all but the two of do name no colour of their own; the speeds have one, two and three
 chevrons; do is the do bell's red in both drawings of where do is, with no other bell's colour; both have a row of
-eight steps; "Do stays" is drawn with its disc, its pin and its red step over any of the eight, and a key that is none
+eight steps; "Fixed" is drawn with its disc, its pin and its red step over any of the eight, and a key that is none
 of them is drawn as the nearest; what is on or chosen is sol's teal, and made deep it carries the dialog's pale words
 at 4.5 to 1 or more (which the teal itself would not); a colour mixed into another is the other at none, itself at
 all, and half-way at a half; and the dialog is handed the bells' colours and those two as its own properties.
@@ -1501,11 +1611,11 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
 - Pitch heard in a new key each round (the first note's pitch measured against the round's key), or in the one key the
   teacher keeps (C at first, then D, chosen in the settings and kept on the device), and Notation at its written
   pitches whatever key Pitch is in;
-- where do is, in the settings (the owner, 23 December 2026): one choice of two, "Do moves" and "Do stays", a pair of
-  radio buttons named "Pitch: where do is", each a card with its drawing, and under them the key do stays on, eight
-  buttons named "Do stays on". No key is ever out of use: while do moves each is enabled, not dimmed, and a press on
-  its card's middle reaches it; a key pressed chooses "Do stays", and every round is then in that key; while do moves
-  no key is shown as chosen (nothing says do is on a pitch when it is not), and the key is kept for when "Do stays" is
+- where do is, in the settings (the owner, 23 and 29 December 2026): one choice of two, "Movable" and "Fixed", a pair of
+  radio buttons named "Pitch: where do is", each a card with its drawing, and under them the key do is fixed in, eight
+  buttons named "Fixed in the key of". No key is ever out of use: while do is movable each is enabled, not dimmed, and a
+  press on its card's middle reaches it; a key pressed chooses "Fixed", and every round is then in that key; while do is
+  movable no key is shown as chosen, and the key is kept for when "Fixed" is
   chosen again; the keyboard moves through the two ways and through the keys as through any radio buttons, with a
   ring on the card it is on and none on the one it left, reached by Tab and then by an arrow (WebKit says a ring is
   due on the first and not on the next: the page's own note of the keyboard rings it there, and is tried alone where
@@ -1513,10 +1623,12 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   only shifts another, both after a key, the ring yellow with more contrast, neither after the next press; nor
   after Ctrl+Z, Alt with a letter or a key under Cmd, which a browser rings nothing for), the ring tried on a key
   and on a tempo's card as well as on the pair; the
-  drawing of "Do stays" has do over the step of its key; and a device that kept "do
-  stays on E flat" opens the dialog saying so. (It was a switch with a list greyed under it until the switch was
+  drawing of "Fixed" has do over the step of its key; and a device that kept do fixed
+  in E flat opens the dialog saying so. (It was a switch with a list greyed under it until the switch was
   turned off.);
 - the button that opens the settings carrying the picture that is on their dialog, before its words;
+- the settings in the browser's own larger text, on a tablet: what they are for clear of Done, on a row of its own where
+  the first has no room for it, and most of the dialog left for the settings;
 - the settings' groups and the keyboard: on a wide screen a group's name is no stop for Tab (26 Tabs go round the
   whole dialog without one), is not read as a button, and a press on it shuts nothing, each group still named by its
   legend or by the name its choices are labelled with (it was a stop that shut its group at Enter); on a phone it is
@@ -1575,7 +1687,7 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   wide screen's (fitted at opening only where the window is narrow, they stayed a phone's); and a change of the
   window's size that leaves its width a phone's leaves the drawer opened by its name open (fitted again at every
   change of size, it was shut and the first opened);
-- on a small phone (320 x 480 and 360 x 640), the keys of "Do stays on" reached one after another by the arrow: each
+- on a small phone (320 x 480 and 360 x 640), the keys do can be fixed in reached one after another by the arrow: each
   chosen as it is reached, and clear of the foot Done is in and of the dialog's top, with the 7 px of its ring. It
   runs in Firefox and WebKit too, and WebKit is where it matters: Chromium brings such a choice into view by itself,
   WebKit does not, and the page did not either, since it asked the browser whether a ring was due (the fifth key was
@@ -1776,7 +1888,7 @@ and 67 (MIDI numbers; 60 is middle C). The rest and the notes' lengths are not i
   scale point, its bell and its move from the note before; the F sharp once, though the stave writes it twice; no pitch
   for the rest; the do the row is heard from (the G above middle C, not the G the music counts from); and the same
   bells, in the same order, as the lanes show for the tune;
-- each key: do on the lowest line or space from middle C up that is do (C 60, G 67, D 62, F 65, B flat 70); a pitch
+- each key: its tonic on the lowest line or space from middle C up that is it (C 60, G 67, D 62, F 65, B flat 70); a pitch
   spelt as its key writes it; in C the two Cs do and the crowned high do; in G the notes under do keeping their own
   bells;
 - what a row leaves out and what it keeps: no pitch for a rest (a tune of rests is an empty row); a note one pitch
@@ -2141,17 +2253,17 @@ notes, stems, and no stroke from a stave's top line to its bottom one. Beside it
 after the fourth beat and one closing the line, and the two digits of the time.
 
 `test/unit/board-stave.test.ts` tests the reading of a board's music as such a tune (`src/teach/board-stave.ts`):
-- the keys the stave writes of the eight a board can be made in, found by the pitch do is on in any octave; a key's
+- the keys the stave writes of the eight a board can be made in, found by the tonic in any octave; a key's
   signature in words, checked against the black notes of its scale;
 - every bell on the line or space of the pitch it sounds, in each of the four keys: the stave's note is the music's
-  own note (so its octave), spelt as the key writes it; where do is; each bell named as its card is;
+  own note (so its octave), spelt as the key writes it; the key by its name; each bell named as its card is;
 - no time, whatever number the format holds for one: a board made by the maker itself, its notes whole where a bar of
   four would have cut one;
 - a rest drawn and not listed; names on, and colours only where the look asks;
 - a key the stave does not write refused in words that say which key, why, and which keys can be shown, and never
   written in a nearer one; a note off what the stave draws refused, not moved an octave;
 - written note cards: where they are written, with no key signature, no do and no bell colours;
-- what the view says: how much there is, where do is, why there are no bars; each note read out.
+- what the view says: how much there is, in which key, why there are no bars; each note read out.
 
 `test/unit/lanes-board.test.ts` tests the cards a board of bells is shown with (`lanesOfBoard`, `src/teach/lanes.ts`)
 and the lanes' layout for a tune with no bars (`src/lanes/layout.ts`):
@@ -2167,7 +2279,7 @@ sizes, at every beat: no bar line in any lane and none on the stave, and no time
 stave stopped at the board's last beat; every card in its beat's column, one bell a note, the rhythm cut only at a
 line's end; each bell's whole length on it once; the ties; the ring on the card a note is struck on and on none
 written again; a stage that hides a card covering each of its beats in all three lanes, a held bell in its look where
-it is struck and blank where it is only held through; and the grid's fourth square saying where do is, and no time.
+it is struck and blank where it is only held through; and the grid's fourth square saying the key, and no time.
 
 `test/e2e/pitch-stave.spec.ts` (`@stave-view`) is the view on the page:
 - a board of bells: the button beside Key, level with it and after it, a target of 44 px, said to a screen reader as
@@ -2177,7 +2289,7 @@ it is struck and blank where it is only held through; and the grid's fourth squa
   no bar line between any two boxes and none closing a line; the five lines reaching each line's end and stopping
   there, after the board's last note on its last line); closed by its button, by Escape and by the browser's Back,
   the focus back on the button; and no cue, style, music or edit changed by any of it;
-- do on B flat, D and F: the view says which, and the three staves are three pictures;
+- the keys of B flat, D and F: the view says which, and the three staves are three pictures;
 - B, D flat, E flat and E: the button asks why not, said as a question that opens and shuts; pressed, the reason
   under the row, word for word, and taken away again; no view; a key the stave writes brings the view back and takes
   the reason away;
@@ -2198,8 +2310,10 @@ it is struck and blank where it is only held through; and the grid's fourth squa
   and the one closing its line, which are the control); sol one bell and one ta-a with no tie; the bell struck ringed
   through its note, and no card written again ringed;
 - in Lanes grid: lines of four, neither closed by a bar line, nor the board's end (the brief's tune in the grid, a bar
-  a line, has one closing each: the control); the fourth square's second line short, as "do is C" is and a time
-  before it would not be; with do on B flat, the same cards and cues, another stave and another do said;
+  a line, has one closing each: the control); the fourth square's second line short, as "Key of C" is and a time
+  before it would not be; in the key of B flat, the same cards and cues, another stave and another key said;
+- every word a frame of the video writes, read as the page writes it: in Lanes grid the board's name and "Key of C", then
+  "Key of B flat" once that is chosen; and in neither style any "do" (the bells' own words are in their pictures);
 - a key the stave does not write: the lanes shown and not to be had, the note word for word, a video in lanes shown on
   the conveyor, and the Audio panel saying so under the Key; a key it writes brings them back ("The three lanes are
   where a video starts", below, says the rest); a board first made in such a key;
@@ -2251,7 +2365,8 @@ tests.
   nothing owed, nothing said. And over every combination it can be asked with (243), a video is owed the lanes only
   while they cannot show its board.
 
-**What the compilers make** (`test/unit/compile-stave.test.ts`, `compile-pitch-board.test.ts`, `compile-board.test.ts`):
+**What the compilers make** (`test/unit/compile-stave.test.ts`, `compile-pitch-board.test.ts`, `compile-board.test.ts`, and of a
+video made again `compile-again.test.ts`, told with the card pictures above):
 - a tune's video starts in the lanes, and the compiler says the lanes can show it;
 - a board of bells starts in the lanes in every key the stave writes and on the conveyor in every other; hand signs
   and written note cards on the conveyor; a rhythm board on the conveyor, with nothing to say of the lanes;
@@ -2261,7 +2376,7 @@ tests.
 - the compiler's own answer: yes; no with the reason, word for word, for bells in E flat; no with nothing to say for
   hand signs; and a video in lanes carried into E flat keeps "lanes" in what is made (the page shows what it can).
 
-**The page** is `test/e2e/notation-lanes-start.spec.ts` (`@lanes`, 15 tests, at 1280 x 720):
+**The page** is `test/e2e/notation-lanes-start.spec.ts` (`@lanes`, 28 tests, at 1280 x 720 but where another size is named):
 - a tune and a board of bells open in the lanes: the style, a frame drawn in them before anything is pressed, Undo
   with nothing to take back, the two lanes the first of the styles (for a tune, then the sheet, the other five not
   offered; for bells, all eight offered), the Lanes button the active one, and the file saved saying Lanes;
@@ -2320,7 +2435,7 @@ nothing scrolled; the row it is in reaches the panel's own edges, with the panel
 along its foot; scrolled to the panel's end the row has not moved, the line is still in sight and the row is on top of
 what scrolls under it, as it is at every place the panel can be scrolled to (tried every 3 px); each setting reached
 by Shift+Tab going back up the panel is clear of the row; and the longest thing the line says goes under the name, in
-sight, with the row no taller than the 96 px the keyboard is kept clear by. At 768 x 1024 and 390 x 800, where the
+sight, with the row no taller than the 116 px the keyboard is kept clear by. At 768 x 1024 and 390 x 800, where the
 page scrolls, the row is a row like any other and the line is in sight, 79 px above the Key, with the Key in the
 middle of the screen.
 
@@ -2535,7 +2650,7 @@ The piece most of these run on is the example an empty page offers (`src/teach/a
 fixture the owner set (28 December 2026): eight beats in two bars of four; a drum's four beats repeat exactly once;
 fruit finish after beat four; bells wait until beat five; a tune's note struck on beat four is held over the bar line.
 
-`test/unit/lanes-parts.test.ts` (122 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
+`test/unit/lanes-parts.test.ts` (158 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
 draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
 lanes' own tests):
 
@@ -2557,8 +2672,23 @@ lanes' own tests):
 | A timeline is not a page | A piece with no bars is one line as long as it is, with its cards uncut: a note held over what would be a page's end is one card of four beats, and the pictures loaded for it are the timeline's cards, which are not a video page's |
 | A card's length | On the cards that carry it in a corner (Notation's), at the top right; on the others, where it was |
 | Colours | The four lane colours start again at the fifth lane; the lit box is the sheet's over colours where a stave has its notes in colours |
+| A rhythm on one line | A group of its own (14 tests; the owner, 29 December 2026): its paper and its columns are the stave's; its box is lit as a stave's is; what waits and what has finished is veiled as a stave's is, with nothing written there; what it is played on is written once under it, at the left of what is in sight while any of its paper is, inside that paper and over what lies there, and smaller only where the whole drawing is narrower than the name; the notes of every line in a frame are one size, that of the fullest beat; a beat that two lines both divide begins at one place in both; the mark where it starts again never runs through its first note, at seven widths of column; and where a piece with no bars ends, the double line is drawn on its paper too |
 
-`test/unit/arrangement-edit.test.ts` (68) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
+`test/unit/rhythm-line.test.ts` (24) holds what is written on that line (`src/notation/rhythm-line.ts`): which beats can be
+written and as what, every rhythm card the app has among them, and that no other is guessed at; how large the notes are;
+where each head, stem, beam, dot, tie, rest, bar line and the clef goes; and what is painted for them. The page is
+`test/e2e/rhythm-line.spec.ts` (`@rhythm-line`, 17 tests): on a computer and on a phone, one line where a tune has five, the
+name under it following the part's Sound, in sight as the example's lanes are scrolled to their end, and none of its
+letters under the handle of a part that is chosen, with each of the five sounds, nor any ink of a note, with five kinds of
+first beat and the lanes as small as they go; on an ordinary screen, one dot to a pixel, at four window
+sizes, the line as one dark row and no soft one beside it; "Shown as" putting a rhythm in its cards and back, a step each
+way; a board of syllables coming in on a line and one of fruit in its characters; and a piece kept from before a line was
+offered opening as it was left, still one an older copy of the app can read until a rhythm is put on a line.
+Twenty-six deliberate faults were put into the line, one at a time, twenty in how it is written, drawn and saved and six on
+its page. Twenty-four were caught at once and one more once the file that holds it was run; the last, the mark drawn
+through a note, led to the check of it.
+
+`test/unit/arrangement-edit.test.ts` (70) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
 Create makes them:
 
 | What | How it is checked |
@@ -2575,7 +2705,7 @@ Create makes them:
 | The piece | Its name; its tempo, a whole number from 40 to 160; its time, 2, 3, 4 or none, the teacher's where no part is written in bars and that part's where one is |
 | Every step leaves what it was given as it was | Each step run on a frozen piece, and each part's music compared with what it was brought in with |
 
-`test/unit/arrangement-rehearsal.test.ts` (81) tests what stage 2 adds to a piece and to its steps, on the
+`test/unit/arrangement-rehearsal.test.ts` (84) tests what stage 2 adds to a piece and to its steps, on the
 example and on boards made as Create makes them, with no page and no loudspeaker (what is heard is read from the
 mix's own samples, beat by beat):
 
@@ -2592,7 +2722,7 @@ mix's own samples, beat by beat):
 | A step that changes nothing | Each gives back the very piece it was given: the sound it has, the loudness it is, a number of times, an ending, a count-in, a tonic |
 | Every step leaves what it was given as it was | Each run on a frozen example, and each part's music compared with what it was brought in with |
 | "Repeat" and the ending | The longest part set to repeat keeps the piece its length, said; put back to play once, the ending is no longer said, and a part moved out and back leaves the piece as long; an ending a teacher chose stays; a number of times taken away hands the ending back; endings are offered to sixteen past where the piece ends now and never past the longest a piece may be; an ending moved to a bar line says so |
-| One pitch for a name | Do on each of twelve names; the tune's own do in G read from what it sounds; one proposal, one tonic and one sound with the bells drawn three ways; the app's own F and not the nearer one below; not offered, and no other octave, where the stave has no line for it |
+| One pitch for a name | Each of twelve names as the tonic; the tune's own do in G read from what it sounds; one proposal, one tonic and one sound with the bells drawn three ways; the app's own F and not the nearer one below; not offered, and no other octave, where the stave has no line for it |
 | Picked up anywhere | What was sounding is told apart from what is struck on the sample, to the sample, against the note's own samples; the start comes in from nothing in a straight line and is the mix from then on; part of the way through a beat the beat is not begun again and the held note is under half its struck level; in the count-in the count it is in comes first; kept within the track. Part of the way through the last beat that beat is not begun again and the piece ends when it was due; after it, in the ringing on, no beat is begun and the piece has ended. For a player that brings it in, the sound is the mix itself and no copy: with the old sound at one level and it at the rest, a note struck in the hand-over is heard once |
 | How a count-in is counted | Whole bars, two bars, not whole bars ("3, 1, 2, 3"), no bars, none; the page's note says the same count |
 
@@ -2612,7 +2742,7 @@ where the new one cannot start, or is itself overtaken while the audio wakes.
 `arrangement.test.ts`, `arrangement-parts.test.ts` and `arrangement-edit.test.ts` changed where stage 1's rule that a
 piece needs a part that does not repeat became "or says how long it is" (68 tests in `arrangement-edit.test.ts`).
 
-`test/unit/arrangement-demo.test.ts` (21) is the fixture: the model takes the example; its boards are the boards
+`test/unit/arrangement-demo.test.ts` (22) is the fixture: the model takes the example; its boards are the boards
 Create makes from the same cards, and its tune the release fixture; where each part lies; what each is doing on each
 of eight beats in state, in words and in sound (the drum's pattern twice and not a third time; the tied note struck
 once, on beat four, and nothing of the tune on beat five; the bells silent for four beats; the fruit silent from beat
@@ -2623,7 +2753,7 @@ file's bytes are as they were; seven kinds of file that are not a board are each
 to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with the
 reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (288 browser tests; six also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (290 browser tests; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`. The table is of the first 80; the rest are under it:
 
 | What | How it is checked |
@@ -2663,7 +2793,7 @@ reader's own reason.
 | A change in the count-in | The count goes on from where it was, with nothing else shown between two counts; the count-in itself changed, the piece is counted in again from the new one's start |
 | How the count-in is counted | The words watched as they change: one to four twice for two bars; "3, 1, 2, 3" for four beats before a tune in three, with the strongest click on "1" and the page's note saying the same |
 | "Repeat" and the order of the lists | The longest part set to repeat: the piece as long, said in its settings, no refusal; put back, the ending no longer said. Three orders of setting three parts to repeat give one piece |
-| Every list after Undo | How a part is shown and where its do is, each undone, read from the list itself; a tune's do left where it was put when another part is taken out and put back |
+| Every list after Undo | How a part is shown and its key, each undone, read from the list itself; a tune's key left as it was put when another part is taken out and put back |
 | One sound for a tonic | The proposal pressed with the bells drawn as bells, as hand signs and on the stave: the same tonic each time |
 | The handle given up | Escape with the handle held: said, the settings stay, letting go moves nothing and makes no step; a second Escape puts the settings away |
 | Enter held | On a tonic that is tried, with the focus gone to Undo: three repeats of the key undo nothing; let go and pressed again, it is a press of Undo |
@@ -2813,7 +2943,7 @@ Deliberate faults after the mends, one at a time.
 - Every fault counted as caught failed on an expectation. None failed by running out of time or by not building.
 
 **A piece that is kept (stage 3, first part).** `test/unit/arrangement-file.test.ts` (8 tests, 5 that came with the
-next part, and one since) is the file's own rule, with no page: a piece written and read back is the same piece, every field of it; the
+next part, one since, and two of a piece with a rhythm on a line and one without) is the file's own rule, with no page: a piece written and read back is the same piece, every field of it; the
 file's name; and each file that is not a piece this version reads (a board, a newer file, a newer piece inside, a piece
 changed by hand, text that is not a file at all) told to be what it is, with nothing of it opened.
 `test/unit/read-board.test.ts` has one more: a board's own pictures are counted, and not a stave's own tiles.

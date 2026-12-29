@@ -98,12 +98,8 @@ export function pitchPractice(dialog: HTMLDialogElement) {
 
             stop();
             const count = row.notes.length;
-            summary.textContent = `${count} note${count === 1 ? '' : 's'}, with do on ${row.do.spoken}. One beat each, at ${def.tempo} beats a minute, with no rests.`;
+            summary.textContent = `${count} note${count === 1 ? '' : 's'}, in the key of ${row.key.spoken}. One beat each, at ${def.tempo} beats a minute, with no rests.`;
             showFact(facts, 'tempo', def.tempo, `${def.tempo} beats a minute`);
-            // Do's bell, and the pitch it is on in this key.
-            playDo.querySelector('span')!.textContent = `Do: ${row.do.written}`;
-            playDo.setAttribute('aria-label', `Play do: ${row.do.spoken}`);
-            playDo.title = `Play do: ${row.do.written}`;
             // The row is as tall as the tune is wide in pitch: from its lowest line or space to its highest.
             const steps = row.notes.map((n) => n.step);
             list.style.setProperty('--low', String(Math.min(...steps)));
@@ -141,7 +137,7 @@ export function pitchPractice(dialog: HTMLDialogElement) {
             };
             soundDo = () => {
                 // One sound at a time: do takes the place of the pitches, if they are playing.
-                stop(`Do is ${row.do.spoken}.`);
+                stop(`Do, in the key of ${row.key.spoken}.`);
                 void player.play(pitchRow([row.do.midi], gap, sound.voice).samples, []);
             };
             view.show();

@@ -2,19 +2,19 @@
 // sees what an ensemble piece is before learning to build one (the owner, 28 December 2026: an empty Ensemble "should
 // offer a prepared demonstration arrangement"). It is also the piece the Ensemble's tests are run on.
 //
-//   Drum    a pattern of four beats (ta, ta-di, ta-a) that repeats: it is played twice
+//   Drum    a pattern of four beats (ta, ta-di, ta-a) on one line, for a hand drum, that repeats: it is played twice
 //   Tune    eight beats on the stave in G: G, A held two beats, F sharp held two beats over the bar line, a rest, G held two
-//   Bells   do and sol, two beats each, with do on C: they wait four beats and come in on beat five
+//   Bells   do and sol, two beats each, in the key of C: they wait four beats and come in on beat five
 //   Fruit   four beats of fruit characters, played once: they have finished after beat four
 //
 // On beat five the tune's F sharp is still sounding, struck once on beat four, as the bells come in. On beat six the drum
-// is on the second card of its second time through, the tune has a rest, the first bell is still sounding and the fruit
+// has the two quavers of its second time through, the tune has a rest, the first bell is still sounding and the fruit
 // have finished.
 //
 // The four boards are written out here as Create writes them (the same tables say which sounds each card is), and
 // brought in as any board is (partOf), so the example is a piece like any other. Pure: no page, no file.
 
-import { ARRANGEMENT_VERSION, parseArrangement, type Arrangement, type Part } from '../music/arrangement';
+import { parseArrangement, versionOf, type Arrangement, type Part } from '../music/arrangement';
 import { NEW_TUNE, write, type StaveTune } from '../notation/stave-board';
 import type { BoardResource } from '../project/resources';
 import { partOf } from './arrangement';
@@ -64,13 +64,11 @@ export const demoBoards = (): { readonly drum: BoardResource; readonly tune: Boa
 export function demoArrangement(id = 'example-piece'): Arrangement {
     const boards = demoBoards();
     const placed = (part: Part, at: number, whenShorter: Part['entry']['whenShorter']): Part => ({ ...part, entry: { at, whenShorter } });
-    return parseArrangement({
-        version: ARRANGEMENT_VERSION, id, title: 'Example piece', tempo: 80, countIn: 4, time: 4, beat: true,
-        parts: [
-            placed(partOf(boards.drum, { id: 'part-1', name: 'Drum' }), 0, 'ostinato'),
-            placed(partOf(boards.tune, { id: 'part-2', name: 'Tune' }), 0, 'once'),
-            placed(partOf(boards.bells, { id: 'part-3', name: 'Bells' }), 4, 'once'),
-            placed(partOf(boards.fruit, { id: 'part-4', name: 'Fruit' }), 0, 'once'),
-        ],
-    });
+    const parts = [
+        placed(partOf(boards.drum, { id: 'part-1', name: 'Drum' }), 0, 'ostinato'),
+        placed(partOf(boards.tune, { id: 'part-2', name: 'Tune' }), 0, 'once'),
+        placed(partOf(boards.bells, { id: 'part-3', name: 'Bells' }), 4, 'once'),
+        placed(partOf(boards.fruit, { id: 'part-4', name: 'Fruit' }), 0, 'once'),
+    ];
+    return parseArrangement({ version: versionOf({ parts }), id, title: 'Example piece', tempo: 80, countIn: 4, time: 4, beat: true, parts });
 }

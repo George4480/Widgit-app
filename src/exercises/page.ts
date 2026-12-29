@@ -878,6 +878,7 @@ function openSettings(): void {
     }
     showDelay();
     showKey();
+    showWords();
     fitSettings();
     dialog.showModal();
     // Where the keyboard starts: at the top, on the first setting. Left to the browser it was the first group's name,
@@ -889,9 +890,9 @@ function openSettings(): void {
     if (!matchMedia(NARROW).matches) cols.querySelector<HTMLElement>('input')!.focus();
 }
 /**
- * Where do is, as the settings have it: which of the two ways is chosen, and "Do stays" drawn with do on its key's step.
- * A key is shown as chosen only while do stays there. While do moves no key is, so nothing says do is on a pitch when it
- * is not; the key is kept all the same, and is the one chosen again when "Do stays" is.
+ * Where do is, as the settings have it: which of the two ways is chosen, movable or fixed, and "Fixed" drawn with do on its
+ * key's step. A key is shown as chosen only while do is fixed in it. While do is movable no key is, since a round may be in
+ * any of them; the key is kept all the same, and is the one chosen again when "Fixed" is.
  */
 function showKey(): void {
     if (!dialog) return;
@@ -899,6 +900,12 @@ function showKey(): void {
         input.checked = input.name === 'changeKey' ? input.value === String(settings.changeKey) : !settings.changeKey && input.value === String(settings.key);
     const drawn = dialog.querySelector('input[name="changeKey"][value="false"] + .card .pic');
     if (drawn) drawn.innerHTML = doStaysOn(KEYS.indexOf(settings.key));
+}
+/** A card of each kind that the switch for words works on: a fruit character, a hand sign and a note on the stave. */
+const WORDED: readonly (readonly [Look, string])[] = [['characters', 'cherry'], ['hands', 'mi'], ['stave', 'g4']];
+/** Those cards beside the switch, with their words or without, as the settings have it. (Not before the settings are opened: a stave card is drawn, and its font has come by then.) */
+function showWords(): void {
+    dialog?.querySelectorAll<HTMLImageElement>('.on-these img').forEach((img, i) => { img.src = pictureOf(...WORDED[i], options()); });
 }
 /** The device delay as the settings say it, in words. */
 const delayWords = () => (settings.tapDelay === 0 ? 'Tap delay: not checked' : `Tap delay: ${settings.tapDelay} ms, allowed for`);
@@ -916,6 +923,17 @@ function buildSettings(): HTMLDialogElement {
     /** A setting that is on or off: a switch with its words. */
     const check = (name: keyof Settings, label: string, picture?: AppPicture) => el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }),
         ...(picture ? [drawing(appPicture(picture))] : []), el('span', {}, label));
+    /**
+     * The switch for the words on the cards, with a card of each kind it works on after its own words: each is shown as the
+     * switch has it (showWords). The other cards are the same with it on or off, and it does not say otherwise.
+     */
+    const wordsSwitch = () => {
+        const row = check('words', 'Show the words on these cards');
+        row.querySelector('input')!.setAttribute('aria-label', 'Show the words on these cards: the fruit characters, the hand signs and the stave notes');
+        row.classList.add('for-cards');
+        row.append(el('span', { class: 'on-these' }, ...WORDED.map(() => el('img', { alt: '', draggable: 'false' }))));
+        return row;
+    };
     /** One of a few choices, as a card: the whole card is its radio button. `says` names it where the card's words alone would not. */
     const pick = (name: string, value: string, says: string | null, ...inside: (Node | string)[]) => el('label', { class: 'pick' },
         el('input', { type: 'radio', name, value, ...(says === null ? {} : { 'aria-label': says }) }), el('span', { class: 'card' }, ...inside));
@@ -941,7 +959,7 @@ function buildSettings(): HTMLDialogElement {
             // Tempo now (the owner's word for it, 23 December 2026), which animation is not.
             group('What is seen', 'seen',
                 check('light', 'Light each card as it sounds'),
-                check('words', 'Show the words on the hand signs and the pitches under the stave notes'),
+                wordsSwitch(),
                 check('calm', 'Reduce animation: nothing grows or slides (on this device, in See Song too)')),
             group('Tempo', 'tempo',
                 tempo,
@@ -954,17 +972,19 @@ function buildSettings(): HTMLDialogElement {
                 check('hearAgain', 'Let it be heard again before answering', 'speaker'),
                 check('replayAnswer', 'After a wrong answer, play it again with the right cards'),
                 check('readingSound', 'Read the note: play the note as it appears')),
-            // Where do is in Pitch: one choice of two, each a card with its drawing, and under them the key do stays on,
-            // each key a button. The keys are never out of use: a key pressed is the choice for do to stay there. (It
-            // was a switch with a list greyed under it until the switch was turned off, which read as a setting that
-            // could not be reached.) The group's own name names the two ways.
+            // Where do is in Pitch: movable or fixed, one choice of two, each a card with its drawing, and under them the
+            // key do is fixed in, each key a button. Do is the first note of the scale either way, and is never said to be a
+            // pitch: what a teacher picks is a key. (So the second way is not named "Fixed do", which is the name of a way of
+            // teaching in which do is always C.) The keys are never out of use: a key pressed is the choice for do to be
+            // fixed in it. (It was a switch with a list greyed under it until the switch was turned off, which read as a
+            // setting that could not be reached.) The group's own name names the two ways.
             drawer('Pitch: where do is', 'pitch', el('div', { class: 'fields do-choice' },
                 el('div', { class: 'do-ways', role: 'radiogroup', 'aria-labelledby': 'settings-pitch' },
-                    pick('changeKey', 'true', 'Do moves: a new key each round (the steps between notes stay)',
-                        pic('doMoves'), el('b', {}, 'Do moves'), el('span', { class: 'sub' }, 'a new key each round (the steps between notes stay)')),
-                    pick('changeKey', 'false', 'Do stays: every round in one key',
-                        pic('doStays'), el('b', {}, 'Do stays'), el('span', { class: 'sub' }, 'every round in one key'))),
-                el('p', { class: 'group-label', id: 'key-title' }, 'Do stays on'),
+                    pick('changeKey', 'true', 'Movable: a new key each round (the steps between notes stay)',
+                        pic('doMoves'), el('b', {}, 'Movable'), el('span', { class: 'sub' }, 'a new key each round (the steps between notes stay)')),
+                    pick('changeKey', 'false', 'Fixed: every round in the key you choose',
+                        pic('doStays'), el('b', {}, 'Fixed'), el('span', { class: 'sub' }, 'every round in the key you choose'))),
+                el('p', { class: 'group-label', id: 'key-title' }, 'Fixed in the key of'),
                 el('div', { class: 'keys', role: 'radiogroup', 'aria-labelledby': 'key-title' },
                     ...KEYS.map((t) => pick('key', String(t), null, keyName(t)))))))),
         // Done is last, where the keyboard comes to it after every setting; on a wide screen it stands in the first row.
@@ -975,11 +995,12 @@ function buildSettings(): HTMLDialogElement {
             : input.name === 'changeKey' ? input.value === 'true'
             : input.name === 'tempo' || input.name === 'key' ? Number(input.value) : input.value;
         if (input.name === 'calm') keepReduce(Boolean(value));
-        // A key pressed is the choice for do to stay on it.
+        // A key pressed is the choice for do to be fixed in it.
         settings = settingsFrom({ ...settings, [input.name]: value, ...(input.name === 'key' ? { changeKey: false } : {}) }, reduceOnDevice());
         write(SETTINGS_KEY, JSON.stringify(recordOf(settings)));
         applySettings();
         showKey();
+        showWords();
     });
     const d = el('dialog', { class: 'settings', 'aria-labelledby': 'settings-title' }, form);
     // The bells' colours, for the groups' own colours and for do, and the one colour of what is on or chosen: the
@@ -1045,7 +1066,7 @@ function buildSettings(): HTMLDialogElement {
     // press on a switch gives it the focus as the button goes down: a row moved then is gone from under the pointer
     // by the time the button comes up, and the press is lost. A choice reached by an arrow key is the keyboard's too,
     // though WebKit does not say that a ring is due there (keyboard-ring.ts): by the page's own note it is brought in
-    // as well. On a small phone the fifth key of "Do stays on" was ringed, and left 22 px under the foot Done is in.
+    // as well. On a small phone the fifth of the keys do can be fixed in was ringed, and left 22 px under the foot Done is in.
     form.addEventListener('focusin', (e) => {
         const at = e.target as HTMLElement;
         if (at.matches(':focus-visible') || keysInUse()) (at.closest('label') ?? at).scrollIntoView({ block: 'nearest' });

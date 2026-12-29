@@ -240,12 +240,13 @@ input[type="text"], input[type="number"], select {
     .ens-piece-settings .ens-field { flex-direction: column; align-items: stretch; gap: 4px; }
     .ens-piece-settings select { width: 100%; }
     .ens-piece-settings .ens-ends { grid-column: 1 / -1; }
-    .ens-timeline { --heads: 104px; }
+    /* (The heads have room for "Rhythm", the longest of the first names, in one piece.) */
+    .ens-timeline { --heads: 108px; }
     /* The beat's words have a line of their own whatever they are. Beside the tiles when they were short and under them
        when they were long, they moved Play down the page as it was pressed, and the second of two quick presses opened a part. */
     .ens-beat { flex: 1 0 100%; min-height: 24px; }
     .ens-head-icon { width: 28px; height: 28px; }
-    .ens-head-pick { gap: 6px; padding: 0 6px; font-size: 0.95rem; }
+    .ens-head-pick { gap: 5px; padding: 0 4px; font-size: 0.95rem; }
     .ens-head-state > span { width: 20px; height: 20px; }
     .ens-head-state .ens-pic { width: 16px; height: 16px; }
     .ens-head { border-left-width: 6px; }

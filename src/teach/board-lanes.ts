@@ -23,10 +23,11 @@ export type BoardLanes =
 
 /**
  * A board of bells in the lanes: the stave must be able to write it (its key one of the stave's: board-stave.ts), and
- * each of its notes must have a bell card.
+ * each of its notes must have a bell card. The stave has no pitch names there: its bells are right under it, and do is
+ * the first note of the board's key, never the pitch it stands under. Lanes grid names the key.
  */
 export function boardLanes(music: Pick<PitchDefinition, 'tonic' | 'events'>, style: LanesStyle): BoardLanes {
-    const read = boardOnStave(music, { keyed: true, colours: true });
+    const read = boardOnStave(music, { keyed: true, colours: true, names: false });
     if (read.ok === false) return { ok: false, why: `The lanes show the board on the stave. ${read.why}`, clause: 'which show it on the stave, and the stave here does not write its key' };
     const lanes = lanesOfBoard(music.events, beatsPerLine(style, FREE));
     if (!lanes) return { ok: false, why: 'A note of this board has no bell card, so the lanes cannot show it.', clause: 'which have no bell for one of its notes' };

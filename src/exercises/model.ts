@@ -188,7 +188,7 @@ const NOTATION_LEVELS: Record<'perception' | 'dictation' | 'reading', readonly L
 };
 
 /**
- * Notation's levels on the pentatonic scale, as Pitch's are: the stave's notes are fixed pitches heard with do on C, so
+ * Notation's levels on the pentatonic scale, as Pitch's are: the stave's notes are fixed pitches, those of C major, so
  * the scale is C, D, E, G and A with the high C, and F and B are the two left out.
  */
 const STAVE_PENTA = ['c4', 'd4', 'e4', 'g4', 'a4', 'c5'];
@@ -315,7 +315,7 @@ export interface Round {
     readonly sequence: readonly string[];
     /** The cards to choose from, in the order they are offered. */
     readonly choices: readonly string[];
-    /** A Pitch round's key: the MIDI note do is heard on (`keysOf`). Absent: C, as every Notation round is. */
+    /** A Pitch round's key: the MIDI note do is heard on (`keysOf`). Absent: the key of C, as every Notation round is in. */
     readonly tonic?: number;
 }
 

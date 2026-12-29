@@ -161,11 +161,11 @@ test.describe('See it on the stave: a board of cards as the stave writes it @sta
         await expect(view(page)).toBeVisible();
         await expect(page.locator('#stave-view-title'), 'the view\'s heading has the focus').toBeFocused();
         const read = reading(60, { keyed: true, colours: true });
-        await expect(summary(page)).toHaveText(`The notes of your board on the stave: 7 notes, 12 beats, with do on C: the Key in Audio.${TAIL}`);
+        await expect(summary(page)).toHaveText(`The notes of your board on the stave: 7 notes, 12 beats, in the key of C: the Key in Audio.${TAIL}`);
         expect(boardSummary(read)).toBe(await summary(page).textContent());
         await expect(notes(page)).toHaveText([
-            'C, Do: a crotchet, 1 beat', 'D, Re: a crotchet, 1 beat', 'E, Mi: a crotchet, 1 beat', 'G, Sol: a minim, 2 beats', 'A, La: a minim, 2 beats',
-            'C, High do: a semibreve, 4 beats', 'C, Do: a crotchet, 1 beat',
+            'C: a crotchet, 1 beat', 'D: a crotchet, 1 beat', 'E: a crotchet, 1 beat', 'G: a minim, 2 beats', 'A: a minim, 2 beats',
+            'C: a semibreve, 4 beats', 'C: a crotchet, 1 beat',
         ]);
         expect(read.notes.map(noteWords)).toEqual(await notes(page).allTextContents());
         await expect(page.locator('#stave-view-canvas')).toHaveAttribute('role', 'img');
@@ -200,10 +200,10 @@ test.describe('See it on the stave: a board of cards as the stave writes it @sta
     test('the Key chosen for the video is the key the stave is in: B flat, D and F each with do where it sounds, and the view says which', async ({ page }) => {
         test.setTimeout(150_000);
         await makeTheBoard(page);
-        const DO: Readonly<Record<number, readonly [said: string, first: string, last: string]>> = {
-            58: ['B flat', 'B flat, Do: a crotchet, 1 beat', 'B flat, High do: a semibreve, 4 beats'],
-            62: ['D', 'D, Do: a crotchet, 1 beat', 'D, High do: a semibreve, 4 beats'],
-            65: ['F', 'F, Do: a crotchet, 1 beat', 'F, High do: a semibreve, 4 beats'],
+        const KEYS: Readonly<Record<number, readonly [said: string, first: string, last: string]>> = {
+            58: ['B flat', 'B flat: a crotchet, 1 beat', 'B flat: a semibreve, 4 beats'],
+            62: ['D', 'D: a crotchet, 1 beat', 'D: a semibreve, 4 beats'],
+            65: ['F', 'F: a crotchet, 1 beat', 'F: a semibreve, 4 beats'],
         };
         const seen: Shown[] = [];
         for (const tonic of [58, 62, 65]) {
@@ -211,14 +211,14 @@ test.describe('See it on the stave: a board of cards as the stave writes it @sta
             await expect(open(page)).toHaveText('See it on the stave');
             await open(page).click();
             await expect(view(page)).toBeVisible();
-            const [said, first, last] = DO[tonic];
-            await expect(summary(page)).toHaveText(`The notes of your board on the stave: 7 notes, 12 beats, with do on ${said}: the Key in Audio.${TAIL}`);
+            const [said, first, last] = KEYS[tonic];
+            await expect(summary(page)).toHaveText(`The notes of your board on the stave: 7 notes, 12 beats, in the key of ${said}: the Key in Audio.${TAIL}`);
             await expect(notes(page).first()).toHaveText(first);
             await expect(notes(page).nth(5)).toHaveText(last);
             // In F the third note of the scale is A, and the fourth B flat: mi is written A, with no accidental of its own.
-            if (tonic === 65) await expect(notes(page).nth(2)).toHaveText('A, Mi: a crotchet, 1 beat');
+            if (tonic === 65) await expect(notes(page).nth(2)).toHaveText('A: a crotchet, 1 beat');
             const s = await shown(page);
-            expectTheStave(s, reading(tonic, { keyed: true, colours: true }), `bells with do on ${said}`);
+            expectTheStave(s, reading(tonic, { keyed: true, colours: true }), `bells in the key of ${said}`);
             seen.push(s);
             await page.keyboard.press('Escape');
             await expect(view(page)).toBeHidden();
@@ -231,10 +231,10 @@ test.describe('See it on the stave: a board of cards as the stave writes it @sta
         test.setTimeout(120_000);
         await makeTheBoard(page);
         const REASONS: Readonly<Record<number, string>> = {
-            59: 'Do is on B, a key of five sharps. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
-            61: 'Do is on D flat, a key of five flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
-            63: 'Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
-            64: 'Do is on E, a key of four sharps. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
+            59: 'The key is B, which has five sharps. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
+            61: 'The key is D flat, which has five flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
+            63: 'The key is E flat, which has three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
+            64: 'The key is E, which has four sharps. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.',
         };
         for (const tonic of [63, 59, 61, 64]) {
             await setAudio(page, { key: tonic });
@@ -269,18 +269,18 @@ test.describe('See it on the stave: a board of cards as the stave writes it @sta
         await expect(why(page)).toHaveText('');
         await open(page).click();
         await expect(view(page)).toBeVisible();
-        await expect(summary(page)).toContainText('with do on D: the Key in Audio.');
+        await expect(summary(page)).toContainText('in the key of D: the Key in Audio.');
     });
 
-    test('hand signs: the same notes with do named, their heads in ink; written note cards: each where its card writes it, with no do, no key signature and no Key to choose', async ({ page }) => {
+    test('hand signs: the same notes, their heads in ink; written note cards: each where its card writes it, with no do, no key signature and no Key to choose', async ({ page }) => {
         test.setTimeout(150_000);
         await makeTheBoard(page, HAND_SIGNS);
         await openAudio(page);
         await expect(page.locator('#audio-key'), 'hand signs are heard in a key').toBeVisible();
         await open(page).click();
         await expect(view(page)).toBeVisible();
-        await expect(summary(page)).toHaveText(`The notes of your board on the stave: 7 notes, 12 beats, with do on C: the Key in Audio.${TAIL}`);
-        await expect(notes(page).nth(3)).toHaveText('G, Sol: a minim, 2 beats');
+        await expect(summary(page)).toHaveText(`The notes of your board on the stave: 7 notes, 12 beats, in the key of C: the Key in Audio.${TAIL}`);
+        await expect(notes(page).nth(3)).toHaveText('G: a minim, 2 beats');
         const hands = reading(60, { keyed: true, colours: false });
         expect(hands.tune.colours).toBe(false);
         expectTheStave(await shown(page), hands, 'hand signs in C');
