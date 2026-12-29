@@ -200,9 +200,13 @@ const toldAt = (place: string): HTMLParagraphElement => el('p', { class: 'ens-to
 function field(name: string, control: HTMLElement, cls = '', word = name, picture?: Picture): HTMLDivElement {
     if (control.id === '') control.id = `ens-f-${control.dataset.key ?? name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
     if (word !== name) control.setAttribute('aria-label', name);
+    // How long the words are that a list has chosen: its place among a part's settings, half a line on a phone, is too
+    // narrow for some, and it has more for as long as those are chosen (ensemble.css, .ens-insp-fields).
+    const letters = control instanceof HTMLSelectElement ? control.selectedOptions[0]?.text.length ?? 0 : 0;
+    const long = `${letters > 13 ? ' ens-longish' : ''}${letters > 17 ? ' ens-long' : ''}`;
     // Its place is known by its control's key: a control that comes or goes among the others leaves each of them the
     // element it was.
-    return el('div', { class: `ens-field ${cls}`.trim(), 'data-key': control.dataset.key !== undefined ? `field:${control.dataset.key}` : false, title: word !== name && name },
+    return el('div', { class: `ens-field ${cls}${long}`.replace(/ +/g, ' ').trim(), 'data-key': control.dataset.key !== undefined ? `field:${control.dataset.key}` : false, title: word !== name && name },
         el('label', { for: control.id }, picture !== undefined && drawing(pictureMarkup(picture)), el('span', { class: 'ens-word', text: word })), control);
 }
 /** A control of the toolbar beside its name, which is a tile: the picture, and one word of the name. */
@@ -1108,7 +1112,7 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
     // The settings a rehearsal changes are always there. The part's name, how it is shown and what plays it are one
     // press away, and stay open once opened, from part to part. Where the part cannot be shown as it is set, they are
     // opened: that is where it is mended, and they stay open once it has been.
-    const { why, instead } = lanesOfPiece(arr, lengthOf(arr)).lanes[index];
+    const { why, instead, nameless } = lanesOfPiece(arr, lengthOf(arr)).lanes[index];
     if (why !== undefined) more = true;
     const rest = tile('settings', 'Settings', 'Settings: name, look and sound', { class: 'ens-more', 'aria-expanded': more ? 'true' : 'false', 'data-key': `more:${id}` });
     rest.addEventListener('click', (e) => {
@@ -1142,15 +1146,16 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
             field('How loud', loud, '', 'How loud', 'loud'),
         ),
         heardThough,
-        // What it is called, how it is shown and what plays it: set once, as a rule.
+        // What it is called, what plays it and how it is shown: set once, as a rule.
         more && el('div', { class: 'ens-insp-fields ens-insp-more', 'data-key': `more-at:${id}` },
             field('Name', name),
-            field('Shown as', shown, '', 'Shown as', 'shown'),
             field('Sound', voice),
+            field('Shown as', shown, '', 'Shown as', 'shown'),
             tonic && tonicName !== null && field(tonicName, tonic),
         ),
         // Where its lane shows other cards than the ones it is set to: what they are, and why, for as long as that is so.
-        instead !== undefined ? el('p', { class: 'ens-heard', 'data-key': `instead:${id}`, text: instead }) : null,
+        // Where only its pitch names are left off, that is said with how it is shown, once that is asked for.
+        instead !== undefined || (more && nameless !== undefined) ? el('p', { class: 'ens-heard', 'data-key': `instead:${id}`, text: instead ?? nameless }) : null,
         // Which board it is, once it has been given another name.
         more && from !== '' && el('p', { class: 'ens-kind ens-from', 'data-key': `from:${id}`, text: from }),
         toldAt(id),

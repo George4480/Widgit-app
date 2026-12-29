@@ -2049,8 +2049,27 @@ test.describe('Ensemble: what is not known of a part is not made up', () => {
         await expect(inspector(page).getByText(SAYS)).toHaveCount(0);
         expect(await ways()).toEqual(['The stave', 'Syllables', 'Stave cards']);
         expect(await headPictures(page)).toEqual(['staff-c4-bare.jpg', 'do.jpg']);
-        await page.getByRole('button', { name: 'Undo' }).click();
+        // That their names are left off there is said with how they are shown, of the stave as of its cards, and not of
+        // the syllables, which have none.
+        const LOST = 'Shown with no pitch names, because the piece has do re mi in it.';
+        await expect(inspector(page).getByText(LOST)).toBeVisible();
+        await field(page, 'Shown as').selectOption({ label: 'The stave' });
+        await expect(inspector(page).getByText(LOST)).toBeVisible();
+        // With the settings put away it is not said: the notes are the ones chosen, and all there.
+        const settings = inspector(page).getByRole('button', { name: 'Settings: name, look and sound' });
+        await settings.press('Enter');
+        await expect(field(page, 'Shown as')).toHaveCount(0);
+        await expect(inspector(page).getByText(LOST)).toHaveCount(0);
+        await settings.press('Enter');
+        await field(page, 'Shown as').selectOption({ label: 'Syllables' });
+        await expect(inspector(page)).not.toContainText('no pitch names');
+        for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo' }).click();
         await expect(field(page, 'Shown as').locator('option:checked')).toHaveText('Written note cards');
+        // With the settings put away, cards that are not the ones chosen are still said to be so.
+        await settings.click();
+        await expect(field(page, 'Shown as')).toHaveCount(0);
+        await expect(inspector(page).getByText(SAYS)).toBeVisible();
+        await settings.click();
 
         await headOf(page, 'Bells').click();
         await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
@@ -2622,7 +2641,7 @@ test.describe('Ensemble: what a teacher is doing is not lost when the piece chan
         await retype(page, 'Chimes');
         await page.keyboard.press('Tab');
         expect(await names(page)).toEqual(['Drum', 'Tune', 'Chimes', 'Fruit']);
-        await expect(field(page, 'Shown as')).toBeFocused();
+        await expect(field(page, 'Sound')).toBeFocused();
         // Where it comes in: the beat of its bar, then on to what it does when its music ends.
         await field(page, 'beat').focus();
         await retype(page, '3');
@@ -3589,6 +3608,21 @@ test.describe('Ensemble: files as a teacher has them', () => {
         await expect(fromFile(page)).toHaveText('From the file "My_Rhythm_board_project.json".');
     });
 
+    test('a tune saved in Notation before its video is made, when Save has no title to call the file by: the part is called "Tune", not by the name the file was given for want of one', async ({ page }) => {
+        await page.goto('/resource-creator-notation/');
+        await page.waitForFunction(() => !!(window as any).__seesongTest);
+        await page.evaluate(() => (window as any).__seesongTest.ready);
+        await page.locator('#stave-keys').getByRole('button', { name: /^C\b/ }).first().click();
+        await page.locator('#stave-keys').getByRole('button', { name: /^E\b/ }).first().click();
+        const saved = await captureDownload(page, () => page.locator('#btn-global-save').click());
+        expect(saved.name, 'the name the app gives a file with no title to give it').toBe('see-song_project.json');
+        await open(page);
+        await page.locator('#ens input[type=file][multiple]').setInputFiles([{ name: saved.name, mimeType: 'application/json', buffer: saved.buffer }]);
+        await expect(heads(page)).toHaveCount(1);
+        expect(await names(page)).toEqual(['Tune']);
+        await expect(said(page)).toHaveText('"Tune" is added.');
+    });
+
     test('a file dropped on the page is taken as a board to add, wherever it is dropped, and is never left for the browser to open in the tab', async ({ page }) => {
         await open(page);
         const file = { files: [{ name: BELLS.name, mimeType: 'application/json' }] };
@@ -3712,26 +3746,40 @@ test.describe('Ensemble: files as a teacher has them', () => {
 });
 
 /**
- * The choices, of every list in the settings open, that are too long for the room their list has: each list's width,
- * less its padding and the arrow at its end (some 28 pixels). `spare` leaves out a choice within that many pixels of
- * fitting either way, so that a pixel of rounding between two machines does not change the answer.
+ * What is cut short in the settings open once it is chosen: every choice of every list there is chosen in turn, as a
+ * teacher would, and after each every list has to be as wide as it would be with its chosen words alone. Each list is
+ * left as it was.
  */
-function choicesTooLong(page: Page, spare: number): Promise<{ over: string[]; near: string[] }> {
-    return inspector(page).locator('select').evaluateAll((lists: HTMLSelectElement[], by: number) => {
-        const over: string[] = [], near: string[] = [];
-        for (const select of lists) {
-            const style = getComputedStyle(select);
-            const measure = document.createElement('canvas').getContext('2d')!;
-            measure.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-            const room = select.clientWidth - parseFloat(style.paddingLeft) - Math.max(parseFloat(style.paddingRight), 28);
-            for (const option of select.options) {
-                const words = measure.measureText(option.textContent ?? '').width;
-                if (words > room + by) over.push(option.textContent ?? '');
-                else if (words > room - by) near.push(option.textContent ?? '');
+function cutOnceChosen(page: Page): Promise<string[]> {
+    return inspector(page).evaluate((settings) => {
+        const cut = new Set<string>();
+        const lists = () => [...settings.querySelectorAll('select')], named = (key: string) => lists().find((list) => list.dataset.key === key);
+        const choose = (key: string, value: string) => { const list = named(key)!; list.value = value; list.dispatchEvent(new Event('change', { bubbles: true })); };
+        const read = () => {
+            for (const list of lists()) {
+                const alone = list.cloneNode(false) as HTMLSelectElement;
+                alone.append(list.selectedOptions[0].cloneNode(true));
+                Object.assign(alone.style, { position: 'absolute', visibility: 'hidden', width: 'max-content', minWidth: '0' });
+                list.parentElement!.append(alone);
+                const needs = alone.getBoundingClientRect().width, has = list.getBoundingClientRect().width;
+                alone.remove();
+                // (To a pixel: a browser rounds a list's own width up.)
+                if (needs > has + 1) cut.add(`"${list.selectedOptions[0].text}" needs ${Math.round(needs)} and has ${Math.round(has)}`);
             }
+        };
+        for (const key of lists().map((list) => list.dataset.key!)) {
+            const was = named(key)?.value;
+            if (was === undefined) continue;
+            for (const value of [...named(key)!.options].map((option) => option.value)) {
+                // (A choice may take another off the list: written note cards are not offered beside bells once left.)
+                if (![...named(key)!.options].some((option) => option.value === value)) continue;
+                choose(key, value);
+                read();
+            }
+            if ([...named(key)!.options].some((option) => option.value === was)) choose(key, was);
         }
-        return { over, near };
-    }, spare);
+        return [...cut];
+    });
 }
 
 test.describe('Ensemble: the smallest phone', () => {
@@ -3780,12 +3828,65 @@ test.describe('Ensemble: the smallest phone', () => {
             const fit = await fits(field(page, name));
             expect(fit.words, `"${fit.said}" in "${name}"`).toBeLessThanOrEqual(fit.room);
         }
-        // That was the choice each list opens on. Of every choice of every list, these are too long for half of a
-        // sheet 320 wide, and are cut short in the closed list once chosen (the list as it opens shows them whole).
-        // They are known and said (docs/cohesion.md): a choice added here that is cut as well fails this.
-        expect((await choicesTooLong(page, 3)).over).toEqual([
-            'Play once, then show rests', 'This part alone', 'The other parts', 'Written note cards', 'Soft organ (held)', 'C, as it was made', 'G, as "Tune" has',
-        ]);
+        // That was the choice each list opens on. Every other one is read whole too, once it is chosen.
+        expect(await cutOnceChosen(page)).toEqual([]);
+    });
+});
+
+test.describe('Ensemble: the lists of a part\'s settings', () => {
+    const PIECE = () => [
+        cardBoard('drum.json', 'syllables', [['ta'], ['ta-di']]), cardBoard('fruit.json', 'rhythm', [['beet'], ['cherry']]), TWO_NOTES,
+        // Low enough to be moved to the bells' key, so its key is a list, on "G major, as it was made".
+        staveBoard('Tune.json', tuneOfSteps([[-1, 1], [0, 1], [2, 1], [1, 1]], { tonic: 55 })),
+    ];
+    for (const [width, height] of [[320, 640], [360, 780], [375, 667], [390, 844], [412, 915], [430, 932], [600, 960], [768, 1024], [820, 1180], [912, 1368], [1024, 768], [1280, 800]] as const) {
+        test(`every choice is read whole in its closed list once it is chosen (${width} x ${height})`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await open(page);
+            await bring(page, ...PIECE());
+            await expect(heads(page)).toHaveCount(4);
+            for (const [i, name] of (await names(page)).entries()) {
+                await headOf(page, name).click();
+                if (i === 0) await openMore(page);
+                expect(await cutOnceChosen(page), name).toEqual([]);
+            }
+            await expect(field(page, 'Key').locator('option:checked'), 'the longest of them, and the one a tune has').toHaveText('G major, as it was made');
+        });
+    }
+
+    test('in text one and a half times as large each has a line of a phone to itself, and every choice is still read whole', async ({ page }) => {
+        await page.setViewportSize(PHONE);
+        await textOf(page, 24);
+        await open(page);
+        await bring(page, ...PIECE());
+        await expect(heads(page)).toHaveCount(4);
+        for (const [i, name] of (await names(page)).entries()) {
+            await headOf(page, name).click();
+            if (i === 0) await openMore(page);
+            expect(await cutOnceChosen(page), name).toEqual([]);
+        }
+        const feet = await inspector(page).locator('.ens-field').evaluateAll((fields) => fields.map((field) => Math.round(field.getBoundingClientRect().bottom)));
+        expect(new Set(feet).size, 'no two of them on one line').toBe(feet.length);
+    });
+
+    test('two of them stand on a line of a phone, and only one whose chosen words are too long for half has a line of its own, for as long as they are chosen', async ({ page }) => {
+        await page.setViewportSize(PHONE);
+        await open(page);
+        await bring(page, ...PIECE());
+        await headOf(page, 'fruit').click();
+        const box = async (name: string) => (await field(page, name).boundingBox())!, when = 'Repeat: when its music ends';
+        const beside = async (a: string, b: string) => { const [one, other] = [await box(a), await box(b)]; expect(other.y, `${b} beside ${a}`).toBe(one.y); expect(Math.abs(other.width - one.width)).toBeLessThanOrEqual(1); };
+        await beside(when, 'Listen to');
+        const half = (await box(when)).width;
+        await field(page, when).selectOption({ label: 'Play once, then show rests' });
+        expect((await box(when)).width).toBeGreaterThan(half * 1.9);
+        await beside('Listen to', 'How loud');
+        // Everything a rehearsal changes is in the window still, without the sheet being scrolled.
+        for (const name of ['bar', 'beat', when, 'Listen to', 'How loud']) await expect(field(page, name)).toBeInViewport({ ratio: 1 });
+        await field(page, when).selectOption({ label: 'Play once' });
+        await beside(when, 'Listen to');
+        await openMore(page);
+        await beside('Name', 'Sound');
     });
 });
 
@@ -3829,7 +3930,8 @@ test.describe('Ensemble: a narrow window, used', () => {
         // The others without the bells, for the group that plays the bells: chosen in the sheet.
         await field(page, 'Listen to').selectOption({ label: 'The other parts' });
         await expect(said(page)).toHaveText('Hearing the others, without "Bells".');
-        // Each list of the sheet shows its choice whole: none is cut short by the half of the sheet it has.
+        // Each list of the sheet shows its choice whole: none is cut short by the half of the sheet it has. (So does every
+        // other choice once it is chosen: "the lists of a part's settings", above.)
         for (const name of ['Repeat: when its music ends', 'How many times', 'Listen to', 'How loud']) {
             const fits = await field(page, name).evaluate((select: HTMLSelectElement) => {
                 const style = getComputedStyle(select);
@@ -3842,10 +3944,6 @@ test.describe('Ensemble: a narrow window, used', () => {
             });
             expect(fits.words, `"${fits.said}" in "${name}"`).toBeLessThanOrEqual(fits.room);
         }
-        // Every choice of those four lists, and not only the one chosen: "Until the end" and each number of times, the
-        // three things to listen to and the four of how loud are read whole. One is not, and is known: the owner's
-        // own words for the third thing a part may do, which are cut short in the closed list on a phone once chosen.
-        expect((await choicesTooLong(page, 3)).over).toEqual(['Play once, then show rests']);
         // The bells' head says that they are not heard now, and still has its name and its picture whole on a phone.
         const head = headOf(page, 'Bells');
         expect(await notHeardOn(page)).toEqual(['', '', 'Not heard', '']);

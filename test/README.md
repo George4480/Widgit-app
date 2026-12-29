@@ -1275,9 +1275,10 @@ and what Ensemble says of bells made in C beside a tune in G, tried in G and put
 twelve sentences and two labels. What a video writes of its key, and that it writes no pitch over a bell, is read as it is
 drawn, in `notation-lanes.spec.ts` and, in every key the stave can write, in `lanes-draw.test.ts`. Of a piece in Ensemble
 `lanes-parts.test.ts` reads it: no pitch on any other lane where one is the bells or the hand signs, wherever that lane is and
-whether it waits, plays or has finished; the pitches there with no such lane; and each part's own choice kept.
-`ensemble.spec.ts` reads it on the page, for written note cards beside bells: the pictures on the lanes' heads, what the
-part's settings say and offer, and the note cards again once the bells are on the stave. Five deliberate faults put the old
+whether it waits, plays or has finished; the pitches there with no such lane; each part's own choice kept; and what is said
+of it, of a lane that has lost its names and of no other. `ensemble.spec.ts` reads it on the page, for written note cards
+beside bells: the pictures on the lanes' heads, what the part's settings say and offer, with stave cards and the stave
+chosen there too, and the note cards again once the bells are gone. Five deliberate faults put the old
 words, and the old pitches, back one at a time. Four were caught at first. The fifth, a label that ends in "on" over a list
 of pitches, made the search stricter; so did two readers, who wrote 71 ways of saying it.
 
@@ -1370,13 +1371,20 @@ own pictures made from fruit cards.
 - *An opened video is played as it was saved:* with a card given another picture in See Song, its last card gone, two
   steps changed about, or two cards moved and every step timed by hand, it is saved at once and has the sounds it had,
   at another tempo too, each cue where its beat is then. The pictures the page does not show are held back for good
-  meanwhile. The next video of its board has what is on the board. One timed to another recording keeps its cues and its
-  music, says why in the Audio panel, open and in sight, and its board makes a video of its own. The teacher's one
-  picture on two of the cards, as for a guessing game, sounds as each did, and the box leaves it; in the next file
-  opened it is silent. It is the card whose note starts just as its first step does: not one that comes by there again,
-  one tapped by hand near a note, or one with no time. A video of another page's cards says where its audio is changed,
-  with the way there, and goes on saying it. A board that still holds another page's music is read like any other. Where
-  the teacher's own picture stands before the card it looks like, each sound stays on the tile it was on.
+  meanwhile. The next video of its board has what is on the board. The teacher's one picture on two of the cards, as for
+  a guessing game, sounds as each did, and the box leaves it; in the next file opened it is silent. It is the card whose
+  note its first step has: not one that comes by there again, or one with no time; that card still where a cue has been
+  nudged, or each tapped again by hand; and where two cues have changed places, the card whose note is heard on it now.
+  Where a cue is gone as well, that it cannot be told is said on the board before its next video. A card shown only in
+  the count-in has no time with no count-in, and the frames of the video are of the card that sounds, note by note; with
+  a count-in again it has its own time. A video saved while its order or its cues were on show in See Song has its audio
+  as it opens, and one in which nothing is timed yet has none made. A video of another page's cards says where its audio
+  is changed, with the way there, and goes on saying it. A board that still holds another page's music is read like any
+  other. Where the teacher's own picture stands before the card it looks like, each sound stays on the tile it was on.
+- *A video with a song of the teacher's own:* one timed to that song and come without it keeps its cues and its music, says
+  why in the Audio panel, open and in sight, and its board makes a video of its own; one that came with it keeps the song
+  at any change under Audio, with music to go by or none, and says why; and one that has only its name, its cues on the
+  board's beat, has the board's own sounds, which is said, in sight and once.
 - *A picture of the teacher's own is no card:* any picture; one made from a card, with a child's name on it, more
   written on it or a sharp put in; something written on a held card, beside its length too, and on a fruit card as it
   was before; and a card's very picture, drawn out again or the app's own file. Each stays as it is and makes no sound,
@@ -1386,14 +1394,15 @@ own pictures made from fruit cards.
 - *What on a board cannot sound is said:* cards of another page, counted, as the board opens, and before a video is made
   of it where that has not been told, the next press making it, and again each time the board is opened; a board made on
   another page, to Video and to Ensemble; a board with a photo and no more, to both, and to Video on a board whose card
-  has been taken off since; and what is told while the report on opening is over the page, read out again once that is
-  shut.
+  has been taken off since; what is told while the report on opening is over the page, read out again once that is
+  shut; and, with the box pressed while the board is still being read, what the box did and what cannot sound, together.
 - *What cannot be known is not guessed:* a card whose length is in letters that are not the app's (the font is refused,
   as some networks do), or is one no card here has ("5 beats"), keeps its place, makes no sound, and the page says so,
   in sight once the report on opening is shut. In the video made of that board it is silent, and in that video opened
   again. Where the board's music says a length, that is the length. Where one card's picture does not come, the others
   are known, and it is said if that card is on the board; opened again with the connection back, the board is whole. Do
-  is not taken for high do then, whose picture is nearly the same.
+  is not taken for high do then, whose picture is nearly the same. Of an opened video's board it is said too, though each
+  of its cards would sound: a card moved in See Song would have the sound of another.
 - *A video whose music cannot be used:* of bells, of hand signs and of written note cards, its audio made again from the
   cards in it, each its length; the report saying that its tempo and key went with it; and the panel then at the page's
   own first choices, not at those of the file before it. With a tempo chosen before its cards have been read, saving
@@ -1423,7 +1432,14 @@ once. Of the other 33, three were in lines that did nothing, which are out, and 
 see. The other 27 are caught too now: two by files that had not been asked (`ensemble-send.spec.ts`,
 `rhythm-make.spec.ts`), the rest by the checks here and in the unit file, most of which are new or stricter for it.
 
-`test/unit/compile-again.test.ts` (30 tests) tests what a saved video's audio is made again from, with no page
+What the last reading of this draft led to had 50 more, one at a time: 34 in how a saved video is opened and made again,
+14 in Ensemble (whose names are left off and what is said of it, what a part is called, the room a list has) and two in
+the three tempos of the activities. 45 were caught at once. The other five each have a check now: a card shown only in
+the count-in beside one that was never timed; a direction given in See Song since the video was made; two cues that have
+changed places; that names are left off, said only with a part's settings open; and the lists of those settings in larger
+text on a phone.
+
+`test/unit/compile-again.test.ts` (35 tests) tests what a saved video's audio is made again from, with no page
 (`src/teach/compile-again.ts`):
 - *changed under Audio,* a video of each kind of card, and of a tune on the stave, is the very one its board would make
   with the same tempo, sound, count-in, beat and key; it opens cleanly, the same each time it is made;
@@ -1432,8 +1448,13 @@ see. The other 27 are caught too now: two by files that had not been asked (`ens
   its title, look, marks, grid and timing correction as they are; its two tracks the new ones alone, and other music in
   its file in its place;
 - *its style* is the one it had, and the lanes again only where it was on the conveyor for want of them;
-- *timed to another recording,* it is refused and says so; tapped by hand to the board's own tracks, or with any cue
-  still on one of its notes, it is made again;
+- *changed and changed back,* its cues have the times they had, to the last figure, those too that a change between left no
+  time for; a card shown only in a count-in that is gone has no time, and what the page would show at each moment is read
+  from its cues: that card at none;
+- *with a song of the teacher's own,* it is refused, and says so by the song's name: where the song came with it, whatever
+  its cues are and whether it has music to go by or not; and where it came without the song and no cue is on one of the
+  board's notes, for bells and for fruit with no music too. With a cue on one of them it is made again and says whose song
+  it had; tapped by hand to the board's own tracks it is made again, with nothing to say;
 - *with no music it can use,* or with nothing timed, it is made from its cards, in its own order: as its board made it,
   the same video as its board would make; a mark past a picture that is no card stays on its own card, and one on that
   picture is cleared, never put on a card, and said; with no card it is refused, saying what else can be done; and a
@@ -1628,7 +1649,9 @@ all, and half-way at a half; and the dialog is handed the bells' colours and tho
   turned off.);
 - the button that opens the settings carrying the picture that is on their dialog, before its words;
 - the settings in the browser's own larger text, on a tablet: what they are for clear of Done, on a row of its own where
-  the first has no room for it, and most of the dialog left for the settings;
+  the first has no room for it, and most of the dialog left for the settings; and the three tempos to choose from, at
+  five sizes of text in nine windows: each word inside the edges of its own card, and the three side by side in
+  ordinary text;
 - the settings' groups and the keyboard: on a wide screen a group's name is no stop for Tab (26 Tabs go round the
   whole dialog without one), is not read as a button, and a press on it shuts nothing, each group still named by its
   legend or by the name its choices are labelled with (it was a stop that shut its group at Enter); on a phone it is
@@ -1797,8 +1820,8 @@ Create, the tune written on the stave (`src/notation/stave-board.ts`, `stave-edi
   into 300 seconds of video, and a 49th refused and said; a board saved with its video, or on the stave before it,
   opening on the stave as written and made again the same, and one saved before the last bar was filled opening the
   same and made again with its rests; each board's music and timings with its last bar whole, and a note written over
-  one of its rests heard where the rest was; an old stave-card board opening as it was made, its audio from its cards,
-  its tune on the stave;
+  one of its rests heard where the rest was; an old stave-card board opening as it was made, its audio from the music
+  in its file, its tune on the stave;
 - Make a PDF: a page of A4 for each page the tune reaches, its picture deflated (under 1 MB a page, not 10.7 MB of
   raw pixels); Previous and Next page; the board scrolling to keep the blue box in sight;
 - every control named, at least 24 px each way, readable at 4.5:1, in the window at 1280 x 720 and not cut off by the
@@ -2650,7 +2673,7 @@ The piece most of these run on is the example an empty page offers (`src/teach/a
 fixture the owner set (28 December 2026): eight beats in two bars of four; a drum's four beats repeat exactly once;
 fruit finish after beat four; bells wait until beat five; a tune's note struck on beat four is held over the bar line.
 
-`test/unit/lanes-parts.test.ts` (158 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
+`test/unit/lanes-parts.test.ts` (159 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
 draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
 lanes' own tests):
 
@@ -2688,7 +2711,7 @@ Twenty-six deliberate faults were put into the line, one at a time, twenty in ho
 its page. Twenty-four were caught at once and one more once the file that holds it was run; the last, the mark drawn
 through a note, led to the check of it.
 
-`test/unit/arrangement-edit.test.ts` (70) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
+`test/unit/arrangement-edit.test.ts` (71) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
 Create makes them:
 
 | What | How it is checked |
@@ -2771,7 +2794,7 @@ reader's own reason.
 | Size and names | On a computer and a phone, on the empty page, the example and with a menu open: every control at least 44 pixels each way, and named |
 | What a teacher is doing is not lost | Tab out of a box that was changed takes the change and goes on to the next control, forwards and back, in the settings and in the toolbar. One press of the mouse, straight after typing in a box or with the menu open, does what it is on: another lane's head, Close, the lanes' drawing. (Where a line told came or went under the press it did not, until 28 December: below.) Undo by the keyboard takes back a change that was typed, with the focus still in its box, and while something is typed the keys are the box's own. Escape takes back what is being typed and nothing else; then it puts the settings away, and moves the focus only from inside them. Settings opened from a head with the keyboard take the focus; opened with the mouse they leave it on the head. A button that switches itself off keeps the focus, looks off, and pressed again says why. The menu of a piece of one part; a refused Remove, told in the settings, which stay open; a change that changes nothing, which is no step |
 | The timeline in the window | Rewind scrolls the lanes back to the start. Fit leaves nothing to scroll at eight widths of window. The playhead is seen down a stave while its part waits and once it has finished. A window a little wider than a phone keeps a part's settings inside it. Eight lanes on a laptop: the beat buttons stay in the window while the lanes are scrolled under them (in a low window, only with no part's settings open: below), and a lane pressed while it is half behind the toolbar's line is brought down clear of it |
-| Files as a teacher has them | The names Save and Save all give, for a title of several words and one with an apostrophe. A board made in Create and saved there, both ways, brought in as the app wrote and named it. A file dropped anywhere on the page is a board to add, and is never left for the browser to open; something dragged that is not a file is left alone. Two sets of five given in the same moment are read one set at a time: eight parts and no more, and the other two told. With a piece on the page the browser is asked to check before the page is left; with none, and after "Leave", it is not. A note that is about hearing the piece is not shown where nothing is heard yet |
+| Files as a teacher has them | The names Save and Save all give, for a title of several words and one with an apostrophe. A board made in Create and saved there, both ways, brought in as the app wrote and named it. A tune saved in Notation before its video, whose file the app can only call "see-song", is called Tune. A file dropped anywhere on the page is a board to add, and is never left for the browser to open; something dragged that is not a file is left alone. Two sets of five given in the same moment are read one set at a time: eight parts and no more, and the other two told. With a piece on the page the browser is asked to check before the page is left; with none, and after "Leave", it is not. A note that is about hearing the piece is not shown where nothing is heard yet |
 | A narrow window, used | Every choice of a part's menu can be seen and pressed in the sheet. The page is read and tabbed through in the order it is seen, and put back when the window is made wide, the focus kept |
 | Playing | The words that say the beat are watched as they change: the count-in one to four, then beats one to eight, each about a beat after the last and the twelve in four and a half seconds at 160; then the page says the piece has ended and is before its first beat. What was given to be heard is read from the page's own player: every beat where the one tempo puts it, something sounding in each. Pause stops on the beat reached, Play goes on from it with no count-in, and a press on the ruler while it plays goes on from there |
 | The eight beats, heard | The owner's fixture, each part alone at 80: the drum sounds on the beats its lane shows and on no other; the fruit are silent from beat five; the bells for four beats; the tune's note held over the bar line is quieter on beat five than a third of its strike, and is there |
@@ -2785,7 +2808,8 @@ reader's own reason.
 | What is played is the piece as it now is | The bells alone, read beat by beat as Play gives them: silent for four beats; brought in on the first beat and played again, struck there and finished by the fifth; undone, waiting again. (A page that went on playing the first piece it had mixed passed every other test) |
 | What is set once for the piece | The count-in, the steady beat and the ending are each a step: undone one at a time, last first, each list shows what the piece has again; done again, what was chosen. A piece undone to nothing keeps Redo and offers nothing that is for a piece |
 | A file still being read | A board's file is held while it is read and a copy of a part is made: the copy takes the eighth place, the board is told there is no room, and the piece stays at eight. Of nine files given to an empty page, eight are read and the ninth is left unread |
-| The smallest phone | At 320 wide, before a piece, with the example, with the piece's settings open and with a part's settings open: nothing scrolls sideways; each of the piece's three lists is inside the window, at least 44 pixels high, its chosen words read whole (the ending's longest choice is the one it opens on); so are five of a part's lists |
+| The smallest phone | At 320 wide, before a piece, with the example, with the piece's settings open and with a part's settings open: nothing scrolls sideways; each of the piece's three lists is inside the window, at least 44 pixels high, its chosen words read whole (the ending's longest choice is the one it opens on); so are five of a part's lists, whatever is chosen in them |
+| A part's lists | At twelve sizes of window from 320 to 1280 wide, on four parts (a rhythm, fruit, bells and a tune that could be put in their key): every choice of every list of its settings is chosen in turn, and after each every list there is as wide as it would be with its chosen words alone; and so on a phone in text one and a half times as large, each list on a line of its own. In ordinary text they stand two to a line there, each half of it; the one with the longest words has a line of its own while those are chosen, everything a rehearsal changes still in the window, and its half again after |
 | A rehearsal on a phone | The bells slid a beat later by their handle, set to repeat three times and listened to without the others, all from the sheet; every list shows its chosen words whole, and the "not heard" picture fits its head; with the sheet away the choice is still said beside Play; Undo and Redo count each step |
 | A change part of the way through a beat | At 40, the tune alone, "How loud" changed six tenths of a second into the beat its held note is struck on: the sound given starts part of the way through that beat; the note is under three tenths of its struck level; the next beat's words come 1.2 to 1.85 seconds after the last (a beat is 1.5); the beat shown never goes back. A new tempo is taken up from the same place in the beat |
 | A change in the last beat | At 40, the drum made quieter a third of the way through beat 8: the sound given starts part of the way through that beat, with under 1.15 seconds of the piece left (a beat is 1.5); what the label shows next comes 1.2 to 1.85 seconds after "Beat 8 of 8" did |
@@ -2860,7 +2884,8 @@ Deliberate faults, one at a time.
 - **Found in pictures afterwards** ("Until the piece er" in a list on a phone; a silent part's line): four faults,
   all failing a test at once. The phone tests now measure every choice of every list in a part's settings, at 390
   and at 320 wide, and name the ones known to be too long for half the sheet (one at 390 with the lists a rehearsal
-  uses; seven at 320 with "Name, look, sound" open): a choice added that is cut as well fails them.
+  uses; seven at 320 with "Name, look, sound" open): a choice added that is cut as well fails them. (Since 29 December
+  none is cut once it is chosen, and the tests choose each in turn: "A part's lists", above.)
 - Every fault counted as caught failed an expectation; none by a build that would not start.
 
 **The automated review's three mends, with deliberate faults one at a time (28 December).**
@@ -2990,7 +3015,7 @@ browser, the second opened by the press as a teacher's is:
   is left waiting; the Create page says what was done and its board is byte for byte as it was. Then the same board
   is made into its video, saved with Save and added by hand: the two parts are the same music under the same digest;
 - the same for bells, in D with a note of two beats, and for a tune written on the stave: each is the music its own
-  saved file holds;
+  file holds, saved once its video is made;
 - a second board, sent with a double click: sent once, to the tab already open, as one step that Undo takes back and
   Redo brings back; the page loaded again by hand adds nothing more;
 - an empty board and an empty stave say so and open nothing; a browser that stops the tab is said, and the board is

@@ -38,7 +38,7 @@ function videoOf({ project }: { readonly project: SaveFile }): ProjectDraft {
     expect(read.issues).toEqual([]);
     return toDraft(read.model);
 }
-const again = (set: ResourceSet, video: ProjectDraft, over: Over & Partial<Pick<AgainInput, 'lanesOwed' | 'cardOf'>> = {}) => compileAgain({ ...played(set), video, cardOf, ...over });
+const again = (set: ResourceSet, video: ProjectDraft, over: Over & Partial<Pick<AgainInput, 'lanesOwed' | 'cardOf' | 'songHeld' | 'cues'>> = {}) => compileAgain({ ...played(set), video, cardOf, ...over });
 const musicIn = ({ project }: { readonly project: SaveFile }): BoardResource => project.resources![0];
 const times = ({ project }: { readonly project: SaveFile }) => project.timings.map((t) => [t.st, t.et]);
 /** The order a project plays its tiles in, by page and place. */
@@ -158,6 +158,59 @@ describe('a video is made again as it was saved, whatever was done to it since i
         // With the same tempo and count-in every time is the one it had, to the last figure.
         expect(again(PITCH_RESOURCES, withSteps(video, by), { sound: 'organ' }).project.timings).toEqual(now.project.timings.map((t, i) => ({ ...t, st: by[i].timing?.start ?? 0, et: by[i].timing?.end ?? 0 })));
     });
+    it('changed and changed back, its cues have the times they had, to the last figure: those too that a change between left no time for', () => {
+        const video = made(), [first, second, third] = video.steps;
+        const by = (...times: [number, number][]) => withSteps(video, [first, second, third].map((step, i) => ({ ...step, timing: { start: times[i][0], end: times[i][1], direction: `d${i}` } })));
+        /** Made again for one change after another, as the page does it: each from the video as it is then, and what its cues were worked out from. */
+        const through = (from: ProjectDraft, ...changes: Over[]) => {
+            let now = from, cues: AgainInput['cues'], made = again(PITCH_RESOURCES, from);
+            for (const over of changes) { made = again(PITCH_RESOURCES, now, { ...over, cues }); now = videoOf(made); cues = made.cues; }
+            return { now, cues, times: times(made) };
+        };
+        // One is shown all through the count-in and to the first note, one is in the count-in, and one is after it.
+        const counted = by([0, 3], [2.2, 3], [3.31, 4.4]), back = { tempo: 80, countIn: 4 };
+        const none = through(counted, { tempo: 60, countIn: 0 }), [, , [from]] = none.times;
+        expect(from).toBeCloseTo(3.31 * 80 / 60 - 4, 9);
+        expect(none.times.slice(0, 2), 'with no count-in there is no time for the two: they stand where the next begins').toEqual([[from, from], [from, from]]);
+        for (const between of [[{ countIn: 0 }], [{ countIn: 2 }], [{ tempo: 60, countIn: 0 }, { tempo: 71 }, { countIn: 1, tempo: 133 }]]) {
+            const { now, times: seconds } = through(counted, ...between, back);
+            expect(seconds, JSON.stringify(between)).toEqual([[0, 3], [2.2, 3], [3.31, 4.4]]);
+            expect(now.steps.map((step) => step.timing!.direction)).toEqual(['d0', 'd1', 'd2']);
+        }
+        // One changed by hand since is where all of them are worked out from anew.
+        const { now, cues } = through(counted, { tempo: 60 }), [, , last] = now.steps;
+        expect(last.timing!.start).toBeCloseTo(3.31 * 80 / 60, 9);
+        const nudged = { ...now, steps: [now.steps[0], now.steps[1], { ...last, timing: { ...last.timing!, start: 4.6 } }] };
+        expect(times(again(PITCH_RESOURCES, nudged, { ...back, cues }))[2][0]).toBeCloseTo(4.6 * 60 / 80, 9);
+        // A direction changed since is the one it has, and the times are still those it was saved with.
+        const turned = again(PITCH_RESOURCES, { ...now, steps: now.steps.map((step) => ({ ...step, timing: { ...step.timing!, direction: 'new' } })) }, { ...back, cues });
+        expect([times(turned), turned.project.timings.map((t) => t.dir)]).toEqual([[[0, 3], [2.2, 3], [3.31, 4.4]], ['new', 'new', 'new']]);
+    });
+    it('a card shown only in a count-in that is gone is given no time, and never from 0 to 0, which would be a cue never timed: the page shows such a card to the end', () => {
+        const video = made(), [first, second, third] = video.steps, extra = { ...first, id: 'o99' };
+        const counted = (...early: ([number, number] | null)[]) => {
+            const added = early.map((t, i) => ({ ...extra, id: `o9${i}`, timing: t ? { start: t[0], end: t[1], direction: '' } : undefined }));
+            return withSteps(video, [...added, first, second, third] as typeof video.steps);
+        };
+        /** What the page shows at a moment: the first cue that has it, one with no end having all there is. */
+        const shownAt = (all: number[][], seconds: number) => all.findIndex(([start, end]) => seconds >= start && seconds < (end || 99999));
+        const at = (from: ProjectDraft, countIn: number) => times(again(PITCH_RESOURCES, from, { countIn }));
+        const music = times(again(PITCH_RESOURCES, video, { countIn: 0 }));
+        // With no count-in the first note begins with the video.
+        const none = at(counted([2.2, 3]), 0);
+        expect(none).toEqual([[0.001, 0.001], ...music]);
+        expect(music.map(([start, end]) => shownAt(none, (start + end) / 2)), 'each card as its note sounds').toEqual([1, 2, 3]);
+        expect(shownAt(none, 0), 'from the first moment').toBe(1);
+        // A count-in too short for it now: what is before the first note is as it is with no such card.
+        const [[start, end], [note]] = at(counted([0.4, 1.2]), 2);
+        expect([start, end]).toEqual([note, note]);
+        expect(note).toBeCloseTo(1.5, 9);
+        // Two of them, and one never timed among them, which is left so, and is not the next to begin.
+        expect(at(counted([0, 1.5], null, [1.5, 3]), 0).slice(0, 3)).toEqual([[0.001, 0.001], [0, 0], [0.001, 0.001]]);
+        for (const never of [null, [0, 0]] as (null | [number, number])[]) expect(at(counted([0.4, 1.2], never), 2).slice(0, 2)).toEqual([[note, note], [0, 0]]);
+        // One that is only partly before the beginning has the part that is left.
+        expect(at(counted([2.2, 3]), 1)[0]).toEqual([0, 0.75]);
+    });
     it('its title, its look, its marks, its grid and its timing correction stay as they are', () => {
         const video = made();
         const style: StyleConfig = {
@@ -239,28 +292,56 @@ describe('the style of a video made again', () => {
     });
 });
 
-describe('a video that was timed to another recording', () => {
+describe('a video that has a song of the teacher\'s own, from See Song', () => {
     const video = videoOf(board(PITCH_RESOURCES, boardOf(PITCH_RESOURCES)));
-    const named = (name: string, late: number): ProjectDraft => ({
-        ...video, names: { ...video.names, audioVocalName: name },
-        steps: video.steps.map((s) => ({ ...s, timing: { ...s.timing!, start: s.timing!.start + late, end: s.timing!.end + late } })),
+    const named = (name: string, late: number, of = video): ProjectDraft => ({
+        ...of, names: { ...of.names, audioVocalName: name },
+        steps: of.steps.map((s) => ({ ...s, timing: { ...s.timing!, start: s.timing!.start + late, end: s.timing!.end + late } })),
     });
-    it('is left as it is, and that is said: its cues are the recording\'s, not the board\'s', () => {
-        expect(() => again(PITCH_RESOURCES, named('song.mp3', 0.31))).toThrow(/^This video was timed to another recording, so its audio was not made again\.$/);
-        // With no voice track it is known by its backing track's name.
-        const backing = named('', 0.31);
-        expect(() => again(PITCH_RESOURCES, { ...backing, names: { ...backing.names, audioBackingName: 'song.mp3' } })).toThrow(BoardError);
-        expect(() => again(PITCH_RESOURCES, backing)).not.toThrow();
+    const withoutMusic = (of: ProjectDraft): ProjectDraft => ({ ...of, resources: undefined });
+    const TIMED_TO_IT = /^This video was timed to another recording, "song\.mp3", so its audio was not made again\.$/;
+
+    it('and is timed to it is left as it is, and that is said: its cues are the song\'s, not the board\'s', () => {
+        expect(() => again(PITCH_RESOURCES, named('song.mp3', 0.31))).toThrow(TIMED_TO_IT);
+        // With no voice track it is known by its backing track's name; and where the voice is the board's own too.
+        for (const vocal of ['', TRACK_NAMES.full]) {
+            const backing = named(vocal, 0.31);
+            expect(() => again(PITCH_RESOURCES, { ...backing, names: { ...backing.names, audioBackingName: 'song.mp3' } }), `the voice "${vocal}"`).toThrow(TIMED_TO_IT);
+        }
     });
-    it('is made again where it is timed to the board\'s own tracks, by hand or not, or where any cue is still on one of its notes', () => {
-        expect(times(again(PITCH_RESOURCES, named(TRACK_NAMES.full, 0.31)))[0][0]).toBeCloseTo(3.31, 9);
-        // A song held in See Song when the file was saved gives it its name.
+    it('so is one that has no music to go by, whose cards would be made into other cues: bells, and fruit', () => {
+        for (const set of [PITCH_RESOURCES, RESOURCE_SETS[0]]) {
+            const its = withoutMusic(videoOf(board(set, boardOf(set))));
+            // (Nothing says of these cues that they are on the board's beat, though they are.)
+            for (const late of [0, 0.31]) expect(() => again(set, named('song.mp3', late, its)), `${set.kind}, ${late} s late`).toThrow(TIMED_TO_IT);
+        }
+    });
+    it('that song, here with it, is never put away for the board\'s tracks: whatever its cues are, with music to go by or none, and that is said', () => {
+        const ITS_OWN = /^This video has its own song, "song\.mp3", so its audio was not changed\.$/;
+        for (const set of [PITCH_RESOURCES, RESOURCE_SETS[0]]) {
+            const its = videoOf(board(set, boardOf(set))), untimed = { ...its, steps: its.steps.map((s) => ({ ...s, timing: undefined })) };
+            for (const one of [its, untimed, withoutMusic(its), withoutMusic(untimed)]) {
+                expect(() => again(set, { ...one, names: { ...one.names, audioVocalName: 'song.mp3' } }, { songHeld: true, tempo: 100 }), set.kind).toThrow(ITS_OWN);
+            }
+            // The board's own tracks, from a package it was saved in whole, are the ones that are changed.
+            expect(() => again(set, named(TRACK_NAMES.full, 0), { songHeld: true, tempo: 100 }), set.kind).not.toThrow();
+        }
+    });
+    it('is made again where any of its cues is on one of the board\'s notes: the song only gave it its name. Whose song that was is said, for it has the board\'s own sounds now', () => {
         const saved = named('song.mp3', 0), now = again(PITCH_RESOURCES, saved);
         expect(times(now)).toEqual(times(board(PITCH_RESOURCES, boardOf(PITCH_RESOURCES))));
         expect(videoOf(now).names, 'and it is named for the tracks it has now').toMatchObject({ audioVocalName: TRACK_NAMES.full, audioBackingName: TRACK_NAMES.backing });
         const oneLeft = named('song.mp3', 0.31);
         oneLeft.steps[2] = video.steps[2];
-        expect(() => again(PITCH_RESOURCES, oneLeft)).not.toThrow();
+        expect([now.instead, again(PITCH_RESOURCES, oneLeft).instead]).toEqual(['song.mp3', 'song.mp3']);
+        expect(again(PITCH_RESOURCES, videoOf(now)).instead, 'the next time it is the board\'s').toBe('');
+    });
+    it('where no other song is named it is the board\'s, by hand timed or not, and there is nothing to say', () => {
+        for (const vocal of [TRACK_NAMES.full, '']) {
+            const now = again(PITCH_RESOURCES, named(vocal, 0.31));
+            expect(times(now)[0][0], vocal).toBeCloseTo(3.31, 9);
+            expect(now.instead, vocal).toBe('');
+        }
     });
     it('is not one in which nothing is timed, whatever its song is called: a tune on the stave, which has its music alone to go by, is made again from it', () => {
         const picture = (place: StavePlace) => `data:image/png;base64,${place.kind}${place.n}`, tune = write(NEW_TUNE, 0, 2, 1);

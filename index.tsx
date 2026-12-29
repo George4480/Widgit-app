@@ -4099,6 +4099,9 @@ const boardNow = (said: (picture: HTMLImageElement) => string) => appState.pages
     tiles: p.symbols.filter((t) => t.customImage).map((t) => ({ ...(t.id ? { id: t.id } : {}), x: t.x, y: t.y, width: t.width, height: t.height, picture: said(t.customImage as HTMLImageElement) })),
 }));
 
+/** The views a video is on show on: the Result view, and See Song's own on which its order and its cues are set, where a file can have been saved. */
+const SHOWS_THE_VIDEO = ['order-view', 'sync-view', 'result-view'];
+
 const makeDoor: MakeDoor = {
     start: (grid = FIRST_GRID) => startMakeProject(grid),
     pageTiles: pageBoxes,
@@ -4124,9 +4127,9 @@ const makeDoor: MakeDoor = {
         saveHistoryState();
     },
     async video() {
-        if (appState.currentView !== 'result-view') return undefined;
+        if (!SHOWS_THE_VIDEO.includes(appState.currentView)) return undefined;
         const video = toDraft(modelOfApp(await collectSources()));
-        return video.settings.view === 'result-view' ? video : undefined;   // the board may be on show by then
+        return SHOWS_THE_VIDEO.includes(video.settings.view) ? video : undefined;   // the board may be on show by then
     },
     shownStyle() {
         return appState.currentView === 'result-view' ? appState.styleConfig.presentationMode : undefined;

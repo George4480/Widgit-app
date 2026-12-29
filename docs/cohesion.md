@@ -1680,7 +1680,8 @@ shown and Undo is the one before.
   "Tune"). The files are the ones the app writes: Save's `<title>_project.json` and Save all's `<title>.seesong`,
   with an underscore wherever the title had a space or a mark, and a browser's " (2)". Where a file is named after
   its board's title, the part has the title as it was typed ("Class 4's samba!", from `Class_4_s_samba_project.json`).
-  No kind's usual title ("My Syllable board") is a name of a board's own. A name taken is given a number; a number
+  No kind's usual title ("My Syllable board") is a name of a board's own, and nor is "see-song", which is what Save
+  calls the file of a board that has no title yet, its video not being made. A name taken is given a number; a number
   that is the teacher's own is left alone (a second "Group 1" is "Group 1 2", never "Group 2").
 - Moving a lane changes the order shown and nothing heard. A copy is the same music under a name and an id of its
   own, so two rhythms, two tunes or three parts of bells are a piece like any other.
@@ -1863,9 +1864,11 @@ the parts do, so the piece goes back to being as long as its parts.
     the start to the bar's length. That the count-in is counted the same way is my reading.)
 14. **A silent part listened to alone is heard**, and a line under the lists says why.
 15. **On a phone a part's lists stay two to a line**, so that what a rehearsal changes is in the window without
-    scrolling the sheet. The price: a choice too long for half the sheet is cut short in the closed list once chosen
-    (at 390 wide, "Play once, then show rests" and "Written note cards"; more at 320), and read whole only as the
-    list opens. The other way, each list as wide as its longest choice needs, costs a line or two of the sheet.
+    scrolling the sheet. A choice too long for half the sheet was cut short in the closed list once chosen ("Play once,
+    then show rests" on any phone, and on a tablet too). Since 29 December a list whose chosen words are longer than its
+    place has more of the line for as long as they are chosen, and every choice is read whole. A list as wide as its
+    longest choice at all times would cost a line or two of the sheet at all times. This costs one, and only while
+    such words are chosen.
 
 **What it is not yet, and which stage each belongs to**
 - Stage 3: "Use in Ensemble" on the Create pages; a part opened where it was made and brought up to date when a
@@ -1970,8 +1973,11 @@ What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 the board's saved file. "Use in Ensemble" makes that copy without the file: the Create page times the board as it
 would for its video and hands over the music alone (`src/workspace/send-board.ts`). Nothing new is said about a
 part: where it came from, what it was called, and the digest that tells this copy from the board as it is now are
-what a file gives, less the file's name. The tests hold it to that: a board sent, and the same board saved and
-added by hand, are the same music under the same digest, for a rhythm, for bells in a key and for a tune.
+what a file gives, less the file's name. The tests hold it to that: a board sent, and the same board saved once its
+video is made and added by hand, are the same music under the same digest, for a rhythm, for bells in a key and for a
+tune. (A tune's file always has the tune that is on the stave. The file of a board of cards has the music of its last
+video, or none where it has had no video. So one that was changed after its video gives another music by its file than by
+its button, and one saved before its video is refused. A reader found that on 29 December. It is the next thing to mend.)
 
 **Why it waits in the browser's storage.** The brief rules out the address ("never put phrase data, media or
 private asset identifiers in a public URL"). Between two pages of one site that leaves the browser's own storage or
@@ -2376,8 +2382,10 @@ has no bells beside it, and still writes them.
 **In Ensemble the rule is the piece's.** Any part can stand over any other there, so it cannot be one part's own. Where a
 lane of the piece is the bells or the hand signs, no other lane names a pitch. A stave has no names under it, and a stave
 card is shown without its name. A written note card is its pitch's name and nothing else, so it is shown as the same note on
-the stave, and that part's settings say so, and why. "Written note cards" is not offered to a part there. Each part keeps
-what its teacher chose, and shows it again once there is no such lane.
+the stave, and that part's settings say so, and why. Of a stave or a stave card, on which only the names are missing, it is
+said beside "Shown as", once that is opened: a teacher whose tune loses its names as the bells come in looks there.
+"Written note cards" is not offered to a part there. Each part keeps what its teacher chose, and shows it again once there
+is no such lane.
 
 **Movable and Fixed.** The teaching settings said "Do moves" and "Do stays". They were chosen since "fixed do" is the
 name of a way of teaching in which do is always C, which this app must not be taken for. The owner's words are movable
@@ -2389,7 +2397,7 @@ eight keys to press, and is never written as "fixed do".
   pitch, and its step in the key. It is where a written tune is heard as steps, so neither can stand for the other.
 - **A tune written on the stave keeps its pitches in its video,** if Show the pitch on Notation's page is on, as it is at
   first. There the pitches are what was written, and the box is the teacher's. The picture on the start menu is a frame of
-  such a video, with its key named, and the same file as the test's own frame of it.
+  such a video, and the same file as the test's own frame of it.
 - **A board of bells is "in C", and a tune on the stave "in C major".** The board knows where its scale begins and no
   more.
 - **What a reader is told of a beat has both:** "Bells: Do. Tune: C." There each lane is named, and nothing stands over
@@ -2446,13 +2454,14 @@ music it was made with, and its pictures were asked instead. So there are three 
 2. **On its board a picture is the card it looks like.** Where it looks like none, it is what the opened video plays on that
    tile, so a photo of the class's own bell is that bell in the next video too. Anything else makes no sound.
 3. **What cannot be told is said, and not guessed at:** a length that cannot be read, a card of another page, a picture that
-   could not be fetched, a video that was timed to another recording.
+   could not be fetched, which card a photo stands for where its cue has been moved, whose beats a video's cues are.
 
 **A picture of the teacher's own is known by how it is kept, not by how it looks.** One chosen from the device is written
 into the file as a PNG, and a card as a JPEG. That has been so in every version that has had boards of cards. So a photo, a
-card drawn on, and a card's very picture brought in again are the teacher's at once. They never sound as the card, and the
-box for the words never changes them. This rests on See Song's part of the code writing a chosen picture as it does now
-(`getBase64Image`). The tests that save such a board and open it again would show it if that changed.
+card drawn on, and a card's very picture brought in again are the teacher's at once. They are never taken for the card by
+their look, and the box for the words never changes them. In a card's place in an opened video such a picture is what the
+video plays there (rule 2); anywhere else it is silent. This rests on See Song's part of the code writing a chosen picture
+as it does now (`getBase64Image`). The tests that save such a board and open it again would show it if that changed.
 
 **How a card is known by how it looks.** The picture is made small, 128 points across, and put beside each of the set's
 cards made as small, the earlier fruit cards among them (they are kept for that alone, 7 to 12 KB each). Every card the app
@@ -2500,13 +2509,31 @@ its key were in the music alone, so nothing is made until one is chosen under Au
 where to choose them. (The panel showed those of the file opened before it.) A tune written on the stave has no cards to say
 it: there the report still says that the audio cannot be made again.
 
-**A video timed to another recording** keeps its cues and has no tracks made for it, and the Audio panel says why. Its cues
-are that recording's beats, not the board's. It is known by the song's name, which is not one the app gives, and by no cue
-starting where one of the music's notes does.
+**A video with a song of the teacher's own.** See Song can give a board's video a recording, and its cues are then set to
+that. What the page makes of a change under Audio is tracks of its own in place of what the video has, so this is where a
+teacher's work could go. Before, it did: a video of fruit cards whose own music could not be used had the board's sounds in
+the recording's place, with nothing said. There are three cases.
+- *The song is on the page.* It is never put away, whatever the cues are. The Audio panel says why nothing was changed, and
+  names the song.
+- *The file has only its name, and no cue starts where one of the board's notes does.* The cues are the recording's beats.
+  They stay, no tracks are made for them, and the panel says so.
+- *The file has only its name, and a cue is on the board's beat.* See Song writes down the name of any song it holds, so
+  the video may never have been timed to it. It has the board's own sounds, and that it was saved with another song is said.
 
-**What cannot be told.** A card's picture that came into a file by another way than this app, as a PNG or at another size,
-is taken for the teacher's own, and is silent. And of a video tapped by hand to the board's own tracks, no cue starts with a
-note, so on its board only a picture that looks like a card is one.
+The three stand before both ways of making the audio, from the video's music and from its cards. The middle one stood before
+the first way alone until a reader opened a video that had to go the second.
+
+**A card that is shown only in the count-in.** In See Song a picture can be given a cue while the pupils are being counted
+in. With no count-in chosen that cue has no time left. It is put where the next one starts, for no time, and its own time
+is worked out again with the next count-in, from the times the video came with and not from the last change. It was put from
+0 to 0. A cue from 0 to 0 is one that nobody has timed, and the page shows such a card until it is timed: a video whose
+first card it was stood still on it from its start to its end.
+
+**What cannot be told.** A card's picture that came into a file by another way than this app, as a PNG or at another
+size, is taken for the teacher's own, and is silent. A photo in a card's place is known by the note its cue starts with;
+or, in a video whose cues were nudged or tapped again by hand, by its place among them, as long as there is one for each
+note. Where a cue has been taken out as well, nothing says which card the photo was, and that is said before the board's
+next video.
 
 **Why not write the card's name into the saved file?** It would not help a board that exists, which is what was at stake.
 For new ones it would be surer than any look. It is for the side of the work that keeps the saved format.
@@ -2551,7 +2578,7 @@ the app opens it. One that has a line is refused there with the reason, and left
 their sounds can be read off one against the other. A single note, and a note of a whole beat or more, stands in the middle
 of its box, as everywhere else in the app; and so does a group that is alone on its beat.
 
-**What it costs.** 9 KB more of script on the Ensemble page (266,551 to 275,474 bytes). The readers of saved boards, about
+**What it costs.** 9 KB more of script on the Ensemble page (266,551 to 275,837 bytes). The readers of saved boards, about
 55 KB, are fetched with the page and are needed only when a board is brought in. Fetching them then would make the page
 lighter than it is on `main` (254,674). It is the next thing to do for the page's weight.
 

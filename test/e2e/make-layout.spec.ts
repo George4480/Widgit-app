@@ -69,6 +69,8 @@ async function open(page: Page, screen: Screen, size: Size): Promise<void> {
     await page.waitForFunction(() => !!(window as any).__seesongTest);
     await page.evaluate(() => (window as any).__seesongTest.ready);
     await expect(page.locator('#resource-tray .tray-card').first()).toBeVisible();
+    // Each thing is put in its place in the frame that first draws the cards: on a busy machine the page was read before it.
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 }
 
 /** Where each of the five things stands now: the id of what holds it, or null where this screen does not offer it. */

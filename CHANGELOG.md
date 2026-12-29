@@ -21,7 +21,7 @@ and in Ensemble, each note's pitch was written under the stave, and so over its 
 | Practise the pitch, the tile that sounds do | Do: G | Do |
 | … what a reader is told as it is pressed | Do is G. | Do, in the key of G. |
 | … what a reader is told of the tune | 4 notes, with do on G. | 4 notes, in the key of G. |
-| Ensemble, a tune on the stave, or on stave cards, in a piece with bells or hand signs | each note's pitch, over the bells | no pitch. In a piece with neither, its pitches are there |
+| Ensemble, a tune on the stave, or on stave cards, in a piece with bells or hand signs | each note's pitch, over the bells | no pitch, which the part's settings say, and why. In a piece with neither, its pitches are there |
 | … written note cards in such a piece, each of which is a pitch's name and no more | the names, over the bells | the same notes on the stave, with no names. The part's settings say so, and why |
 | … the settings of a part of bells or hand signs | Do is on | Key |
 | … the key it is in | do on C | in C |
@@ -94,6 +94,12 @@ be a choice.
 - **An opened video is played as it was saved:** its sounds from the music in its own file, its cues where they are, at any
   tempo, sound, count-in or key. How its pictures look is not asked. (It was made afresh from the cards on its board. One
   that had been changed in See Song came back in another order, or with other sounds.)
+- **A song of the teacher's own, given to it in See Song, stays the video's song.** With that song on the page a change
+  under Audio leaves the video as it is, and the page says why, naming the song. Where the file has the song's name and not
+  the song, its cues say whose they are. On the song's beats they are left alone, with nothing made for them. On the
+  board's, the audio is made of the board's own sounds, and that is said.
+- **A card that is shown only in the count-in** has no time where no count-in is chosen. It has its own again with the next
+  that has room for it.
 - **A picture of the teacher's own is no card, though it was made from one, or is a card's very picture.** It makes no sound
   and is never changed. The app has always kept a picture chosen from the device as a PNG, and every card as a JPEG, so
   nothing has to be compared to tell them apart.
@@ -106,13 +112,15 @@ be a choice.
   on its OK took them away unseen.
 - **What on a board cannot sound is said** as it opens, or, of a video's board, before the next video is made of it: the
   next press of Video goes on. A card of another page is counted ("2 of the cards are not this page's, so they will not
-  sound."); a picture of the teacher's own is not, since that it makes no sound was said as it was placed.
+  sound."); a picture of the teacher's own is not, since that it makes no sound was said as it was placed. So is one that
+  stands in a card's place in an opened video, where nothing says any longer which card that was.
 - **While a board is being read,** or the pictures for the words' box are still coming, a card can be placed, the grid
   chosen and the board saved. A video asked for says "Making your video..." from the press, and has every card. Ensemble,
   pressed before every card is known, sends nothing and says so: "The board is not ready yet. Press Ensemble again in a
   moment."
-- **Where a card's picture does not come,** the page says that some of the cards could not be checked and may not sound,
-  and what to do. The others are known. A request that neither comes nor fails is given up after 15 seconds of silence.
+- **Where a card's picture does not come,** the page says that some of the cards could not be checked and may not sound as
+  they should, and what to do. The others are known. A request that neither comes nor fails is given up after 15 seconds
+  of silence.
 
 **Older faults in what is opened again, found on the way and mended**
 
@@ -120,6 +128,9 @@ be a choice.
 |---|---|
 | A board with a photo among its cards, saved with its video, came back without its sound. That was said to a screen reader, and in the Audio panel, which was shut | It has its sound, the photo silent |
 | A video changed in See Song came back as something else when it was opened on the page its cards are from: its steps in the board's order again, one played twice played once, and one taken out back in it. Where a bell had been moved on the page, bells had each other's sounds | It is the video that was saved. One that was timed there to another recording keeps its cues, and says that its audio was not made again |
+| A video of fruit cards whose music could not be used, and that had been given the teacher's own recording in See Song, had the board's sounds in the recording's place after any change under Audio, and nothing said so | It keeps the recording, and says so |
+| A video saved with another song's name and without the song was given the board's own sounds as it opened, and nothing said so | It is said, by the song's name |
+| A video saved in See Song while its order or its cues were on show had no audio on the page its cards are from until something under Audio was changed, though the report on opening said that it was being made | It is made as it opens |
 | A picture of the file opened before could sound in the next one | What a file's music says of a picture is that file's, and goes with it |
 | A board made on another page was told "Put at least one card on the board first.", its cards in sight. With one card added the rest made no sound, and nothing said so | "None of the pictures on this board is a card this page can play. Add a card first, or open the board on the page it was made on.", as it is opened and when a video is asked for. With one card added, how many of the others will not sound is said before the video is made |
 | A new board with nothing on it but a photo was told to put a card on it, though something was there | "None of the pictures on this board is a card this page can play. Add a card first." |
@@ -144,6 +155,12 @@ than it did.
 - In the activities' teaching settings, in the browser's largest text on a tablet, the line that says what they are for ran
   under Done, and the settings had as little as 27% of the dialog. The line has a row of its own there, and they have 70% or
   more. (Older than this.)
+- In larger text there, the words Slow, Steady and Quick stood out of their cards, and on a phone over one another. Now
+  two cards stand on a line, or one, where three have no room. In ordinary text the three are side by side, as they
+  were. (Older.)
+- **What is said of a wrong answer is true of it.** In Write the tune, Hear and find and Pitch's tunes the page said
+  that the pupil's card was over the right one. On a phone, four steps or more away, it stands clear of it. "The right
+  notes are shown, and yours too, fainter." (Older.)
 
 **Not as tidy as it could be**
 - In Ensemble a part of fruit cards has its syllables, and one of hand signs its words, however the board was made.
@@ -156,7 +173,10 @@ than it did.
 - **A board made into a video again is a new video,** as it has been: its look, the marks on it and its picture timing begin
   again after Back and Video, and nothing says so. Whether it should keep its look is the owner's to choose.
 - A picture of a card that came into a file by another way than this app (a PNG of it, or its file written again by another
-  program at another size) is taken for the teacher's own, and is silent.
+  program at another size) is taken for the teacher's own, and is silent, but in its card's place in an opened video.
+- Rhythm's Create page fetches 0.6 MB of pictures that it does not show: the five cards without their syllables, and the
+  small copies of the earlier fruit cards. They come after the ones it shows, so that a saved board can be read with the
+  connection gone. (Hand signs' page has fetched as much, 0.7 MB, since its cards have had two pictures.)
 - Opening a board of 24 held cards takes more work than it did: 0.6 seconds of it where there was 0.1, and 4.0 where
   there were 0.6 with the processor slowed six times. It is done in small pieces, and the page answers between them: none
   is longer than 0.05 seconds, or 0.3 slowed (0.25 before).
@@ -177,23 +197,25 @@ than it did.
 | `make-kinds.spec.ts`, Rhythm's switch at 600 px | as wide as its row | it and the box fill the row | the box stands beside it there |
 | `pitch-make.spec.ts`, and `project-resources` (unit): bells whose music could not be used | their audio cannot be made again, and the report says so | it can, once a tempo and a key are chosen, and the report says so | held cards are known by how they look, and nothing but the music says a tempo or a key |
 | `resources.spec.ts`, the row of two lines in the system's own colours | the switch for words | Reduce animation | the switch for words is one line there now |
+| `resources.spec.ts`, what is said of a wrong answer (three places) | The right notes are shown, with yours over them; yours is shown over it | The right notes are shown, and yours too, fainter; yours is shown too, fainter | on a phone one four steps off or more is not over it |
 | `resources.spec.ts`, a switch pressed half under Done | in a window 360 x 420 | 360 x 400 | with the shorter words nothing was left to scroll at 420 |
 | `build.spec.ts`, the card files of a build | 61 | 70 | five cards without a word, and the four fruits as they were |
 | `grid-slots.test.ts`, which sets have cards without their word | Hand signs and Notation | Rhythm too | as above |
 | `board-grid.spec.ts`, a card pressed on one board and still being drawn when a sheet is opened | placed on the sheet | not placed; one pressed on the sheet is | it was pressed for the board that was open |
 
-**New tests.** `test/e2e/card-pictures.spec.ts`, 82: both boxes; what is kept; boards saved before, as they were
-saved, with every picture written again as another file, and as Safari and Firefox draw them; a video changed in See
-Song, in five ways, and one timed to another recording; a video without its music; a length in other letters, and one no
-card here has; pictures of the teacher's own, those made from cards and a card's very picture among them, on a board and
-in a video; what cannot sound, said where it is seen; a board opened before the page was ready for it, while a line is
-slow or has gone quiet, or over another on which something still waits; a video asked for while a board is being read;
-Back pressed while its audio is made again; a picture that does not come, or that the browser cannot draw; the
-activities. `test/unit/compile-again.test.ts`, 30: what a saved video's audio is made again from. One in
-`rhythm-make.spec.ts`: a round loop on a picture that is no card is cleared, and that is said. Two cases more in
-`make-layout.spec.ts`: where the box stands on a phone; and two tests: it takes no room from the page, and each box
-stands by its own word. One in `resources.spec.ts`: the settings in larger text on a tablet. One in `ensemble.spec.ts`:
-a name in a lane's head on a phone, no word of it broken over two lines.
+**New tests.** `test/e2e/card-pictures.spec.ts`, 91: both boxes; what is kept; boards saved before, as they were saved,
+with every picture written again as another file, and as Safari and Firefox draw them; a video changed in See Song (a
+card moved, changed or taken off, its steps in another order, its cues nudged or tapped again), or saved there half
+timed; one with the teacher's own song, here or only named; a card shown in the count-in, with none chosen; a video
+without its music; a length in other letters, and one no card here has; pictures of the teacher's own, those made from
+cards and a card's very picture among them, on a board and in a video; what cannot sound, said where it is seen; a board
+opened before the page was ready for it, while a line is slow or has gone quiet, or over another on which something
+still waits; a video asked for while a board is being read; Back pressed while its audio is made again; a picture that
+does not come, or that the browser cannot draw; the activities. `test/unit/compile-again.test.ts`, 35: what a saved
+video's audio is made again from. One in `rhythm-make.spec.ts`: a round loop on a picture that is no card is cleared,
+and that is said. Two cases more in `make-layout.spec.ts`: where the box stands on a phone; and two tests: it takes no
+room from the page, and each box stands by its own word. Two in `resources.spec.ts`: the settings in larger text on a
+tablet, and the three tempos in it.
 
 ## Unreleased — Ensemble: a rhythm is written on one line, with the instrument it is played on under it
 
@@ -223,13 +245,28 @@ written, and to say what it is played on.
 - The example's drum is on a line.
 - On a phone each name a part begins with is whole at the head of its lane. ("Rhythm" was broken over two lines there.)
 
+**Older faults in a part's settings and name, mended with it**
+- **Every choice of every list there is read whole once it is chosen,** in every window from 320 px wide up. "Play once,
+  then show rests" was cut short in windows up to about 530 px wide and from 701 to about 1080; "Written note cards",
+  "Soft organ (held)", a part's key and what is listened to were too, in some of them. The lists stand two to a line on
+  a phone, as they did. One whose chosen words are longer has more room for as long as they are chosen. Sound stands
+  beside Name now, and Shown as comes after them: on a phone, long words there then take one line more and not two.
+- That holds with the browser's text one and a half times as large too, from 375 px wide: each list has a line of a phone
+  to itself then. In larger text still, or on a smaller phone, "Play once, then show rests" and a tune's own key are wider
+  than the whole sheet, and are still cut there.
+- The price is a line more of the sheet, 86 px, while such words are chosen: "Play once, then show rests" in windows 400 to
+  about 530 px wide and 790 to 960, and a key on a phone up to 375 px wide. In the other windows measured the sheet is as
+  tall as it was.
+- **A tune saved before its video is made is called Tune.** Save has no title to give such a file, and calls it "see-song";
+  the part had that for its name.
+
 **Not as tidy as it could be**
 - In a narrow column the notes of a beat with four sounds are smaller than the stave's. All the lines of a picture have one
   size, the size its fullest beat has room for.
 - A silence inside a beat, before a sound, has no card and so cannot be written.
 - What a part is played on is written 17 px high on a computer and 14 on a phone: for the teacher, not for the back of a
   class.
-- The Ensemble page's script is larger by 9 KB (266,551 to 275,474 bytes).
+- The Ensemble page's script is larger by 9 KB (266,551 to 275,837 bytes).
 
 **Tests whose expectations changed**
 
@@ -240,9 +277,14 @@ written, and to say what it is played on.
 | `arrangement` and `arrangement-file` (unit), `ensemble.spec.ts`, a piece from a newer app | version 2 is refused | version 3 is | 2 is this one's |
 | `ensemble.spec.ts`, what the drum's beats are called | Ta; Ta di; Ta-a, held | a crotchet; two quavers; a sound, held | they are read as they are written |
 | `build.spec.ts`, the Ensemble page's script | under 270,000 bytes | under 280,000 | the line's own code |
+| `ensemble.spec.ts`, the choices cut short in a part's lists at 320 px (seven) and at 390 (one) | known, and listed | none | each is read whole once it is chosen |
+| `ensemble.spec.ts`, where Tab goes from a part's Name | Shown as | Sound | Sound stands beside it now |
 
 **New tests.** `test/unit/rhythm-line.test.ts` (24), `test/e2e/rhythm-line.spec.ts` (17), a group of their own in
-`lanes-parts`, and one in `ensemble.spec.ts`: each first name whole on a phone.
+`lanes-parts`, one in `arrangement-edit`, and sixteen in `ensemble.spec.ts`: on a phone the name of a part just brought
+in is whole in its lane's head, no word of it broken over two lines; every choice of every list of a part's settings,
+chosen in turn, is read whole at twelve sizes of window, and on a phone in larger text; how the lists stand on a phone;
+and a tune saved before its video is called Tune.
 
 ## Unreleased — How many cards go across a board and how many down is chosen on the page
 
@@ -530,8 +572,8 @@ pictures before words; and eight pictures the owner supplied for them that day.
   of its own (the same tab however many boards are sent). There it is one part: of a new piece, or added to the piece
   on show, as one step that Undo takes back.
 - **A copy, and no more.** The board is not changed, saved or left. Changing it later changes no piece. What goes is
-  the music the board's own saved file holds: a part sent and the same board saved and added by hand are the same
-  music, and are known as the same board.
+  the music the board's own saved file holds once its video is made: a part sent, and the same board saved then and
+  added by hand, are the same music, and are known as the same board.
 - **A saved board's file is still the way in** for a board made on another device: the copy waits in this browser's
   own storage, and only the Ensemble page in the same browser can take it.
 - **Said, never guessed.** An empty board or stave says so and opens nothing. A browser that stops the tab says so,
@@ -1094,7 +1136,8 @@ between asking where the sound was and starting the new one.
   list once chosen. At 390 wide: the owner's "Play once, then show rests" and, behind "Name, look, sound", "Written
   note cards". At 320 also "This part alone", "The other parts", "Soft organ (held)" and both places for do. The
   list as it opens shows each whole. Giving each list the room its longest choice needs makes the sheet a line or
-  two taller, and "How loud" then needs the sheet scrolled: the owner's to choose (`docs/cohesion.md`).
+  two taller, and "How loud" then needs the sheet scrolled: the owner's to choose (`docs/cohesion.md`). (Mended on 29
+  December, without that price: see "a rhythm is written on one line", above.)
 - **Bars chosen and taken away again can leave a piece longer** (an ending after beat 7 becomes 8 with four in a bar,
   and stays 8). An ending is whole bars where there are bars; putting it back would need the piece to remember what
   was said before, which it does not hold. Each move is said.

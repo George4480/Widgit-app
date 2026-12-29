@@ -183,6 +183,17 @@ describe('what a part is called', () => {
         expect(nameFor(DRUM, '_project.json')).toBe('Rhythm');
     });
 
+    it('the file of a project with no title yet, which Save can only call "see-song", says nothing: the part is called by its board\'s title or by what it is', () => {
+        const FILES = ['see-song_project.json', 'see-song.seesong', 'see-song_project (2).json', 'see-song (1).seesong'];
+        for (const file of FILES) {
+            for (const [board, , kind] of KINDS) expect(nameFor(board, file), `${kind} from ${file}`).toBe(kind);
+            expect(nameFor(titled('Year 3 claves'), file)).toBe('Year 3 claves');
+        }
+        // A board a teacher has called that is called that.
+        expect(nameFor(titled('See Song'), `${savedAs('See Song')}_project.json`)).toBe('See Song');
+        expect(nameFor(DRUM, 'See Song at home.json')).toBe('See Song at home');
+    });
+
     it('with no file to go by, the board\'s own title, where it is a name of its own', () => {
         expect(nameFor(titled('Year 3 claves'))).toBe('Year 3 claves');
         expect(nameFor(titled('  Year 3   claves '))).toBe('Year 3 claves');

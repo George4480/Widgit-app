@@ -492,6 +492,8 @@ export interface PartLane {
     readonly why?: string;
     /** What its lane shows in the place of the cards it is set to, and why, where the piece has them shown another way. */
     readonly instead?: string;
+    /** That it is shown without the pitch names it would have, and why, where that is all that is changed. */
+    readonly nameless?: string;
     /**
      * How far its lane reaches, in beats of the piece: to the end of what it shows. A stave written in bars is drawn to
      * the end of its last bar, the rests that fill it included, as written music is.
@@ -518,6 +520,9 @@ function sectionOf(shown: Representation): Section | null {
     return set ? SECTION_OF[set.id] : null;
 }
 
+/** The end of what is said of a lane whose pitch names are left off (see lanesOfPiece). */
+const NO_NAMES = 'with no pitch names, because the piece has do re mi in it.';
+
 /**
  * The lanes of a piece, for any parts in any order: what each part's lane shows (laneOf), with what the drawing needs to
  * know of it. A part that cannot be shown as it is set keeps its lane, empty, and says why. Nothing here is a tune's
@@ -528,7 +533,8 @@ export function lanesOfPiece(arr: Arrangement, line: PieceLine = 'lanes'): Piece
     // No pitch is named over do re mi. Where a lane is the bells or the hand signs, a pitch's name on any other lane would
     // stand straight over one of them and be read as what it is, and do is the first note of a key, whichever key that is.
     // So a stave has no names under its notes, a stave card shows its note alone, and a written note card is shown as the
-    // stave card of its pitch. Each part keeps its own choice: a piece with no such lane shows it.
+    // stave card of its pitch. Each part keeps its own choice, which a piece with no such lane shows, and its settings say
+    // what is shown for it here.
     const solfa = arr.parts.some(inSolfa);
     const lanes = arr.parts.map((part): PartLane => {
         const cards = part.shown.as === 'cards' ? part.shown.set : null;
@@ -538,7 +544,7 @@ export function lanesOfPiece(arr: Arrangement, line: PieceLine = 'lanes'): Piece
         const base = {
             id: part.id, name: part.name, section: sectionOf(part.shown), placement: placementOf(arr, part),
             card: first === undefined ? null : unnamed ? UNNAMED.get(first)! : first,
-            ...(unnamed && cards !== NOTATION_RESOURCES.id ? { instead: 'Shown on the stave, with no pitch names, because the piece has do re mi in it.' } : {}),
+            ...(!unnamed ? {} : cards === NOTATION_RESOURCES.id ? { nameless: `Shown ${NO_NAMES}` } : { instead: `Shown on the stave, ${NO_NAMES}` }),
         };
         const lane = laneOf(arr, part, line);
         if (lane.ok === false) return { ...base, content: null, why: lane.why, beats: 0 };
@@ -556,8 +562,10 @@ export function lanesOfPiece(arr: Arrangement, line: PieceLine = 'lanes'): Piece
         // rests out there: restsOf). So does a rhythm's one line.
         const upTo = base.placement.to;
         const time = lane.as === 'stave' ? lane.tune.time : lane.rhythm.time;
-        const content = lane.as === 'stave' ? { as: lane.as, tune: solfa ? { ...lane.tune, names: false } : lane.tune } : { as: lane.as, rhythm: lane.rhythm, plays: instrumentFor(part.sound.voice)?.name ?? '' };
-        return { ...base, content, beats: time === FREE ? upTo : Math.ceil(upTo / time) * time };
+        const beats = time === FREE ? upTo : Math.ceil(upTo / time) * time;
+        if (lane.as === 'line') return { ...base, content: { as: lane.as, rhythm: lane.rhythm, plays: instrumentFor(part.sound.voice)?.name ?? '' }, beats };
+        const nameless = solfa && lane.tune.names;
+        return { ...base, ...(nameless ? { nameless: `Shown ${NO_NAMES}` } : {}), content: { as: lane.as, tune: nameless ? { ...lane.tune, names: false } : lane.tune }, beats };
     });
     return { time: arr.time, beats: end, lanes };
 }
