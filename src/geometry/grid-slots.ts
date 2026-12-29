@@ -1,9 +1,12 @@
-// The grid a "make your own" board is laid out on: a fixed set of equal, square cells in reading order, and which of
-// them is the next one with nothing in it. A card picked from a tray goes into that cell.
+// The grid a "make your own" board is laid out on: equal, square cells in reading order, as many across and down as the
+// teacher chooses (board-grid.ts), and which of them is the next one with nothing in it. A card picked from a tray goes
+// into that cell.
 //
-// The cells are guides, not tiles: nothing is saved for an empty one. A cell counts as taken when the centre of a
-// tile is inside it, so a tile that has been nudged a little, or resized, still holds its cell. Pure: no page.
+// The cells are guides, not tiles: nothing is saved for an empty one, only the grid itself where it was changed
+// (`gridConfig.board`). A cell counts as taken when the centre of a tile is inside it, so a tile that has been nudged a
+// little, or resized, still holds its cell. Pure: no page.
 
+import { FIRST_GRID, type BoardGrid } from './board-grid';
 import type { Box } from './keep-shape';
 
 export interface GridSpec {
@@ -17,8 +20,8 @@ export interface GridSpec {
     readonly margin: number;
 }
 
-/** The A4 page, 4 across and 6 down: 24 cells of 150 px. */
-export const BOARD_GRID: GridSpec = { width: 794, height: 1123, cols: 4, rows: 6, gap: 24, margin: 40 };
+/** The A4 page, 4 across and 6 down: 24 cells of 153 px. The page every board has, and the grid it begins on. */
+export const BOARD_GRID: GridSpec = { width: 794, height: 1123, cols: FIRST_GRID.across, rows: FIRST_GRID.down, gap: 24, margin: 40 };
 
 /** The cells of a grid, square, as large as fit, centred, in reading order (across, then down). */
 export function gridCells(spec: GridSpec): Box[] {
@@ -29,6 +32,26 @@ export function gridCells(spec: GridSpec): Box[] {
     const cells: Box[] = [];
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push({ x: left + c * (side + gap), y: top + r * (side + gap), width: side, height: side });
     return cells;
+}
+
+/** The space between two cards on the first grid, as a part of a card's side there. */
+const GAP_PART = BOARD_GRID.gap / gridCells(BOARD_GRID)[0].width;
+
+/**
+ * The cells of a board's page on the grid chosen, as large as the page has room for. Small cards stand as close to each
+ * other, for their size, as the first grid's do; large ones no further apart. A grid that leaves room on the page has it
+ * under its cards and not over them: its first row is no lower than the first grid's, in sight under the tray.
+ */
+export function boardCells(grid: BoardGrid, page: { readonly width: number; readonly height: number } = BOARD_GRID): Box[] {
+    const { width, height } = page, { margin } = BOARD_GRID;
+    const side = Math.min(
+        (width - 2 * margin) / (grid.across + (grid.across - 1) * GAP_PART),
+        (height - 2 * margin) / (grid.down + (grid.down - 1) * GAP_PART),
+    );
+    const gap = Math.max(0, Math.min(BOARD_GRID.gap, Math.floor(side * GAP_PART)));
+    const cells = gridCells({ width, height, margin, gap, cols: grid.across, rows: grid.down });
+    const lower = Math.max(0, cells[0].y - gridCells({ ...BOARD_GRID, width, height })[0].y);
+    return lower > 0 ? cells.map((cell) => ({ ...cell, y: cell.y - lower })) : cells;
 }
 
 const centreIn = (cell: Box, t: Box): boolean => {

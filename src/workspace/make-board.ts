@@ -11,7 +11,8 @@
 // It is a separate file on purpose: the page imports it only on a version's address (/resource-creator-<area>/), so See Song is no
 // bigger for a teacher who never makes a board this way.
 
-import { BOARD_GRID, gridCells, nextFreeSlot } from '../geometry/grid-slots';
+import { GRID_MOST } from '../geometry/board-grid';
+import { boardCells, nextFreeSlot } from '../geometry/grid-slots';
 import type { BoardResource } from '../project/resources';
 import { KEYS, isKey, keyName, scalePointOf, type PitchDefinition, type PitchEvent } from '../music/pitch';
 import { RHYTHM_LIMITS, shapeOf, type RhythmEvent } from '../music/rhythm';
@@ -25,6 +26,7 @@ import { drawNoteBadge } from '../teach/note-badge';
 import { madeFromOther } from '../teach/place';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, outsidePentatonic, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
+import { keptGrid, wireGrid } from './grid-chooser';
 import { noteSvg } from './note-svg';
 import { openMade, type SetOpenResult } from './open-made';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
@@ -192,6 +194,10 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
  * - the note's length, where it would run into the bar's tools (they grow with the window's height) or the bar is not
  *   one row: in the row over the tray if there is one anyway, and otherwise at the start of the strip of pages, which
  *   has room for it.
+ * The page's grid stands at the start of that strip; on a phone, where the ways between pages have a line of the strip to
+ * themselves, it is on the next one, before Add page. Where the strip has not the room for every word, as few of them as
+ * it takes give way (the page's own rules). In ordinary text it is one line from an upright tablet's width (768 px) up; in
+ * larger text, where the words are not enough, Video and Ensemble take a second one.
  * With nothing in it, the row over the tray is not shown.
  *
  * Each is tried in its first place when the cards come to the tray (in the frame that first draws them, so nothing is
@@ -200,10 +206,13 @@ function fillTray(tray: HTMLElement, set: ResourceSet, place: (cardId: string) =
  */
 function layOutControls(tray: HTMLElement, controls: HTMLElement): void {
     const kinds = byId('make-kinds'), length = byId('make-beats-field'), word = byId('make-word-field'), scale = byId('make-scale-field');
-    const barHead = byId('make-bar-head'), barLength = byId('make-bar-length');
-    if (!kinds || !length || !word || !scale || !barHead || !barLength) return;
+    const barHead = byId('make-bar-head'), barLength = byId('make-bar-length'), pages = byId('make-pages'), grid = byId('make-grid'), add = byId('make-add-page');
+    const pager = pages?.querySelector<HTMLElement>('.make-pages-pager'), go = pages?.querySelector<HTMLElement>('.make-pages-go');
+    if (!kinds || !length || !word || !scale || !barHead || !barLength || !pages || !grid || !add || !pager || !go) return;
     const barLeft = document.querySelector<HTMLElement>('.app-left'), logo = document.querySelector<HTMLElement>('.app-bar .header');
-    const tools = document.querySelector<HTMLElement>('.global-control-bar'), strip = byId('make-pages');
+    const tools = document.querySelector<HTMLElement>('.global-control-bar'), strip = byId('make-pages-start');
+    /** Where the strip has the room for the page's grid beside the ways between pages; and for all it holds on one line. */
+    const gridBeside = matchMedia('(min-width: 560px)'), stripInOne = matchMedia('(min-width: 768px)');
     /** The room kept between a thing in the bar and what follows it: the logo; and the tools, which the length's own line parts it from. */
     const ROOM = 10, LINE_ROOM = 6;
     /** `nodes`, in this order, as the last things in `parent`: only what is out of place is moved. */
@@ -218,7 +227,7 @@ function layOutControls(tray: HTMLElement, controls: HTMLElement): void {
     const place = () => {
         // Only a board of cards on show has these places (index.tsx, showMakeLayout): at any other time nothing is measured.
         if (!document.body.classList.contains('make-cards')) return;
-        const focused = document.activeElement instanceof HTMLElement && [kinds, length, word, scale].some((n) => n.contains(document.activeElement)) ? document.activeElement : null;
+        const focused = document.activeElement instanceof HTMLElement && [kinds, length, word, scale, grid].some((n) => n.contains(document.activeElement)) ? document.activeElement : null;
         // The bar in one row (from 1000 px) has the two places beside the logo. A thing that is not offered on this
         // screen is left where it is.
         const oneRow = !!barLeft && !!logo && !!tools && getComputedStyle(barLeft).display !== 'contents';
@@ -237,10 +246,12 @@ function layOutControls(tray: HTMLElement, controls: HTMLElement): void {
             }
             last(controls, row);
             last(tray, [...(at.scale ? shown(scale) : []), ...(at.word ? shown(word) : [])]);
-            // A place with nothing in it is not shown, and is told by this mark: the row over the tray, and the bar's
-            // place for the note's length.
-            for (const place of [controls, barLength]) place.toggleAttribute('data-empty', place.querySelector(':scope > :not([hidden])') === null);
+            // A place with nothing in it is not shown, and is told by this mark: the row over the tray, the bar's place for
+            // the note's length, and the start of the strip.
+            for (const place of [controls, barLength, strip]) place?.toggleAttribute('data-empty', place.querySelector(':scope > :not([hidden])') === null);
         };
+        if (!gridBeside.matches) { if (grid.nextElementSibling !== add) add.before(grid); }
+        else if (grid.parentElement !== strip) strip?.append(grid);
         arrange();
         if (oneRow) {
             if (at.kinds && !kinds.hidden && edges(barHead).right + ROOM > edges(logo!).left) { at.kinds = false; arrange(); }
@@ -251,6 +262,23 @@ function layOutControls(tray: HTMLElement, controls: HTMLElement): void {
         const under = (field: HTMLElement) => !!lastCard && !field.hidden && field.parentElement === tray && field.offsetTop >= lastCard.offsetTop + lastCard.offsetHeight;
         if (under(word)) { at.word = false; arrange(); }
         if (under(scale)) { at.scale = false; arrange(); }
+        // The strip's words: those that must give way for what is to be on one line. On a phone that is the ways between
+        // pages by themselves, inside the strip.
+        const wordsFor = (line: readonly HTMLElement[]) => {
+            const fits = () => {
+                const parts = line.map(edges);
+                return Math.max(...parts.map((b) => b.top)) < Math.min(...parts.map((b) => b.bottom)) && pager.offsetWidth <= pager.parentElement!.clientWidth;
+            };
+            let away = 0;
+            for (pages.dataset.away = '0'; away < 3 && !fits(); pages.dataset.away = String(away)) away++;
+            return fits();
+        };
+        const first = [pager, ...(gridBeside.matches ? [grid, add] : [])];
+        pages.toggleAttribute('data-two', false);
+        if (!stripInOne.matches || !wordsFor([...first, go])) {
+            pages.toggleAttribute('data-two', true);
+            wordsFor(first);
+        }
         // Moving it took the focus off it.
         if (focused && document.activeElement !== focused) focused.focus();
     };
@@ -263,6 +291,8 @@ function layOutControls(tray: HTMLElement, controls: HTMLElement): void {
     // window's, whatever the tray does.
     new ResizeObserver(soon).observe(tray);
     window.addEventListener('resize', soon);
+    // A sheet that was uploaded has no grid to choose, and the grid's button goes from the strip with nothing else changing.
+    new MutationObserver(soon).observe(pages, { subtree: true, attributeFilter: ['hidden'] });
     // The words' widths are the font's, which can arrive after them.
     void document.fonts?.ready.then(soon);
     soon();
@@ -530,7 +560,7 @@ async function build(door: MakeDoor, set: ResourceSet, again: boolean): Promise<
         made = compileBoard({
             title: set.boardTitle, area: set.timing === 'held' ? 'pitch' : 'rhythm', set: set.id, pages, tempo: audio.tempo,
             instrument: audio.instrument, sound: audio.sound, beat: audio.beat, countIn: audio.countIn, ...(inAKey(set) ? { tonic: audio.tonic } : {}),
-            ...(settings ? { settings, lanesOwed } : {}), ...(settings && marks ? { marks } : {}),
+            grid: door.grid(), ...(settings ? { settings, lanesOwed } : {}), ...(settings && marks ? { marks } : {}),
         });
     } catch (e) {
         door.tell(e instanceof BoardError ? e.message : 'The board could not be timed.');
@@ -793,7 +823,6 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
     const tray = byId('resource-tray');
     if (!tray) return { ok: false, message: 'This page cannot make a board.' };
 
-    const cells = gridCells(BOARD_GRID);
     const place = (cardId: string) => {
         // The card as the controls are when it is pressed: its length, and its picture with or without the word.
         const beatsChoice = byId<HTMLSelectElement>('make-beats');
@@ -803,9 +832,10 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
             let picture: HTMLImageElement;
             try { picture = set.timing === 'held' ? await heldPicture(cardId, beats, bare) : await cardPicture(cardId); } catch (e) { door.tell((e as Error).message); return; }
             // Everything from here is synchronous, so two quick presses cannot take the same slot.
+            const { across, down } = door.grid(), cells = boardCells({ across, down });
             const slot = nextFreeSlot(cells, door.pageTiles(), door.currentPage());
             const card = set.cards.find((c) => c.id === cardId)!;
-            if (!slot) { door.tell('Every slot is full. Add a page to keep going.'); return; }
+            if (!slot) { door.tell(`Every slot is full. Add a page${across * down < GRID_MOST ** 2 ? ', or choose a bigger grid,' : ''} to keep going.`); return; }
             door.placeTile(slot.page, cells[slot.cell], picture);
             door.say(`${card.name}${beats > 0 ? `, held for ${beats} ${beats === 1 ? 'beat' : 'beats'},` : ''} placed in slot ${slot.cell + 1} of ${cells.length}${door.pageTiles().length > 1 ? `, page ${slot.page + 1}` : ''}.`);
         });
@@ -813,12 +843,13 @@ export async function prepareMake(areaId: string, door: MakeDoor): Promise<MakeR
 
     bareWord = false;
     pentatonic = outsidePentatonic(set).length > 0 && keptPentatonic();
-    await door.start();
+    await door.start(keptGrid(set.id));
     // Their pictures are fetched now, so a tile can be told to be a card (by its picture) from the first click.
     await Promise.all(set.cards.flatMap((c) => [cardPicture(c.id).catch(() => undefined), ...(set.bare ? [cardPicture(`${c.id}-bare`).catch(() => undefined)] : [])]));
     fillTray(tray, set, place);
     tray.hidden = false;
     wireControls(door, set, () => fillTray(tray, set, place));
+    wireGrid(door, set.id, (grid) => inTurn(async () => door.chooseGrid(grid)));
     const controls = byId('make-controls');
     if (controls) layOutControls(tray, controls);
     return { ok: true };

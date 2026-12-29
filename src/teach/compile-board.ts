@@ -17,6 +17,7 @@ import type { LanesStyle } from '../lanes/layout';
 import { LEVELS } from '../audio/levels';
 import { type Hit, mixHits, SAMPLE_RATE } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
+import { FIRST_GRID, withGrid, type BoardKept } from '../geometry/board-grid';
 import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../music/pitch';
 import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition } from '../music/rhythm';
 import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type BoardResource, type ProjectDraft, type SaveFile } from '../project';
@@ -58,6 +59,8 @@ export interface BoardInput {
     readonly tonic?: number;
     /** Whether the Full track has the steady beat under the sounds (it does if left out). The Backing track is the beat either way. */
     readonly beat?: boolean;
+    /** The grid the board is on, kept with its video so that the board comes back on it; the first one if left out. Not asked where `settings` are given, which hold it. */
+    readonly grid?: BoardKept;
     /** The settings the project carries (its style, grid and so on), where a board is made again and what the person chose must stay. */
     readonly settings?: ProjectDraft['settings'];
     /**
@@ -237,7 +240,7 @@ export function compileBoard(input: BoardInput): CompiledBoard {
     const lanes = boardInLanes(set, tune);
     const given: ProjectDraft['settings'] = input.settings
         ? { ...input.settings, style: styleAgain(input.settings.style, input.lanesOwed ?? false, lanes.ok) }
-        : { style: lanes.ok ? lanesStart() : defaultStyle(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' };
+        : { style: lanes.ok ? lanesStart() : defaultStyle(), grid: withGrid(defaultGrid(), input.grid ?? FIRST_GRID), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' };
     const { round, settings, cleared } = marksFollowing(input.marks, ordered, given);
 
     const draft: ProjectDraft = {

@@ -189,10 +189,10 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(t.y + t.height, 'the tray over the strip').toBeLessThanOrEqual(strip.y + 1);
         expect(strip.y + strip.height, 'the strip over the page').toBeLessThanOrEqual(c.y + 1);
         expect(c.y + c.height, 'the page inside the window').toBeLessThanOrEqual(COMPUTER.height);
-        // The strip: the page on show between the ways to the one before and after, a new page, and then what the board
-        // is for, in the order the work goes: Make my video, and Use in Ensemble last.
+        // The strip: the page's grid, the page on show between the ways to the one before and after, a new page, and then
+        // what the board is for, in the order the work goes: Make my video, and Use in Ensemble last.
         const inStrip = await page.locator('#make-pages').locator('button, #make-page-count').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.id));
-        expect(inStrip).toEqual(['make-prev', 'make-page-count', 'make-next', 'make-add-page', 'btn-make-video', 'btn-make-ensemble']);
+        expect(inStrip).toEqual(['make-grid', 'make-prev', 'make-page-count', 'make-next', 'make-add-page', 'btn-make-video', 'btn-make-ensemble']);
         await expect(page.locator('#make-page-count')).toHaveText('Page 1 / 1');
         const go = await boxOf('#btn-make-video'), send = await boxOf('#btn-make-ensemble');
         expect(strip.x + strip.width - (send.x + send.width), 'Use in Ensemble at the strip\'s end').toBeLessThan(20);
@@ -902,7 +902,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
     test('a refusal that changes nothing in sight is shown as well as said: Make my video on an empty board, and a card pressed on a full page', {
         tag: ['@KD109'],
     }, async ({ page }) => {
-        const EMPTY = 'Put at least one card on the board first.', FULL = 'Every slot is full. Add a page to keep going.';
+        const EMPTY = 'Put at least one card on the board first.', FULL = 'Every slot is full. Add a page, or choose a bigger grid, to keep going.';
         await startMaking(page);
         expect(await inSight(page, EMPTY)).toBe(false);
         await page.locator('#btn-make-video').click();
