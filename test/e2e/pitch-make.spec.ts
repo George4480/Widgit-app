@@ -301,13 +301,15 @@ test.describe('make your own Pitch board @pitch-make', () => {
     });
 
     // Fixed (pending release): music that does not suit the cards a board names is left out when it is opened, and the
-    // load report says only what can still be done: held cards are known only from the music, so not the audio.
-    test('a board of bells whose music is a rhythm opens with that music left out, and says its audio cannot be made again', {
+    // load report says what can still be done. Held cards were known only from the music, so not the audio; since 29
+    // December 2026 they are known by how they look, so the audio too, as a rhythm's.
+    test('a board of bells whose music is a rhythm opens with that music left out, and its audio can be made again from its cards, each bell the length the video shows', {
         tag: ['@KD88', '@C12'],
     }, async ({ page }) => {
         test.setTimeout(120_000);
         await startMaking(page);
         await card(page, 'Do').click();
+        await page.locator('#make-beats').selectOption('3');
         await card(page, 'Sol').click();
         await page.locator('#btn-make-video').click();
         await expect(page.locator('#result-view')).toBeVisible({ timeout: 20_000 });
@@ -323,16 +325,18 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await startMaking(page);
         const messages = await loadAndWait(page, JSON.stringify({ ...saved, songTitle: 'Rhythm on bells' }), { name: 'bells.json' });
         expect(messages.join('\n')).toContain('The music this board was made with could not be used (its music is a rhythm, but it was made from cards for a tune), '
-            + 'so it was left out, and without it this board\'s audio cannot be made again from its cards.');
+            + 'so it was left out, its tempo and key with it. Change them under Audio, on the page in Create that has its cards, and its audio is made again.');
         expect(messages.join('\n')).not.toContain('Failed to parse');
         expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'Rhythm on bells' });
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from music that is not these cards').toBeNull();
-        // As the report says: a bell in the video carries its note, so without the music it is not known, and a change on the
-        // Audio panel makes nothing.
+        // As the report says: a tempo or a key chosen on the Audio panel makes it. A bell in the video carries its note, drawn.
         await openAudio(page);
         await page.locator('#audio-tempo').fill('60');
-        await expect(page.locator('#audio-status')).toHaveText('The audio could not be made; the video is as it was.', { timeout: 30_000 });
-        expect((await hook(page, 'getFiles')).vocal).toBeNull();
+        await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
+        expect((await hook(page, 'getFiles')).vocal, 'its songs').not.toBeNull();
+        const again = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8')).resources[0];
+        expect([again.kind, again.set, again.definition.tempo]).toEqual(['pitch', 'pitch', 60]);
+        expect(again.definition.events.map((e: { degree: number; beats: number }) => [e.degree, e.beats]), 'the bells of the board').toEqual([[1, 1], [5, 3]]);
     });
 
     test('Back from the video returns to the board of cards, with the lengths kept, and the video can be made again', async ({ page }) => {

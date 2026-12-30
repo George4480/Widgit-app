@@ -9,7 +9,7 @@
 //  - playing the piece from a beat, with nothing struck again.
 //
 // The piece these run on is the example the Ensemble page offers (src/teach/arrangement-demo.ts): a drum that repeats,
-// a tune in G with a note held over the bar line, bells with do on C that come in on beat five, and fruit that finish
+// a tune in G with a note held over the bar line, bells in the key of C that come in on beat five, and fruit that finish
 // after beat four. Eight beats in two bars of four, at 80, counted in for a bar.
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_RATE, mixHits, type Hit } from '../../src/audio/synth';
@@ -510,7 +510,7 @@ describe('what is heard at a rehearsal is a choice for the sitting, and no part 
     });
 
     it('two tunes are each heard as its own board sounds, together and apart: neither is moved to suit the other', () => {
-        // The tune in G and the bells with do on C, as each board plays by itself at the piece's tempo.
+        // The tune in G and the bells in C, as each board plays by itself at the piece's tempo.
         const tune = part(EXAMPLE, TUNE), bells = part(EXAMPLE, BELLS);
         const seconds = soundOf(EXAMPLE).seconds;
         const ownTune = pitchHitsOf({ ...(tune.music.definition as PitchDefinition), tempo: 80, countIn: 4 }, 'bell').bells;
@@ -518,7 +518,7 @@ describe('what is heard at a rehearsal is a choice for the sitting, and no part 
         expect(apart(mixHits(soundOf(EXAMPLE, { only: TUNE }).sounds, seconds), mixHits(ownTune, seconds))).toBe(0);
         expect(apart(mixHits(soundOf(EXAMPLE, { only: BELLS }).sounds, seconds), mixHits(ownBells, seconds))).toBe(0);
         // That they are not in one key is said, and nothing is claimed of how they sound together.
-        expect(findingsOf(EXAMPLE).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['Two keys: "Tune" is in G major; "Bells" has do on C.']);
+        expect(findingsOf(EXAMPLE).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['Two keys: "Tune" is in G major; "Bells" is in C.']);
     });
 });
 
@@ -529,16 +529,16 @@ describe('a tune\'s tonic for this piece', () => {
         const withNotes = done(addPart(EXAMPLE, NOTES, { file: 'notes.json' }));
         const notes = withNotes.parts[4];
         expect(EXAMPLE.parts.map(tonicOf)).toEqual([null, 55, 60, null]);
-        expect(EXAMPLE.parts.map(tonicLabel)).toEqual([null, 'Key', 'Do is on', null]);
-        expect(EXAMPLE.parts.map(tonalSaid)).toEqual([null, 'in G major', 'do on C', null]);
-        expect([tonicOf(notes), tonicLabel(notes), tonalSaid(notes)]).toEqual([null, null, 'written pitches, with no do']);
+        expect(EXAMPLE.parts.map(tonicLabel)).toEqual([null, 'Key', 'Key', null]);
+        expect(EXAMPLE.parts.map(tonalSaid)).toEqual([null, 'in G major', 'in C', null]);
+        expect([tonicOf(notes), tonicLabel(notes), tonalSaid(notes)]).toEqual([null, null, 'written pitches, with no key']);
         // Nothing is offered for what has no tonic, and nothing is assumed for it.
         expect(tonicChoices(withNotes, notes)).toEqual([]);
         expect(tonicChoices(EXAMPLE, part(EXAMPLE, DRUM))).toEqual([]);
         expect(whyNot(setTonic(EXAMPLE, DRUM, 60))).toBe('"Drum" is a rhythm: it has no pitch to move.');
-        expect(whyNot(setTonic(withNotes, notes.id, 62))).toBe('"notes" is written pitches, which have no do to put anywhere else. To change its notes, change its board where it was made and add it again.');
+        expect(whyNot(setTonic(withNotes, notes.id, 62))).toBe('"notes" is written pitches, which have no key to change. To change its notes, change its board where it was made and add it again.');
         // A piece with written pitches in it says only what it knows: the two tunes that have a tonic are not in one key.
-        expect(findingsOf(withNotes).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['Two keys: "Tune" is in G major; "Bells" has do on C.']);
+        expect(findingsOf(withNotes).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual(['Two keys: "Tune" is in G major; "Bells" is in C.']);
     });
 
     it('where it may be put: where it was made, and where another tune of the piece has its own', () => {
@@ -549,9 +549,9 @@ describe('a tune\'s tonic for this piece', () => {
         for (const p of [part(EXAMPLE, TUNE), part(EXAMPLE, BELLS)]) for (const c of tonicChoices(EXAMPLE, p)) expect(laneOf(EXAMPLE, { ...p, ...(c.value === tonicOf(p) ? {} : { tonic: c.value }) }).ok, `${p.name} from ${c.label}`).toBe(true);
     });
 
-    it('do on a name is one pitch: the same however the lane is drawn and wherever the tune was made', () => {
+    it('a key\'s do is one pitch: the same however the lane is drawn and wherever the tune was made', () => {
         // The app's own do for every name it has one for (the B flat below middle C to the F above), and the pitch just
-        // above them for the four it has none of: so do on G is the G above middle C, where the tune in G has its own do.
+        // above them for the four it has none of: so in G it is the G above middle C, where the tune in G has its own do.
         expect([58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69].map(doOn)).toEqual([58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]);
         expect([46, 48, 50, 53, 55, 70, 72, 77, 79].map(doOn)).toEqual([58, 60, 62, 65, 67, 58, 60, 65, 67]);
         const sounding = (p: Part): (number | null)[] => p.music.definition.events.map((e) => midiOf(musicAsPlayed(p).definition as PitchDefinition, e as never));
@@ -560,12 +560,12 @@ describe('a tune\'s tonic for this piece', () => {
         // The bells as bells, as hand signs and on the stave: one offer, one pitch, one sound.
         const drawn = [EXAMPLE, done(setShown(EXAMPLE, BELLS, { as: 'cards', set: 'handsigns' })), done(setShown(EXAMPLE, BELLS, { as: 'stave', colours: false, names: true }))];
         for (const arr of drawn) {
-            expect(tonalProposals(arr)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" with do on G' }]);
+            expect(tonalProposals(arr)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" in G' }]);
             const tried = part(done(setTonic(arr, BELLS, 67)), BELLS);
             expect(sounding(tried)).toEqual([67, 74]);
-            expect(tonalSaid(tried)).toBe('do on G here (made do on C)');
+            expect(tonalSaid(tried)).toBe('in G here (made in C)');
         }
-        // Bells made with do on the B flat below middle C, beside bells with do on the F above it: put where the others
+        // Bells made in B flat, their do below middle C, beside bells in F, whose do is above it: put where the others
         // are, on that F and not the F below, which is nearer and is a do no board can be made with.
         const flat = cardBoard('flat.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board', tonic: 58 }).music;
         const onF = cardBoard('f.json', 'pitch', [['do', 2], ['mi', 2]], { title: 'My Pitch board', tonic: 65 }).music;
@@ -583,14 +583,14 @@ describe('a tune\'s tonic for this piece', () => {
     });
 
     it('a place two other tunes share is offered once', () => {
-        // Bells with do on C, beside bells with do on F sharp.
+        // Bells in C, beside bells in F sharp.
         const sharp = cardBoard('sharp.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board', tonic: 66 }).music;
         const low = cardBoard('low.json', 'pitch', [['do', 2], ['mi', 2]], { title: 'My Pitch board' }).music;
         const two = done(addPart(done(addPart(null, low, { file: 'low.json' })), sharp, { file: 'sharp.json' }));
         const offered = tonicChoices(two, part(two, 'part-1'));
         expect(offered.map((c) => c.value)).toEqual([60, 66]);
         expect(offered[1].label).toMatch(/, as "sharp" has$/);
-        // Two more sets with do on F sharp, an octave apart: still one place, offered once.
+        // Two more sets in F sharp, an octave apart: still one place, offered once.
         const four = done(addPart(done(addPart(two, sharp, { file: 'sharp two.json' })), cardBoard('deep.json', 'pitch', [['do', 4]], { title: 'My Pitch board', tonic: 54 }).music, { file: 'deep.json' }));
         expect(tonicChoices(four, part(four, 'part-1')).map((c) => c.value)).toEqual([60, 66]);
     });
@@ -606,7 +606,7 @@ describe('a tune\'s tonic for this piece', () => {
         expect(tonalSaid(part(onD, TUNE))).toBe('in D major here (made in G major)');
     });
 
-    it('put on G, the bells sound as their own board would with do on G, and their own music is as it was', () => {
+    it('put in G, the bells sound as their own board would in G, and their own music is as it was', () => {
         expect(part(moved, BELLS).tonic).toBe(67);
         expect(validateArrangement(moved)).toEqual([]);
         expect(part(moved, BELLS).music).toBe(part(EXAMPLE, BELLS).music);
@@ -619,7 +619,7 @@ describe('a tune\'s tonic for this piece', () => {
         expect(played.definition.events).toBe(part(moved, BELLS).music.definition.events);
         expect(musicAsPlayed(part(EXAMPLE, BELLS))).toBe(part(EXAMPLE, BELLS).music);
         expect(musicAsPlayed(part(EXAMPLE, DRUM))).toBe(part(EXAMPLE, DRUM).music);
-        // In sound: exactly the board with do on G, and not the board as it was made.
+        // In sound: exactly the board in the key of G, and not the board as it was made.
         const seconds = soundOf(moved).seconds;
         const own = part(EXAMPLE, BELLS).music.definition as PitchDefinition;
         const here = mixHits(soundOf(moved, { only: BELLS }).sounds, seconds);
@@ -630,7 +630,7 @@ describe('a tune\'s tonic for this piece', () => {
     });
 
     it('it is said for what it is: where it is here, and where it was made', () => {
-        expect(tonalSaid(part(moved, BELLS))).toBe('do on G here (made do on C)');
+        expect(tonalSaid(part(moved, BELLS))).toBe('in G here (made in C)');
         // The tunes are in one key now, so that note is gone.
         expect(findingsOf(moved).some((f) => f.code === 'keys-differ')).toBe(false);
         // Where it was made is still offered, and what it has now is among the choices.
@@ -645,7 +645,7 @@ describe('a tune\'s tonic for this piece', () => {
         const three = done(addPart(EXAMPLE, onD, { file: 'high.json' }));
         const one = done(setTonic(three, BELLS, 55));
         expect(findingsOf(one).filter((f) => f.code === 'keys-differ').map((f) => f.message)).toEqual([
-            'Two keys: "Tune" is in G major; "Bells" has do on G here; "high" has do on D.',
+            'Two keys: "Tune" is in G major; "Bells" is in G here; "high" is in D.',
         ]);
     });
 
@@ -658,7 +658,7 @@ describe('a tune\'s tonic for this piece', () => {
     });
 
     it('nowhere a part cannot still be shown from, and nowhere out of range', () => {
-        expect(whyNot(setTonic(EXAMPLE, TUNE, 60))).toBe('"Tune" cannot be shown as it is from C. The stave here cannot write "Tune" as it is: its key, its time or one of its notes is not one this stave writes.');
+        expect(whyNot(setTonic(EXAMPLE, TUNE, 60))).toBe('"Tune" cannot be shown as it is in C. The stave here cannot write "Tune" as it is: its key, its time or one of its notes is not one this stave writes.');
         for (const to of [47, 73, 60.5]) expect(whyNot(setTonic(EXAMPLE, BELLS, to)), String(to)).toBe('That is higher or lower than a tune can be put here.');
         // Bells shown as written note cards: from D each note has a card, and they are other cards; from G one has none.
         const asNotes = done(setShown(EXAMPLE, BELLS, { as: 'cards', set: 'pitches' }));
@@ -670,7 +670,7 @@ describe('a tune\'s tonic for this piece', () => {
         };
         expect(cards(asNotes)).toEqual(['pitch-c4', 'pitch-g4']);
         expect(cards(done(setTonic(asNotes, BELLS, 62)))).toEqual(['pitch-d4', 'pitch-a4']);
-        expect(whyNot(setTonic(asNotes, BELLS, 55))).toBe('"Bells" cannot be shown as it is from G. A note of "Bells" has no card among these: they are the pitches from middle C up to the C above, with no sharps or flats.');
+        expect(whyNot(setTonic(asNotes, BELLS, 55))).toBe('"Bells" cannot be shown as it is in G. A note of "Bells" has no card among these: they are the pitches from middle C up to the C above, with no sharps or flats.');
     });
 
     it('the model takes a tonic only for a tune that has one, in range, and only where it is not the tune\'s own', () => {
@@ -684,7 +684,7 @@ describe('a tune\'s tonic for this piece', () => {
     });
 
     it('what may be tried where the tunes are not in one key: one press, never done by itself, and none where they agree', () => {
-        expect(tonalProposals(EXAMPLE)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" with do on G' }]);
+        expect(tonalProposals(EXAMPLE)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" in G' }]);
         // Nothing has been moved by asking.
         expect(EXAMPLE.parts.every((p) => p.tonic === undefined)).toBe(true);
         // Tried, the tunes agree: there is nothing more to try.
@@ -692,19 +692,19 @@ describe('a tune\'s tonic for this piece', () => {
         // A piece of rhythms, or of one tune, has nothing to propose.
         expect(tonalProposals(FREE)).toEqual([]);
         expect(tonalProposals(done(removePart(EXAMPLE, BELLS)))).toEqual([]);
-        // Three sets of bells, two with do on C and one on D: the one is offered where the two are.
+        // Three sets of bells, two in C and one in D: the one is offered where the two are.
         const onD = cardBoard('high.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board', tonic: 62 }).music;
         const onC = cardBoard('low.json', 'pitch', [['do', 2], ['mi', 2]], { title: 'My Pitch board' }).music;
         const three = done(addPart(done(addPart(done(addPart(null, onD, { file: 'high.json' })), onC, { file: 'low.json' })), onC, { file: 'low two.json' }));
-        expect(tonalProposals(three)).toEqual([{ part: 'part-1', tonic: 60, label: 'Try "high" with do on C' }]);
+        expect(tonalProposals(three)).toEqual([{ part: 'part-1', tonic: 60, label: 'Try "high" in C' }]);
         // Two sets, one on D and one on C: as many in each place, so the place met first is kept and the other is offered it.
         const two = done(addPart(done(addPart(null, onD, { file: 'high.json' })), onC, { file: 'low.json' }));
-        expect(tonalProposals(two)).toEqual([{ part: 'part-2', tonic: 62, label: 'Try "low" with do on D' }]);
+        expect(tonalProposals(two)).toEqual([{ part: 'part-2', tonic: 62, label: 'Try "low" in D' }]);
         // The bells first and the tune on the stave second: the bells' place is met first, but the tune cannot be
         // written from C, so the next place is tried, and it is the bells that may be put where the tune is.
         const bellsFirst = movePart(movePart(EXAMPLE, BELLS, -1), BELLS, -1);
         expect(bellsFirst.parts.map((p) => p.id)).toEqual([BELLS, DRUM, TUNE, FRUIT]);
-        expect(tonalProposals(bellsFirst)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" with do on G' }]);
+        expect(tonalProposals(bellsFirst)).toEqual([{ part: BELLS, tonic: 67, label: 'Try "Bells" in G' }]);
     });
 });
 

@@ -20,8 +20,8 @@ import { parsePitch } from '../../src/music/pitch';
 import { FREE, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, boxLeft, boxOf, keyOfTune, tuneOf, write, type StaveTune } from '../../src/notation/stave-board';
 import { HOLD, paintLitBox, paintScene, staveScene, type Scene } from '../../src/notation/stave-page';
 import { drawContentMask } from '../../src/scaffold';
-import { boardOnStave } from '../../src/teach/board-stave';
-import { REST_CARD, lanesOf, lanesOfBoard, type LaneItem } from '../../src/teach/lanes';
+import { boardLanes } from '../../src/teach/board-lanes';
+import { REST_CARD, lanesOf, type LaneItem } from '../../src/teach/lanes';
 import { drawNoteBadge } from '../../src/teach/note-badge';
 import { ASCENT, START, recorder, type Call, type PathOp } from './recording-context';
 
@@ -2103,12 +2103,12 @@ describe('a board of bells in the lanes: the same three lanes, with no bars', ()
 
     /** A frame of the board as the page reads it for the lanes: its tune on the stave, and its cards cut at the style's line. */
     function board(style: LanesStyle, tonic: number, over: Partial<LanesFrame> = {}): LanesFrame {
-        const read = boardOnStave({ tonic, events: EVENTS }, { keyed: true, colours: true });
-        if (read.ok === false) throw new Error(read.why);
+        const fits = boardLanes({ tonic, events: EVENTS }, style);
+        if (fits.ok === false) throw new Error(fits.why);
         return {
-            style, tune: read.tune, lanes: lanesOfBoard(EVENTS, beatsPerLine(style, FREE))!, beat: 0, background: '#fdf8ee',
+            style, tune: fits.read.tune, lanes: fits.lanes, beat: 0, background: '#fdf8ee',
             card: (id) => pic(`card:${id}`), icon: (lane) => pic(`icon:${lane}`, 64, 64),
-            about: { title: 'My board', time: '', key: `do is ${read.doOn!.spoken}` },
+            about: { title: 'My board', time: '', key: `Key of ${fits.read.key!}` },
             ...over,
         };
     }
@@ -2132,7 +2132,7 @@ describe('a board of bells in the lanes: the same three lanes, with no bars', ()
         }).sort((a, b) => a[0] - b[0]);
     }
 
-    it('is a tune with no time: the stave\'s own word for it, in the key do is on', () => {
+    it('is a tune with no time: the stave\'s own word for it, in the board\'s own key', () => {
         for (const tonic of TONICS) {
             const f = board('lanes', tonic);
             expect(f.tune.time).toBe(FREE);
@@ -2194,6 +2194,18 @@ describe('a board of bells in the lanes: the same three lanes, with no bars', ()
         const two = drawnBoard(board(style, tonic, { beat: 9 }), w, h).calls;
         expect(laneDrawn(two, g, 'rhythm', 1)).toEqual([[8, 'ta-a'], [10, 'ta'], [11, 'ta']]);
         expect(laneDrawn(two, g, 'pitch', 1)).toEqual([[8, 'do-high'], [11, 'do']]);
+    });
+
+    it.each(ALL)('%s, do on %i at %i x %i: no pitch is written over do, re and mi, which would say that do is that pitch', (style, tonic, w, h) => {
+        for (const beat of BEATS) {
+            const { calls } = drawnBoard(board(style, tonic, { beat }), w, h);
+            expect(staveDrawn(calls)!.scene.heads.length, `beat ${beat}: the notes are there`).toBeGreaterThan(0);
+            expect(staveDrawn(calls)!.scene.names, `beat ${beat}`).toEqual([]);
+            // Nor by the frame itself, in any of its words.
+            const words = calls.filter((c) => c.name === 'fillText').map((c) => String(c.args[0]));
+            expect(words.length, `beat ${beat}: the frame's own words are read`).toBeGreaterThan(0);
+            expect(words.filter((said) => /^[A-G][♯♭]?$/.test(said)), `beat ${beat}`).toEqual([]);
+        }
     });
 
     it('says each bell\'s whole length on it once, where it is struck: sol and la minims, the high do a semibreve', () => {
@@ -2259,11 +2271,10 @@ describe('a board of bells in the lanes: the same three lanes, with no bars', ()
                 });
                 expect(covered, `${style}, ${lane}: a cover on beats 3 and 4`).toEqual([3, 4]);
             }
-            // On the stave, covers too, and neither sol's note, the bar along its two beats, nor its pitch is drawn.
+            // On the stave, covers too, and neither sol's note nor the bar along its two beats is drawn.
             expect(masks.filter((m) => within(m.x + m.width / 2, m.y + m.height / 2, areaOf(g, 'notation').rect)).length, `${style}: covers on the stave`).toBeGreaterThanOrEqual(2);
             const st = staveDrawn(calls)!;
             expect(st.scene.heads.map((h) => h.at)).toEqual([0, 1, 2, 5, 7]);
-            expect(st.scene.names.map((n) => n.at)).toEqual([0, 1, 2, 5, 7]);
             // (The high do is on the page's last beat: a crotchet there, tied over the page's end, with no bar along it.)
             expect(st.scene.holds.map((h) => h.at).filter((at) => at === 3)).toEqual([]);
             // With no stage the same page has sol's note, and in the rows, where its two beats are on one line, the bar along them.
@@ -2292,8 +2303,8 @@ describe('a board of bells in the lanes: the same three lanes, with no bars', ()
         }
     });
 
-    it('says where do is in the grid\'s fourth square, and no time: nothing is put where a time would be', () => {
-        for (const [tonic, said] of [[58, 'do is B flat'], [60, 'do is C'], [62, 'do is D'], [65, 'do is F']] as const) {
+    it('says its key in the grid\'s fourth square, and no time: nothing is put where a time would be', () => {
+        for (const [tonic, said] of [[58, 'Key of B flat'], [60, 'Key of C'], [62, 'Key of D'], [65, 'Key of F']] as const) {
             const said12 = texts(drawnBoard(board('lanesGrid', tonic)).calls);
             expect(said12, said).toEqual(expect.arrayContaining(['My board', said]));
             expect(said12.some((t) => t.includes('·') || /\d\/\d/.test(t) || /major/.test(t)), `${said}: no time, no dot between, no "major"`).toBe(false);

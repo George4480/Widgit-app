@@ -132,6 +132,9 @@ export function noteIcon(beats: number, alone = false): NoteIcon {
     return { kind, viewBox: [x - width / 2, y - height / 2, width, height].map(r4).join(' '), head, stem, dot };
 }
 
+/** A time signature: its digits, their middle, and each one's baseline. */
+export interface SceneTime { readonly x: number; readonly digits: readonly [string, string]; readonly baselines: readonly [number, number] }
+
 export interface SceneStave {
     readonly line: number;
     /** Its top line, and where its lines start and end. */
@@ -141,8 +144,8 @@ export interface SceneStave {
     /** Where the clef's drawing starts (its outline is in stave spaces from there, the top line at 0). */
     readonly clefX: number;
     readonly signs: readonly { readonly x: number; readonly y: number; readonly sharp: boolean }[];
-    /** The time signature, on the board's first line: its digits, their middle, and each one's baseline. */
-    readonly time: { readonly x: number; readonly digits: readonly [string, string]; readonly baselines: readonly [number, number] } | null;
+    /** The time signature, on the board's first line. */
+    readonly time: SceneTime | null;
     /** The bar lines between its bars. */
     readonly bars: readonly number[];
     /**
@@ -168,6 +171,8 @@ export interface SceneHead {
     readonly dot: { readonly x: number; readonly y: number } | null;
     /** A note not yet written (drawn see-through). */
     readonly ghost: boolean;
+    /** How large it is drawn, as a share of the stave's own size, which it is where left out. */
+    readonly size?: number;
 }
 
 /** A held note's length, from beside its head along the boxes it is held through; `at` is the box its head is in, `beats` the boxes it fills, its head's included. */
@@ -177,8 +182,8 @@ export interface SceneHold { readonly at: number; readonly beats: number; readon
  * two heads it ties, each by the box it is in: both for a half of a tie over a line's end too, whichever page holds the other.
  */
 export interface SceneTie { readonly joins: readonly [number, number]; readonly from: number; readonly to: number; readonly y: number; readonly below: boolean; readonly depth: number }
-/** A rest from box `at`, silent for `beats`, written as `kind`, put on the middle line at (x, y): its shape is drawn about it. */
-export interface SceneRest { readonly at: number; readonly beats: number; readonly kind: RestKind; readonly x: number; readonly y: number }
+/** A rest from box `at`, silent for `beats`, written as `kind`, put on the middle line at (x, y): its shape is drawn about it. `size` is as a head's (SceneHead). */
+export interface SceneRest { readonly at: number; readonly beats: number; readonly kind: RestKind; readonly x: number; readonly y: number; readonly size?: number }
 /** The pitch written under a note; `at` is the box its head is in. */
 export interface SceneName { readonly at: number; readonly x: number; readonly y: number; readonly text: string }
 
@@ -346,7 +351,7 @@ export function sceneUpTo(scene: Scene, beats: number): Scene {
 
 // ---- Drawing ----
 
-type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /**
  * The crotchet rest, in stave spaces about its middle (put on the middle line): a pen line that zigzags down, heavy
@@ -410,10 +415,10 @@ function line(ctx: Context, x1: number, y1: number, x2: number, y2: number, widt
 }
 
 /** A shape drawn in stave spaces, at (x, y) on the page. */
-function shape(ctx: Context, path: Path2D, x: number, y: number, rule: CanvasFillRule): void {
+function shape(ctx: Context, path: Path2D, x: number, y: number, rule: CanvasFillRule, size = 1): void {
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(S, S);
+    ctx.scale(S * size, S * size);
     ctx.fill(path, rule);
     ctx.restore();
 }
@@ -423,7 +428,8 @@ function ellipse(ctx: Context, x: number, y: number, rx: number, ry: number, til
     ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
 }
 
-function paintHead(ctx: Context, h: SceneHead): void {
+export function paintHead(ctx: Context, h: SceneHead): void {
+    const S = STAVE_PAGE.space * (h.size ?? 1);
     const wide = h.kind === 'semibreve';
     const look = wide ? NOTE.wide : NOTE.head;
     const ledger = (wide ? NOTE.ledger.wide : NOTE.ledger.half) * S;
@@ -450,7 +456,7 @@ function paintHead(ctx: Context, h: SceneHead): void {
     ctx.restore();
 }
 
-function paintTie(ctx: Context, t: SceneTie): void {
+export function paintTie(ctx: Context, t: SceneTie): void {
     const d = t.below ? 1 : -1, middle = (t.from + t.to) / 2;
     ctx.beginPath();
     ctx.moveTo(t.from, t.y);
@@ -460,15 +466,33 @@ function paintTie(ctx: Context, t: SceneTie): void {
     ctx.fill();
 }
 
-/** Draw a scene on `ctx`, whose drawing is in the page's pixels (scale it first for another size), on white. */
-export function paintScene(ctx: Context, scene: Scene): void {
-    const P = STAVE_PAGE;
-    const sh = shapes();
-    ctx.save();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, P.width, P.height);
+/** A rest, about the line it is put on. */
+export const paintRest = (ctx: Context, r: SceneRest): void => shape(ctx, shapes().rests[r.kind], r.x, r.y, 'nonzero', r.size);
 
-    for (const b of scene.boxes) {
+/** A time signature, in the ink the context has. */
+export function paintTime(ctx: Context, time: SceneTime): void {
+    ctx.font = `700 ${TIME_DIGITS.size * S}px Andika, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    for (let i = 0; i < 2; i++) ctx.fillText(time.digits[i], time.x, time.baselines[i]);
+}
+
+/** The bars along the boxes held notes are held through, in the ink the context has. */
+export function paintHolds(ctx: Context, holds: readonly SceneHold[]): void {
+    ctx.save();
+    ctx.globalAlpha = HOLD.alpha;
+    for (const h of holds) {
+        ctx.beginPath();
+        ctx.roundRect(h.from, h.y - (HOLD.height / 2) * S, Math.max(0, h.to - h.from), HOLD.height * S, (HOLD.height / 2) * S);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+/** The boxes, a beat each. It leaves the context's line whole, and not in dashes. */
+export function paintBoxes(ctx: Context, boxes: readonly SceneBox[]): void {
+    const P = STAVE_PAGE;
+    for (const b of boxes) {
         const look = BOX_LOOK[b.look];
         ctx.beginPath();
         ctx.roundRect(b.rect.x, b.rect.y, b.rect.width, b.rect.height, P.box.radius * S);
@@ -482,6 +506,16 @@ export function paintScene(ctx: Context, scene: Scene): void {
         ctx.stroke();
     }
     ctx.setLineDash([]);
+}
+
+/** Draw a scene on `ctx`, whose drawing is in the page's pixels (scale it first for another size), on white. */
+export function paintScene(ctx: Context, scene: Scene): void {
+    const P = STAVE_PAGE;
+    const sh = shapes();
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, P.width, P.height);
+    paintBoxes(ctx, scene.boxes);
 
     ctx.strokeStyle = INK;
     ctx.fillStyle = INK;
@@ -498,26 +532,13 @@ export function paintScene(ctx: Context, scene: Scene): void {
         ctx.fill();
         ctx.restore();
         for (const s of st.signs) shape(ctx, s.sharp ? sh.sharp : sh.flat, s.x, s.y, s.sharp ? 'nonzero' : 'evenodd');
-        if (st.time) {
-            ctx.font = `700 ${TIME_DIGITS.size * S}px Andika, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'alphabetic';
-            for (let i = 0; i < 2; i++) ctx.fillText(st.time.digits[i], st.time.x, st.time.baselines[i]);
-        }
+        if (st.time) paintTime(ctx, st.time);
     }
 
-    ctx.save();
-    ctx.globalAlpha = HOLD.alpha;
-    for (const h of scene.holds) {
-        ctx.beginPath();
-        ctx.roundRect(h.from, h.y - (HOLD.height / 2) * S, Math.max(0, h.to - h.from), HOLD.height * S, (HOLD.height / 2) * S);
-        ctx.fill();
-    }
-    ctx.restore();
-
+    paintHolds(ctx, scene.holds);
     for (const h of scene.heads) paintHead(ctx, h);
     for (const t of scene.ties) paintTie(ctx, t);
-    for (const r of scene.rests) shape(ctx, sh.rests[r.kind], r.x, r.y, 'nonzero');
+    for (const r of scene.rests) paintRest(ctx, r);
 
     ctx.font = `700 ${P.name.size * S}px Andika, sans-serif`;
     ctx.textAlign = 'center';

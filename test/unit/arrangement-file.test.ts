@@ -84,9 +84,23 @@ describe('a file that is not a piece this version can read is told to be what it
         const newerFile = withFile((f) => { f.format = 2; });
         expect(whatOf(newerFile)).toBe('newer');
         expect(whyOf(newerFile)).toBe('It was saved by a newer version of SeeSong (a piece file of kind 2; this version reads kind 1). Nothing of it was opened.');
-        const newerPiece = withFile((f) => { (f.piece as Record<string, unknown>).version = 2; });
+        const newerPiece = withFile((f) => { (f.piece as Record<string, unknown>).version = 3; });
         expect(whatOf(newerPiece)).toBe('newer');
-        expect(whyOf(newerPiece)).toBe('It was saved by a newer version of SeeSong (a piece of kind 2; this version reads kind 1). Nothing of it was opened.');
+        expect(whyOf(newerPiece)).toBe('It was saved by a newer version of SeeSong (a piece of kind 3; this version reads kind 2). Nothing of it was opened.');
+    });
+
+    it('a piece as every version before this one wrote it, with no rhythm on a line, opens as it was and is written again as it was, for those versions to open', () => {
+        const old: Arrangement = { ...FULL, version: 1, parts: FULL.parts.map((p) => (p.shown.as === 'line' ? { ...p, shown: { as: 'cards', set: 'syllables' } } : p)) };
+        const text = writePiece(old, '2026-12-28T10:00:00.000Z');
+        const read = readPiece(text);
+        expect(read).toEqual({ ok: true, piece: old, notes: [] });
+        if (read.ok) expect(writePiece(read.piece, '2026-12-28T10:00:00.000Z')).toBe(text);
+    });
+
+    it('a rhythm on a line in a piece that says it is of the first version is a file that has been changed since it was saved', () => {
+        const older = withFile((f) => { (f.piece as Record<string, unknown>).version = 1; });
+        expect(readPiece(older)).toEqual({ ok: false, what: 'damaged',
+            why: 'The piece in it cannot be read: "parts[0].shown" is one line, which a piece of version 1 has not: it is a piece of version 2. Nothing of it was opened.' });
     });
 
     it('a piece that has been changed since it was saved: what is wrong is said, and it is not opened in part', () => {

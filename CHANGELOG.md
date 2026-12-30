@@ -4,6 +4,379 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — The key is named, and nothing says that do is a pitch; in Pitch's settings do is Movable or Fixed
+
+**Where this comes from:** the owner, 29 December: the app is never to say that do is a pitch. Do is the first note of the
+scale in whichever key is chosen, and the choice is whether that key moves from round to round or is fixed. What the app
+played kept to that. Thirteen of its sentences did not, and nor did two of its pictures: in the video of a board of bells,
+and in Ensemble, each note's pitch was written under the stave, and so over its bell.
+
+| Where | Was | Now |
+|---|---|---|
+| The video of a board of bells, in Lanes grid | do is C | Key of C |
+| … in Lanes, which it opens in, and in Lanes grid | each note's pitch, over the bells | no pitch. See it on the stave, which has no bells beside it, writes them |
+| See it on the stave | …, with do on B flat: the Key in Audio. | …, in the key of B flat: the Key in Audio. |
+| … where the stave cannot write the key | Do is on E flat, a key of three flats. | The key is E flat, which has three flats. |
+| … what a reader is told of each note | B flat, Do: a minim, 2 beats | B flat: a minim, 2 beats |
+| Practise the pitch, the tile that sounds do | Do: G | Do |
+| … what a reader is told as it is pressed | Do is G. | Do, in the key of G. |
+| … what a reader is told of the tune | 4 notes, with do on G. | 4 notes, in the key of G. |
+| Ensemble, a tune on the stave, or on stave cards, in a piece with bells or hand signs | each note's pitch, over the bells | no pitch, which the part's settings say, and why. In a piece with neither, its pitches are there |
+| … written note cards in such a piece, each of which is a pitch's name and no more | the names, over the bells | the same notes on the stave, with no names. The part's settings say so, and why |
+| … the settings of a part of bells or hand signs | Do is on | Key |
+| … the key it is in | do on C | in C |
+| … two parts in different keys | "Bells" has do on C. | "Bells" is in C. |
+| … what may be tried | Try "Bells" with do on G | Try "Bells" in G |
+| … written pitches | with no do | with no key |
+| … a piece file that is refused, on what a part's "tonal" may be | "do" (the pitch do sounds on) | "do" (scale points, in the key they are heard in) |
+| Teaching settings, Pitch: where do is | Do moves; Do stays; Do stays on | **Movable**; **Fixed**; Fixed in the key of |
+
+- **Only words change,** those pitches among them. Every tune, board and piece sounds as it did, and is saved as it was. The
+  settings begin as they did: Movable; and the key do is fixed in is C until a teacher presses another.
+- **A tune written on the stave keeps its pitches in its video,** as Show the pitch on Notation's page says: on at first.
+  The start menu's picture is a frame of such a video. In Ensemble what each part is set to is kept with it, and it is
+  followed again once no lane of the piece is in do re mi. "Written note cards" is not offered to another part till then.
+- **A board of bells is "in C", not "in C major".** It says no more of its key than the teacher chose. A tune written on
+  the stave has a key signature, and is still "in G major".
+- **In Practise the pitch the tune's own pitches still stand under its bells.** The view is for hearing a written tune as
+  steps of its key, and shows both.
+- **All 24 golden frames** of a board of bells have plain paper where the pitches were. The twelve in Lanes grid differ in
+  the second line of the fourth square too.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now |
+|---|---|---|
+| `board-stave`, `compile-pitch-board`, `board-lanes` and `lanes-draw` (unit); `pitch-stave`, `notation-lanes` and `notation-lanes-start` (browser) | with do on …; do is … | in the key of …; Key of … |
+| `arrangement`, `arrangement-demo`, `arrangement-edit`, `arrangement-parts` and `arrangement-rehearsal` (unit); `ensemble.spec.ts` | has do on …; Do is on; Try … with do on … | is in …; Key; Try … in … |
+| `pitch-practice.spec.ts` | Do: G; Do is G. | Do; Do, in the key of G. |
+| `resources.spec.ts` | Do moves; Do stays; Do stays on | Movable; Fixed; Fixed in the key of |
+| `board-stave` (unit) and `pitch-stave.spec.ts`, what a reader is told of each note | B flat, Do: a minim, 2 beats | B flat: a minim, 2 beats |
+| `golden-board-lanes.spec.ts`, 12 of its 24 frames | do is C; do is B flat | Key of C; Key of B flat |
+| `golden-board-lanes.spec.ts`, all 24; `board-lanes` (unit) | the pitches under the stave | none |
+
+**New tests.** `test/unit/do-and-key.test.ts` reads every string in the app's code, and its four pages, for do said to be a
+pitch or on one, and what a reader is told of a board's notes for a pitch and its solfa name together.
+`notation-lanes.spec.ts` reads what a video writes of its key, in two keys, and that no pitch is written over a bell;
+`lanes-draw.test.ts` reads that in every key the stave can write, and `lanes-parts.test.ts` in a piece: over bells, over
+hand signs, and with neither, whatever the other parts are shown as. `ensemble.spec.ts` reads it on the page for written
+note cards: their pictures, what their settings say, and the note cards again once the bells are gone.
+
+## Unreleased — The fruit cards have no name on them, and their rhythm syllables can be taken off; a saved board is carried on whole
+
+**Where this comes from:** the owner, 29 December: the fruit's word makes a tile cluttered, and the rhythm syllables are to
+be a choice.
+
+| | Was | Now |
+|---|---|---|
+| A fruit card | The fruit's name, its note, the character, its rhythm syllables | Its note, nearly a third larger; the character; its syllables |
+| Its syllables, and Shh's word | Always there | There, or taken off with **ta di** beside the cards on Rhythm's Create page. Without them the note and the character are larger again |
+| The box for the hand signs' words | Show the word | **do**, as the cards write it. "Show the word" is read out, and is under the pointer |
+| What either box was left at | Forgotten when the page was left | Kept on the device, for each of the two pages by itself |
+| The switch for words in the teaching settings | On the hand signs and the stave notes, which it named in a sentence | On the fruit cards too. It shows a card of each kind it works on, with its word or without as the switch is |
+
+- **Wherever a fruit card is drawn it is the new one:** beside the board and on it, in its video, on paper, in the
+  ready-made sets, in the activities and in Ensemble. The button for a card is still called Beet or Cherry, under its
+  picture and to a reader: that is how a card is asked for.
+- **One press changes every card on the board,** as one step of Undo. The cards placed next are the same.
+- **Nothing is drawn anew.** Each thing on a card is cut from the picture the owner supplied and put down again on the same
+  card, larger, where the name was (`docs/brand/make-fruit-cards.py`). The supplied cards are kept as they were.
+
+**A board that was saved before is carried on**
+- It opens with the cards it was saved with, the fruit's names on them. A card added to it is one of the new ones, and the
+  box, pressed off and on again, changes the others for them.
+- **A board of bells, hand signs or written note cards that was saved before its video was made could not be made into one
+  once it was opened again.** "Put at least one card on the board first." was all it said, with its cards in sight. One
+  opened with its tracks (Save all) and given one card more made a video of that card alone. Both were so before this.
+  The length of a held card is drawn on it by the browser, and a page knew only the pictures it had drawn itself.
+- So a card on an opened board is known by how it looks, with or without its word, and as an earlier version of the app drew
+  it. How long it is held is read in the corner it is written in.
+- **An opened video is played as it was saved:** its sounds from the music in its own file, its cues where they are, at any
+  tempo, sound, count-in or key. How its pictures look is not asked. (It was made afresh from the cards on its board. One
+  that had been changed in See Song came back in another order, or with other sounds.)
+- **A song of the teacher's own, given to it in See Song, stays the video's song.** With that song on the page a change
+  under Audio leaves the video as it is, and the page says why, naming the song. Where the file has the song's name and not
+  the song, its cues say whose they are. On the song's beats they are left alone, with nothing made for them. On the
+  board's, the audio is made of the board's own sounds, and that is said.
+- **A card that is shown only in the count-in** has no time where no count-in is chosen. It has its own again with the next
+  that has room for it.
+- **A picture of the teacher's own is no card, though it was made from one, or is a card's very picture.** It makes no sound
+  and is never changed. The app has always kept a picture chosen from the device as a PNG, and every card as a JPEG, so
+  nothing has to be compared to tell them apart.
+- **Put in a card's place in See Song, it sounds as that card did:** a photo of the class's own bell, or one picture on two
+  cards for a guessing game. So it does in the next video made from that board.
+- **A length that cannot be read is said, not guessed.** Where a network lets no font through, the browser writes "2 beats"
+  in letters of its own. In each of ten other fonts tried the nearest length was too far off to be sure of, and in 24 of 80
+  tries it was the wrong one. Such a card opened somewhere else stays on the board, makes no sound, and the page says how
+  many there are and what to do. The words lie there until the report on opening is shut and something is pressed: the press
+  on its OK took them away unseen.
+- **What on a board cannot sound is said** as it opens, or, of a video's board, before the next video is made of it: the
+  next press of Video goes on. A card of another page is counted ("2 of the cards are not this page's, so they will not
+  sound."); a picture of the teacher's own is not, since that it makes no sound was said as it was placed. So is one that
+  stands in a card's place in an opened video, where nothing says any longer which card that was.
+- **While a board is being read,** or the pictures for the words' box are still coming, a card can be placed, the grid
+  chosen and the board saved. A video asked for says "Making your video..." from the press, and has every card. Ensemble,
+  pressed before every card is known, sends nothing and says so: "The board is not ready yet. Press Ensemble again in a
+  moment."
+- **Where a card's picture does not come,** the page says that some of the cards could not be checked and may not sound as
+  they should, and what to do. The others are known. A request that neither comes nor fails is given up after 15 seconds
+  of silence.
+
+**Older faults in what is opened again, found on the way and mended**
+
+| What went wrong | Now |
+|---|---|
+| A board with a photo among its cards, saved with its video, came back without its sound. That was said to a screen reader, and in the Audio panel, which was shut | It has its sound, the photo silent |
+| A video changed in See Song came back as something else when it was opened on the page its cards are from: its steps in the board's order again, one played twice played once, and one taken out back in it. Where a bell had been moved on the page, bells had each other's sounds | It is the video that was saved. One that was timed there to another recording keeps its cues, and says that its audio was not made again |
+| A video of fruit cards whose music could not be used, and that had been given the teacher's own recording in See Song, had the board's sounds in the recording's place after any change under Audio, and nothing said so | It keeps the recording, and says so |
+| A video saved with another song's name and without the song was given the board's own sounds as it opened, and nothing said so | It is said, by the song's name |
+| A video saved in See Song while its order or its cues were on show had no audio on the page its cards are from until something under Audio was changed, though the report on opening said that it was being made | It is made as it opens |
+| A picture of the file opened before could sound in the next one | What a file's music says of a picture is that file's, and goes with it |
+| A board made on another page was told "Put at least one card on the board first.", its cards in sight. With one card added the rest made no sound, and nothing said so | "None of the pictures on this board is a card this page can play. Add a card first, or open the board on the page it was made on.", as it is opened and when a video is asked for. With one card added, how many of the others will not sound is said before the video is made |
+| A new board with nothing on it but a photo was told to put a card on it, though something was there | "None of the pictures on this board is a card this page can play. Add a card first." |
+| A file opened in a Create page's first moments, before the script that lays out cards had come, was wiped when it came | It stays, and its cards are known once theirs have come |
+| A board of silent cards alone (Shh) was refused a video | It has one |
+| A video of bells, hand signs or written note cards whose music could not be used was opened without it, and said that its audio could not be made again | It can be made from the cards in the video, each its length and in the video's own order, as soon as a tempo or a key is chosen under Audio: those two were in the music alone, so the page does not fill them in. The report on opening says so. A round loop or a canon's mark on a picture that is no card is cleared, and that is said. Of a tune written on the stave it still says that it cannot |
+| On such a video the Audio panel had the tempo and key of the file opened before it, and a change of either made the audio in them, unsaid | It has the page's own first choices |
+| Undo of a press of the box left the box behind: the cards on the board had their words again, while the box said they were off, and the next card placed had none. (Hand signs) | The box goes with Undo and Redo, and with a board that is opened |
+| Where the pictures without words did not come, the box had changed and the board had not, and what was said was the browser's "Failed to fetch". (Hand signs) | Nothing changes, the box and the cards beside the board neither, and it is said in the app's words |
+
+**The box takes no room from the page at a browser's ordinary size of text.** On Rhythm's page the paper starts where it
+did in each of 39 windows from 320 px wide up. In larger text the box has a line of its own in some small windows, and
+the paper starts lower: by 56 px at 375 x 667 with text of 20 px, by 62 px at 320 x 568 with 24, and with 32 by 78 px on
+phones up to 375 px wide and at 700 x 900, and by 10 px on a tablet held upright. From 525 to about 675 px wide it
+stands beside the switch between the two kinds of card, which is narrower for it: 397 px of 500 at 600. On Hand signs'
+page the box is a whole touch target now, 44 px tall where it was 26, and on most phones the paper starts 38 px higher
+than it did.
+
+**Small things found beside it, and mended**
+- On Hand signs' page the "do" box stood as near to "Pentatonic" as to its own word. Each stands by its own word now.
+- Help says what the small box after the cards is for.
+- In the activities' teaching settings, in the browser's largest text on a tablet, the line that says what they are for ran
+  under Done, and the settings had as little as 27% of the dialog. The line has a row of its own there, and they have 70% or
+  more. (Older than this.)
+- In larger text there, the words Slow, Steady and Quick stood out of their cards, and on a phone over one another. Now
+  two cards stand on a line, or one, where three have no room. In ordinary text the three are side by side, as they
+  were. (Older.)
+- **What is said of a wrong answer is true of it.** In Write the tune, Hear and find and Pitch's tunes the page said
+  that the pupil's card was over the right one. On a phone, four steps or more away, it stands clear of it. "The right
+  notes are shown, and yours too, fainter." (Older.)
+
+**Not as tidy as it could be**
+- In Ensemble a part of fruit cards has its syllables, and one of hand signs its words, however the board was made.
+- On Hand signs' page the taller box puts the paper 18 px lower than the grid's change alone did on some tablets held
+  upright (800 to 840 and 904 to 920 px wide), at 960 x 768 and at 335 px, where there is no room for it beside the cards.
+  In none of those is the paper lower than before the two changes.
+- What Safari and Firefox draw could only be imitated here. Safari wrote a card's length a little lower, and every browser
+  makes a picture small in a way of its own, so the page does that itself. Cards drawn as those two draw them are known, and
+  five of these tests are marked for them. Every browser writes a length at one height from now on.
+- **A board made into a video again is a new video,** as it has been: its look, the marks on it and its picture timing begin
+  again after Back and Video, and nothing says so. Whether it should keep its look is the owner's to choose.
+- A picture of a card that came into a file by another way than this app (a PNG of it, or its file written again by another
+  program at another size) is taken for the teacher's own, and is silent, but in its card's place in an opened video.
+- Rhythm's Create page fetches 0.6 MB of pictures that it does not show: the five cards without their syllables, and the
+  small copies of the earlier fruit cards. They come after the ones it shows, so that a saved board can be read with the
+  connection gone. (Hand signs' page has fetched as much, 0.7 MB, since its cards have had two pictures.)
+- Opening a board of 24 held cards takes more work than it did: 0.6 seconds of it where there was 0.1, and 4.0 where
+  there were 0.6 with the processor slowed six times. It is done in small pieces, and the page answers between them: none
+  is longer than 0.05 seconds, or 0.3 slowed (0.25 before).
+- Whether the cards read better without the name is the owner's judgement. No pupil has been asked.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `resources.spec.ts`, the switch for words (three places) | Show the words on the hand signs and the pitches under the stave notes | Show the words on these cards, and three cards | the fruit cards have syllables to take off now, and pictures say which cards sooner than a sentence |
+| `compile-board.test.ts` and `compile-pitch-board.test.ts`, a board of pictures with no card among them | "Put at least one card on the board first." | that none of its pictures is a card this page can play | the first is untrue of a board with cards in sight |
+| `ensemble-send.spec.ts`, `ensemble.spec.ts` and `board-sent` (unit), what is said of a picture left out of a piece | Your own picture on it is not in the piece. | A picture on it could not be read as a card, so it is not in the piece. | it can be a card of another page, or one whose length could not be read |
+| `rhythm-make.spec.ts`, a video whose order was changed in See Song | made again in the board's order, its round loop cleared | as it was saved, its loop on the steps it was on | it is played as it was saved |
+| `rhythm-make.spec.ts` and `project-resources` (unit), what is said of a rhythm whose music could not be used | its audio can be made again from its cards, on the Audio panel | its tempo went with the music: changed under Audio, its audio is made again | that the tempo went was not said |
+| `notation-lanes-start.spec.ts`, the room kept clear under the first row of the Audio panel | 96 px | 116 px | its longest sentence is a line longer |
+| `make-layout.spec.ts`, what stands where on Rhythm's page | no box beside the cards | the box at their end | the new box |
+| `make-layout.spec.ts`, Hand signs on a phone | both boxes in the row over the cards | Pentatonic there, "do" beside the last cards | it has room by the cards now |
+| `make-kinds.spec.ts`, Rhythm's switch at 600 px | as wide as its row | it and the box fill the row | the box stands beside it there |
+| `pitch-make.spec.ts`, and `project-resources` (unit): bells whose music could not be used | their audio cannot be made again, and the report says so | it can, once a tempo and a key are chosen, and the report says so | held cards are known by how they look, and nothing but the music says a tempo or a key |
+| `resources.spec.ts`, the row of two lines in the system's own colours | the switch for words | Reduce animation | the switch for words is one line there now |
+| `resources.spec.ts`, what is said of a wrong answer (three places) | The right notes are shown, with yours over them; yours is shown over it | The right notes are shown, and yours too, fainter; yours is shown too, fainter | on a phone one four steps off or more is not over it |
+| `resources.spec.ts`, a switch pressed half under Done | in a window 360 x 420 | 360 x 400 | with the shorter words nothing was left to scroll at 420 |
+| `build.spec.ts`, the card files of a build | 61 | 70 | five cards without a word, and the four fruits as they were |
+| `grid-slots.test.ts`, which sets have cards without their word | Hand signs and Notation | Rhythm too | as above |
+| `board-grid.spec.ts`, a card pressed on one board and still being drawn when a sheet is opened | placed on the sheet | not placed; one pressed on the sheet is | it was pressed for the board that was open |
+
+**New tests.** `test/e2e/card-pictures.spec.ts`, 91: both boxes; what is kept; boards saved before, as they were saved,
+with every picture written again as another file, and as Safari and Firefox draw them; a video changed in See Song (a
+card moved, changed or taken off, its steps in another order, its cues nudged or tapped again), or saved there half
+timed; one with the teacher's own song, here or only named; a card shown in the count-in, with none chosen; a video
+without its music; a length in other letters, and one no card here has; pictures of the teacher's own, those made from
+cards and a card's very picture among them, on a board and in a video; what cannot sound, said where it is seen; a board
+opened before the page was ready for it, while a line is slow or has gone quiet, or over another on which something
+still waits; a video asked for while a board is being read; Back pressed while its audio is made again; a picture that
+does not come, or that the browser cannot draw; the activities. `test/unit/compile-again.test.ts`, 35: what a saved
+video's audio is made again from. One in `rhythm-make.spec.ts`: a round loop on a picture that is no card is cleared,
+and that is said. Two cases more in `make-layout.spec.ts`: where the box stands on a phone; and two tests: it takes no
+room from the page, and each box stands by its own word. Two in `resources.spec.ts`: the settings in larger text on a
+tablet, and the three tempos in it.
+
+## Unreleased — Ensemble: a rhythm is written on one line, with the instrument it is played on under it
+
+**Where this comes from:** the owner, 29 December: a rhythm in an arrangement is to be on a line, as untuned percussion is
+written, and to say what it is played on.
+
+| | Was | Now |
+|---|---|---|
+| A board of rhythm syllables, brought into a piece | Its cards | Its notes on one line |
+| What it is played on | In the part's own settings | Under the line too: Clap, Wood block, Claves, Hand drum or Shaker |
+| A rhythm's "Shown as" | Syllables; Fruit characters | **Notes on a line** as well |
+| Such a part, where nobody has named it | Syllables | Rhythm |
+
+- **It is the stave's own writing, on one line.** A percussion clef and the time signature; stems up, and the sounds of a
+  beat beamed together; the stave's rests, ties and bar lines. Every beat is in the column it has in the other lanes.
+- **Every rhythm card the app has can be written:** up to four sounds in a beat, or three in the time of two. A beat with a
+  sound off its quarters and thirds is not guessed at. Such a part keeps its cards, and the line is not offered.
+- **Two lines are set out alike.** Where two rhythms both divide a beat, it begins at one place in both. A single note
+  stands in the middle of its box, as everywhere else.
+- **What it is played on stays in sight** as the lanes are scrolled, for as long as any of its line is, and follows the
+  part's Sound.
+- **The handle of a line that is chosen ends over its notes.** What a finger presses is as tall as the lane still.
+- **A part of fruit cards keeps its characters.** It can be put on a line, and a rhythm on a line back in its cards.
+- **Pieces that exist open as they were left,** a drum in its cards still in its cards. A piece with a rhythm on a line is
+  saved as version 2: a copy of the app from before this says that it was saved by a newer version, opens nothing of it,
+  and leaves it as it is. A piece with none is saved as version 1, as before.
+- The example's drum is on a line.
+- On a phone each name a part begins with is whole at the head of its lane. ("Rhythm" was broken over two lines there.)
+
+**Older faults in a part's settings and name, mended with it**
+- **Every choice of every list there is read whole once it is chosen,** in every window from 320 px wide up. "Play once,
+  then show rests" was cut short in windows up to about 530 px wide and from 701 to about 1080; "Written note cards",
+  "Soft organ (held)", a part's key and what is listened to were too, in some of them. The lists stand two to a line on
+  a phone, as they did. One whose chosen words are longer has more room for as long as they are chosen. Sound stands
+  beside Name now, and Shown as comes after them: on a phone, long words there then take one line more and not two.
+- That holds with the browser's text one and a half times as large too, from 375 px wide: each list has a line of a phone
+  to itself then. In larger text still, or on a smaller phone, "Play once, then show rests" and a tune's own key are wider
+  than the whole sheet, and are still cut there.
+- The price is a line more of the sheet, 86 px, while such words are chosen: "Play once, then show rests" in windows 400 to
+  about 530 px wide and 790 to 960, and a key on a phone up to 375 px wide. In the other windows measured the sheet is as
+  tall as it was.
+- **A tune saved before its video is made is called Tune.** Save has no title to give such a file, and calls it "see-song";
+  the part had that for its name.
+
+**Not as tidy as it could be**
+- In a narrow column the notes of a beat with four sounds are smaller than the stave's. All the lines of a picture have one
+  size, the size its fullest beat has room for.
+- A silence inside a beat, before a sound, has no card and so cannot be written.
+- What a part is played on is written 17 px high on a computer and 14 on a phone: for the teacher, not for the back of a
+  class.
+- The Ensemble page's script is larger by 9 KB (266,551 to 275,837 bytes).
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `arrangement-demo`, `arrangement-parts` and `lanes-parts` (unit), the example's Drum | its syllable cards | its line; its cards where they are asked for | a rhythm begins on the line |
+| `arrangement-edit` and `board-sent` (unit), a syllables board nobody has named | Syllables | Rhythm | what is on a line is not syllables |
+| `arrangement` and `arrangement-file` (unit), `ensemble.spec.ts`, a piece from a newer app | version 2 is refused | version 3 is | 2 is this one's |
+| `ensemble.spec.ts`, what the drum's beats are called | Ta; Ta di; Ta-a, held | a crotchet; two quavers; a sound, held | they are read as they are written |
+| `build.spec.ts`, the Ensemble page's script | under 270,000 bytes | under 280,000 | the line's own code |
+| `ensemble.spec.ts`, the choices cut short in a part's lists at 320 px (seven) and at 390 (one) | known, and listed | none | each is read whole once it is chosen |
+| `ensemble.spec.ts`, where Tab goes from a part's Name | Shown as | Sound | Sound stands beside it now |
+
+**New tests.** `test/unit/rhythm-line.test.ts` (24), `test/e2e/rhythm-line.spec.ts` (17), a group of their own in
+`lanes-parts`, one in `arrangement-edit`, and sixteen in `ensemble.spec.ts`: on a phone the name of a part just brought
+in is whole in its lane's head, no word of it broken over two lines; every choice of every list of a part's settings,
+chosen in turn, is read whole at twelve sizes of window, and on a phone in larger text; how the lists stand on a phone;
+and a tune saved before its video is called Tune.
+
+## Unreleased — How many cards go across a board and how many down is chosen on the page
+
+**Where this comes from:** the owner, 28 December: the grid should not be settled, columns and rows, before you start;
+you should be able to change it. Every board made from cards (Rhythm's two pages and Pitch's three) was four
+across and six down, and could be nothing else.
+
+| | Was | Now |
+|---|---|---|
+| The board's grid | 4 across, 6 down | Any from one card to 8 across and 8 down. It begins at 4 by 6 |
+| How it is chosen | | **Grid**, at the start of the strip over the page. Its picture is the page with the grid it has. It opens eight by eight squares; a press on one takes that many across and that many down |
+| When | | Before the first card, or at any time |
+| The places nothing is in yet | 24, drawn on the page | As many as the grid has |
+| A full page | "Add a page to keep going" | "Add a page, or choose a bigger grid, to keep going" |
+
+- **The cards keep their order.** They are laid again one after another, larger or smaller, on as many pages as they
+  need. Pages come and go with them: one that the app began, since the one before it was full, runs on from that one on
+  any grid; one that a teacher began stays a page of its own. It is one step of Undo.
+- **Grids can be tried one after another.** Each is laid from the board as it was before the first, so the grid it had
+  gives it back as it was, with a place that had been left empty. A card put down since goes on from there.
+- **A teacher's own pictures** go into the grid's places too, each in its own shape.
+- **The board is kept with its grid,** and with which of its pages run on, in its file and on the page. The next board of
+  the same kind begins on the grid chosen last on that device; each kind has its own.
+- **The music is the same from any grid,** and so are a piece in Ensemble and the lanes. In the two styles that show the
+  board's own rows (Follow the sheet, Phrase line) the rows are the grid's.
+- **On paper** it is one A4 sheet for each page. A card is 40 mm wide on the first grid, 21 mm at 8 by 8, and 88 mm at 2
+  by 3.
+- **There is no Grid** where the cards are not on one: the stave, and a tune from it that is opened on another page; See
+  Song; a sheet that was uploaded; and a page of another size, as one made from a video has.
+- **By keyboard, mouse or finger.** Each square is a button with its two numbers as its name; the arrows, Home, End,
+  Page Up and Page Down move between them. A finger may slide over them and lift where the block is right. A double press
+  does what one does.
+
+**On a phone Video and Ensemble stand side by side.** They took a line each, and the owner asked for one (29 December).
+The strip is three lines there now, with Grid in it: 154 px tall, where it was 198. At 320 px what is round the two
+words gives way a little, so that both are kept. From 601 px wide they stand at the strip's end, as they did. In larger
+text they are side by side where the phone has the width for both words: from about 350 px with text a quarter larger, 380
+with half as large again, 440 with twice as large. On a narrower one they keep a line each.
+
+**The Phrase line style** shows one row of the board at a time. A row of five cards or more was wider than the picture,
+for a sheet uploaded in See Song as well: of eight, 55 px of 640 were outside it on each side, most of the first card
+and of the last with them. Such a row is now drawn as large as the picture holds: five cards about 7 per cent smaller,
+six 12, eight 20. A row of up to four is as it was, to the pixel. (This is in See Song's part of the page. A board of
+cards had no such row before.)
+
+**The Follow the sheet style** makes the page as wide as the picture. One card across was then taller than the picture,
+and so was a last card alone on a page: a card was lit with a quarter to two fifths of it out of sight. It was so
+before, too, where one card was left for the last page. The page of a board of cards is drawn smaller there now, so that
+its tallest card is seen whole. A sheet that was uploaded is as it was. (In See Song's part.)
+
+**A board of cards is on white paper wherever it is seen.** Once its video had been made, or its file opened, each of its
+pages was grey, with "Drop original background PDF or images to recover the background visualization." behind the cards,
+and so was its PDF. A board of cards has no such picture to recover. (In See Song's part; older than this.)
+
+**Undo and Redo put a board of many pages back in one go.** Each blank page was made anew, one after another, and Save or
+PDF pressed meanwhile had only the pages there were so far. It was so before with many pictures of a teacher's own.
+
+**A blank page is there also where the browser cannot draw one.** A tablet with no memory left has nothing to draw a page
+on, or gives no picture of it. Undo or Redo stopped at the first page they needed: the cards of that page and of those after
+it were gone from the board, and from a file saved then, and nothing was said. Add page did nothing. The page is
+described to the browser instead now, which takes no such memory. (Older than this; a grid only needs more pages at once.
+The browser was made to fail for it: no such tablet was tried.)
+
+**In the file** the grid is one more setting, `gridConfig.board` (`docs/project-format.md`). A board on 4 by 6 is saved
+as it always was, but for which of its pages run on where the app has begun some. An older version of the app opens a
+board on another grid with its cards where they are, and keeps the setting; it puts the next card in one of the 4 by 6
+places. A grid that cannot be read is said, and the cards are left where they were.
+
+**Not as tidy as it could be**
+- With more or fewer across than before, places left empty between two cards close up. (With as many across as before
+  they stay, unless a card has been put by hand where it stands in no place.) The grid it had gives them back, until
+  something else is changed.
+- With one card on a page, a card taken off leaves its page empty until another grid is chosen, or a card is put there.
+- The page stays upright. Eight across are small on it: 78 px of the page's 794. A page on its side would hold them
+  larger.
+- In a window about 610 to 767 px wide the strip is 6 px taller, so that Video and Ensemble do not touch its edge. On a
+  narrow phone in larger text it is taller than it was: at 360 px, with text half as large again, 252 px, was 198. Nothing
+  in it stands outside it any more, as the two buttons between pages did in some windows.
+- The picture on Grid is drawn here, and stands in like the others until the owner has made one.
+- In rows of one, two or three cards, Phrase line's small picture of the next row touches the ring of the last card as
+  it lights. That is older than this, and is told to See Song's side.
+- Nothing here was tried on a real phone or tablet, with a finger, or with a screen reader; or by a teacher.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `make-layout.spec.ts`, the strip | five buttons; the note's length alone at its start | six; Grid at its start, after the note's length | the new button |
+| `make-layout.spec.ts`, which words give way | the ways' and Add page's, at widths written down | Grid's as well, and never more than the line needs | the room is measured, and not reckoned from the window's width |
+| `make-layout.spec.ts`, the strip on a phone | Make my video, then Use in Ensemble under it, each as wide as the strip | the two side by side on its last line | the owner, 29 December |
+| `rhythm-make.spec.ts`, the strip's order, and what a full page says | without the grid | with it | as above |
+
 ## Unreleased — What a second reading of the Ensemble page and the practice views found, and what was mended
 
 **Where this comes from:** the second part of stage 3 (below) went onto `main` on the owner's word while four readers who
@@ -199,8 +572,8 @@ pictures before words; and eight pictures the owner supplied for them that day.
   of its own (the same tab however many boards are sent). There it is one part: of a new piece, or added to the piece
   on show, as one step that Undo takes back.
 - **A copy, and no more.** The board is not changed, saved or left. Changing it later changes no piece. What goes is
-  the music the board's own saved file holds: a part sent and the same board saved and added by hand are the same
-  music, and are known as the same board.
+  the music the board's own saved file holds once its video is made: a part sent, and the same board saved then and
+  added by hand, are the same music, and are known as the same board.
 - **A saved board's file is still the way in** for a board made on another device: the copy waits in this browser's
   own storage, and only the Ensemble page in the same browser can take it.
 - **Said, never guessed.** An empty board or stave says so and opens nothing. A browser that stops the tab says so,
@@ -283,7 +656,8 @@ camera.
   A reader, and the pointer, are given the whole name of each. **What is not so drawn:** `Try "Bells" with do on G`, six
   words and no picture; the piece's name, a box with no word beside it; a lane's head, which is the part's own card and
   name, and its handle; the list of how many times a part repeats, which stands under Repeat's word; "Do is on", three
-  words; and the two answers to the question before leaving, Stay here and Leave.
+  words; and the two answers to the question before leaving, Stay here and Leave. (Since 29 December the page's sentences
+  name the key, and not a pitch that do is on: `Try "Bells" in G`, "Key", ""Bells" is in C.")
 - **Settings** (it was "Count-in, beat, ending") opens straight under its own button at every width.
 - **Repeat** is one picture and one word over both its lists: what a part does when its music ends, and how many times.
   They were two settings of two names.
@@ -762,7 +1136,8 @@ between asking where the sound was and starting the new one.
   list once chosen. At 390 wide: the owner's "Play once, then show rests" and, behind "Name, look, sound", "Written
   note cards". At 320 also "This part alone", "The other parts", "Soft organ (held)" and both places for do. The
   list as it opens shows each whole. Giving each list the room its longest choice needs makes the sheet a line or
-  two taller, and "How loud" then needs the sheet scrolled: the owner's to choose (`docs/cohesion.md`).
+  two taller, and "How loud" then needs the sheet scrolled: the owner's to choose (`docs/cohesion.md`). (Mended on 29
+  December, without that price: see "a rhythm is written on one line", above.)
 - **Bars chosen and taken away again can leave a piece longer** (an ending after beat 7 becomes 8 with four in a bar,
   and stays 8). An ending is whole bars where there are bars; putting it back would need the piece to remember what
   was said before, which it does not hold. Each move is said.
@@ -1470,7 +1845,8 @@ the teacher says otherwise.
   drawings do is the do bell's red, and so is the group's own edge.
 - **The words are "moves" and "stays", not "movable" and "fixed".** "Fixed do" is the name of a way of teaching in
   which do is always C. Here do is scale point 1 in whichever key the teacher picks, so the setting does not use that
-  name. The owner's to change.
+  name. The owner's to change. (Changed on 29 December, on the owner's word: **Movable** and **Fixed**, with the keys under
+  "Fixed in the key of".)
 
 **The look**
 

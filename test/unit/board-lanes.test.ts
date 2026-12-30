@@ -20,7 +20,7 @@ describe('boardLanes', () => {
             const fits = boardLanes({ tonic: D, events: TUNE }, style);
             expect(fits.ok).toBe(true);
             if (!fits.ok) return;
-            expect(fits.read).toEqual(boardOnStave({ tonic: D, events: TUNE }, { keyed: true, colours: true }));
+            expect(fits.read).toEqual(boardOnStave({ tonic: D, events: TUNE }, { keyed: true, colours: true, names: false }));
             expect(fits.lanes).toEqual(lanesOfBoard(TUNE, beatsPerLine(style, FREE)));
             expect(fits.lanes.beats).toBe(7);
         }
@@ -34,7 +34,7 @@ describe('boardLanes', () => {
             why: `The lanes show the board on the stave. ${(read as { why: string }).why}`,
             clause: 'which show it on the stave, and the stave here does not write its key',
         });
-        expect(fits.ok === false && fits.why).toMatch(/^The lanes show the board on the stave\. Do is on E, /);
+        expect(fits.ok === false && fits.why).toMatch(/^The lanes show the board on the stave\. The key is E, which has four sharps\./);
     });
     it('says why not where a note lies off the stave, in the stave\'s own words', () => {
         // Do on the G above middle C is not a key a board is offered, and its high do is above the stave's top line.
@@ -66,7 +66,7 @@ describe('the style a video starts in', () => {
             expect(fits.ok).toBe(false);
             expect(boardInLanes(PITCH_RESOURCES.id, music)).toEqual({ ok: false, why: (fits as { why: string }).why });
         }
-        expect(boardInLanes(PITCH_RESOURCES.id, { tonic: E, events: TUNE }).why).toMatch(/^The lanes show the board on the stave\. Do is on E, a key of four sharps\./);
+        expect(boardInLanes(PITCH_RESOURCES.id, { tonic: E, events: TUNE }).why).toMatch(/^The lanes show the board on the stave\. The key is E, which has four sharps\./);
     });
     it('they are not for hand signs, written note cards or a board with no pitches, whatever its notes, and there is nothing to say', () => {
         expect(boardInLanes(HAND_RESOURCES.id, { tonic: C, events: TUNE })).toEqual({ ok: false, why: '' });

@@ -1824,8 +1824,8 @@
         /* The row over the tray holds only what the bar has no room for: with nothing in it, it is not shown. */
         .make-controls[data-empty] { display: none; }
 
-        /* The strip of pages: the page on show between the ways to the one before and the one after, a new page, and
-           Video and Ensemble at its end. */
+        /* The strip of pages: the page's grid, the page on show between the ways to the one before and the one after, a new
+           page, and Video and Ensemble at its end. */
         .make-pages { position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 14px; box-sizing: border-box;
             min-width: 0; padding: 2px 12px; background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius-sm); }
         .make-pages[hidden] { display: none; }
@@ -1835,16 +1835,12 @@
         .make-pages-line { flex: none; align-self: center; width: 2px; height: 26px; background: var(--border); border-radius: 2px; }
         /* Under 1000 px Add page can take a line of its own: the line that parted it from the pages would be left at a line's end. */
         @media (max-width: 999px) { .make-pages-line { display: none; } }
-        /* On a phone the two ways are their pictures alone (48 px wide with the button's own padding), so the three still
-           fit on one line: each keeps its name for a reader (aria-label) and under the pointer (title). */
-        @media (max-width: 479px) {
-            .make-pages-pager .make-pages-word { display: none; }
-        }
         .make-page-count { min-width: 6.2em; text-align: center; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
         /* Each of its buttons: a small picture card and its word beside it, a full touch target. */
         .make-pages-btn { display: inline-flex; flex: none; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; margin: 0;
             padding: 0 10px 0 4px; font: inherit; font-weight: 700; color: var(--text); background: none; border: 0; border-radius: var(--radius-sm);
             cursor: pointer; touch-action: manipulation; }
+        .make-pages-btn[hidden] { display: none; }
         /* A way that leads nowhere (the first page has none before it) stays in reach of Tab and looks out of use. */
         .make-pages-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .make-pages-btn:hover:not([aria-disabled="true"]) { background: var(--surface-3); }
@@ -1852,43 +1848,86 @@
             background: var(--pt-lav); border-radius: 9px; box-shadow: var(--pt-shadow); }
         .make-pages-ico .pi { width: 24px; height: 24px; }
         /* What the board is for, at the strip's end. Under 900 px, where the strip's parts take a line each as they need
-           one, the two take a line of their own when they do not fit beside the pages; on a phone, where a button is as
-           wide as what holds it, a line each. */
+           one, the two take a line of their own when they do not fit beside the pages; on a phone they share it, half
+           each, and only in larger text, where they cannot stand beside each other, do they take a line each. */
         .make-pages > .make-pages-go { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px 10px; margin-left: auto; }
         .make-pages-go > .button { flex: none; min-height: 44px; margin: 0; padding: 0 14px 0 6px; white-space: nowrap; }
         .make-pages-go > .button .pi { --pi: 34px; }
+        @media (max-width: 767px) { .make-pages { padding-bottom: 8px; } }
+        /* Half each, what is in them is in the middle of its half: the room that must be round it is little, so that the
+           two share the line on the narrowest phone, and in text up to about a quarter larger on most. */
         @media (max-width: 600px) {
-            .make-pages > .make-pages-go { flex: 1 1 100%; }
+            .make-pages { padding-inline: 8px; }
+            .make-pages > .make-pages-go { flex: 1 1 100%; gap: 6px; }
+            .make-pages-go > .button { flex: 1 1 0; gap: 6px; min-width: max-content; padding: 0 6px; }
         }
-        /* The note's length at the strip's start, where the bar has no room for it. */
-        .make-pages > .make-field { flex: none; }
+        @media (max-width: 359px) { .make-pages-go > .button .pi { --pi: 32px; } }
+        /* The strip's start: the page's grid, and before it the note's length where the bar has no room for it. On a phone,
+           where the ways between pages have a line to themselves, the grid is on the next one with Add page (make-board.ts
+           moves it, so that it is reached where it is seen), and nothing is left here. */
+        .make-pages-start { display: inline-flex; flex: none; align-items: center; gap: 4px 10px; }
+        .make-pages-start[data-empty] { display: none; }
+        .make-pages-start > .make-field { flex: none; }
+        #make-grid-ico .pi { width: auto; height: 28px; }
+        @media (max-width: 559px) {
+            .make-pages-pager { flex: 1 0 100%; justify-content: center; min-width: max-content; }
+            /* In large text it can be too long for the line without the words of its two ways too: the count then takes two. */
+            .make-pages[data-away="1"] .make-pages-pager, .make-pages[data-away="1"] .make-page-count { min-width: 0; white-space: normal; }
+        }
+        /* The two with their words on one line of the narrowest phone too. */
+        @media (max-width: 339px) {
+            .make-pages-turn { gap: 4px 6px; }
+            .make-pages-turn > .make-pages-btn { padding-right: 4px; }
+        }
         /* From 900 px the ways between pages stand in the strip's middle, under the tray's cards, as drawn: the part
-           before them is as wide as the part after them, which holds Video and Ensemble (the first holds the note's length,
-           where it stands here). Where the two cannot be as wide as each other, each has what it needs, and where the
-           three do not fit, the ways between pages take a second line. */
+           before them is as wide as the part after them, which holds Video and Ensemble (the first holds the grid, and the
+           note's length where it stands here). Where the two cannot be as wide as each other, each has what it needs.
+           (:where, so that a strip that is hidden, on Notation's stave, stays so: the rule for that is above.) */
         @media (min-width: 900px) {
-            .make-pages { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
-            .make-pages > .make-field { grid-column: 1; justify-self: start; }
+            .make-pages:where(:not([data-two])) { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+            .make-pages > .make-pages-start { grid-column: 1; justify-self: start; }
             .make-pages > .make-pages-turn { grid-column: 2; }
-            .make-pages > .make-pages-go { grid-column: 3; justify-self: end; flex-wrap: nowrap; margin-left: 0; }
+            .make-pages:where(:not([data-two])) > .make-pages-go { grid-column: 3; justify-self: end; flex-wrap: nowrap; margin-left: 0; }
         }
-        /* The strip's end holds two buttons, and the page under it is not to be made shorter for them: where the strip
-           has not the room for every word on one line, the pages' words give way, each button keeping its picture, its
-           name for a reader and its name under the pointer. First the two ways between pages; then, in a narrower window
-           still, Add page. (By the window's width, taken for the narrowest the strip is at that width, which is the
-           window's less 262 px, in a short window with the side tools in two columns; each word goes while the strip
-           still has 28 px to spare with it, since another browser's letters are a little wider.) Under 768 px, which is
-           under an upright tablet's width, the strip takes more lines instead. */
-        @media (min-width: 768px) and (max-width: 1109px) {
-            .make-pages-pager .make-pages-word { display: none; }
-        }
-        @media (min-width: 900px) and (max-width: 959px) {
-            #make-add-page .make-pages-word { display: none; }
-        }
-        /* With the note's length at the strip's start too, a short window (its side tools in two columns, so its strip
-           the narrower) has the room for the two ways' words only from 1260 px. */
-        @media (min-width: 900px) and (max-width: 1259px) and (max-height: 759px) {
-            .make-pages > .make-field:not([hidden]) ~ .make-pages-turn .make-pages-pager .make-pages-word { display: none; }
+        /* The page under the strip is not to be made shorter for its buttons: where the strip has not the room for every
+           word on one line, words give way, each button keeping its picture, its name for a reader and its name under the
+           pointer. First the two ways between pages (1), then Add page (2), then Grid (3): how many is measured
+           (layOutControls in src/workspace/make-board.ts). Where not even that is enough, in larger text, Video and
+           Ensemble have a second line (data-two), and the words that the first has room for are back. */
+        .make-pages:is([data-away="1"], [data-away="2"], [data-away="3"]) .make-pages-pager .make-pages-word,
+        .make-pages:is([data-away="2"], [data-away="3"]) #make-add-page .make-pages-word,
+        .make-pages[data-away="3"] #make-grid .make-pages-word { display: none; }
+
+        /* The squares that Grid opens, each a place for a card: the block up to the one pointed at is the grid it chooses.
+           They touch each other, so that no press falls between two, and each is drawn a little smaller than it is. A
+           full touch target (44 px) wherever the window has the room for eight, also where there is a mouse: a computer
+           can have a touch screen as well. What is chosen stands over them; in a low window (a phone on its side) beside
+           them, so that they have all of its height. */
+        .grid-chooser { --edge: 6px; --head: 52px; --high: 100vh; --over: var(--head); --beside: 0px;
+            --sq: min(44px, (100vw - 12px - 2 * var(--edge) - var(--beside)) / 8, (var(--high) - 12px - 2 * var(--edge) - var(--over)) / 8);
+            position: fixed; inset: 0 auto auto 0; box-sizing: border-box; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; color: var(--text);
+            background: var(--surface-2); border: 2px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+        @supports (height: 100dvh) { .grid-chooser { --high: 100dvh; } }
+        .grid-chooser::backdrop { background: rgb(15 12 35 / 28%); }
+        .grid-chooser-in { padding: 0 var(--edge) var(--edge); }
+        .grid-chooser-head { display: flex; align-items: center; justify-content: space-between; height: var(--head); padding-left: 4px; }
+        .grid-shown { display: flex; align-items: center; gap: 12px; }
+        .grid-shown > .pi { width: auto; height: 42px; }
+        .grid-shown b { display: inline-flex; align-items: center; gap: 4px; font-size: 1.35rem; font-weight: 800; line-height: 1; }
+        .grid-shown b .pi { width: 20px; height: 20px; color: var(--primary); }
+        #grid-close { display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+        #grid-close .pi { width: 26px; height: 26px; }
+        #grid-close:hover { background: var(--surface-3); }
+        .grid-squares { display: grid; grid-template-columns: repeat(8, var(--sq)); grid-auto-rows: var(--sq); }
+        .grid-squares > button { position: relative; margin: 0; padding: 0; background: none; border: 0; border-radius: 8px; cursor: pointer; }
+        .grid-squares > button::before { content: ''; position: absolute; inset: 7%; box-sizing: border-box; background: var(--surface); border: 2px solid var(--border); border-radius: 24%; }
+        .grid-squares > button.is-in::before { background: var(--pt-lav); border-color: var(--primary); }
+        @media (forced-colors: active) { .grid-squares > button.is-in::before { forced-color-adjust: none; background: Highlight; border-color: Highlight; } }
+        @media (max-height: 430px) and (orientation: landscape) {
+            .grid-chooser { --over: 0px; --beside: var(--head); }
+            .grid-chooser-in { display: flex; padding-top: var(--edge); }
+            .grid-chooser-head { flex-direction: column; width: var(--head); height: auto; padding: 4px 4px 0 0; }
+            .grid-shown { flex-direction: column; }
         }
 
         /* The side tools in one column, as drawn, where the nine of them fit in it at a full touch size (44 px) with
@@ -1932,11 +1971,33 @@
         .make-field { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
         .make-field[hidden] { display: none; }
         /* The Pentatonic box: the box and its word are one touch target. It stands at the tray's end, or in the row over
-           the tray where it would have a row of the tray to itself (keepScaleBoxOffARowOfItsOwn in make-board.ts). */
+           the tray where it would have a row of the tray to itself (layOutControls in make-board.ts). */
         #make-scale-field { min-height: 44px; cursor: pointer; }
+        /* The word box shows one of the words it shows or hides, as the cards write it ("ta di", "do"), on a card's white;
+           struck out, with no white, while they are hidden. The box and its sign are one touch target. */
+        #make-word-field { min-height: 44px; cursor: pointer; }
+        #make-word-says { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; font-size: 1.2rem; white-space: nowrap;
+            color: #6b48e1; background: #fff; border: 2px solid transparent; border-radius: 9px; }
+        #make-word-field[data-set="handsigns"] #make-word-says { color: #d92f42; }
+        #make-word:not(:checked) + #make-word-says { color: var(--text-muted); background: none; border-color: var(--border-strong); text-decoration: line-through; }
+        /* Both boxes the size of the one on Notation's panel. They take no more room: a browser's own are 13 px and 7 px of
+           margin. Unticked they are white: the browser's dark box is hardly told from the panel. */
+        #make-pentatonic, #make-word { flex: none; width: 20px; height: 20px; margin: 0; color-scheme: light; cursor: pointer; }
         .resource-tray > .make-field { align-self: center; }
-        /* A line parts the cards from the boxes at the tray's end, as drawn. */
-        .resource-tray > :is(.tray-card, .tray-gap) + .make-field { margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }
+        /* A line parts the cards from the boxes at the tray's end, as drawn. (The word box is the first of them where the
+           scale's is not shown, or has gone to the row over the tray.) */
+        .resource-tray > :is(.tray-card, .tray-gap) + #make-scale-field { margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }
+        @media (min-width: 601px) {
+            .resource-tray > :is(.tray-card, .tray-gap, #make-scale-field[hidden]) + #make-word-field { margin-left: 6px; padding-left: 18px; border-left: 2px solid var(--border); }
+            /* Beside "Pentatonic", the word box is clear of that word: nearer its own sign than another box's name. */
+            #make-scale-field:not([hidden]) + #make-word-field { margin-left: 14px; }
+        }
+        /* On a phone the word box has no line before it, and it and its sign are 8 px nearer each other than elsewhere. So at
+           360 px, the width of most Android phones, it fits beside the last two cards, and takes no row of its own. */
+        @media (max-width: 600px) {
+            #make-word-field { gap: 4px; }
+            #make-word-says { padding: 0 8px; }
+        }
         .make-field input[type=range] { width: clamp(100px, 13vw, 170px); }
         .make-field output { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
         .make-field select { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 10px; }
@@ -1970,6 +2031,9 @@
         @media (max-width: 600px) {
             .make-kinds { width: 100%; flex-wrap: wrap; }
             .make-kinds > * { flex: 1 1 auto; justify-content: center; text-align: center; }
+            /* From about 530 px Rhythm's five cards fill the tray, and their box stands here: beside the switch, which
+               gives it its room, and not on a row of its own. */
+            .make-kinds:has(+ #make-word-field) { width: auto; flex: 1 1 auto; }
         }
         #btn-make-video { min-height: 44px; }
 
@@ -2062,7 +2126,7 @@
         .stave-switch input::before { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; background: #c9c4fb; border-radius: 50%; }
         .stave-switch input:checked { background: #ffe45e; box-shadow: inset 0 0 0 2px #e0b400; }
         .stave-switch input:checked::before { left: 26px; background: #1a1640; }
-        .stave-check input { width: 20px; height: 20px; margin: 0; accent-color: #a9a3f8; cursor: pointer; }
+        .stave-check input { width: 20px; height: 20px; margin: 0; color-scheme: light; accent-color: #a9a3f8; cursor: pointer; }
         /* In the system's own colours a ground is not drawn, and these are told from the page by theirs alone: the keys and the
            buttons under them have an edge, and the switch, which is nothing but its grounds, is the system's own tick box. */
         @media (forced-colors: active) {
@@ -2515,12 +2579,12 @@
         .audio-panel-head #audio-status { margin: 0; }
         /* Where the panel scrolls inside itself (the Result view's two columns, whose condition this is), the row stays
            in sight over what scrolls under it, and a setting the keyboard reaches is brought clear of the row: by
-           96 px, which is the row at its tallest, with the longest thing the line says on two lines under the name.
+           116 px, which is the row at its tallest, with the longest thing the line says on three lines under the name.
            Where it is the page that scrolls, the row goes with the panel: the line is then just above the Sound and
            the Key. */
         @media (min-width: 900px) and (min-height: 540px) {
             .audio-panel-head { position: sticky; top: 0; }
-            #audio-settings-details { scroll-padding-top: 96px; }
+            #audio-settings-details { scroll-padding-top: 116px; }
         }
         .audio-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; color: var(--text); }
         .audio-panel .make-field { flex-wrap: wrap; min-height: 44px; }
@@ -3613,11 +3677,11 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: var(--primary-text); font-size: 0.9rem;">1. Choose your cards</strong>
-                Press a card over the board to put it in the next empty slot. Where a card is a note that can be held, choose how long the next card is held first.
+                Press a card over the board to put it in the next empty slot. Where a card is a note that can be held, choose how long the next card is held first. Where there is a small box marked &ldquo;ta di&rdquo; or &ldquo;do&rdquo; after the cards, it shows the words on them or hides them.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #34a853; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #34a853; font-size: 0.9rem;">2. Change the board</strong>
-                Press a card on the board to choose it; Delete takes it off. Add page starts another page.
+                Press a card on the board to choose it; Delete takes it off. Grid sets how many cards go across the page and how many down, before you start or at any time: the cards keep their order. Add page starts another page.
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #fbbc04; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #fbbc04; font-size: 0.9rem;">3. Video</strong>
@@ -3795,9 +3859,10 @@
                          note the stave writes for it (make-board.ts draws it). The length is written on the tile. -->
                     <label class="make-field" id="make-beats-field" for="make-beats" title="Note length" hidden><span class="vh">Note length</span><span id="make-beats-note" class="make-note" aria-hidden="true"></span>
                         <select id="make-beats"><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></label>
-                    <!-- Hand signs only: show the hands with or without the solfege word. One kind on the board at a time.
-                         It stands at the tray's end, after the Pentatonic box, where it fits there. -->
-                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span>Show the word</span></label>
+                    <!-- The fruit cards and the hand signs: show them with or without their rhythm syllables, or their
+                         word. One kind on the board at a time. It stands at the tray's end, after the Pentatonic box, where
+                         it fits there. What it is called and what it shows are filled in by src/workspace/make-board.ts. -->
+                    <label class="make-field" id="make-word-field" for="make-word" hidden><input type="checkbox" id="make-word" checked><span id="make-word-says" aria-hidden="true"></span></label>
                 </div>
                 <!-- A tray of cards over the page, for a board made from an area's own cards: a click drops the card into
                      the next empty slot of the page under it. Filled by src/workspace/make-board.ts, shown only while one is
@@ -3813,6 +3878,12 @@
                      the video. Its three page buttons do what the side tools' own do (index.tsx), which are not shown while
                      a board of cards is on show; the count is the page's own count. -->
                 <div id="make-pages" class="make-pages" hidden>
+                    <!-- The page itself: how many cards go across it and down, shown in small, which the button opens the
+                         squares for (src/workspace/grid-chooser.ts); and before it, where the bar has no room, the note's
+                         length. -->
+                    <span id="make-pages-start" class="make-pages-start">
+                        <button id="make-grid" class="make-pages-btn" type="button" title="Grid" aria-label="Grid" aria-description="" aria-haspopup="dialog"><span id="make-grid-ico" class="make-pages-ico"></span><span class="make-pages-word">Grid</span></button>
+                    </span>
                     <div class="make-pages-turn" role="group" aria-label="Pages">
                         <span class="make-pages-pager">
                             <button id="make-prev" class="make-pages-btn" type="button" title="Previous page" aria-label="Previous page" aria-description=""><span class="make-pages-ico"><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-page-prev"/></svg></span><span class="make-pages-word">Prev pg</span></button>
@@ -4798,6 +4869,19 @@
             </div>
         </div>
     </div>
+
+    <!-- The grid of a board of cards: a square for each number of cards across and down, made and answered by
+         src/workspace/grid-chooser.ts. What it shows of the one pointed at (the page in small, and the two numbers) is
+         said by the squares' own names. -->
+    <dialog id="grid-chooser" class="grid-chooser" aria-label="Grid: how many cards across, and how many down">
+        <div class="grid-chooser-in">
+            <div class="grid-chooser-head">
+                <span id="grid-shown" class="grid-shown" aria-hidden="true"></span>
+                <button id="grid-close" type="button" title="Close" aria-label="Close" aria-description=""><svg class="pi" aria-hidden="true" focusable="false"><use href="#pi-clear"/></svg></button>
+            </div>
+            <div id="grid-squares" class="grid-squares" role="group" aria-label="Cards across and down"></div>
+        </div>
+    </dialog>
 
     <!-- Practise the rhythm (Notation's Create): the tune's rhythm over the stave, opened by the stave panel's Practise.
          Its first line is the two ways to practise a tune, and the pitch's view has the same line in the same place.

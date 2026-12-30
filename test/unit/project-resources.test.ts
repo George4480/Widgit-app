@@ -2,11 +2,11 @@
 // under `resources`, what is left out, and that a board's project carries it from the compiler to the file and back.
 import { describe, expect, it } from 'vitest';
 import {
-    FORMAT_VERSION, SET_KINDS, boardResourceOf, buildModel, differences, migrate, parseSave, readResources, resourceProblem,
+    FORMAT_VERSION, IN_A_KEY, SET_KINDS, boardResourceOf, buildModel, differences, migrate, parseSave, readResources, resourceProblem,
     serialize, type BoardResource, type Issue,
 } from '../../src/project';
 import { compileBoard, type BoardPage } from '../../src/teach/compile-board';
-import { RESOURCE_SETS } from '../../src/teach/resource-sets';
+import { CARD_NOTES, RESOURCE_SETS } from '../../src/teach/resource-sets';
 
 const PIC = 'data:image/png;base64,iVBORw0KGgo';
 const tile = (x: number, card: string, beats?: number) => ({ x, y: 100, width: 150, height: 150, picture: `${PIC}${card}`, card, ...(beats ? { beats } : {}) });
@@ -116,15 +116,25 @@ describe('the music a board was made with', () => {
         }
     });
 
-    it('says what can still be done without the music: rhythm cards are known by their pictures, held cards only by the music (KD88)', () => {
+    it('says what can still be done without the music, and what went with it: cards are known by their pictures, their tempo and key by nothing else; a tune written on the stave only by the music (KD88)', () => {
         const said = (raw: unknown) => { const issues: Issue[] = []; readResources([raw], issues); return issues.map((i) => i.message); };
-        expect(said({ ...tune(), set: 'syllables' })).toEqual(['The music this board was made with could not be used (its music is a tune, but it was made '
-            + 'from cards for a rhythm), so it was left out; its audio can be made again from its cards, on the Audio panel in Create.']);
-        expect(said({ ...rhythm(), set: 'handsigns' })).toEqual(['The music this board was made with could not be used (its music is a rhythm, but it was made '
+        // The sets whose tune sounds in a key the teacher chooses are the ones whose cards are points of the scale.
+        expect(IN_A_KEY).toEqual(RESOURCE_SETS.filter((s) => s.cards.every((c) => Object.hasOwn(CARD_NOTES, c.id))).map((s) => s.id));
+        const AGAIN = 'under Audio, on the page in Create that has its cards, and its audio is made again.';
+        for (const set of ['syllables', 'rhythm']) {
+            expect(said({ ...tune(), set }), set).toEqual(['The music this board was made with could not be used (its music is a tune, but it was made '
+                + `from cards for a rhythm), so it was left out, its tempo with it. Change it ${AGAIN}`]);
+        }
+        for (const set of ['pitch', 'handsigns', 'pitches']) {
+            expect(said({ ...rhythm(), set }), set).toEqual(['The music this board was made with could not be used (its music is a rhythm, but it was made '
+                + `from cards for a tune), so it was left out, ${set === 'pitches' ? 'its tempo with it. Change it' : 'its tempo and key with it. Change them'} ${AGAIN}`]);
+        }
+        expect(said({ ...rhythm(), set: 'notation' })).toEqual(['The music this board was made with could not be used (its music is a rhythm, but it was made '
             + 'from cards for a tune), so it was left out, and without it this board\'s audio cannot be made again from its cards.']);
         // Left out for another reason, the same is said of the same cards.
-        expect(said({ ...rhythm(), definition: tune().definition })).toEqual([expect.stringMatching(/^The music this board was made with could not be used \(its music is not valid .+\), so it was left out; its audio can be made again from its cards, on the Audio panel in Create\.$/)]);
-        expect(said({ ...tune(), sound: { beat: true } })).toEqual([expect.stringMatching(/\(its sound is not named\), so it was left out, and without it this board's audio cannot be made again from its cards\.$/)]);
+        expect(said({ ...rhythm(), definition: tune().definition })).toEqual([expect.stringMatching(/^The music this board was made with could not be used \(its music is not valid .+\), so it was left out, its tempo with it\. Change it under Audio, .+ made again\.$/)]);
+        expect(said({ ...tune(), sound: { beat: true } })).toEqual([expect.stringMatching(/\(its sound is not named\), so it was left out, its tempo and key with it\. Change them under Audio, .+ made again\.$/)]);
+        expect(said({ ...stave(), sound: { beat: true } })).toEqual([expect.stringMatching(/\(its sound is not named\), so it was left out, and without it this board's audio cannot be made again from its cards\.$/)]);
         // Of cards this build does not know, or does not name, nothing is promised.
         for (const set of ['wind-chimes', 'constructor', '', undefined]) {
             expect(said({ ...rhythm(), set, definition: tune().definition }), String(set)).toEqual([expect.stringMatching(/\), so it was left out\.$/)]);

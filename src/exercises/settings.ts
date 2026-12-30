@@ -12,7 +12,7 @@ export interface Settings {
     // What is seen.
     /** Light each card as it sounds. */
     readonly light: boolean;
-    /** Show the word on the cards that can be shown without one: the hand signs' words and the stave notes' pitches. */
+    /** Show the word on the cards that can be shown without one: the hand signs' words, the fruit cards' rhythm syllables and the stave notes' pitches. */
     readonly words: boolean;
     // What is heard.
     /** Offer "Hear it again" before answering. */
@@ -69,7 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export { TEACHING_SETTINGS_KEY as SETTINGS_KEY } from '../ui/reduce-animation';
 
 // A stave note is always black. A record kept before 17 December 2026 may still say "staveColour" (the bells' colours on
-// the stave, with do on C), or "colour" before that: neither is read. A bell's colour is a scale point, and do is scale
+// the stave as if every tune were in C), or "colour" before that: neither is read. A bell's colour is a scale point, and do is scale
 // point 1 wherever the key puts it, so it is no colour of a note on the stave, which is a pitch.
 const SWITCHES = ['light', 'words', 'hearAgain', 'replayAnswer', 'readingSound', 'changeKey', 'countIn', 'bySpeed'] as const;
 

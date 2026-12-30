@@ -14,6 +14,7 @@
 // setting the file does not hold (or holds as null) takes its default unsaid.
 
 import type { GridConfig, ScaffoldConfig, StyleConfig } from '../types';
+import { FIRST_GRID, readGrid, readRunsOn } from '../geometry/board-grid';
 import { clampWordBand, levelMaskMode, WORD_BAND_DEFAULT, WORD_BAND_MAX, WORD_BAND_MIN } from '../scaffold';
 import { hasOwn, isRecord } from './guards';
 import { issueWarning, type Issue } from './issues';
@@ -229,7 +230,21 @@ export function normalizeGrid(saved: unknown, issues: Issue[] = [], path = 'grid
     if (saved !== undefined && saved !== null && !isRecord(saved)) {
         issues.push(issueWarning('settings.grid', path, 'The grid settings are not readable and have been reset to their defaults.'));
     }
-    return { ...defaultGrid(), ...(isRecord(saved) ? saved : {}) } as GridConfig;
+    const grid = { ...defaultGrid(), ...(isRecord(saved) ? saved : {}) } as GridConfig;
+    // The grid of a board made from cards: one that is not a grid is left out, which is the first one, and said.
+    if (hasOwn(grid, 'board')) {
+        const board = readGrid(grid.board);
+        if (board !== null) {
+            const kept: unknown = grid.board!.runsOn ?? [], runsOn = readRunsOn(kept);
+            if (runsOn === null) settingSaid(issues, `${path}.board.runsOn`, 'Which of the board\'s pages run on from the one before could not be read. The cards are where they were.');
+            grid.board = { ...board, ...(runsOn?.length ? { runsOn } : {}) };
+        } else {
+            const held = grid.board !== null;
+            delete grid.board;
+            if (held) settingSaid(issues, `${path}.board`, `How many cards go across the board and down could not be read, so it is ${FIRST_GRID.across} across and ${FIRST_GRID.down} down. The cards are where they were.`);
+        }
+    }
+    return grid;
 }
 
 /**

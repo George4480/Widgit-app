@@ -246,7 +246,7 @@ test.describe('Use in Ensemble: a board goes straight from a Create page to a pi
         await (await chooser).setFiles([{ name: 'mine.png', mimeType: 'image/png', buffer: makePng(120, 120, () => [200, 60, 60]) }]);
         await expect.poll(async () => (await hook(page, 'getPages'))[0].tiles.length).toBe(2);
         const tab = await pressForTab(context, () => sendFromCards(page).click());
-        await expect(told(tab)).toHaveText('"Fruit" is added: a copy of your board. Your own picture on it is not in the piece.');
+        await expect(told(tab)).toHaveText('"Fruit" is added: a copy of your board. A picture on it could not be read as a card, so it is not in the piece.');
         await expect(heads(tab)).toHaveCount(1);
     });
 });
@@ -309,7 +309,7 @@ test.describe('the Ensemble page takes what was sent, once, and trusts none of i
 
     test('a board with pictures of the teacher\'s own says how many did not come; when it was sent is kept with the part', async ({ page }) => {
         await ensemble(page, { sent: sentText(2) });
-        await expect(told(page)).toHaveText('"Fruit" is added: a copy of your board. Your 2 own pictures on it are not in the piece.');
+        await expect(told(page)).toHaveText('"Fruit" is added: a copy of your board. 2 pictures on it could not be read as cards, so they are not in the piece.');
         expect((await kept(page))!.parts[0].from).toMatchObject({ set: 'rhythm', on: WHEN });
         // It was a step. Undone, the start's words for a teacher with no board yet point at the same button.
         await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();

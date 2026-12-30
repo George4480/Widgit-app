@@ -1,5 +1,6 @@
 // The grid a "make your own" board is laid out on (src/geometry/grid-slots.ts) and the cards a tray offers
 // (src/teach/resource-sets.ts).
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BOARD_GRID, boxesOverlap, firstFreeCell, gridCells, nextFreeSlot, nextFreeSlots, rowAcross, slotClearOf } from '../../src/geometry/grid-slots';
 import { HAND_RESOURCES, NOTATION_RESOURCES, PITCH_RESOURCES, RESOURCE_SETS, resourceSetFor, RHYTHM_RESOURCES, SYLLABLE_RESOURCES } from '../../src/teach/resource-sets';
@@ -227,13 +228,33 @@ describe('resource sets', () => {
         expect(RESOURCE_SETS.map((s) => s.title)).toEqual(['Rhythm cards', 'Syllable cards', 'Bell cards', 'Hand sign cards', 'Stave cards', 'Written note cards']);
     });
     it('a set with a wordless picture for each card has a file for each of them', () => {
-        expect(HAND_RESOURCES.bare).toBe(true);
-        expect(NOTATION_RESOURCES.bare).toBe(true);
-        for (const card of [...HAND_RESOURCES.cards, ...NOTATION_RESOURCES.cards]) expect(Object.hasOwn(CARD_FILES, `${card.id}-bare`), `a wordless picture file for ${card.id}`).toBe(true);
-        for (const set of RESOURCE_SETS.filter((s) => s !== HAND_RESOURCES && s !== NOTATION_RESOURCES)) expect(set.bare, set.id).toBeUndefined();
+        const bare = [RHYTHM_RESOURCES, HAND_RESOURCES, NOTATION_RESOURCES];
+        for (const set of bare) {
+            expect(set.bare, set.id).toBe(true);
+            for (const card of set.cards) expect(Object.hasOwn(CARD_FILES, `${card.id}-bare`), `a wordless picture file for ${card.id}`).toBe(true);
+        }
+        for (const set of RESOURCE_SETS.filter((s) => !bare.includes(s))) {
+            expect(set.bare, set.id).toBeUndefined();
+            for (const card of set.cards) expect(Object.hasOwn(CARD_FILES, `${card.id}-bare`), `no wordless picture of ${card.id}, which no page asks for`).toBe(false);
+        }
+        // The box that shows or hides the word shows one of the words the cards have; Notation's is on the stave's own panel.
+        expect(bare.map((s) => s.bareSign)).toEqual(['ta di', 'do', undefined]);
         // Only the stave cards say how long they are held somewhere other than the top left (their clef is there).
         expect(RESOURCE_SETS.filter((s) => s.badge === 'top-right')).toEqual([NOTATION_RESOURCES]);
     });
+    it('every card file is 1024 px square: a picture of another size on a saved board is told to be no card by that alone (card-pictures.ts)', () => {
+        const sizeOf = (jpeg: Uint8Array): number[] => {
+            for (let i = 2; i < jpeg.length; i += 2 + jpeg[i + 2] * 256 + jpeg[i + 3]) {
+                // The frame's own segment (SOF0 to SOF2) has its height and then its width.
+                if (jpeg[i] === 0xff && jpeg[i + 1] >= 0xc0 && jpeg[i + 1] <= 0xc2) return [jpeg[i + 7] * 256 + jpeg[i + 8], jpeg[i + 5] * 256 + jpeg[i + 6]];
+            }
+            return [];
+        };
+        const files = readdirSync('src/teach/cards').filter((name) => name.endsWith('.jpg'));
+        expect(files.length).toBe(Object.keys(CARD_FILES).length);
+        for (const name of files) expect(sizeOf(readFileSync(`src/teach/cards/${name}`)), name).toEqual([1024, 1024]);
+    });
+
     it('ids are unique and an unknown area has no set', () => {
         expect(new Set(RESOURCE_SETS.map((s) => s.id)).size).toBe(RESOURCE_SETS.length);
         expect(resourceSetFor('rhythm')).toBe(RHYTHM_RESOURCES);

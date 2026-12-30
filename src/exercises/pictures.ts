@@ -1,13 +1,13 @@
-// The picture of a card in an activity: the card's file (src/workspace/card-art.ts), the hand sign without its word when
-// the words are off, or a card drawn as it is needed (src/notation/stave.ts): a stave card, with or without its pitch,
-// or a pitch card.
+// The picture of a card in an activity: the card's file (src/workspace/card-art.ts), a hand sign without its word or a
+// fruit card without its rhythm syllables when the words are off, or a card drawn as it is needed (src/notation/stave.ts):
+// a stave card, with or without its pitch, or a pitch card.
 
 import { CARD_FILES } from '../workspace/card-art';
 import { drawGhostNote, drawPitchCard, drawStaveCard, type StaveNote } from '../notation/stave';
 import { pictureId, type Look } from './model';
 
 export interface PictureOptions {
-    /** The hand signs' words and the stave notes' pitches. */
+    /** The hand signs' words, the fruit cards' rhythm syllables and the stave notes' pitches. */
     readonly words: boolean;
 }
 

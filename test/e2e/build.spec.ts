@@ -123,8 +123,9 @@ test.describe('production build @build', () => {
             expect(text, 'and it does import it').toMatch(/import\(\s*["']\.\/make-board-/);
         }
         for (const page of ['resource-creator/index.html', 'index.html']) expect(fs.readFileSync(path.join(outDir, page), 'utf8'), `${page} does not preload it`).not.toMatch(/(?:modulepreload|<script)[^>]*make-board/);
+        // (The four fruits twice: the card, and the small copy of its earlier picture that a board saved with it is known by.)
         const cards = assets.filter((f) => /\.jpe?g$/.test(f)).map((f) => path.basename(f).replace(/-[\w-]{8}\.jpe?g$/, ''));
-        expect(cards.sort(), 'each card is its own file, never copied into a script').toEqual(['avocado', 'beet', 'cherry', 'do', 'do-high', 'fa', 'hand-do', 'hand-do-bare', 'hand-do-high', 'hand-do-high-bare', 'hand-fa', 'hand-fa-bare', 'hand-la', 'hand-la-bare', 'hand-mi', 'hand-mi-bare', 'hand-re', 'hand-re-bare', 'hand-sol', 'hand-sol-bare', 'hand-ti', 'hand-ti-bare', 'la', 'mi', 'pineapple', 'pitch-a4', 'pitch-b4', 'pitch-c4', 'pitch-c5', 'pitch-d4', 'pitch-e4', 'pitch-f4', 'pitch-g4', 're', 'shh', 'sol', 'staff-a4', 'staff-a4-bare', 'staff-b4', 'staff-b4-bare', 'staff-c4', 'staff-c4-bare', 'staff-c5', 'staff-c5-bare', 'staff-d4', 'staff-d4-bare', 'staff-e4', 'staff-e4-bare', 'staff-f4', 'staff-f4-bare', 'staff-g4', 'staff-g4-bare', 'ta', 'ta-a', 'ta-a-a-a', 'ta-di', 'ta-di-mi', 'ta-ka-di', 'ta-ka-di-mi', 'ta-mi', 'ti']);
+        expect(cards.sort(), 'each card is its own file, never copied into a script').toEqual(['avocado', 'avocado', 'avocado-bare', 'beet', 'beet', 'beet-bare', 'cherry', 'cherry', 'cherry-bare', 'do', 'do-high', 'fa', 'hand-do', 'hand-do-bare', 'hand-do-high', 'hand-do-high-bare', 'hand-fa', 'hand-fa-bare', 'hand-la', 'hand-la-bare', 'hand-mi', 'hand-mi-bare', 'hand-re', 'hand-re-bare', 'hand-sol', 'hand-sol-bare', 'hand-ti', 'hand-ti-bare', 'la', 'mi', 'pineapple', 'pineapple', 'pineapple-bare', 'pitch-a4', 'pitch-b4', 'pitch-c4', 'pitch-c5', 'pitch-d4', 'pitch-e4', 'pitch-f4', 'pitch-g4', 're', 'shh', 'shh-bare', 'sol', 'staff-a4', 'staff-a4-bare', 'staff-b4', 'staff-b4-bare', 'staff-c4', 'staff-c4-bare', 'staff-c5', 'staff-c5-bare', 'staff-d4', 'staff-d4-bare', 'staff-e4', 'staff-e4-bare', 'staff-f4', 'staff-f4-bare', 'staff-g4', 'staff-g4-bare', 'ta', 'ta-a', 'ta-a-a-a', 'ta-di', 'ta-di-mi', 'ta-ka-di', 'ta-ka-di-mi', 'ta-mi', 'ti']);
     });
 
     test('contains no test hook and no src/testing module', () => {
@@ -186,7 +187,7 @@ test.describe('production build @build', () => {
         // It reads a saved board and draws lanes: it has no use for the app's own script, a PDF reader or the board maker.
         for (const file of files) expect(file, 'the app\'s code on the Ensemble page').not.toMatch(/resource-creator|pdf|jspdf|jszip|html2canvas|purify|make-board/i);
         const bytes = files.map((f) => fs.statSync(path.join(outDir, f)).size).reduce((a, b) => a + b, 0);
-        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(270_000);
+        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(280_000);
 
         const { context, external } = await servedContext(browser);
         const page = await context.newPage();

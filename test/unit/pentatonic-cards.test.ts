@@ -9,7 +9,7 @@ import { RESOURCE_SETS, cardDegree, outsidePentatonic, resourceSetFor } from '..
 const set = (id: string) => resourceSetFor(id)!;
 
 describe('the cards the pentatonic scale leaves out', () => {
-    it('a card that is a note is a degree of the scale: a bell or a hand sign by its own scale point, a written note with do on C', () => {
+    it('a card that is a note is a degree of the scale: a bell or a hand sign by its own scale point, a written note in the key of C', () => {
         expect(set('pitch').cards.map((c) => cardDegree(c.id))).toEqual([1, 2, 3, 4, 5, 6, 7, 1]);
         expect(set('handsigns').cards.map((c) => cardDegree(c.id))).toEqual([1, 2, 3, 4, 5, 6, 7, 1]);
         expect(set('pitches').cards.map((c) => cardDegree(c.id))).toEqual([1, 2, 3, 4, 5, 6, 7, 1]);
