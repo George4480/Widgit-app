@@ -22,7 +22,7 @@ import { RELEASE_TUNE, cardBoard, savedName, staveBoard, tuneOfSteps } from '../
 const DRUM = cardBoard('drum.json', 'syllables', [['ta'], ['ta-di'], ['ta-a']], { title: 'My Syllable board', tempo: 72, instrument: 'drum', countIn: 2 }).music;
 /** Fruit: beet, cherry, a Shh, avocado. Four beats. */
 const FRUIT = cardBoard('fruit.json', 'rhythm', [['beet'], ['cherry'], ['shh'], ['avocado']], { title: 'My Rhythm board' }).music;
-/** Bells: do and sol, two beats each, do on C. */
+/** Bells: do and sol, two beats each, in the key of C. */
 const BELLS = cardBoard('bells.json', 'pitch', [['do', 2], ['sol', 2]], { title: 'My Pitch board' }).music;
 const HANDS = cardBoard('hands.json', 'handsigns', [['hand-do', 1], ['hand-mi', 1], ['hand-do-high', 2]], { title: 'My Hand sign board' }).music;
 /** Written note cards: C, E, G. */
@@ -64,7 +64,7 @@ describe('bringing a board in', () => {
         expect(arr).toMatchObject({ id: 'piece-abc', title: PIECE_TITLE, tempo: 72, countIn: 2, time: null, beat: true });
         expect(arr.parts).toHaveLength(1);
         expect(arr.parts[0]).toMatchObject({
-            id: 'part-1', name: 'drum', entry: { at: 0, whenShorter: 'once' }, shown: { as: 'cards', set: 'syllables' },
+            id: 'part-1', name: 'drum', entry: { at: 0, whenShorter: 'once' }, shown: { as: 'line' },
             sound: { voice: 'drum', volume: 100, muted: false, solo: false },
             from: { set: 'syllables', file: 'drum.json', on: '2026-12-28T10:00:00.000Z' },
         });
@@ -72,7 +72,7 @@ describe('bringing a board in', () => {
         // With nothing said of the piece or the file, it is still a piece.
         const plain = done(addPart(null, DRUM));
         expect(plain.id).toBe('my-piece');
-        expect(plain.parts[0].name).toBe('Syllables');
+        expect(plain.parts[0].name).toBe('Rhythm');
         expect(plain.parts[0].from).not.toHaveProperty('file');
         expect(plain.parts[0].from).not.toHaveProperty('on');
     });
@@ -153,7 +153,7 @@ describe('bringing a board in', () => {
 describe('what a part is called', () => {
     /** Each kind of board: one under the title Create gives every board of its kind, that title, and what it is called here. */
     const KINDS: readonly (readonly [BoardResource, string, string])[] = [
-        [DRUM, 'My Syllable board', 'Syllables'], [FRUIT, 'My Rhythm board', 'Fruit'], [BELLS, 'My Pitch board', 'Bells'], [HANDS, 'My Hand sign board', 'Hand signs'],
+        [DRUM, 'My Syllable board', 'Rhythm'], [FRUIT, 'My Rhythm board', 'Fruit'], [BELLS, 'My Pitch board', 'Bells'], [HANDS, 'My Hand sign board', 'Hand signs'],
         [NOTES, 'My Pitch card board', 'Note cards'], [TUNE, 'My Notation board', 'Tune'],
     ];
     /** The name Save gives a board's file, before its ending (the browser test of a board saved in Create checks it is the app's). */
@@ -179,14 +179,25 @@ describe('what a part is called', () => {
         expect(nameFor(titled('Year 3 claves'), 'Samba_drums_project.json')).toBe('Samba drums');
         expect(nameFor(DRUM, 'Year_3_claves_project.json')).toBe('Year 3 claves');
         // No kind's usual title is a name of a board's own, on whichever kind of board it is found.
-        expect(nameFor(DRUM, 'My_Pitch_board_project.json')).toBe('Syllables');
-        expect(nameFor(DRUM, '_project.json')).toBe('Syllables');
+        expect(nameFor(DRUM, 'My_Pitch_board_project.json')).toBe('Rhythm');
+        expect(nameFor(DRUM, '_project.json')).toBe('Rhythm');
+    });
+
+    it('the file of a project with no title yet, which Save can only call "see-song", says nothing: the part is called by its board\'s title or by what it is', () => {
+        const FILES = ['see-song_project.json', 'see-song.seesong', 'see-song_project (2).json', 'see-song (1).seesong'];
+        for (const file of FILES) {
+            for (const [board, , kind] of KINDS) expect(nameFor(board, file), `${kind} from ${file}`).toBe(kind);
+            expect(nameFor(titled('Year 3 claves'), file)).toBe('Year 3 claves');
+        }
+        // A board a teacher has called that is called that.
+        expect(nameFor(titled('See Song'), `${savedAs('See Song')}_project.json`)).toBe('See Song');
+        expect(nameFor(DRUM, 'See Song at home.json')).toBe('See Song at home');
     });
 
     it('with no file to go by, the board\'s own title, where it is a name of its own', () => {
         expect(nameFor(titled('Year 3 claves'))).toBe('Year 3 claves');
         expect(nameFor(titled('  Year 3   claves '))).toBe('Year 3 claves');
-        expect(nameFor(titled('  My  Syllable board '))).toBe('Syllables');
+        expect(nameFor(titled('  My  Syllable board '))).toBe('Rhythm');
         expect(nameFor(titled('x'.repeat(NAME_MOST + 20)))).toBe('x'.repeat(NAME_MOST));
         // A file with a name of its own is what a teacher called this copy: it is used before the title.
         expect(nameFor(titled('Year 3 claves'), 'Group B.json')).toBe('Group B');
@@ -492,20 +503,36 @@ describe('how a part is shown', () => {
     const ALL = pieceOf([DRUM, 'drum.json'], [FRUIT, 'fruit.json'], [BELLS, 'bells.json'], [HANDS, 'hands.json'], [NOTES, 'notes.json'], [TUNE, 'My Notation board.json'], [SCALE, 'scale.json']);
 
     it('each part is offered the ways its own music has the cards or the notes for, and the way it is shown now is among them', () => {
-        // A rhythm with a held sound has syllables for it and no fruit; one of fruit's own shapes has both.
-        expect(choices(ALL, 'part-1')).toEqual(['Syllables']);
-        expect(choices(ALL, 'part-2')).toEqual(['Syllables', 'Fruit characters']);
-        // Scale points with do on C are also the pitches C to high C.
-        expect(choices(ALL, 'part-3')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Written note cards', 'Stave cards']);
-        expect(choices(ALL, 'part-4')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Written note cards', 'Stave cards']);
+        // Every rhythm the cards make can be written on a line. One with a held sound has syllables for it and no fruit; one
+        // of fruit's own shapes has both.
+        expect(choices(ALL, 'part-1')).toEqual(['Notes on a line', 'Syllables']);
+        expect(choices(ALL, 'part-2')).toEqual(['Notes on a line', 'Syllables', 'Fruit characters']);
+        // Scale points in the key of C are also the pitches C to high C.
+        expect(choices(ALL, 'part-3')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Stave cards']);
+        expect(choices(ALL, 'part-4')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Stave cards']);
         // Written pitches have no do: no bells and no hand signs.
         expect(choices(ALL, 'part-5')).toEqual(['The stave', 'Syllables', 'Written note cards', 'Stave cards']);
         // The tune in G: each note is the bell of its scale point, as the three lanes of a tune show it (the F sharp under
         // do is ti). It has an F sharp, which no card of written pitches has.
         expect(choices(ALL, 'part-6')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs']);
         // The tune in C from C to high C has a card of every kind for every note.
-        expect(choices(ALL, 'part-7')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Written note cards', 'Stave cards']);
+        expect(choices(ALL, 'part-7')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Stave cards']);
         for (const p of ALL.parts) expect(shownChoices(ALL, p).some((c) => sameLane(c.shown, p.shown)), p.name).toBe(true);
+    });
+
+    it('written note cards, which are pitch names alone, are offered where no other part is do re mi, and to a part that is set so already', () => {
+        const WITH = 'Written note cards';
+        const without = (...ids: string[]) => ids.reduce((arr, id) => done(removePart(arr, id)), ALL);
+        // One other part in bells or hand signs is enough; that part itself may be shown so, since it is then neither.
+        expect(choices(without('part-4'), 'part-7')).not.toContain(WITH);
+        expect(choices(without('part-3'), 'part-7')).not.toContain(WITH);
+        expect(choices(without('part-4'), 'part-3')).toContain(WITH);
+        expect(choices(without('part-3'), 'part-4')).toContain(WITH);
+        expect(choices(without('part-3', 'part-4'), 'part-7')).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', WITH, 'Stave cards']);
+        // It stays in the list of a part that has it, whatever comes beside it: what is chosen is always there to be seen.
+        expect(choices(ALL, 'part-5')).toContain(WITH);
+        expect(done(setShown(ALL, 'part-5', { as: 'cards', set: 'notation' })).parts[4].shown).toEqual({ as: 'cards', set: 'notation' });
+        expect(choices(done(setShown(ALL, 'part-5', { as: 'cards', set: 'notation' })), 'part-5')).not.toContain(WITH);
     });
 
     it('every way offered can be drawn, and choosing it changes only how the part is shown', () => {
@@ -526,6 +553,7 @@ describe('how a part is shown', () => {
         expect(whyNot(setShown(ALL, 'part-1', { as: 'stave', colours: false, names: true }))).toBe('"drum" is a rhythm: it has no pitches to write on the stave.');
         expect(whyNot(setShown(ALL, 'part-1', { as: 'cards', set: 'pitch' }))).toBe('"drum" is a rhythm, and these cards are not rhythm cards.');
         expect(whyNot(setShown(ALL, 'part-1', { as: 'cards', set: 'rhythm' }))).toBe('"drum" has a rhythm these cards have no card for (2 beats with one sound).');
+        expect(whyNot(setShown(ALL, 'part-3', { as: 'line' }))).toBe('"bells" is a tune: a line has no places for its pitches.');
         expect(whyNot(setShown(ALL, 'part-5', { as: 'cards', set: 'pitch' }))).toBe('"notes" is written pitches, which have no do, so it has no bells.');
         expect(whyNot(setShown(ALL, 'part-6', { as: 'cards', set: 'pitches' }))).toBe('A note of "Tune" has no card among these: they are the pitches from middle C up to the C above, with no sharps or flats.');
         // Scale points laid on a board are the bells they were: one above the high do has no bell.
@@ -548,6 +576,26 @@ describe('how a part is shown', () => {
         expect(sameLane({ as: 'cards', set: 'pitch' }, { as: 'cards', set: 'handsigns' })).toBe(false);
         expect(sameLane({ as: 'stave', colours: false, names: true }, { as: 'cards', set: 'notation' })).toBe(false);
         expect(sameLane({ as: 'cards', set: 'notation' }, { as: 'stave', colours: false, names: true })).toBe(false);
+        expect(sameLane({ as: 'line' }, { as: 'line' })).toBe(true);
+        for (const other of [{ as: 'cards', set: 'syllables' }, { as: 'stave', colours: false, names: true }] as const) {
+            expect([sameLane({ as: 'line' }, other), sameLane(other, { as: 'line' })], other.as).toEqual([false, false]);
+        }
+    });
+
+    it('a piece says the version that what is in it needs: 2 from when a rhythm is first on a line until none is, and 1 with none', () => {
+        const inCards = done(setShown(pieceOf([DRUM, 'drum.json']), 'part-1', { as: 'cards', set: 'syllables' }));
+        expect([pieceOf([DRUM, 'drum.json']).version, inCards.version, pieceOf([FRUIT, 'fruit.json'], [BELLS, 'bells.json']).version]).toEqual([2, 1, 1]);
+        // Brought in beside others, copied, taken out: whatever the step, and whichever part it is done to.
+        const both = done(addPart(inCards, DRUM, { file: 'again.json' }));
+        expect([both.version, both.parts.map((p) => p.shown.as)]).toEqual([2, ['cards', 'line']]);
+        expect(done(duplicatePart(both, 'part-1')).version).toBe(2);
+        expect(done(removePart(both, 'part-2')).version).toBe(1);
+        expect(done(removePart(both, 'part-1')).version).toBe(2);
+        expect(done(setTempo(inCards, 90)).version).toBe(1);
+        // An older piece's rhythm put on a line and back again is the piece it was, to the letter.
+        const there = done(setShown(inCards, 'part-1', { as: 'line' }));
+        expect(there.version).toBe(2);
+        expect(JSON.stringify(done(setShown(there, 'part-1', { as: 'cards', set: 'syllables' })))).toBe(JSON.stringify(inCards));
     });
 });
 
@@ -600,16 +648,20 @@ describe('the piece\'s name, tempo and time', () => {
 
 describe('what is said of a part', () => {
     it('what it was made as, and how long its own music is', () => {
-        expect(BAND.parts.map(kindWords)).toEqual(['Syllables, 4 beats', 'Tune on the stave, 8 beats', 'Bells, 4 beats', 'Fruit characters, 4 beats']);
+        // Shown on a line, a rhythm is one, whichever cards it was made of: neither a syllable nor a fruit is in its lane.
+        expect(BAND.parts.map(kindWords)).toEqual(['Rhythm, 4 beats', 'Tune on the stave, 8 beats', 'Bells, 4 beats', 'Fruit characters, 4 beats']);
+        const [drum, , , fruit] = BAND.parts;
+        expect(kindWords(done(setShown(BAND, drum.id, { as: 'cards', set: 'syllables' })).parts[0])).toBe('Syllables, 4 beats');
+        expect(kindWords(done(setShown(BAND, fruit.id, { as: 'line' })).parts[3])).toBe('Rhythm, 4 beats');
         expect(kindWords(pieceOf([HANDS, 'h.json']).parts[0])).toBe('Hand signs, 4 beats');
         // As the list of ways to show a part calls them, and the app does.
         expect(kindWords(pieceOf([NOTES, 'n.json']).parts[0])).toBe('Written note cards, 4 beats');
         expect(shownChoices(BAND, BAND.parts[2]).map((c) => c.label)).toContain('Written note cards');
         const one = cardBoard('one.json', 'syllables', [['ta']], { title: 'My Syllable board' }).music;
-        expect(kindWords(pieceOf([one, 'one.json']).parts[0])).toBe('Syllables, 1 beat');
+        expect(kindWords(done(setShown(pieceOf([one, 'one.json']), 'part-1', { as: 'cards', set: 'syllables' })).parts[0])).toBe('Syllables, 1 beat');
         // A part made from cards this version does not know is still a rhythm or a tune.
         const from = (p: Part, set: string): Part => ({ ...p, from: { ...p.from, set } });
-        expect(kindWords(from(BAND.parts[0], 'spoons'))).toBe('Rhythm, 4 beats');
+        expect(kindWords(from(fruit, 'spoons'))).toBe('Rhythm, 4 beats');
         expect(kindWords(from(BAND.parts[2], 'kazoos'))).toBe('Tune, 4 beats');
         expect(kindWords(from(BAND.parts[2], 'constructor'))).toBe('Tune, 4 beats');
     });

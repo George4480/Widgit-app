@@ -65,6 +65,8 @@ export const SET_KINDS: Readonly<Record<string, BoardResource['kind']>> = {
     rhythm: 'rhythm', syllables: 'rhythm',
     pitch: 'pitch', handsigns: 'pitch', notation: 'pitch', pitches: 'pitch',
 };
+/** Those whose tune sounds in a key the teacher chooses. (A rhythm has none, and a written pitch is itself.) */
+export const IN_A_KEY: readonly string[] = ['pitch', 'handsigns'];
 const music = (kind: BoardResource['kind']) => (kind === 'pitch' ? 'a tune' : 'a rhythm');
 
 /** What makes `raw` unusable as a board's music, in words, or null when it can be used. */
@@ -103,16 +105,18 @@ function cleaned(r: BoardResource): BoardResource {
 }
 
 /**
- * What can still be done once the music a board was made with is left out. A rhythm card is known by its picture, so
- * the Audio panel makes a rhythm board's audio again from the cards on it, at its first settings. A card held as a note
- * shows its note in the video, so it is known only from the music: without it, a board of those cannot have its audio
- * made again. Of cards this build does not know, or does not name, nothing is promised.
+ * What can still be done once the music a board was made with is left out. A card is known by its picture, and how long
+ * a card held as a note is held by what is drawn on it, so the Audio panel makes a board's audio again from the cards on
+ * it. Its tempo, and the key bells and hand signs sounded in, were in the music and nowhere else: the panel has the first
+ * it offers in their place, and that they went is said. A tune written on the stave has no cards, so it is known only from
+ * the music: without it, its audio cannot be made again. Of cards this build does not know, or does not name, nothing is
+ * promised.
  */
 function withoutMusic(raw: unknown): string {
-    const set = isRecord(raw) && isName(raw.set, 40) && Object.hasOwn(SET_KINDS, raw.set) ? SET_KINDS[raw.set] : undefined;
-    if (set === 'rhythm') return '; its audio can be made again from its cards, on the Audio panel in Create';
-    if (set === 'pitch') return ', and without it this board\'s audio cannot be made again from its cards';
-    return '';
+    if (!isRecord(raw) || !isName(raw.set, 40) || !Object.hasOwn(SET_KINDS, raw.set)) return '';
+    return raw.set === 'notation'
+        ? ', and without it this board\'s audio cannot be made again from its cards'
+        : `, its tempo${IN_A_KEY.includes(raw.set) ? ' and key' : ''} with it. Change ${IN_A_KEY.includes(raw.set) ? 'them' : 'it'} under Audio, on the page in Create that has its cards, and its audio is made again`;
 }
 
 /**

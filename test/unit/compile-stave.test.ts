@@ -10,7 +10,7 @@ import {
     MAX_EVENTS, MAX_TUNE_BEATS, NEW_TUNE, STAVE_KEYS, STAVE_PAGE, boxOf, fits, layoutOf, lineBandOf, midiOfStep, staveKeyOf, tuneOf, write,
     type BeatsPerBar, type StaveTune,
 } from '../../src/notation/stave-board';
-import { defaultGrid, defaultScaffold, defaultStyle, migrate, readResources, type Issue } from '../../src/project';
+import { migrate, readResources, type Issue } from '../../src/project';
 import { BoardError, compileBoard } from '../../src/teach/compile-board';
 import { PICTURE_SCALE, compileStave, musicOf, onPictureGrid, stavePlaces, staveMusicOf, type StavePlace } from '../../src/teach/compile-stave';
 
@@ -119,25 +119,6 @@ describe('the video of a tune written on the stave', () => {
         // The lanes can always show a tune as the stave makes it, and say so to the page.
         expect(made.lanes).toEqual({ ok: true, why: '' });
         expect(made.project.currentView).toBe('result-view');
-    });
-
-    it('a board made again keeps the settings it is given, and its marks stay on their boxes', () => {
-        const settings = { style: { ...defaultStyle(), presentationMode: 'spotlight' as const }, grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0.25, view: 'result-view' };
-        const tune = tuneFrom([[C, 1], [D, 1], [E, 1], [F, 1]]);
-        // The video's cues are the boxes, tiles 1 to 4 of the page (its line is tile 0).
-        const order = [1, 2, 3, 4].map((tile) => ({ page: 0, tile }));
-        const none = { entries: [-1, -1, -1], starts: [0, 0, 0], ends: [-1, -1, -1], loopStart: -1, loopEnd: -1 };
-        const again = make(tune, { settings, marks: { round: { start: 1, end: 3 }, canon: { ...none, entries: [2, -1, -1] }, order, list: order } });
-        expect(again.project.styleConfig.presentationMode).toBe('spotlight');
-        expect(again.project.latencyOffset).toBe(0.25);
-        expect(again.project.round).toEqual({ start: 1, end: 3 });
-        expect(again.project.styleConfig.canonEntries).toEqual([2, -1, -1]);
-        expect(again.cleared).toEqual([]);
-        // A mark on the picture of the line, which is no cue, is cleared and said.
-        const lost = make(tune, { marks: { round: { start: 0, end: 1 }, canon: none, order: [{ page: 0, tile: 0 }, ...order.slice(1)], list: order } });
-        expect(lost.project.round).toEqual({ start: -1, end: -1 });
-        expect(lost.cleared).toEqual([{ mark: 'round', why: 'removed' }]);
-        expect(make(tune).project.round).toEqual({ start: -1, end: -1 });
     });
 
     it('opens cleanly, the same each time it is made', () => {

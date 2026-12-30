@@ -30,7 +30,7 @@ describe('a board that is sent is read back as it was', () => {
         expect(fromSent).toEqual({ ...fromFiled, file: undefined });
         expect(fromSent.file).toBeUndefined();
         // Named for the cards it is made of, where there is no file to name it from.
-        expect([nameSent, nameFiled]).toEqual(['Syllables', 'drum']);
+        expect([nameSent, nameFiled]).toEqual(['Rhythm', 'drum']);
     });
 
     it('the text is one line of what it says it is, and nothing but the music, the count and the time', () => {

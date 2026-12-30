@@ -3,16 +3,17 @@
     python3 docs/brand/make-card-art.py docs/brand/rhythm-cards src/teach/cards
     python3 docs/brand/make-card-art.py docs/brand/pitch-cards src/teach/cards
 
-Reads every .jpg in the first folder (the Rhythm cards: beet, cherry, pineapple, avocado, shh; the Pitch cards: do,
-re, mi, fa, sol, la, ti, do-high) and writes the same names to the second. Needs Pillow. With Pillow 13.0.0 it reproduces the committed files byte for byte.
+Reads every .jpg in the first folder (the Rhythm cards: shh and the syllables; the Pitch cards: do, re, mi, fa, sol, la,
+ti, do-high) and writes the same names to the second. Beet, Cherry, Pineapple and Avocado are left out: the app shows them
+without the fruit's name, and make-fruit-cards.py makes their pictures. Needs Pillow. With Pillow 13.0.0 it reproduces the
+committed files byte for byte.
 
 Each supplied card is a 2048 px square: a white rounded frame holding the character, its note shape and its
-syllables, on a lavender plate. The app draws the whole card, so nothing is cut away (the word is part of what a
-child learns from); the card is only scaled down to 1024 px square. That is about what the biggest draws need. Measured
-in the browser, the largest card on the screen is the Spotlight's: about 620 px wide in a 720p export and about 930 px
-in a 1080p one, and the Conveyor's active card is about 480 px at 720p, so a 1024 px copy is never drawn larger than it
-is (a 640 px copy was a little soft in the 1080p Spotlight). The picture is saved as JPEG at quality 88 with
-full-resolution colour (no chroma subsampling, so the purple syllables stay crisp against white).
+syllables, on a lavender plate. Nothing is cut away: the card is only scaled down to 1024 px square. That is about what
+the biggest draws need. Measured in the browser, the largest card on the screen is the Spotlight's: about 620 px wide in
+a 720p export and about 930 px in a 1080p one, and the Conveyor's active card is about 480 px at 720p, so a 1024 px copy
+is never drawn larger than it is (a 640 px copy was a little soft in the 1080p Spotlight). The picture is saved as JPEG
+at quality 88 with full-resolution colour (no chroma subsampling, so the purple syllables stay crisp against white).
 
 The supplied files carry signed content credentials (C2PA, in APP11 segments) and an EXIF block (the generator's name,
 the size, an image id and a small thumbnail); they carry no XMP packet. The scaled copies carry none of it: Pillow
@@ -29,7 +30,9 @@ import sys
 from PIL import Image
 
 SRC, OUT = sys.argv[1:3]
-NAMES = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.jpg'))
+# The supplied cards that carry the fruit's name: make-fruit-cards.py makes their pictures, without it.
+NAMED = {'beet.jpg', 'cherry.jpg', 'pineapple.jpg', 'avocado.jpg'}
+NAMES = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.jpg') and f not in NAMED)
 assert NAMES, f'no .jpg cards in {SRC}'
 SIDE = 2048
 SIZE = 1024

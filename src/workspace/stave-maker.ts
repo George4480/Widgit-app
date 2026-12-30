@@ -21,14 +21,14 @@ import {
 } from '../notation/stave-editor';
 import { REST_PATH, paintScene, staveScene, type SceneMarks } from '../notation/stave-page';
 import type { BoardResource } from '../project/resources';
-import { BoardError, type BoardMarks, type BoardInput } from '../teach/compile-board';
+import { BoardError } from '../teach/compile-board';
 import { PICTURE_SCALE, compileStave, stavePlaces, staveMusicOf, type StavePlace } from '../teach/compile-stave';
 import { noteTheKeyboard } from '../exercises/keyboard-ring';
 import type { ResourceSet } from '../teach/resource-sets';
 import { printedPage } from '../runtime/paper';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
 import { noteSvg } from './note-svg';
-import { openMade, type SetDoor } from './open-made';
+import { openMade } from './open-made';
 import { pitchPractice } from './pitch-practice';
 import { rhythmPractice, type PractiseShown } from './rhythm-practice';
 import { sendToEnsemble } from './send-board';
@@ -63,8 +63,6 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     let editor: Editor = newEditor();
     /** A note not yet written, where a click would write it (a mouse or pen over the board). */
     let ghost: SceneMarks['ghost'];
-    /** The tune of the video on show, which the Audio panel has made again; null where none was made from the stave. */
-    let shown: StaveTune | null = null;
     /** The tune being made into a video, while its project opens. */
     let making: StaveTune | null = null;
     /** Page pixels to the screen's (CSS) pixels. */
@@ -290,26 +288,18 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     };
     const placeKey = (p: StavePlace) => `${p.kind}:${p.page}:${p.n}`;
 
-    /**
-     * Make the tune into a video and open it: the first time from the board (Make my video), and again, in place, each
-     * time the audio is changed on the Result view (`again`, through the door taken as that began), which keeps what the
-     * person chose for the video's look.
-     */
-    const make = async (tune: StaveTune, again?: { openDoor: SetDoor; settings?: BoardInput['settings']; marks?: BoardMarks }): Promise<boolean> => {
-        // What is wrong with the tune (no note yet, too long) is said beside the button, before anything else happens. (Made
-        // again from the Result view, there is no button of the stave's on show to say it beside.)
-        const cannot = again ? say : refuse;
+    /** Make the tune into a video, and open it. */
+    const make = async (tune: StaveTune): Promise<void> => {
+        // What is wrong with the tune (no note yet, too long) is said beside the button, before anything else happens.
         try {
             staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo });
         } catch (e) {
-            cannot(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
-            return false;
+            refuse(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
+            return;
         }
-        const openDoor = again?.openDoor ?? door.openDoor();
-        if (!again) {
-            openDoor.busy('Making your video...');
-            await new Promise((resolve) => requestAnimationFrame(resolve));
-        }
+        const openDoor = door.openDoor();
+        openDoor.busy('Making your video...');
+        await new Promise((resolve) => requestAnimationFrame(resolve));
         let made;
         try {
             await fonts;
@@ -317,13 +307,12 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             made = compileStave({
                 title: set.boardTitle, tune, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn,
                 picture: (p) => pictures.get(placeKey(p)) ?? '',
-                ...(again?.settings ? { settings: again.settings } : {}), ...(again?.settings && again.marks ? { marks: again.marks } : {}),
             });
         } catch (e) {
-            if (!again) openDoor.busy(null);
-            cannot(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
+            openDoor.busy(null);
+            refuse(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
             if (!(e instanceof BoardError)) console.error(e);
-            return false;
+            return;
         }
         const wav = (bytes: Uint8Array, name: string) => new File([bytes as BlobPart], name, { type: 'audio/wav' });
         making = tune;
@@ -335,26 +324,11 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         }
         if (result.ok === false) {
             openDoor.busy(null);
-            if (result.message) cannot(result.message);
-            return false;
+            if (result.message) refuse(result.message);
         }
-        shown = tune;
-        if (made.cleared.length) door.marksCleared(made.cleared);
-        return true;
     };
 
     const own: OwnMaker = {
-        async again() {
-            const tune = shown;
-            if (!tune) return false;
-            // The door is taken as the making begins, so the video made again opens only while this board is still the
-            // one open: a project that opens meanwhile is not replaced by it.
-            const openDoor = door.openDoor(true);
-            // The marks on the video now, taken with the board whose boxes they name, go with their boxes into the one made again.
-            const marks = door.marks();
-            const settings = await door.settings();
-            return make(tune, { openDoor, ...(settings ? { settings } : {}), marks });
-        },
         opened(opened) {
             // A project that opens (one chosen before the view was, and only now read) takes the view over the stave with
             // it, and what the last press on a tile came to is over.
@@ -362,27 +336,24 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             refused.hidden = true;
             const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;
             // The video this page has just made: the board is as it was.
-            if (making && tune && tuneKey(tune) === tuneKey(making)) return true;
+            if (making && tune && tuneKey(tune) === tuneKey(making)) return;
             if (!tune) {
                 // A project with no tune of this stave: the stave starts again, empty, in the key and time it had, with
                 // nothing to undo, so the tune written before goes into neither this board nor the next video made.
                 editor = newEditor({ ...editor.state.tune, notes: [] }, editor.state.hold);
                 ghost = undefined;
-                shown = null;
                 refreshHistory();
                 show(true);
                 if (opened) say('This board\'s tune cannot be written on the stave here, so the board is as it was.');
                 else said.textContent = '';
-                return false;
+                return;
             }
-            // A board opened from a file: its tune on the stave, to change and make again. A board made from the stave
-            // cards (before the stave) opens as it was made, and its audio is made again from its cards.
+            // A board opened from a file: its tune on the stave, to change and make again. (One made from the stave cards,
+            // before the stave, too: its video opens as it was made.)
             editor = newEditor(tune, editor.state.hold);
             ghost = undefined;
-            shown = opened.stave ? tune : null;
             refreshHistory();
             show(true);
-            return opened.stave !== undefined;
         },
     };
 

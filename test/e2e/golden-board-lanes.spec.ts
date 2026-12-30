@@ -42,7 +42,7 @@ async function shoot(page: Page, testInfo: TestInfo, prefix: string, height: 360
 test.describe('golden frames: a board of bells in the lanes', () => {
     test.describe.configure({ timeout: 300_000 });
 
-    test('lanes: a board of bells, Lanes and Lanes grid, 640×360 and 1280×720, with do on C and on B flat', { tag: '@golden' }, async ({ page }, testInfo) => {
+    test('lanes: a board of bells, Lanes and Lanes grid, 640×360 and 1280×720, in the keys of C and B flat', { tag: '@golden' }, async ({ page }, testInfo) => {
         await makeTheBoard(page);
         const cues: { start: number; end: number }[] = await hook(page, 'getTimings');
         expect(cues.length, 'one cue a card').toBe(7);
@@ -58,7 +58,7 @@ test.describe('golden frames: a board of bells in the lanes', () => {
         await shoot(page, testInfo, 'board-360', 360, moments);
         // At twice the size: the held bell, ringed, with its length; and the bell written again, paler, its edge in dashes.
         await shoot(page, testInfo, 'board-720', 720, [beat(4), beat(8)]);
-        // With do on B flat: two flats on the stave, do under middle C, and "do is B flat" in the grid's fourth square.
+        // In B flat: two flats on the stave, do under middle C, and "Key of B flat" in the grid's fourth square.
         await setAudio(page, { key: 58 });
         await shoot(page, testInfo, 'board-bflat-360', 360, [beat(0), beat(4)]);
     });

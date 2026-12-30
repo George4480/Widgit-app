@@ -60,7 +60,7 @@ describe('the example is a piece like any other', () => {
     it('its tunes are in two keys, which is said, and nothing is moved', () => {
         expect(findingsOf(EX)).toEqual([{
             code: 'keys-differ', parts: ['part-2', 'part-3'],
-            message: 'Two keys: "Tune" is in G major; "Bells" has do on C.',
+            message: 'Two keys: "Tune" is in G major; "Bells" is in C.',
         }]);
     });
 });
@@ -87,14 +87,14 @@ describe('the example, beat by beat', () => {
     it('in words, for whoever cannot see the lanes', () => {
         const words = (b: number) => EX.parts.map((p) => partAt(EX, p, b).words);
         expect(words(-1)).toEqual(['starts on beat 1', 'starts on beat 1', 'comes in on beat 5', 'starts on beat 1']);
-        expect(words(0)).toEqual(['Ta', 'G', 'waits to come in on beat 5', 'Beet']);
-        expect(words(2)).toEqual(['Ta-a, held 2 beats (beat 1 of 2)', 'A, held 2 beats (beat 2 of 2)', 'waits to come in on beat 5', 'a rest']);
-        expect(words(3)).toEqual(['Ta-a, held 2 beats (beat 2 of 2)', 'F♯, held 2 beats (beat 1 of 2)', 'waits to come in on beat 5', 'Avocado']);
+        expect(words(0)).toEqual(['a crotchet', 'G', 'waits to come in on beat 5', 'Beet']);
+        expect(words(2)).toEqual(['a sound, held 2 beats (beat 1 of 2)', 'A, held 2 beats (beat 2 of 2)', 'waits to come in on beat 5', 'a rest']);
+        expect(words(3)).toEqual(['a sound, held 2 beats (beat 2 of 2)', 'F♯, held 2 beats (beat 1 of 2)', 'waits to come in on beat 5', 'Avocado']);
         // Beat five: the F sharp goes on, the bells come in, the drum starts again, the fruit have finished.
-        expect(words(4)).toEqual(['Ta', 'F♯, held 2 beats (beat 2 of 2)', 'Do, held 2 beats (beat 1 of 2)', 'has finished']);
+        expect(words(4)).toEqual(['a crotchet', 'F♯, held 2 beats (beat 2 of 2)', 'Do, held 2 beats (beat 1 of 2)', 'has finished']);
         // Beat six: the drum is playing, the tune has a rest, the bell is still sounding, the fruit have finished.
-        expect(words(5)).toEqual(['Ta di', 'a rest', 'Do, held 2 beats (beat 2 of 2)', 'has finished']);
-        expect(words(7)).toEqual(['Ta-a, held 2 beats (beat 2 of 2)', 'G, held 2 beats (beat 2 of 2)', 'Sol, held 2 beats (beat 2 of 2)', 'has finished']);
+        expect(words(5)).toEqual(['two quavers', 'a rest', 'Do, held 2 beats (beat 2 of 2)', 'has finished']);
+        expect(words(7)).toEqual(['a sound, held 2 beats (beat 2 of 2)', 'G, held 2 beats (beat 2 of 2)', 'Sol, held 2 beats (beat 2 of 2)', 'has finished']);
         expect(words(99)).toEqual(words(7));
     });
 
@@ -135,14 +135,25 @@ describe('the example\'s lanes', () => {
     it('a lane for each part, in the parts\' order, under its own name, with its section\'s picture', () => {
         expect(lanesOfPiece(EX)).toMatchObject({ time: 4, beats: 8 });
         expect(lanes.map((l) => [l.id, l.name, l.section, l.content?.as])).toEqual([
-            ['part-1', 'Drum', 'rhythm', 'cards'], ['part-2', 'Tune', 'notation', 'stave'], ['part-3', 'Bells', 'pitch', 'cards'], ['part-4', 'Fruit', 'rhythm', 'cards'],
+            ['part-1', 'Drum', 'rhythm', 'line'], ['part-2', 'Tune', 'notation', 'stave'], ['part-3', 'Bells', 'pitch', 'cards'], ['part-4', 'Fruit', 'rhythm', 'cards'],
         ]);
         expect(lanes.map((l) => l.placement)).toEqual(EX.parts.map((p) => placementOf(EX, p)));
         expect(lanes.map((l) => l.beats)).toEqual([8, 8, 8, 4]);
     });
 
-    it('the drum\'s cards are its three cards twice, tied where held; the bells\' say their lengths', () => {
-        const drum = lanes[0].content!, bells = lanes[2].content!;
+    it('the drum is written on one line twice through, a note to each sound, with the hand drum that plays it under it', () => {
+        const drum = lanes[0].content!;
+        if (drum.as !== 'line') throw new Error('not a line');
+        expect(drum.plays).toBe('Hand drum');
+        const quavers = { of: 4, notes: [{ at: 0, lasts: 2 }, { at: 2, lasts: 2 }] };
+        expect(drum.rhythm).toEqual({ time: 4, notes: [
+            { at: 0, beats: 1, step: 0 }, { at: 1, beats: 1, step: 0, broken: quavers }, { at: 2, beats: 2, step: 0 },
+            { at: 4, beats: 1, step: 0 }, { at: 5, beats: 1, step: 0, broken: quavers }, { at: 6, beats: 2, step: 0 },
+        ] });
+    });
+
+    it('shown as its syllables the drum\'s cards are its three cards twice, tied where held; the bells\' say their lengths', () => {
+        const drum = lanesOfPiece(done(setShown(EX, 'part-1', { as: 'cards', set: 'syllables' }))).lanes[0].content!, bells = lanes[2].content!;
         if (drum.as !== 'cards' || bells.as !== 'cards') throw new Error('not cards');
         expect(drum.items.map((i) => [i.at, i.beats, i.card, i.event?.pass])).toEqual([
             [0, 1, 'ta', 0], [1, 1, 'ta-di', 0], [2, 2, 'ta-a', 0], [4, 1, 'ta', 1], [5, 1, 'ta-di', 1], [6, 2, 'ta-a', 1],

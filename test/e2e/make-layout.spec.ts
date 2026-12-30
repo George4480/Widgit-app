@@ -2,7 +2,8 @@
 // page so then you can show more of the actual size of the paper"). In the drawing the page's name stands over the kinds
 // of card in the bar, beside the way back; the note's length stands in the bar after the logo; the side tools are one
 // column; under the bar come the tray, then a strip with the page on show between its two ways, Add page and Make my
-// video, and then the page, which has the rest of the window.
+// video, and then the page, which has the rest of the window. (Since 28 December 2026 the page's grid is at the strip's
+// start: board-grid.spec.ts.)
 //
 // A window does not always have the drawing's room, so each thing has a second place, and these tests say where each
 // stands at which size (src/workspace/make-board.ts, layOutControls; the rules are in resource-creator/index.html):
@@ -20,7 +21,7 @@ import { contrastRatio, parseColour } from './support/colour';
 import { boardFiles, createProject, fixtureFile, uploadFiles } from './support/fixtures';
 import { expect, test } from './support/test';
 
-type Place = 'make-bar-head' | 'make-bar-length' | 'make-controls' | 'make-pages' | 'resource-tray' | null;
+type Place = 'make-bar-head' | 'make-bar-length' | 'make-controls' | 'make-pages-start' | 'resource-tray' | null;
 interface Arrangement { title: Place; kinds: Place; length: Place; scale: Place; word: Place }
 interface Size { width: number; height: number }
 
@@ -29,7 +30,8 @@ type Screen = keyof typeof PATHS;
 
 /** Where the drawing puts each thing, and where it goes when a window has no room for that. */
 const IN_THE_BAR = { title: 'make-bar-head', kinds: 'make-bar-head', length: 'make-bar-length', scale: 'resource-tray', word: null } as const;
-const NO_FIELDS = { length: null, scale: null, word: null } as const;
+/** Rhythm's fruit cards: neither the note's length nor the scale, and the box for their syllables. */
+const FRUIT = { length: null, scale: null, word: 'resource-tray' } as const;
 
 /** Each screen at each size: where its things stand, how many columns the side tools take, and the least the page has. */
 const CASES: readonly { screen: Screen; size: Size; at: Arrangement; columns: number | null; paper: number | null }[] = [
@@ -37,7 +39,7 @@ const CASES: readonly { screen: Screen; size: Size; at: Arrangement; columns: nu
     { screen: 'pitch', size: { width: 1280, height: 720 }, at: { ...IN_THE_BAR }, columns: 2, paper: 380 },
     { screen: 'pitch', size: { width: 1366, height: 768 }, at: { ...IN_THE_BAR }, columns: 1, paper: 428 },
     // A taller window has bigger tools in the bar, and no room beside them for the note's length.
-    { screen: 'pitch', size: { width: 1280, height: 800 }, at: { ...IN_THE_BAR, length: 'make-pages' }, columns: 1, paper: 460 },
+    { screen: 'pitch', size: { width: 1280, height: 800 }, at: { ...IN_THE_BAR, length: 'make-pages-start' }, columns: 1, paper: 460 },
     // A tablet held sideways: Pitch's three kinds do not fit before the logo.
     { screen: 'pitch', size: { width: 1024, height: 768 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls' }, columns: 1, paper: 352 },
     // A short window: the cards fill the tray, so the box goes to the row too; two columns of tools, not See Song's three.
@@ -48,9 +50,12 @@ const CASES: readonly { screen: Screen; size: Size; at: Arrangement; columns: nu
     { screen: 'handsigns', size: { width: 1280, height: 720 }, at: { ...IN_THE_BAR, word: 'resource-tray' }, columns: 2, paper: 380 },
     { screen: 'handsigns', size: { width: 1024, height: 768 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls', word: 'make-controls' }, columns: 1, paper: 352 },
     // Rhythm's cards carry their own lengths, and its two kinds fit in the bar on a tablet too: no row over the tray.
-    { screen: 'rhythm', size: { width: 1280, height: 720 }, at: { title: 'make-bar-head', kinds: 'make-bar-head', ...NO_FIELDS }, columns: 2, paper: 380 },
-    { screen: 'rhythm', size: { width: 1024, height: 768 }, at: { title: 'make-bar-head', kinds: 'make-bar-head', ...NO_FIELDS }, columns: 1, paper: 428 },
-    // One long column, which scrolls: a tablet held upright, and a phone.
+    { screen: 'rhythm', size: { width: 1280, height: 720 }, at: { title: 'make-bar-head', kinds: 'make-bar-head', ...FRUIT }, columns: 2, paper: 380 },
+    { screen: 'rhythm', size: { width: 1024, height: 768 }, at: { title: 'make-bar-head', kinds: 'make-bar-head', ...FRUIT }, columns: 1, paper: 428 },
+    // One long column, which scrolls: a tablet held upright, and a phone, where the box stands beside the last two cards.
+    { screen: 'rhythm', size: { width: 390, height: 800 }, at: { title: 'make-bar-head', kinds: 'make-controls', ...FRUIT }, columns: null, paper: null },
+    // Of the two boxes the scale's is the one to leave the tray there: the word's, which is narrower, has room by the last cards.
+    { screen: 'handsigns', size: { width: 360, height: 640 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls', scale: 'make-controls', word: 'resource-tray' }, columns: null, paper: null },
     { screen: 'pitch', size: { width: 820, height: 1180 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls', scale: 'make-controls' }, columns: null, paper: null },
     { screen: 'pitch', size: { width: 390, height: 800 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls', scale: 'make-controls' }, columns: null, paper: null },
 ];
@@ -64,6 +69,8 @@ async function open(page: Page, screen: Screen, size: Size): Promise<void> {
     await page.waitForFunction(() => !!(window as any).__seesongTest);
     await page.evaluate(() => (window as any).__seesongTest.ready);
     await expect(page.locator('#resource-tray .tray-card').first()).toBeVisible();
+    // Each thing is put in its place in the frame that first draws the cards: on a busy machine the page was read before it.
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 }
 
 /** Where each of the five things stands now: the id of what holds it, or null where this screen does not offer it. */
@@ -93,7 +100,7 @@ function measured(page: Page) {
                 '#define-symbols-view .page-caption', '#define-symbols-view .stage-bottom', '#btn-prev-page', '#btn-next-page', '#btn-add-page', '#make-own-picture'].map((s) => [s, shown(s)])),
             bar: box('.app-bar'), logo: box('.app-bar .header'), barTools: box('.global-control-bar'), across: box('#place-across'), title: box('#make-title'), head: box('#make-bar-head'), length: box('#make-beats-field'),
             row: box('#make-controls'), tray: box('#resource-tray'), strip: box('#make-pages'), paper: box('#define-canvas-container'), canvas: box('#define-canvas'), frame: box('#define-symbols-view .stage-frame'),
-            pager: ['#make-prev', '#make-page-count', '#make-next'].map(box), stripButtons: ['#make-prev', '#make-next', '#make-add-page', '#btn-make-video', '#btn-make-ensemble'].map(box),
+            pager: ['#make-prev', '#make-page-count', '#make-next'].map(box), stripButtons: ['#make-prev', '#make-next', '#make-add-page', '#btn-make-video', '#btn-make-ensemble', '#make-grid'].map(box),
             turn: box('.make-pages-turn'), go: box('.make-pages-go'),
             rail: {
                 columns: new Set(tools.map((t) => Math.round(t.getBoundingClientRect().left))).size,
@@ -216,9 +223,9 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
     // The ways between pages stand in the strip's middle, under the tray's cards, as drawn, where the strip's end
     // leaves them the room; in a narrower window they stand as near it as the end leaves, against it. At the end is
     // what the board is for, in the order the work goes, as on Notation's page (the owner, 28 December 2026: ordered
-    // and laid out by what each does and where it comes in the app): Make my video, then Use in Ensemble. With the
-    // note's length at the strip's start the strip is still one line.
-    test('the strip: the ways between pages in its middle where its end leaves the room, and against the end where it does not; at the end what the board is for, its video and then a part of a piece; the note\'s length, where it stands there, at its start', async ({ page }) => {
+    // and laid out by what each does and where it comes in the app): Make my video, then Use in Ensemble. At its start is
+    // the page's grid, and before it the note's length where that stands here: the strip is still one line.
+    test('the strip: the ways between pages in its middle where its end leaves the room, and against the end where it does not; at the end what the board is for, its video and then a part of a piece; at its start the page\'s grid, after the note\'s length where that stands there', async ({ page }) => {
         type Measured = Awaited<ReturnType<typeof measured>>;
         const offMiddle = (m: Measured) => (m.strip.left + m.strip.right) / 2 - (m.turn.left + m.turn.right) / 2;
         const atTheEnd = (m: Measured, size: string) => {
@@ -227,6 +234,9 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
             expect(ensemble.left - video.right, `${size}: Make my video before it, a gap between them`).toBeGreaterThanOrEqual(6);
             expect(ensemble.left - video.right, `${size}: the two together`).toBeLessThanOrEqual(14);
             expect(video.left, `${size}: after the ways between pages`).toBeGreaterThanOrEqual(m.turn.right);
+            const grid = m.stripButtons[5];
+            if (!size.includes('note\'s length')) expect(grid.left - m.strip.left, `${size}: the grid at the strip's start`).toBeLessThan(20);
+            expect(grid.right, `${size}: before the ways between pages`).toBeLessThanOrEqual(m.turn.left);
             expect(Math.abs(video.top - ensemble.top), `${size}: on one line`).toBeLessThanOrEqual(1);
             expect(m.strip.height, `${size}: the strip is one line`).toBeLessThanOrEqual(56);
         };
@@ -244,13 +254,14 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         await expect(page.locator('.make-pages-go')).toHaveAccessibleName('What to do with the board');
 
         await page.setViewportSize({ width: 1280, height: 800 });
-        await expect.poll(() => arrangement(page)).toEqual({ ...IN_THE_BAR, length: 'make-pages' });
+        await expect.poll(() => arrangement(page)).toEqual({ ...IN_THE_BAR, length: 'make-pages-start' });
         m = await measured(page);
         expect(m.length.left - m.strip.left, 'the note\'s length at the strip\'s start').toBeLessThan(20);
-        expect(m.length.right, 'before the ways between pages').toBeLessThanOrEqual(m.turn.left);
+        expect(m.length.right, 'before the grid').toBeLessThanOrEqual(m.stripButtons[5].left);
         atTheEnd(m, '1280 x 800, with the note\'s length in the strip');
-        // It is before them in the page too, so Tab and a reader meet it where it is seen.
-        expect(await page.evaluate(() => document.getElementById('make-pages')!.firstElementChild!.id)).toBe('make-beats-field');
+        // The two are before them in the page too, in that order, so Tab and a reader meet them where they are seen.
+        expect(await page.evaluate(() => document.getElementById('make-pages')!.firstElementChild!.id)).toBe('make-pages-start');
+        expect(await page.evaluate(() => [...document.getElementById('make-pages-start')!.children].map((e) => e.id))).toEqual(['make-beats-field', 'make-grid']);
         // And there, where the two ends have the room to be as wide as each other, the ways keep the middle.
         expect(Math.abs(offMiddle(m)), '1280 x 800, with the note\'s length in the strip: the ways keep the middle').toBeLessThanOrEqual(1);
 
@@ -263,18 +274,10 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         atTheEnd(m, '1120 px');
     });
 
-    // The strip's end holds two buttons, and the page is not to be shorter for them: where the strip has not the room
-    // for every word on one line the pages' words give way, first the two ways' and then Add page's. A button without
-    // its word is its picture, a full touch target, with the same name for a reader and under the pointer. The sizes
-    // are each side of the two widths where a word goes, with the side tools in one column and in two (a short window),
-    // where the strip is at its narrowest for its window; then tablets held upright, down to the narrowest there is; and
-    // then those where the note's length stands in the strip as well, which in a short window has room for the two ways'
-    // words only from 1260 px. (Before those rules the strip took two lines on an upright tablet, and 1180 to 1220 px wide
-    // in a short window, and the page was 48 px shorter.)
-    test('a reader has the name of each picture button once, and nothing after it: the way back and the way across, the ways between pages, the video and the piece', async ({ page }) => {
+    test('a reader has the name of each picture button once, and nothing after it: the way back and the way across, the grid, the ways between pages, the video and the piece', async ({ page }) => {
         for (const screen of ['rhythm', 'pitch'] as const) {
             await open(page, screen, { width: 1280, height: 720 });
-            for (const id of ['place-back', 'place-across', 'make-prev', 'make-next', 'btn-make-video', 'btn-make-ensemble']) {
+            for (const id of ['place-back', 'place-across', 'make-grid', 'make-prev', 'make-next', 'btn-make-video', 'btn-make-ensemble']) {
                 const button = page.locator(`#${id}`), name = (await button.getAttribute('aria-label'))!;
                 await expect(button, `${screen}, ${id}`).toBeVisible();
                 await expect(button, `${screen}, ${id}`).toHaveAccessibleName(name);
@@ -284,20 +287,28 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         }
     });
 
-    test('where the strip has not the room for every word, the pages\' words give way before the page is made shorter: each button keeps its picture and its name, and the strip stays one line', async ({ page }) => {
+    // The strip holds six buttons, and the page is not to be shorter for them: where the strip has not the room for
+    // every word on one line, words give way: first the two ways' between pages (1), then Add page's (2), then Grid's
+    // (3), and no more of them than the line needs (it is measured, so it holds for any letters: layOutControls,
+    // src/workspace/make-board.ts). A button without its word is its picture, a full touch target, with the same name
+    // for a reader and under the pointer. The sizes: computers, with the side tools in one column and in two or three (a
+    // short window), where the strip is at its narrowest for its window; tablets on their side, and held upright down to
+    // the narrowest there is; and those where the note's length stands in the strip as well. (Before there was such a
+    // rule the strip took two lines on an upright tablet, and the page was 48 px shorter.)
+    test('where the strip has not the room for every word, words give way before the page is made shorter, and no more than it needs: each button keeps its picture and its name, and the strip stays one line', async ({ page }) => {
         const word = (id: string) => page.locator(`#${id} .make-pages-word`);
-        for (const [section, width, height, ways, add, length] of [
-            ['rhythm', 1280, 720, true, true], ['pitch', 1110, 800, true, true], ['pitch', 1110, 540, true, true], ['pitch', 1109, 800, false, true], ['rhythm', 1024, 768, false, true],
-            ['pitch', 1000, 600, false, true], ['pitch', 960, 768, false, true], ['rhythm', 960, 640, false, true], ['pitch', 959, 900, false, false], ['rhythm', 900, 700, false, false], ['pitch', 900, 640, false, false],
-            ['pitch', 899, 700, false, true], ['pitch', 834, 1112, false, true], ['rhythm', 820, 1180, false, true], ['pitch', 768, 1024, false, true], ['rhythm', 768, 600, false, true],
-            ['pitch', 1180, 561, false, true, 'make-pages'], ['pitch', 1200, 720, false, true, 'make-pages'], ['pitch', 1259, 758, false, true, 'make-pages'], ['pitch', 1260, 758, true, true, 'make-pages'], ['pitch', 1210, 760, true, true, 'make-pages'],
-        ] as readonly (readonly ['rhythm' | 'pitch', number, number, boolean, boolean, string?])[]) {
+        for (const [section, width, height, away, length] of [
+            ['rhythm', 1280, 720, 0], ['pitch', 1110, 800, 0], ['pitch', 1110, 540, 1], ['rhythm', 1024, 768, 1], ['pitch', 1000, 600, 1], ['pitch', 960, 768, 2], ['rhythm', 960, 640, 2],
+            ['pitch', 959, 900, 1], ['rhythm', 900, 700, 2], ['pitch', 900, 640, 3], ['pitch', 899, 700, 1], ['pitch', 834, 1112, 2], ['rhythm', 820, 1180, 2], ['pitch', 768, 1024, 2], ['rhythm', 768, 600, 2],
+            ['pitch', 1180, 561, 1, 'make-pages-start'], ['pitch', 1200, 720, 1, 'make-pages-start'], ['pitch', 1260, 758, 0, 'make-pages-start'], ['pitch', 1210, 760, 0, 'make-pages-start'],
+        ] as readonly (readonly ['rhythm' | 'pitch', number, number, number, string?])[]) {
             const size = `${section} at ${width} x ${height}`;
             await open(page, section, { width, height });
             if (length) await expect.poll(async () => (await arrangement(page)).length, `${size}: the note's length stands in the strip`).toBe(length);
-            for (const id of ['make-prev', 'make-next']) await expect(word(id), `${size}: the word of ${id}`).toBeVisible({ visible: ways });
-            await expect(word('make-add-page'), `${size}: the word of Add page`).toBeVisible({ visible: add });
-            for (const [id, name, title] of [['make-prev', 'Previous page', 'Previous page'], ['make-next', 'Next page', 'Next page'], ['make-add-page', 'Add page', 'Add a blank page']] as const) {
+            for (const [id, goesAt] of [['make-prev', 1], ['make-next', 1], ['make-add-page', 2], ['make-grid', 3]] as const) await expect(word(id), `${size}: the word of ${id}`).toBeVisible({ visible: away < goesAt });
+            for (const [id, name, title] of [
+                ['make-prev', 'Previous page', 'Previous page'], ['make-next', 'Next page', 'Next page'], ['make-add-page', 'Add page', 'Add a blank page'], ['make-grid', 'Grid: 4 across, 6 down', 'Grid: 4 across, 6 down'],
+            ] as const) {
                 await expect(page.locator(`#${id}`), `${size}: ${id} keeps its name`).toHaveAccessibleName(name);
                 await expect(page.locator(`#${id}`), `${size}: and its name under the pointer`).toHaveAttribute('title', title);
                 await expect(page.locator(`#${id} .make-pages-ico`), `${size}: and its picture`).toBeVisible();
@@ -305,19 +316,25 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
             for (const id of ['btn-make-video', 'btn-make-ensemble']) await expect(page.locator(`#${id} .tile-label`), `${size}: ${id} keeps its words`).toBeVisible();
             const m = await measured(page);
             expect(m.strip.height, `${size}: the strip is one line`).toBeLessThanOrEqual(56);
-            const inOrder = [...(length ? [m.length] : []), m.pager[0], m.pager[1], m.pager[2], m.stripButtons[2], m.stripButtons[3], m.stripButtons[4]];
+            const inOrder = [...(length ? [m.length] : []), m.stripButtons[5], m.pager[0], m.pager[1], m.pager[2], m.stripButtons[2], m.stripButtons[3], m.stripButtons[4]];
             for (let i = 1; i < inOrder.length; i++) expect(inOrder[i].left, `${size}: nothing run into the one before it (${i})`).toBeGreaterThanOrEqual(inOrder[i - 1].right - 0.5);
             for (const b of m.stripButtons) {
                 expect(Math.round(b.width * 10) / 10, `${size}: 44 px wide at least`).toBeGreaterThanOrEqual(44);
                 expect(Math.round(b.height * 10) / 10, `${size}: 44 px tall at least`).toBeGreaterThanOrEqual(44);
             }
             expect(m.strip.right - m.stripButtons[4].right, `${size}: nothing past the strip's end`).toBeGreaterThanOrEqual(0);
-            // Room to spare, for a browser whose letters are a little wider than this one's: what is free before the
-            // ways between pages (after the note's length, where it stands here) and between Add page and the strip's end,
-            // less the strip's own edge and its one gap.
-            expect((m.pager[0].left - (length ? m.length.right : m.strip.left) - 14) + (m.go.left - m.stripButtons[2].right - 14), `${size}: 25 px to spare on the line`).toBeGreaterThanOrEqual(25);
             expect(m.pageScrolls.across, `${size}: nothing wider than the window`).toBeLessThanOrEqual(0);
+            // No more than it needs: with the word that went last back in its place, the strip is two lines.
+            if (away > 0) {
+                const tall = await page.evaluate((one) => { const strip = document.getElementById('make-pages')!; strip.dataset.away = String(one); return strip.getBoundingClientRect().height; }, away - 1);
+                expect(tall, `${size}: one word more is a line more`).toBeGreaterThan(90);
+            }
         }
+        // Under 768 px the two at the end have a line of their own, and no word gives way for them.
+        await open(page, 'pitch', { width: 767, height: 900 });
+        for (const id of ['make-prev', 'make-next', 'make-add-page', 'make-grid']) await expect(word(id), `767 px: the word of ${id}`).toBeVisible();
+        const { stripButtons: [, , add, video] } = await measured(page);
+        expect(video.top, '767 px: Make my video under Add page').toBeGreaterThanOrEqual(add.bottom - 0.5);
     });
 
     // Where the side tools change their columns. One column needs a stage 605 px tall (nine cards of 44 px, each with
@@ -356,7 +373,15 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
             await expect(length, `${size.width} x ${size.height}: the note's length keeps the focus through its move`).toBeFocused();
             await expect(length).toBeVisible();
         }
-        // It still works where it ended: back in the bar.
+        // The page's grid moves too, onto a phone's second line of the strip, and back.
+        const grid = page.locator('#make-grid');
+        await grid.focus();
+        for (const [width, stands] of [[390, 'make-pages-turn'], [820, 'make-pages-start'], [1280, 'make-pages-start']] as const) {
+            await page.setViewportSize({ width, height: 720 });
+            await expect.poll(() => grid.evaluate((g) => g.parentElement!.className), `${width} px`).toBe(stands);
+            await expect(grid, `${width} px: the grid keeps the focus through its move`).toBeFocused();
+        }
+        // The note's length still works where it ended: back in the bar.
         await length.selectOption('2');
         await page.locator('#resource-tray').getByRole('button').first().click();
         expect((await hook(page, 'getPages'))[0].tiles, 'a card placed').toHaveLength(1);
@@ -549,7 +574,7 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
     // The video has its own page, with its own heading: the bar's two places are a board of cards' only, and come back
     // with it, as does the page's drawing at the width of its frame.
     // (Rhythm too: it has no box that moves, so nothing but the view's going tells the page that the board has gone.)
-    for (const [screen, at] of [['pitch', { ...IN_THE_BAR }], ['rhythm', { title: 'make-bar-head', kinds: 'make-bar-head', ...NO_FIELDS }]] as const) {
+    for (const [screen, at] of [['pitch', { ...IN_THE_BAR }], ['rhythm', { title: 'make-bar-head', kinds: 'make-bar-head', ...FRUIT }]] as const) {
       test(`${screen}: on the video's page the bar holds neither the name nor the note's length; back at the board they stand where they did, and the page is drawn to its frame`, async ({ page }) => {
         await open(page, screen, { width: 1280, height: 720 });
         await expect.poll(() => arrangement(page)).toEqual(at);
@@ -610,8 +635,24 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         expect((await hook(page, 'getPages'))[0].tiles, 'and it can be placed').toHaveLength(1);
     });
 
-    test('on a phone the two ways between pages are their pictures alone, each a full touch target that keeps its name; the count stands between them on one line', async ({ page }) => {
-        for (const width of [360, 390, 414]) {
+    // The two took a line each on a phone until the owner asked for them on one, 29 December 2026.
+    /** Make my video, then Use in Ensemble, on the strip's last line from its start to its end: half each where the words let them. */
+    const sideBySide = (m: Awaited<ReturnType<typeof measured>>, width: number) => {
+        const [, , , video, ensemble] = m.stripButtons;
+        expect(Math.abs(video.top - ensemble.top), `${width} px: the two on one line`).toBeLessThanOrEqual(1);
+        expect(Math.abs(video.left - m.go.left), `${width} px: from the strip's start`).toBeLessThanOrEqual(1);
+        expect(Math.abs(ensemble.right - m.go.right), `${width} px: to its end`).toBeLessThanOrEqual(1);
+        expect(m.go.width, `${width} px: which is the whole line`).toBeGreaterThan(m.strip.width - 34);
+        expect(ensemble.left - video.right, `${width} px: a gap between the two`).toBeGreaterThanOrEqual(4);
+        expect(ensemble.left - video.right, `${width} px: and no more`).toBeLessThanOrEqual(10);
+        if (width >= 390) expect(Math.abs(video.width - ensemble.width), `${width} px: half each`).toBeLessThanOrEqual(1);
+        for (const b of [video, ensemble]) expect(Math.round(b.height * 10) / 10, `${width} px: a full touch target`).toBeGreaterThanOrEqual(44);
+        expect(m.strip.bottom - ensemble.bottom, `${width} px: it is the strip's last line`).toBeLessThanOrEqual(12);
+        expect(m.strip.bottom - ensemble.bottom, `${width} px: which does not touch its edge`).toBeGreaterThanOrEqual(6);
+    };
+
+    test('on a phone the strip is three lines: the two ways between pages, their pictures alone, each a full touch target that keeps its name, with the count between them; the grid and Add page; and what the board is for, its video and a part of a piece side by side', async ({ page }) => {
+        for (const width of [320, 360, 390, 414]) {
             await open(page, 'pitch', { width, height: 800 });
             const prev = page.locator('#make-prev'), next = page.locator('#make-next');
             await expect(prev.locator('.make-pages-word'), `${width} px: no word on Prev pg`).toBeHidden();
@@ -628,24 +669,132 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
             expect(Math.max(...m.pager.map((b) => b.top + b.height / 2)) - Math.min(...m.pager.map((b) => b.top + b.height / 2)), `${width} px: the three on one line`).toBeLessThanOrEqual(2);
             expect(m.pager[0].right <= m.pager[1].left + 0.5 && m.pager[1].right <= m.pager[2].left + 0.5, `${width} px: the count between its two ways`).toBe(true);
             expect(m.pageScrolls.across, `${width} px: nothing wider than the window`).toBeLessThanOrEqual(0);
-            // Add page keeps its word. What the board is for takes the strip's last two lines, each as wide as the
-            // strip has room: Make my video, then Use in Ensemble under it.
+            // Add page keeps its word, and so does the page's grid, which stands before it on the line under the ways: at
+            // the strip's start, as in a wider window, it would take a line to itself.
             await expect(page.locator('#make-add-page .make-pages-ico + span')).toBeVisible();
-            const [, , add, video, ensemble] = m.stripButtons;
+            await expect(page.locator('#make-grid .make-pages-ico + span')).toBeVisible();
+            const [, , add, video, ensemble, grid] = m.stripButtons;
+            expect(Math.abs(grid.top - add.top), `${width} px: the grid and Add page on one line`).toBeLessThanOrEqual(1);
+            expect(grid.top, `${width} px: under the ways`).toBeGreaterThanOrEqual(m.pager[0].bottom - 0.5);
+            expect(add.left - grid.right, `${width} px: the grid before it, and a gap between them`).toBeGreaterThanOrEqual(4);
+            expect(Math.round(m.strip.height), `${width} px: three lines, and no more room taken from the page`).toBeLessThanOrEqual(156);
             expect(video.top, `${width} px: Make my video under Add page`).toBeGreaterThanOrEqual(add.bottom - 0.5);
-            expect(ensemble.top, `${width} px: Use in Ensemble under Make my video`).toBeGreaterThanOrEqual(video.bottom);
-            expect(ensemble.top - video.bottom, `${width} px: a gap between the two, and no more`).toBeLessThanOrEqual(8);
-            for (const b of [video, ensemble]) {
-                expect(Math.abs(b.left - m.turn.left), `${width} px: from the strip's start`).toBeLessThanOrEqual(1);
-                expect(Math.abs(b.right - m.turn.right), `${width} px: to its end`).toBeLessThanOrEqual(1);
-                expect(Math.round(b.height * 10) / 10, `${width} px: a full touch target`).toBeGreaterThanOrEqual(44);
-            }
-            expect(m.strip.bottom - ensemble.bottom, `${width} px: Use in Ensemble is the strip's last line`).toBeLessThanOrEqual(8);
+            sideBySide(m, width);
         }
+        // So do they where the first line holds all the rest, to the widest window that is a phone's to the page. From
+        // 601 px they stand at the strip's end, as wide as their words.
+        await open(page, 'pitch', { width: 600, height: 900 });
+        sideBySide(await measured(page), 600);
+        await open(page, 'pitch', { width: 601, height: 900 });
+        const wider = await measured(page);
+        expect(wider.stripButtons[3].left - wider.strip.left, '601 px: Make my video is not at the strip\'s start').toBeGreaterThan(200);
+        expect(Math.abs(wider.stripButtons[3].top - wider.stripButtons[4].top), '601 px: on one line').toBeLessThanOrEqual(1);
         // From 480 px the words are back.
         await open(page, 'pitch', { width: 480, height: 800 });
         await expect(page.locator('#make-prev .make-pages-word')).toBeVisible();
         await expect(page.locator('#make-next .make-pages-word')).toBeVisible();
+    });
+
+    test('the box for the syllables of Rhythm\'s cards takes no room from the page: it stands beside the last cards, or beside the two kinds where the five cards fill their line', async ({ page }) => {
+        for (const [width, height, where] of [
+            [320, 568, 'resource-tray'], [360, 640, 'resource-tray'], [375, 667, 'resource-tray'], [390, 844, 'resource-tray'], [480, 800, 'resource-tray'],
+            [540, 800, 'make-controls'], [600, 800, 'make-controls'], [667, 375, 'make-controls'], [700, 900, 'resource-tray'], [820, 1180, 'resource-tray'], [1280, 800, 'resource-tray'],
+        ] as const) {
+            await open(page, 'rhythm', { width, height });
+            const at = `${width} x ${height}`;
+            expect((await arrangement(page)).word, `${at}: where the box stands`).toBe(where);
+            // The sheet starts where it would with no box at all: both read in one go, so that nothing else changes between.
+            const boxed = await page.evaluate(() => {
+                const all = [...document.querySelectorAll<HTMLElement>('#resource-tray .tray-card, #make-kinds > *')].map((e) => e.getBoundingClientRect());
+                const field = document.getElementById('make-word-field')!, b = field.getBoundingClientRect(), sheet = () => document.getElementById('define-canvas-container')!.getBoundingClientRect().top;
+                const from = sheet();
+                field.hidden = true;
+                return { tall: b.height, over: all.filter((a) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5).length, right: b.right, takes: from - sheet() };
+            });
+            expect(boxed.tall, `${at}: a full touch target`).toBeGreaterThanOrEqual(43.5);
+            expect(boxed.over, `${at}: over no card and no kind`).toBe(0);
+            expect(boxed.right, `${at}: inside the window`).toBeLessThanOrEqual(width);
+            expect(Math.abs(boxed.takes), `${at}: what the box takes from the page`).toBeLessThanOrEqual(0.5);
+        }
+    });
+
+    test('the two boxes after the hand signs: each stands nearer its own word than the other\'s', async ({ page }) => {
+        for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [768, 1024]] as const) {
+            await open(page, 'handsigns', { width, height });
+            const at = `${width} x ${height}`;
+            const now = await arrangement(page);
+            expect([now.scale, now.word], `${at}: both in the tray`).toEqual(['resource-tray', 'resource-tray']);
+            const { oneLine, others, own } = await page.evaluate(() => {
+                const words = (of: Element) => { const range = document.createRange(); range.selectNodeContents(of); return range.getBoundingClientRect(); };
+                const scale = words(document.querySelector('#make-scale-field span')!), box = document.getElementById('make-word')!.getBoundingClientRect(), word = words(document.getElementById('make-word-says')!);
+                return { oneLine: scale.top < box.bottom && box.top < scale.bottom, others: box.left - scale.right, own: word.left - box.right };
+            });
+            expect(oneLine, `${at}: side by side`).toBe(true);
+            expect(others, `${at}: from "Pentatonic" to the box, and from the box to "do"`).toBeGreaterThan(own);
+        }
+    });
+
+    test('in larger text the strip holds all that is in it, and where the grid stands beside the ways between pages words give way before it takes a line more', async ({ page }) => {
+        const strip = (text: string) => page.evaluate((size) => {
+            document.documentElement.style.fontSize = size;
+            const s = document.getElementById('make-pages')!, box = s.getBoundingClientRect(), tops = (all: string[]) => all.map((q) => document.querySelector(q)!.getBoundingClientRect());
+            const line = tops(['#make-grid', '#make-prev', '#make-page-count', '#make-next', '#make-add-page']);
+            return {
+                outside: [...s.querySelectorAll<HTMLElement>('button, .make-page-count')].filter((e) => e.checkVisibility()).filter((e) => { const b = e.getBoundingClientRect(); return b.left < box.left - 0.5 || b.right > box.right + 0.5; }).map((e) => e.id),
+                cut: [...s.querySelectorAll<HTMLElement>('button')].filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth).map((e) => e.id),   // words wider than their button
+                oneLine: Math.max(...line.map((b) => b.top)) < Math.min(...line.map((b) => b.bottom)),
+            };
+        }, text);
+        for (const [width, sizes, oneLine] of [[320, ['150%', '200%'], false], [390, ['150%', '200%'], false], [600, ['125%', '150%', '200%'], true], [700, ['150%', '200%'], true]] as const) {
+            await open(page, 'pitch', { width, height: 800 });
+            for (const text of sizes) await expect.poll(() => strip(text), `${width} px, text at ${text}`).toEqual({ outside: [], cut: [], oneLine });
+        }
+    });
+
+    test('in larger text what a board is for stays on one line on a phone, and from 768 px has a line of its own under the ways, with nothing over anything', async ({ page }) => {
+        const text = (size: string) => page.evaluate((size) => { document.documentElement.style.fontSize = size; return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))); }, size);
+        for (const [width, sizes] of [[339, ['110%', '120%']], [360, ['110%', '125%']], [390, ['110%', '125%', '150%']], [430, ['125%', '150%']]] as const) {
+            await open(page, 'pitch', { width, height: 800 });
+            for (const size of sizes) {
+                await text(size);
+                const { go, strip, stripButtons: [, , , video, ensemble] } = await measured(page), at = `${width} px, text at ${size}`;
+                expect(Math.abs(video.top - ensemble.top), `${at}: the two on one line`).toBeLessThanOrEqual(1);
+                expect(ensemble.left - video.right, `${at}: a gap between them`).toBeGreaterThanOrEqual(4);
+                expect(Math.abs(video.left - go.left) + Math.abs(ensemble.right - go.right), `${at}: from the strip's start to its end`).toBeLessThanOrEqual(2);
+                expect(ensemble.right, `${at}: inside the strip`).toBeLessThanOrEqual(strip.right);
+            }
+        }
+        const places = async () => { const { strip, stripButtons } = await measured(page); return stripButtons.map((b) => [Math.round(b.left), Math.round(b.top - strip.top)]); };
+        // On the narrowest phone the grid and Add page keep to one line with the text a step larger than the usual 16 px.
+        await open(page, 'pitch', { width: 320, height: 800 });
+        await text('18px');
+        const { stripButtons: narrowest } = await measured(page);
+        expect(Math.abs(narrowest[5].top - narrowest[2].top), '320 px, text at 18 px: the grid and Add page on one line').toBeLessThanOrEqual(1);
+
+        for (const width of [768, 820, 900, 1024]) {
+            await open(page, 'pitch', { width, height: 900 });
+            await text('100%');
+            const before = await places();
+            for (const size of ['100%', '125%', '150%', '175%', '200%']) {
+                await text(size);
+                const { strip, stripButtons: all, pager } = await measured(page), at = `${width} px, text at ${size}`;
+                const things = [pager[1], ...all];
+                for (const [i, a] of things.entries()) {
+                    expect(a.left >= strip.left - 0.5 && a.right <= strip.right + 0.5, `${at}: ${i} is in the strip`).toBe(true);
+                    for (const b of things.slice(i + 1)) expect(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `${at}: ${i} is over nothing`).toBe(true);
+                }
+                const [prev, next, add, video, ensemble, grid] = all, first = [prev, next, add, grid], middle = (b: { top: number; bottom: number }) => (b.top + b.bottom) / 2;
+                expect(Math.max(...first.map(middle)) - Math.min(...first.map(middle)), `${at}: the grid, the ways and Add page on one line`).toBeLessThanOrEqual(2);
+                expect(Math.abs(video.top - ensemble.top), `${at}: and what the board is for`).toBeLessThanOrEqual(1);
+                const under = video.top >= add.bottom - 0.5;
+                if (size === '100%') expect(under, `${at}: all on one line`).toBe(false);
+                // At most two lines, whatever is in them; and on either of them the two are at the strip's end.
+                expect(strip.height, `${at}: the strip`).toBeLessThanOrEqual(under ? 112 : 64);
+                expect(strip.right - ensemble.right, `${at}: Use in Ensemble at the strip's end`).toBeLessThan(20);
+            }
+            await text('100%');
+            expect(await places(), `${width} px: each where it was, once the text is what it was`).toEqual(before);
+        }
     });
 
     // KD110: the Delete tool is a picture card with its word under it, and stays one. Until it was mended,

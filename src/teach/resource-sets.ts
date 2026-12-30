@@ -22,8 +22,10 @@ export interface ResourceSet {
     readonly cards: readonly Card[];
     /** Each card has a second picture with no word under it (the card's id and "-bare" is its picture file), which the teacher can show instead. */
     readonly bare?: true;
-    /** What the box that shows the word is called, where `bare` (the stave cards show a pitch, not a word). */
+    /** What the box that shows the word is called, where `bare` and it is no word: the fruit cards show their rhythm syllables, the stave cards a pitch. */
     readonly bareLabel?: string;
+    /** What that box has beside it on the cards' own page: one of the words it shows or hides, as the cards write it. */
+    readonly bareSign?: string;
     /** Which corner of a held card says how long it is held: the top left, unless the set's pictures need it elsewhere. */
     readonly badge?: 'top-left' | 'top-right';
     /** What the switch at the foot of the board calls these cards beside the section's other kinds: "Fruit characters", "Bells", … */
@@ -69,6 +71,9 @@ export const RHYTHM_RESOURCES: ResourceSet = {
     boardTitle: 'My Rhythm board',
     timing: 'division',
     cards: Object.values(FRUIT_CARDS.cards),
+    bare: true,
+    bareLabel: 'Show the syllables',
+    bareSign: 'ta di',
     kind: 'Fruit characters',
     others: ['syllables'],
 };
@@ -108,6 +113,7 @@ export const HAND_RESOURCES: ResourceSet = {
     boardTitle: 'My Hand sign board',
     timing: 'held',
     bare: true,
+    bareSign: 'do',
     cards: HAND_CARDS,
     kind: 'Hand signs',
     others: ['pitch', 'pitches'],
@@ -257,7 +263,7 @@ export const CARD_PITCHES: Readonly<Record<string, number>> = {
 
 /**
  * The degree of the scale a card is (1 do to 7 ti), or undefined where a card is no note (a rhythm card): a bell's or a
- * hand sign's own scale point, and a written note's with do on C, the one key its eight pitches are the scale of.
+ * hand sign's own scale point, and a written note's in C major, the one key its eight pitches are the scale of.
  */
 export function cardDegree(id: string): number | undefined {
     if (Object.hasOwn(CARD_NOTES, id)) return CARD_NOTES[id].degree;

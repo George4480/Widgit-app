@@ -16,6 +16,7 @@ import { holdDecodes, openAudio, setAudio } from './support/audio';
 import { revealSettings } from './support/settings';
 import { expectA4Sheet, readPapers } from './support/pdf';
 import { setMode } from './characterisation/c10-11-helpers';
+import { makePng } from './characterisation/upload-define-helpers';
 import { loadAndWait, saveAnyway } from './migration/helpers';
 import { differences } from '../../src/project';
 import { readZip } from '../../src/project/zip';
@@ -189,10 +190,10 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         expect(t.y + t.height, 'the tray over the strip').toBeLessThanOrEqual(strip.y + 1);
         expect(strip.y + strip.height, 'the strip over the page').toBeLessThanOrEqual(c.y + 1);
         expect(c.y + c.height, 'the page inside the window').toBeLessThanOrEqual(COMPUTER.height);
-        // The strip: the page on show between the ways to the one before and after, a new page, and then what the board
-        // is for, in the order the work goes: Make my video, and Use in Ensemble last.
+        // The strip: the page's grid, the page on show between the ways to the one before and after, a new page, and then
+        // what the board is for, in the order the work goes: Make my video, and Use in Ensemble last.
         const inStrip = await page.locator('#make-pages').locator('button, #make-page-count').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.id));
-        expect(inStrip).toEqual(['make-prev', 'make-page-count', 'make-next', 'make-add-page', 'btn-make-video', 'btn-make-ensemble']);
+        expect(inStrip).toEqual(['make-grid', 'make-prev', 'make-page-count', 'make-next', 'make-add-page', 'btn-make-video', 'btn-make-ensemble']);
         await expect(page.locator('#make-page-count')).toHaveText('Page 1 / 1');
         const go = await boxOf('#btn-make-video'), send = await boxOf('#btn-make-ensemble');
         expect(strip.x + strip.width - (send.x + send.width), 'Use in Ensemble at the strip\'s end').toBeLessThan(20);
@@ -902,7 +903,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
     test('a refusal that changes nothing in sight is shown as well as said: Make my video on an empty board, and a card pressed on a full page', {
         tag: ['@KD109'],
     }, async ({ page }) => {
-        const EMPTY = 'Put at least one card on the board first.', FULL = 'Every slot is full. Add a page to keep going.';
+        const EMPTY = 'Put at least one card on the board first.', FULL = 'Every slot is full. Add a page, or choose a bigger grid, to keep going.';
         await startMaking(page);
         expect(await inSight(page, EMPTY)).toBe(false);
         await page.locator('#btn-make-video').click();
@@ -1122,13 +1123,14 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await expect(page.locator('#marks-note')).toHaveClass(/\bvh\b/);
     });
 
-    test('a round loop whose cards are out of order on the board is cleared when the audio is made again, and said', {
+    // Fixed (pending release): a made board's video keeps the order it was given in See Song, and the marks on it.
+    test('a song whose order was changed in See Song keeps it, with its cues and its round loop, when its audio is made again', {
         tag: ['@KD83', '@C07'],
     }, async ({ page }) => {
         test.setTimeout(120_000);
         await boardWithLoop(page);
         const saved = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
-        // The song's order edited elsewhere, as See Song's Order view leaves it: Shh before Cherry, the loop from Shh to Cherry.
+        // The song's order changed there: Shh before Cherry, each with its cue, and the loop from Shh to Cherry.
         [saved.globalSequence[1], saved.globalSequence[2]] = [saved.globalSequence[2], saved.globalSequence[1]];
         [saved.timings[1], saved.timings[2]] = [saved.timings[2], saved.timings[1]];
         expect(saved.round, 'the loop, on the second and third steps').toEqual({ start: 1, end: 2 });
@@ -1136,10 +1138,35 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         await loadAndWait(page, JSON.stringify(saved), { name: 'board.json' });
         await openAudio(page);
         await expect(page.locator('#audio-status')).toHaveText('The audio is ready.', { timeout: 30_000 });
-        // Made again, the cards play in the order they are on the board, where the loop's last card comes before its
-        // first: it is cleared, never put on other cards, and the note says so (Undo cannot bring back a video made again).
+        // Made again it is the same video, at this tempo and at another: its steps in their order, each cue on its beat,
+        // and the loop on the two steps it was put on, with nothing cleared.
+        const starts = async () => (await hook(page, 'getTimings')).map((t: { start: number }) => Math.round(t.start * 1000) / 1000), first = saved.timings.map((t: { st: number }) => t.st);
+        expect([...first].sort((a, b) => a - b), 'its cues are out of the order of the board').not.toEqual(first);
+        expect(await starts()).toEqual(first);
+        const { tempo } = saved.resources[0].definition;
+        await setAudio(page, { tempo: tempo * 1.25 });
+        expect(await starts()).toEqual(first.map((start: number) => Math.round(start * 800) / 1000));
+        expect(await hook(page, 'getRound')).toMatchObject({ start: 1, end: 2, enabled: true });
+        await expect(page.locator('#marks-note-text')).toHaveText('');
+    });
+
+    // Fixed (pending release): a mark whose card is in the video no longer is cleared as its audio is made again, and said.
+    test('a round loop that ends on a card given a photo is cleared, and that is said, where the video has no music and is made again from the cards it has', {
+        tag: ['@KD83', '@C07'],
+    }, async ({ page }) => {
+        test.setTimeout(120_000);
+        await boardWithLoop(page);
+        const saved = JSON.parse((await captureDownload(page, () => page.locator('#btn-global-save').click())).buffer.toString('utf8'));
+        const last = saved.globalSequence[2];
+        saved.pages[last.page].symbols[last.sym].customImageBase64 = `data:image/png;base64,${makePng(1024, 1024, () => [120, 60, 30]).toString('base64')}`;
+        delete saved.resources[0].sound;   // its music cannot be used: what plays it is not known
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify(saved), { name: 'board.json' });
+        await setAudio(page, { tempo: 100 });
+        expect((await hook(page, 'getTimings')).length, 'a photo makes no sound, and has no step').toBe(3);
         expect(await hook(page, 'getRound')).toMatchObject({ start: -1, end: -1 });
-        await expect(page.locator('#marks-note-text')).toHaveText('The round loop was cleared: its last tile now comes before its first.');
+        // (Undo cannot bring back a video made again, so it is not spoken of.)
+        await expect(page.locator('#marks-note-text')).toHaveText('The round loop was cleared: its first or last tile was removed.');
     });
 
     // Fixed (pending release): music that does not suit the cards a board names is left out when it is opened, and said.
@@ -1164,7 +1191,7 @@ test.describe('make your own Rhythm board @rhythm-make', () => {
         // It opens, as a board whose music could not be used does: the music is left out and the report says why. (It
         // once failed after the board had replaced the open project: the maker read the tune's notes as rhythms.)
         expect(messages.join('\n')).toContain('The music this board was made with could not be used (its music is a tune, but it was made from cards for a rhythm), '
-            + 'so it was left out; its audio can be made again from its cards, on the Audio panel in Create.');
+            + 'so it was left out, its tempo with it. Change it under Audio, on the page in Create that has its cards, and its audio is made again.');
         expect(messages.join('\n')).not.toContain('Failed to parse');
         expect(await hook(page, 'getView')).toMatchObject({ view: 'result-view', title: 'Tune on rhythm cards' });
         expect((await hook(page, 'getFiles')).vocal, 'no songs made from music that is not these cards').toBeNull();

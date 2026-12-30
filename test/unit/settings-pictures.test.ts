@@ -33,20 +33,20 @@ describe('the teaching settings\' drawings', () => {
             for (const other of BELL_COLOURS.slice(1)) expect(picture).not.toContain(other);
         }
     });
-    it('both have a row of eight steps, one for each key; do stays on one of them, and moves over three', () => {
+    it('both have a row of eight steps, one for each key; do is fixed on one of them, or moves over three', () => {
         const steps = (picture: string) => picture.match(/<rect /g)?.length;
         const discs = (picture: string) => picture.match(/<circle /g)?.length;
         expect([steps(SETTINGS_PICTURES.doMoves), steps(SETTINGS_PICTURES.doStays)]).toEqual([8, 8]);
-        // Do moves: where it is, and two places it was (broken rings, in the words' colour and not do's), with a hop between each.
+        // Movable: where it is, and two places it was (broken rings, in the words' colour and not do's), with a hop between each.
         expect(discs(SETTINGS_PICTURES.doMoves)).toBe(3);
         expect(SETTINGS_PICTURES.doMoves.match(/stroke-dasharray/g)).toHaveLength(2);
         expect(SETTINGS_PICTURES.doMoves.match(new RegExp(`fill="${DO}"`, 'g')), 'one do').toHaveLength(1);
-        // Do stays: one disc, and the step under it is do's colour too.
+        // Fixed: one disc, and the step under it is do's colour too.
         expect(discs(SETTINGS_PICTURES.doStays)).toBe(1);
         expect(SETTINGS_PICTURES.doStays.match(new RegExp(`<rect [^>]*fill="${DO}"`, 'g')), 'the step do is on').toHaveLength(1);
         expect(SETTINGS_PICTURES.doStays).not.toContain('stroke-dasharray');
     });
-    it('"Do stays" is drawn with do over the step of the key chosen: its disc, its pin and the step itself, on any of the eight', () => {
+    it('"Fixed" is drawn with do over the step of the key chosen: its disc, its pin and the step itself, on any of the eight', () => {
         const stepXs = [...SETTINGS_PICTURES.doMoves.matchAll(/<rect x="([\d.]+)"/g)].map((m) => Number(m[1]));
         expect(stepXs).toHaveLength(8);
         for (let i = 0; i < 8; i++) {

@@ -10,8 +10,8 @@ import { boardResourceOf, migrate, readPackage, sniffProjectFile, type BoardReso
 
 export type BoardRead =
     /**
-     * `pictures`: how many pictures of a teacher's own are on the board. They are no part of its music (a tile that is
-     * no step of it), so they are not in a part made from it: whoever brings the board in is told, and not left to find out.
+     * `pictures`: how many of the board's pictures its video does not play (a teacher's own, or another page's cards). They
+     * are no part of its music, so they are not in a part made from it: whoever brings the board in is told.
      */
     | { readonly ok: true; readonly resource: BoardResource; readonly file: string; readonly pictures: number }
     | { readonly ok: false; readonly why: string };
@@ -74,9 +74,9 @@ export async function readBoard(file: ChosenFile): Promise<BoardRead> {
         if (warned !== '') return no(`"${name}" has no music to bring in. ${warned}`.replace(/\s+/g, ' ').trim());
         return no(`"${name}" is a See Song project, but not a board made from cards or a tune written on the stave, so it has no music to bring in. ${WHERE}`);
     }
-    // On a board of cards every card is a step of the music, and a picture the teacher added is a tile that is none
-    // (src/teach/compile-board.ts). A tune written on the stave has no pictures of a teacher's own: its tiles are the
-    // stave's, some of them steps and some not, and none is counted.
+    // On a board of cards every card is a step of the music, and a tile that is none is not played: a picture the teacher
+    // added (src/teach/compile-board.ts), or a card taken out of the order in See Song. A tune written on the stave has
+    // no such pictures: its tiles are the stave's, some of them steps and some not, and none is counted.
     const played = new Set(project.model.sequence.map((step) => step.tile));
     const pictures = resource.stave !== undefined ? 0
         : project.model.pages.reduce((count, page) => count + page.tiles.filter((tile) => tile.picture !== undefined && !played.has(tile.id)).length, 0);
