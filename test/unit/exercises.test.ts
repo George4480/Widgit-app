@@ -19,7 +19,7 @@ import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES } from '../../src/tea
 const placeOf = (id: string) => (isStaveNote(id) ? STAFF_STEP[id] : CARD_NOTES[id].octave * 7 + CARD_NOTES[id].degree);
 import { CARD_FILES } from '../../src/workspace/card-art';
 
-/** The degree of the scale a note is (1 do to 7 ti): a card's own, or a stave note's with do on C, as Notation hears it. */
+/** The degree of the scale a note is (1 do to 7 ti): a card's own, or a stave note's in the key of C, as Notation hears it. */
 const degreeOf = (id: string) => (isStaveNote(id) ? ((STAFF_STEP[id] - STAFF_STEP.c4) % 7 + 7) % 7 + 1 : CARD_NOTES[id].degree);
 
 /**
@@ -440,7 +440,7 @@ describe('sounds', () => {
         for (const note of STAVE_NOTES)
             for (const tonic of [58, 60, 62, 65]) {
                 const hz = pitchOf(melody([note], NOTE_SECONDS, tonic).samples);
-                expect(Math.abs(hz / equalTempered(MIDI[note]) - 1), `${note} with do on ${tonic}: ${hz.toFixed(1)} Hz`).toBeLessThan(0.005);
+                expect(Math.abs(hz / equalTempered(MIDI[note]) - 1), `${note} in the key of ${tonic}: ${hz.toFixed(1)} Hz`).toBeLessThan(0.005);
             }
     });
 

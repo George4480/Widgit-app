@@ -1103,7 +1103,7 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         expect(eventsOf(now), 'a tune written now is the board\'s: A is re in G, and two rests fill its bar of 3/4').toEqual([[2, 1], [null, 1], [null, 1]]);
     });
 
-    test('a board made from the stave cards before the stave opens as it was made, its audio made again from its cards, with its tune on the stave', async ({ page }) => {
+    test('a board made from the stave cards before the stave opens as it was made, its audio made again from the music in its file, with its tune on the stave', async ({ page }) => {
         test.setTimeout(120_000);
         const card = (id: string) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, `src/teach/cards/${id}.jpg`)).toString('base64')}`;
         const made = compileBoard({
@@ -1128,6 +1128,16 @@ test.describe('Notation Create: the tune written on the stave @notation-make', (
         await blueBox(page, 'bar 1, beat 4: a rest.');
         await back(page).click();
         await expect(said(page)).toHaveText('Bar 1, beat 3: G, held on.');
+
+        // Its first step taken out in See Song, and its tempo changed here: what is heard is its music, all of it, and the
+        // step that is left is still on its beat. (There are no cards here to make it from, nor another page to open it on.)
+        const { project } = made;
+        await startMaking(page);
+        await loadAndWait(page, JSON.stringify({ ...project, globalSequence: project.globalSequence.slice(1), timings: project.timings.slice(1) }), { name: 'stave-cards.json' });
+        await setAudio(page, { tempo: 120 });
+        expect(await timings(page)).toEqual([[2.5, 3.5]]);
+        expect(await loudestNote(page, 2.05, 2.45), 'middle C').toBe(60);
+        expect(await loudestNote(page, 2.55, 3.45), 'G').toBe(67);
     });
 
     test('a change on the Audio panel makes the video again from the stave, keeping the style chosen', async ({ page }) => {

@@ -166,7 +166,7 @@ test.describe('Create: the switch between a section\'s kinds of card @make', () 
     // under; with it, Pitch's three would have been cut off at 320 px (249 px of names in a 220 px switch that hides
     // what does not fit). A kind that does not fit beside the others takes a row of its own.
     for (const [id, rowsAt] of [['rhythm', { 320: 2, 360: 2, 390: 1, 414: 1, 600: 1 }], ['pitch', { 320: 2, 360: 2, 390: 2, 414: 2, 600: 1 }]] as const) {
-        test(`on a phone ${id === 'rhythm' ? 'Rhythm\'s' : 'Pitch\'s'} switch spans its row; every name is whole and on one line`, async ({ page }) => {
+        test(`on a phone ${id === 'rhythm' ? 'Rhythm\'s switch spans its row, or fills it with the box for the cards\' syllables where that stands beside it' : 'Pitch\'s switch spans its row'}; every name is whole and on one line`, async ({ page }) => {
             for (const [width, rows] of Object.entries(rowsAt)) {
                 await page.setViewportSize({ width: Number(width), height: 800 });
                 const kinds = await openMaker(page, id);
@@ -177,7 +177,15 @@ test.describe('Create: the switch between a section\'s kinds of card @make', () 
                 });
                 const whole = (await kinds.boundingBox())!;
                 expect(Math.abs(whole.x - row.left), `${width} px: starts at the row's edge`).toBeLessThanOrEqual(1);
-                expect(Math.abs(whole.width - row.width), `${width} px: as wide as the row`).toBeLessThanOrEqual(1);
+                // At 600 px Rhythm's five cards fill the tray, so their box ("ta di") is here, after the switch.
+                const beside = page.locator('#make-controls > #make-word-field:not([hidden])');
+                expect(await beside.count(), `${width} px: the box for the cards' syllables stands in the row`).toBe(id === 'rhythm' && width === '600' ? 1 : 0);
+                const last = await beside.count() ? (await beside.boundingBox())! : whole;
+                expect(Math.abs(last.x + last.width - row.left - row.width), `${width} px: what is in the row fills it`).toBeLessThanOrEqual(1);
+                if (last !== whole) {
+                    expect(Math.abs(last.x - whole.x - whole.width - 16), `${width} px: the row's gap between the two, and no more`).toBeLessThanOrEqual(1);
+                    expect(last.y >= whole.y - 1 && last.y + last.height <= whole.y + whole.height + 1, `${width} px: on one line`).toBe(true);
+                }
                 const parts = await kinds.locator(':scope > *').evaluateAll((ps, k) => {
                     const inner = (k as Element).getBoundingClientRect();
                     return ps.map((p) => {

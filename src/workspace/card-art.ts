@@ -3,8 +3,9 @@
 //
 // `?url` makes Vite emit the file and give its address (a picture over 4 KB would be a URL anyway; the
 // suffix says it is always one, never a copy inside the script). The file is the 1024 px copy made by
-// docs/brand/make-card-art.py from the card the owner supplied, or, for the stave cards, the card drawn by the app
-// (src/notation/stave.ts) and saved by docs/brand/make-stave-cards.mjs.
+// docs/brand/make-card-art.py from the card the owner supplied; or, for the fruit cards, that card without the fruit's
+// name (docs/brand/make-fruit-cards.py); or, for the stave cards, the card drawn by the app (src/notation/stave.ts) and
+// saved by docs/brand/make-stave-cards.mjs.
 
 import bellDo from '../teach/cards/do.jpg?url';
 import bellRe from '../teach/cards/re.jpg?url';
@@ -63,10 +64,19 @@ import pitchA4 from '../teach/cards/pitch-a4.jpg?url';
 import pitchB4 from '../teach/cards/pitch-b4.jpg?url';
 import pitchC5 from '../teach/cards/pitch-c5.jpg?url';
 import avocado from '../teach/cards/avocado.jpg?url';
+import avocadoBare from '../teach/cards/avocado-bare.jpg?url';
 import beet from '../teach/cards/beet.jpg?url';
+import beetBare from '../teach/cards/beet-bare.jpg?url';
 import cherry from '../teach/cards/cherry.jpg?url';
+import cherryBare from '../teach/cards/cherry-bare.jpg?url';
 import pineapple from '../teach/cards/pineapple.jpg?url';
+import pineappleBare from '../teach/cards/pineapple-bare.jpg?url';
 import shh from '../teach/cards/shh.jpg?url';
+import shhBare from '../teach/cards/shh-bare.jpg?url';
+import earlierAvocado from '../teach/cards/earlier/avocado.jpg?url';
+import earlierBeet from '../teach/cards/earlier/beet.jpg?url';
+import earlierCherry from '../teach/cards/earlier/cherry.jpg?url';
+import earlierPineapple from '../teach/cards/earlier/pineapple.jpg?url';
 
 export interface CardFile {
     readonly url: string;
@@ -88,6 +98,11 @@ export const CARD_FILES: Readonly<Record<string, CardFile>> = {
     pineapple: { url: pineapple, mime: 'image/jpeg' },
     avocado: { url: avocado, mime: 'image/jpeg' },
     shh: { url: shh, mime: 'image/jpeg' },
+    'beet-bare': { url: beetBare, mime: 'image/jpeg' },
+    'cherry-bare': { url: cherryBare, mime: 'image/jpeg' },
+    'pineapple-bare': { url: pineappleBare, mime: 'image/jpeg' },
+    'avocado-bare': { url: avocadoBare, mime: 'image/jpeg' },
+    'shh-bare': { url: shhBare, mime: 'image/jpeg' },
     'hand-do-bare': { url: handDoBare, mime: 'image/jpeg' },
     'hand-re-bare': { url: handReBare, mime: 'image/jpeg' },
     'hand-mi-bare': { url: handMiBare, mime: 'image/jpeg' },
@@ -137,3 +152,11 @@ export const CARD_FILES: Readonly<Record<string, CardFile>> = {
     'staff-c5': { url: staffC5, mime: 'image/jpeg' },
     'staff-c5-bare': { url: staffC5Bare, mime: 'image/jpeg' },
 };
+
+/**
+ * The picture a card had before the one it has now, small: 128 px square, only to tell what a tile of a board made then
+ * is (card-pictures.ts, learnByLook). Until 29 December 2026 a fruit card had the fruit's name on it. When a card is
+ * given another picture, its earlier one comes here (whole, at 1024 px, for a card that is held: docs/brand/README.md);
+ * without it the card makes no sound in a video made of a board saved before.
+ */
+export const EARLIER_PICTURES: Readonly<Record<string, string>> = { avocado: earlierAvocado, beet: earlierBeet, cherry: earlierCherry, pineapple: earlierPineapple };

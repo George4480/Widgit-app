@@ -19,6 +19,7 @@ import {
     FREE, STAVE_KEYS, STAVE_PAGE, barLinesOf, boxOf, freeLayoutOf, isBeatsPerBar, layoutOf, signsRoomOf, staveTop,
     type BeatsPerBar, type Free, type StaveKey, type StaveLayout,
 } from '../notation/stave-board';
+import { LINE } from '../notation/rhythm-line';
 
 export type LanesStyle = 'lanes' | 'lanesGrid';
 export const LANES_STYLES: readonly LanesStyle[] = ['lanes', 'lanesGrid'];
@@ -242,10 +243,11 @@ function pillLabel(x: number, y: number, k: number, room = Infinity): Label {
 
 // ---- One piece, several parts: a lane for each part ----
 
-/** A lane of a piece of several parts: cards (with room under them for a tie where its cards are tied), or a stave in its tune's key. */
+/** A lane of a piece of several parts: cards (with room under them for a tie where its cards are tied), a stave in its tune's key, or a rhythm's one line. */
 export type PartsLaneShape =
     | { readonly as: 'cards'; readonly ties: boolean }
-    | { readonly as: 'stave'; readonly key: StaveKey };
+    | { readonly as: 'stave'; readonly key: StaveKey }
+    | { readonly as: 'line' };
 
 export interface PartsShape {
     /** Beats in a bar, or null for a piece with no bars. */
@@ -304,13 +306,15 @@ const lineBeats = (time: number | null, fit: PartsFit): number => {
 
 /**
  * What a frame's line has before its first box, in the stave's spaces: the clef, the widest key signature among the
- * staves, and the time signature (or the lead of a line with no bars) where there is a stave; nothing with none.
+ * staves, and the time signature (or the lead of a line with no bars) where there is a stave; the narrower clef of
+ * untuned percussion and the same where there is a rhythm on one line and no stave; nothing with neither.
  */
 function leadOf(shape: PartsShape): { readonly lead: number; readonly key: StaveKey } {
     const P = STAVE_PAGE;
     const staves = shape.lanes.filter((l): l is Extract<PartsLaneShape, { as: 'stave' }> => l.as === 'stave');
     const signs = staves.reduce((room, l) => Math.max(room, signsRoomOf(l.key)), 0);
-    return { lead: staves.length === 0 ? 0 : P.clef + signs + (shape.time === null ? P.lead : P.time), key: staves[0]?.key ?? NO_KEY };
+    const clef = staves.length > 0 ? P.clef : shape.lanes.some((l) => l.as === 'line') ? LINE.clef.room : 0;
+    return { lead: clef === 0 ? 0 : clef + signs + (shape.time === null ? P.lead : P.time), key: staves[0]?.key ?? NO_KEY };
 }
 
 /** The frame's pixels at each side of the lanes' columns, and the stave's scale, for lanes `band` high at scale `k`. */
@@ -326,11 +330,12 @@ function sidesOf(band: number, k: number, labels: boolean): { readonly margin: n
  * It is the rows of a tune's lanes (rows, above) for any lanes in any order: three lanes of cards, a stave over cards,
  * two staves. Cards over a stave over cards, in a tune's time and key, are placed exactly as a tune's three lanes are.
  * What differs for other pieces follows from what the lanes are:
- *   - with no stave among them, no room is kept for a clef: the columns start where the lanes do;
+ *   - with no stave and no rhythm on a line among them, no room is kept for a clef: the columns start where the lanes do;
  *   - staves in different keys share their columns, which start after the widest key signature among them;
  *   - more than three lanes are each lower, and their cards and staves smaller; fewer than three are no taller than three
  *     would be, in the middle of the frame, so a part looks the same alone as it does among the others.
- * A stave is written in 2, 3 or 4 beats in a bar, or with no bars: a piece in another time has lanes of cards only.
+ * A stave, as a rhythm's one line, is written in 2, 3 or 4 beats in a bar, or with no bars: a piece in another time has
+ * lanes of cards only.
  *
  * `fit` says how the lanes are fitted in (PartsFit): a page of a video where left out, or a timeline of the whole piece.
  */
@@ -369,7 +374,7 @@ export function partsGeometry(w: number, h: number, shape: PartsShape, fit: Part
         const label = pillLabel(margin, mid - (PILL.height * k) / 2, k, LABEL_COLUMN * k);
         const oy = mid - (reachTop + staveReach(1) / 2) * scale;
         const origin = { x: ox, y: oy };
-        if (lane.as === 'stave') return { rect, label, origin, paper: { x: left, y: oy + reachTop * scale, width: right - left, height: staveReach(1) * scale } };
+        if (lane.as !== 'cards') return { rect, label, origin, paper: { x: left, y: oy + reachTop * scale, width: right - left, height: staveReach(1) * scale } };
         const tie = lane.ties ? TIE_ROOM * k : 0;
         return { rect, label, origin, cards: { side, rows: [mid - tie / 2] } };
     });

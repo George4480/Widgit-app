@@ -22,7 +22,7 @@ export const SENT_MOST = 1024 * 1024;
 export interface BoardSent {
     /** The board's music: what a part is a copy of. */
     readonly resource: BoardResource;
-    /** How many pictures of a teacher's own are on the board. They are no part of its music, and do not go with it. */
+    /** How many pictures on the board are not played: they are no part of its music, and do not go with it. */
     readonly pictures: number;
     /** When it was sent (an ISO date and time). */
     readonly sent: string;

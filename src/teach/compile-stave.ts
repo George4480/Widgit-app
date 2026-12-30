@@ -13,16 +13,12 @@
 //
 // Pure: the pictures come from the caller (`picture`), drawn as it chooses.
 
-import { parsePitch, toRhythm, type PitchDefinition } from '../music/pitch';
-import { schedule } from '../music/rhythm';
+import { parsePitch, type PitchDefinition } from '../music/pitch';
 import { STAVE_PAGE, boxOf, cueCount, eventsOf, keyOfTune, layoutOf, lineBandOf, type Rect, type StaveTune } from '../notation/stave-board';
-import { buildModel, defaultGrid, defaultScaffold, serialize, type ProjectDraft } from '../project';
+import { defaultGrid, defaultScaffold } from '../project';
 import type { BoardResource } from '../project/resources';
 import { lanesStart } from './board-lanes';
-import { BoardError, boardTracks, marksFollowing, type BoardMarks, type CompiledBoard } from './compile-board';
-import { GENERATED_AT } from './compile';
-import { pitchHitsOf } from './compile-pitch';
-import { DEFAULT_PITCH_SOUND, pitchSoundFor } from './pitch-sounds';
+import { BoardError, fileOf, scheduleOf, soundOf, tracksOf, type CompiledBoard } from './compile-board';
 
 /** A picture of the video: a line of stave (shown, not timed) or a beat's box (a cue), where it is on its page. */
 export interface StavePlace {
@@ -47,10 +43,6 @@ export interface StaveBoardInput {
     readonly countIn?: number;
     /** The picture at a place (stavePlaces), as a data URL: the tune drawn, cut out there. */
     readonly picture: (place: StavePlace) => string;
-    /** The settings the project carries, where a board is made again and what the person chose must stay. */
-    readonly settings?: ProjectDraft['settings'];
-    /** The marks of the video it is made again from, which go with their boxes (see compileBoard). */
-    readonly marks?: BoardMarks;
     readonly date?: string;
 }
 
@@ -108,19 +100,15 @@ export function musicOf(tune: StaveTune, title: string, tempo: number, countIn: 
 export function staveMusicOf(tune: StaveTune, input: Pick<StaveBoardInput, 'title' | 'tempo' | 'sound' | 'beat' | 'countIn'>): BoardResource {
     if (!tune.notes.some((n) => n.step !== null)) throw new BoardError('Write a note on the stave first.');
     const definition = musicOf(tune, input.title, input.tempo, input.countIn ?? 4);
-    const sound = pitchSoundFor(input.sound ?? '') ? input.sound! : DEFAULT_PITCH_SOUND;
-    return { id: 'board', kind: 'pitch', set: 'notation', definition, sound: { sound, beat: input.beat !== false }, stave: { colours: tune.colours, names: tune.names } };
+    return { id: 'board', kind: 'pitch', set: 'notation', definition, sound: soundOf('pitch', input), stave: { colours: tune.colours, names: tune.names } };
 }
 
 /** The project and tracks for a tune written on the stave. Throws a BoardError saying what is wrong (no notes, too long). */
 export function compileStave(input: StaveBoardInput): CompiledBoard {
     const { tune } = input;
-    const music = staveMusicOf(tune, input);
-    const def = music.definition as PitchDefinition;
-    const sound = music.sound.sound!;
-    const sched = schedule(toRhythm(def));
-    const { clicks, bells, seconds } = pitchHitsOf(def, sound);
-    const { full, backing, fileNames, assets, audio } = boardTracks(clicks, bells, seconds, input.beat);
+    // The tune as it was written, so the board opens on the stave as it was (format 0.2.1, with how its notes are shown).
+    const music = staveMusicOf(tune, input), sched = scheduleOf(music);
+    const { full, backing, fileNames, seconds, assets, audio } = tracksOf(music);
 
     // Each box is a beat of its note, timed as the beats of the audio are: box j of a note from its j-th beat to the next.
     const times: { start: number; end: number }[] = [];
@@ -130,32 +118,24 @@ export function compileStave(input: StaveBoardInput): CompiledBoard {
 
     const places = stavePlaces(tune);
     // The cue of each box, in the order of the beats: its page, and its place among that page's pictures.
-    const cues = places.flatMap((ps, page) => ps.flatMap((p, tile) => (p.kind === 'box' ? [{ page, tile, n: p.n }] : [])));
-    const { round, settings, cleared } = marksFollowing(input.marks, cues, input.settings ?? {
-        // Seen three ways at once, in the lanes: its rhythm cards, its stave and its bells, lit on the same beat (lanesStart).
-        // Until 23 December 2026 it started as its sheet, which is still one press away.
-        style: lanesStart(),
-        grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view',
-    });
-
-    const draft: ProjectDraft = {
+    const cues = places.flatMap((ps, page) => ps.flatMap((p, sym) => (p.kind === 'box' ? [{ page, sym, timing: { ...times[p.n], direction: '' } }] : [])));
+    const project = fileOf({
         title: input.title,
         mode: 'karaoke',
         pages: places.map((ps) => ({
             width: STAVE_PAGE.width, height: STAVE_PAGE.height, legacySequence: [],
             tiles: ps.map((p) => ({ x: p.rect.x, y: p.rect.y, width: p.rect.width, height: p.rect.height, picture: input.picture(p) })),
         })),
-        steps: cues.map((c) => ({ page: c.page, sym: c.tile, timing: { start: times[c.n].start, end: times[c.n].end, direction: '' } })),
-        round,
-        settings,
+        steps: cues,
+        round: { start: -1, end: -1 },
+        // Seen three ways at once, in the lanes: its rhythm cards, its stave and its bells, lit on the same beat (lanesStart).
+        // Until 23 December 2026 it started as its sheet, which is still one press away.
+        settings: { style: lanesStart(), grid: defaultGrid(), scaffold: defaultScaffold(), latencyOffset: 0, view: 'result-view' },
         names: { pdfName: '', imageNames: [], audioVocalName: fileNames.full, audioBackingName: fileNames.backing },
         assets,
         audio,
-        // The tune as it was written, so the board opens on the stave as it was (format 0.2.1, with how its notes are shown).
-        resources: [JSON.parse(JSON.stringify(music))],
-    };
-    const { model, issues } = buildModel(draft);
-    if (issues.length > 0) throw new BoardError(`The board could not be built cleanly: ${issues.map((i) => i.message).join(' ')}`);
+        resources: [music],
+    }, input.date);
     // The lanes can always show a tune written on the stave as it is made: its cues are one a beat, each on its box.
-    return { project: serialize(model, { date: input.date ?? GENERATED_AT }), full, backing, fileNames, seconds, timed: cues.length, skipped: 0, cleared, lanes: { ok: true, why: '' } };
+    return { project, full, backing, fileNames, seconds, timed: cues.length, skipped: 0, lanes: { ok: true, why: '' } };
 }

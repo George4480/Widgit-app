@@ -18,8 +18,8 @@
 //
 //   - `bars`: whether it is written in bars. Only then are its beats in a bar its own time; a board of cards says 4
 //     because the format wants a number, and nobody chose it.
-//   - `tonal` (a tune): what its tonic is. A key it is written in (`key`), the pitch do sounds on (`do`), or nothing at
-//     all (`written`: note cards are pitches with no do, filed under C because they must be filed under something).
+//   - `tonal` (a tune): what its tonic is. A key it is written in (`key`), the key its scale points are heard in (`do`), or
+//     nothing at all (`written`: note cards are pitches with no do, filed under C because they must be filed under something).
 //     A rhythm has no tonic, and is given none.
 //
 // Nothing here moves a note. Parts in different keys are said to be (`findingsOf`), and each sounds where its own music
@@ -53,13 +53,23 @@
 import { PITCH_LIMITS, keyName, validatePitch, type PitchDefinition } from './pitch';
 import { RHYTHM_LIMITS, validateRhythm, type Click, type Fraction, type Problem, type RhythmDefinition, type Schedule } from './rhythm';
 
-export const ARRANGEMENT_VERSION = 1;
+/**
+ * The versions of a piece, and what each has that the one before has not. A piece says the first that has everything in
+ * it (versionOf), so that every build that can read it does; one that cannot is told so by the version, and says that a
+ * newer build saved it and leaves it as it is, where a way of being shown that it does not know would be damage to it.
+ *
+ *   1  parts shown as cards, or on the stave
+ *   2  a rhythm written on one line, as untuned percussion is written
+ */
+export type ArrangementVersion = 1 | 2;
+/** The newest of them: every one up to it is read. */
+export const ARRANGEMENT_VERSION: ArrangementVersion = 2;
 
 /** What a part does where its music ends before the piece does. */
 export type WhenShorter = 'once' | 'ostinato' | 'silent';
 export const WHEN_SHORTER: readonly WhenShorter[] = ['once', 'ostinato', 'silent'];
 
-/** What a tune's tonic is: the key it is written in, the pitch do sounds on, or nothing (written pitches, which have no do). */
+/** What a tune's tonic is: the key it is written in, the key its scale points are heard in, or nothing (written pitches, which have no do). */
 export type Tonal = 'key' | 'do' | 'written';
 export const TONALS: readonly Tonal[] = ['key', 'do', 'written'];
 
@@ -68,10 +78,11 @@ export type PartMusic =
     | { readonly kind: 'rhythm'; readonly definition: RhythmDefinition; readonly bars: boolean }
     | { readonly kind: 'pitch'; readonly definition: PitchDefinition; readonly bars: boolean; readonly tonal: Tonal };
 
-/** How a part is shown in its lane: as cards of a set (a resource set's id), or written on the stave. */
+/** How a part is shown in its lane: as cards of a set (a resource set's id); written on the stave; or, a rhythm, written on one line. */
 export type Representation =
     | { readonly as: 'cards'; readonly set: string }
-    | { readonly as: 'stave'; readonly colours: boolean; readonly names: boolean };
+    | { readonly as: 'stave'; readonly colours: boolean; readonly names: boolean }
+    | { readonly as: 'line' };
 
 /** How a part is heard. */
 export interface PartSound {
@@ -127,7 +138,7 @@ export interface Part {
 }
 
 export interface Arrangement {
-    readonly version: typeof ARRANGEMENT_VERSION;
+    readonly version: ArrangementVersion;
     /** Names the arrangement: lower-case words joined by hyphens. */
     readonly id: string;
     readonly title: string;
@@ -147,6 +158,9 @@ export interface Arrangement {
     /** In the order of their lanes, the first at the top. */
     readonly parts: readonly Part[];
 }
+
+/** The version a piece with these parts says it is: the first that has everything in them. */
+export const versionOf = (arr: { readonly parts: readonly Pick<Part, 'shown'>[] }): ArrangementVersion => (arr.parts.some((p) => p.shown.as === 'line') ? 2 : 1);
 
 /** What says how long a piece is and where its parts fall in it. */
 export type Timeline = Pick<Arrangement, 'parts' | 'time' | 'ends'>;
@@ -224,7 +238,7 @@ export function validateArrangement(raw: unknown): Problem[] {
     if (!isRecord(raw)) return [{ path: '', message: 'An arrangement is an object.' }];
 
     for (const key of Object.keys(raw)) if (!ARRANGEMENT_KEYS.includes(key)) bad(key, 'is not a part of an arrangement.');
-    if (raw.version !== ARRANGEMENT_VERSION) bad('version', `must be ${ARRANGEMENT_VERSION}.`);
+    if (!inRange(raw.version, { min: 1, max: ARRANGEMENT_VERSION })) bad('version', `must be a whole number from 1 to ${ARRANGEMENT_VERSION}.`);
     if (!isName(raw.id, 64)) bad('id', 'must be lower-case words joined by hyphens, up to 64 characters.');
     if (!isWords(raw.title, 120)) bad('title', 'must be some words, up to 120 characters.');
     const L = ARRANGEMENT_LIMITS;
@@ -272,7 +286,7 @@ export function validateArrangement(raw: unknown): Problem[] {
             for (const q of inside) bad(`${at}.music.definition${q.path ? `.${q.path}` : ''}`, q.message);
             if (typeof m.bars !== 'boolean') bad(`${at}.music.bars`, 'must be true (it is written in bars) or false.');
             else bars = m.bars;
-            if (m.kind === 'pitch' && !TONALS.includes(m.tonal as Tonal)) bad(`${at}.music.tonal`, 'must be "key" (the key it is written in), "do" (the pitch do sounds on) or "written" (pitches with no do).');
+            if (m.kind === 'pitch' && !TONALS.includes(m.tonal as Tonal)) bad(`${at}.music.tonal`, 'must be "key" (the key it is written in), "do" (scale points, in the key they are heard in) or "written" (pitches with no do).');
             if (inside.length === 0 && isRecord(m.definition)) {
                 own = beatsOfEvents(m.definition.events);
                 // A part written in bars keeps them: the piece is in its time, or the part's ties would not be its own.
@@ -294,6 +308,7 @@ export function validateArrangement(raw: unknown): Problem[] {
                 }
             }
             if (isRecord(p.shown) && p.shown.as === 'stave' && m.kind !== 'pitch') bad(`${at}.shown`, 'cannot be the stave: a rhythm has no pitches to write on it.');
+            if (isRecord(p.shown) && p.shown.as === 'line' && m.kind !== 'rhythm') bad(`${at}.shown`, 'cannot be one line: a tune has pitches, which a line has no places for.');
         }
         // A tonic of the piece's own for a tune: only a tune that has one can be given another.
         if (p.tonic !== undefined) {
@@ -353,7 +368,12 @@ export function validateArrangement(raw: unknown): Problem[] {
         }
 
         const shown = p.shown;
-        if (!isRecord(shown) || (shown.as !== 'cards' && shown.as !== 'stave')) bad(`${at}.shown`, 'must be cards or the stave.');
+        if (!isRecord(shown) || (shown.as !== 'cards' && shown.as !== 'stave' && shown.as !== 'line')) bad(`${at}.shown`, 'must be cards, the stave or one line.');
+        else if (shown.as === 'line') {
+            for (const key of Object.keys(shown)) if (key !== 'as') bad(`${at}.shown.${key}`, 'is not a part of a line.');
+            // Told of a line in a piece of version 1, an older build would call the piece damaged, and not newer than it is.
+            if (raw.version === 1) bad(`${at}.shown`, 'is one line, which a piece of version 1 has not: it is a piece of version 2.');
+        }
         else if (shown.as === 'cards') {
             for (const key of Object.keys(shown)) if (key !== 'as' && key !== 'set') bad(`${at}.shown.${key}`, 'is not a part of cards.');
             if (!isName(shown.set, 40)) bad(`${at}.shown.set`, 'must name the cards, in lower-case words joined by hyphens.');
@@ -626,12 +646,12 @@ export function musicAsPlayed(part: Pick<Part, 'music' | 'tonic'>): PartMusic {
     return { ...m, definition: { ...m.definition, tonic: part.tonic } };
 }
 
-/** A tune's tonic in words: the key it is in, or where its do sounds, and whether that is this piece's doing. Written pitches have neither. */
+/** A tune's tonic in words: the key it is in, and whether that is this piece's doing. A board of bells says no more than the key's name, not that it is major. Written pitches have none. */
 const tonalWords = (part: Part): string | null => {
     const tonic = tonicOf(part);
     if (tonic === null || part.music.kind !== 'pitch') return null;
     const here = part.tonic !== undefined ? ' here' : '';
-    return part.music.tonal === 'key' ? `"${part.name}" is in ${keyName(tonic)} major${here}` : `"${part.name}" has do on ${keyName(tonic)}${here}`;
+    return `"${part.name}" is in ${keyName(tonic)}${part.music.tonal === 'key' ? ' major' : ''}${here}`;
 };
 
 /** How many keys the tunes of a piece are in, in words: two at the least where it is said, and twelve are all there are. */

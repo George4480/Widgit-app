@@ -57,6 +57,9 @@ async function open(page: Page, path: string): Promise<void> {
     await page.goto(path);
     await page.waitForFunction(() => !!(window as any).__seesongTest);
     await page.evaluate(() => (window as any).__seesongTest.ready);
+    // What makes a board is a script of its own, and comes after the page has said that it is ready: until then the page
+    // shows its first view. (A key pressed for the stave before it was there was pressed on nothing.)
+    if (path !== SEE_SONG.path) await expect(page.locator('#define-symbols-view'), 'the board is on the page').toBeVisible();
 }
 
 const place = (page: Page) => page.getByRole('navigation', { name: 'Where you are' });

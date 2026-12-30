@@ -3,8 +3,8 @@
 // what is heard, and what a teacher is told. No board, no card and no sound is used here: the parts are written out.
 import { describe, expect, it } from 'vitest';
 import {
-    ARRANGEMENT_LIMITS, ArrangementError, findingsOf, lastEndOf, lengthOf, levelsOf, ownBeats, parseArrangement, placedEvents, scheduleOf, stateAt, timedEvents,
-    validateArrangement, type Arrangement, type Part, type PartMusic, type WhenShorter,
+    ARRANGEMENT_LIMITS, ARRANGEMENT_VERSION, ArrangementError, findingsOf, lastEndOf, lengthOf, levelsOf, ownBeats, parseArrangement, placedEvents, scheduleOf, stateAt, timedEvents,
+    validateArrangement, versionOf, type Arrangement, type Part, type PartMusic, type WhenShorter,
 } from '../../src/music/arrangement';
 import type { PitchDefinition } from '../../src/music/pitch';
 import type { Fraction, RhythmDefinition } from '../../src/music/rhythm';
@@ -37,7 +37,7 @@ const piece = (parts: Part[], over: Partial<Arrangement> = {}): Arrangement => (
 
 /** ta, ta-di, ta-a: four beats. */
 const DRUM = rhythm([[1, ON], [1, [[0, 1], [1, 2]]], [2, ON]]);
-/** do for two beats, sol for two, do on C. */
+/** do for two beats, sol for two, in the key of C. */
 const BELLS = bells(60, [[1, 0, 2], [5, 0, 2]]);
 /** Two bars of 4/4 in G: G4, A4 (two beats), F sharp 4 (two beats, over the bar line), a rest, G4 (two beats). */
 const TUNE = written(4, 55, [[1, 1, 1], [2, 1, 2], [7, 0, 2], [null, 0, 1], [1, 1, 2]]);
@@ -63,10 +63,10 @@ describe('an arrangement is checked whole, as a file found on a disk has to be',
         expect(said(null)).toEqual([': An arrangement is an object.']);
         expect(said([])).toEqual([': An arrangement is an object.']);
         expect(() => parseArrangement({})).toThrow(ArrangementError);
-        const all = said({ version: 2, id: 'Not A Name', title: ' ', tempo: 39, countIn: 9, time: 0, beat: 'yes', parts: [], lanes: 3 });
+        const all = said({ version: 3, id: 'Not A Name', title: ' ', tempo: 39, countIn: 9, time: 0, beat: 'yes', parts: [], lanes: 3 });
         expect(all).toEqual([
             'lanes: is not a part of an arrangement.',
-            'version: must be 1.',
+            'version: must be a whole number from 1 to 2.',
             'id: must be lower-case words joined by hyphens, up to 64 characters.',
             'title: must be some words, up to 120 characters.',
             'tempo: must be a whole number of beats a minute from 40 to 160.',
@@ -108,7 +108,7 @@ describe('an arrangement is checked whole, as a file found on a disk has to be',
         expect(said(spoiled((a) => { a.parts[1].music.definition = 'G A F sharp'; }))).toEqual(['parts[1].music.definition: A tune is an object.']);
         expect(said(spoiled((a) => { a.parts[1].music.bars = 'yes'; delete a.parts[1].music.tonal; }))).toEqual([
             'parts[1].music.bars: must be true (it is written in bars) or false.',
-            'parts[1].music.tonal: must be "key" (the key it is written in), "do" (the pitch do sounds on) or "written" (pitches with no do).',
+            'parts[1].music.tonal: must be "key" (the key it is written in), "do" (scale points, in the key they are heard in) or "written" (pitches with no do).',
         ]);
         expect(said(spoiled((a) => { a.parts[1].music.words = []; }))).toEqual(['parts[1].music.words: is not a part of a part\'s music.']);
     });
@@ -149,7 +149,7 @@ describe('an arrangement is checked whole, as a file found on a disk has to be',
         for (const volume of [-1, 50.5]) expect(said(spoiled((a) => { a.parts[0].sound.volume = volume; }))).toEqual(['parts[0].sound.volume: must be a whole number from 0 to 100.']);
         expect(said(spoiled((a) => { a.parts[0].sound.volume = 0; }))).toEqual([]);
         expect(said(spoiled((a) => { delete a.parts[0].sound; }))).toEqual(['parts[0].sound: must say how the part is heard.']);
-        expect(said(spoiled((a) => { a.parts[2].shown = { as: 'video' }; }))).toEqual(['parts[2].shown: must be cards or the stave.']);
+        expect(said(spoiled((a) => { a.parts[2].shown = { as: 'video' }; }))).toEqual(['parts[2].shown: must be cards, the stave or one line.']);
         expect(said(spoiled((a) => { a.parts[2].shown = { as: 'cards', set: 'Bell Cards', size: 2 }; }))).toEqual([
             'parts[2].shown.size: is not a part of cards.',
             'parts[2].shown.set: must name the cards, in lower-case words joined by hyphens.',
@@ -159,6 +159,22 @@ describe('an arrangement is checked whole, as a file found on a disk has to be',
             'parts[1].shown.colours: must be true or false.',
             'parts[1].shown.names: must be true or false.',
         ]);
+    });
+
+    it('a rhythm may be on one line, in a piece of the second version: a tune may not, and a piece of the first version has none', () => {
+        const onLine = (a: Loose, i = 0) => { a.version = 2; a.parts[i].shown = { as: 'line' }; };
+        expect(said(spoiled((a) => onLine(a)))).toEqual([]);
+        for (const version of [0, 3, 1.5, '1', null, undefined]) expect(said(spoiled((a) => { a.version = version; })), String(version)).toEqual(['version: must be a whole number from 1 to 2.']);
+        expect(said(spoiled((a) => { onLine(a); a.version = 1; }))).toEqual(['parts[0].shown: is one line, which a piece of version 1 has not: it is a piece of version 2.']);
+        expect(said(spoiled((a) => onLine(a, 1)))).toEqual(['parts[1].shown: cannot be one line: a tune has pitches, which a line has no places for.']);
+        expect(said(spoiled((a) => { onLine(a); a.parts[0].shown.names = true; }))).toEqual(['parts[0].shown.names: is not a part of a line.']);
+        // Of the second version with nothing on a line it is a piece still: a file says no more than what it is.
+        expect(said(spoiled((a) => { a.version = 2; }))).toEqual([]);
+    });
+
+    it('a piece says the first version that has everything in it', () => {
+        expect([versionOf(BAND), versionOf({ parts: [{ shown: { as: 'cards', set: 'syllables' } }, { shown: { as: 'line' } }] }), versionOf({ parts: [] })]).toEqual([1, 2, 1]);
+        expect(ARRANGEMENT_VERSION).toBe(2);
     });
 
     it('where a part was brought from is kept whole, or is null', () => {
@@ -350,7 +366,7 @@ describe('what a teacher is told', () => {
     it('that the tunes are not in one key, each said, and nothing moved', () => {
         expect(findingsOf(BAND)).toEqual([{
             code: 'keys-differ', parts: ['tune', 'bells'],
-            message: 'Two keys: "Tune" is in G major; "Bells" has do on C.',
+            message: 'Two keys: "Tune" is in G major; "Bells" is in C.',
         }]);
         // The parts are as they were: G is still G, and C still C.
         expect((BAND.parts[1].music.definition as PitchDefinition).tonic).toBe(55);

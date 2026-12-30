@@ -30,7 +30,8 @@ type Screen = keyof typeof PATHS;
 
 /** Where the drawing puts each thing, and where it goes when a window has no room for that. */
 const IN_THE_BAR = { title: 'make-bar-head', kinds: 'make-bar-head', length: 'make-bar-length', scale: 'resource-tray', word: null } as const;
-const NO_FIELDS = { length: null, scale: null, word: null } as const;
+/** Rhythm's fruit cards: neither the note's length nor the scale, and the box for their syllables. */
+const FRUIT = { length: null, scale: null, word: 'resource-tray' } as const;
 
 /** Each screen at each size: where its things stand, how many columns the side tools take, and the least the page has. */
 const CASES: readonly { screen: Screen; size: Size; at: Arrangement; columns: number | null; paper: number | null }[] = [
@@ -49,9 +50,12 @@ const CASES: readonly { screen: Screen; size: Size; at: Arrangement; columns: nu
     { screen: 'handsigns', size: { width: 1280, height: 720 }, at: { ...IN_THE_BAR, word: 'resource-tray' }, columns: 2, paper: 380 },
     { screen: 'handsigns', size: { width: 1024, height: 768 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls', word: 'make-controls' }, columns: 1, paper: 352 },
     // Rhythm's cards carry their own lengths, and its two kinds fit in the bar on a tablet too: no row over the tray.
-    { screen: 'rhythm', size: { width: 1280, height: 720 }, at: { title: 'make-bar-head', kinds: 'make-bar-head', ...NO_FIELDS }, columns: 2, paper: 380 },
-    { screen: 'rhythm', size: { width: 1024, height: 768 }, at: { title: 'make-bar-head', kinds: 'make-bar-head', ...NO_FIELDS }, columns: 1, paper: 428 },
-    // One long column, which scrolls: a tablet held upright, and a phone.
+    { screen: 'rhythm', size: { width: 1280, height: 720 }, at: { title: 'make-bar-head', kinds: 'make-bar-head', ...FRUIT }, columns: 2, paper: 380 },
+    { screen: 'rhythm', size: { width: 1024, height: 768 }, at: { title: 'make-bar-head', kinds: 'make-bar-head', ...FRUIT }, columns: 1, paper: 428 },
+    // One long column, which scrolls: a tablet held upright, and a phone, where the box stands beside the last two cards.
+    { screen: 'rhythm', size: { width: 390, height: 800 }, at: { title: 'make-bar-head', kinds: 'make-controls', ...FRUIT }, columns: null, paper: null },
+    // Of the two boxes the scale's is the one to leave the tray there: the word's, which is narrower, has room by the last cards.
+    { screen: 'handsigns', size: { width: 360, height: 640 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls', scale: 'make-controls', word: 'resource-tray' }, columns: null, paper: null },
     { screen: 'pitch', size: { width: 820, height: 1180 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls', scale: 'make-controls' }, columns: null, paper: null },
     { screen: 'pitch', size: { width: 390, height: 800 }, at: { ...IN_THE_BAR, kinds: 'make-controls', length: 'make-controls', scale: 'make-controls' }, columns: null, paper: null },
 ];
@@ -65,6 +69,8 @@ async function open(page: Page, screen: Screen, size: Size): Promise<void> {
     await page.waitForFunction(() => !!(window as any).__seesongTest);
     await page.evaluate(() => (window as any).__seesongTest.ready);
     await expect(page.locator('#resource-tray .tray-card').first()).toBeVisible();
+    // Each thing is put in its place in the frame that first draws the cards: on a busy machine the page was read before it.
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 }
 
 /** Where each of the five things stands now: the id of what holds it, or null where this screen does not offer it. */
@@ -568,7 +574,7 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
     // The video has its own page, with its own heading: the bar's two places are a board of cards' only, and come back
     // with it, as does the page's drawing at the width of its frame.
     // (Rhythm too: it has no box that moves, so nothing but the view's going tells the page that the board has gone.)
-    for (const [screen, at] of [['pitch', { ...IN_THE_BAR }], ['rhythm', { title: 'make-bar-head', kinds: 'make-bar-head', ...NO_FIELDS }]] as const) {
+    for (const [screen, at] of [['pitch', { ...IN_THE_BAR }], ['rhythm', { title: 'make-bar-head', kinds: 'make-bar-head', ...FRUIT }]] as const) {
       test(`${screen}: on the video's page the bar holds neither the name nor the note's length; back at the board they stand where they did, and the page is drawn to its frame`, async ({ page }) => {
         await open(page, screen, { width: 1280, height: 720 });
         await expect.poll(() => arrangement(page)).toEqual(at);
@@ -687,6 +693,45 @@ test.describe('Create: a board of cards laid out as drawn @make', () => {
         await open(page, 'pitch', { width: 480, height: 800 });
         await expect(page.locator('#make-prev .make-pages-word')).toBeVisible();
         await expect(page.locator('#make-next .make-pages-word')).toBeVisible();
+    });
+
+    test('the box for the syllables of Rhythm\'s cards takes no room from the page: it stands beside the last cards, or beside the two kinds where the five cards fill their line', async ({ page }) => {
+        for (const [width, height, where] of [
+            [320, 568, 'resource-tray'], [360, 640, 'resource-tray'], [375, 667, 'resource-tray'], [390, 844, 'resource-tray'], [480, 800, 'resource-tray'],
+            [540, 800, 'make-controls'], [600, 800, 'make-controls'], [667, 375, 'make-controls'], [700, 900, 'resource-tray'], [820, 1180, 'resource-tray'], [1280, 800, 'resource-tray'],
+        ] as const) {
+            await open(page, 'rhythm', { width, height });
+            const at = `${width} x ${height}`;
+            expect((await arrangement(page)).word, `${at}: where the box stands`).toBe(where);
+            // The sheet starts where it would with no box at all: both read in one go, so that nothing else changes between.
+            const boxed = await page.evaluate(() => {
+                const all = [...document.querySelectorAll<HTMLElement>('#resource-tray .tray-card, #make-kinds > *')].map((e) => e.getBoundingClientRect());
+                const field = document.getElementById('make-word-field')!, b = field.getBoundingClientRect(), sheet = () => document.getElementById('define-canvas-container')!.getBoundingClientRect().top;
+                const from = sheet();
+                field.hidden = true;
+                return { tall: b.height, over: all.filter((a) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5).length, right: b.right, takes: from - sheet() };
+            });
+            expect(boxed.tall, `${at}: a full touch target`).toBeGreaterThanOrEqual(43.5);
+            expect(boxed.over, `${at}: over no card and no kind`).toBe(0);
+            expect(boxed.right, `${at}: inside the window`).toBeLessThanOrEqual(width);
+            expect(Math.abs(boxed.takes), `${at}: what the box takes from the page`).toBeLessThanOrEqual(0.5);
+        }
+    });
+
+    test('the two boxes after the hand signs: each stands nearer its own word than the other\'s', async ({ page }) => {
+        for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [768, 1024]] as const) {
+            await open(page, 'handsigns', { width, height });
+            const at = `${width} x ${height}`;
+            const now = await arrangement(page);
+            expect([now.scale, now.word], `${at}: both in the tray`).toEqual(['resource-tray', 'resource-tray']);
+            const { oneLine, others, own } = await page.evaluate(() => {
+                const words = (of: Element) => { const range = document.createRange(); range.selectNodeContents(of); return range.getBoundingClientRect(); };
+                const scale = words(document.querySelector('#make-scale-field span')!), box = document.getElementById('make-word')!.getBoundingClientRect(), word = words(document.getElementById('make-word-says')!);
+                return { oneLine: scale.top < box.bottom && box.top < scale.bottom, others: box.left - scale.right, own: word.left - box.right };
+            });
+            expect(oneLine, `${at}: side by side`).toBe(true);
+            expect(others, `${at}: from "Pentatonic" to the box, and from the box to "do"`).toBeGreaterThan(own);
+        }
     });
 
     test('in larger text the strip holds all that is in it, and where the grid stands beside the ways between pages words give way before it takes a line more', async ({ page }) => {

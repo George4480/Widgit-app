@@ -141,7 +141,7 @@ test('the brief\'s tune in G: its four pitches in a row, each with its bell, its
     const cellBox = (await cells(page).first().boundingBox())!;
     expect(Math.abs(rowBox.height - (cellBox.height + (f - a)))).toBeLessThan(1.5);
     // What is hidden is said, and nothing is put in its place: the tune's own key and tempo.
-    const says = '4 notes, with do on G. One beat each, at 80 beats a minute, with no rests.';
+    const says = '4 notes, in the key of G. One beat each, at 80 beats a minute, with no rests.';
     await expect(view(page).locator('#pitch-practice-summary')).toHaveText(says);
     await expect(view(page)).toHaveAccessibleDescription(says);
     expect(page.url()).toBe(address);
@@ -173,7 +173,7 @@ test('the brief\'s tune in G: its four pitches in a row, each with its bell, its
 
     // Do, by itself: the G above middle C in this key.
     await playDo(page).click();
-    await expect(status(page)).toHaveText('Do is G.');
+    await expect(status(page)).toHaveText('Do, in the key of G.');
     if (sound) {
         await expect.poll(async () => (await tape(page)).starts).toBe(2);
         await expectRow(page, 1, [67], 80);
@@ -243,7 +243,7 @@ test('one sound at a time: Stop stops the pitches, Play do takes their place, an
     await expect(cells(page).first()).toHaveAttribute('aria-current', 'step');
     await playDo(page).click();
     // Do sounds alone: the pitches have stopped, none is lit, and the button offers to play them again.
-    await expect(status(page)).toHaveText('Do is G.');
+    await expect(status(page)).toHaveText('Do, in the key of G.');
     await expect(view(page).locator('[aria-current]')).toHaveCount(0);
     await expect(play(page)).toBeVisible();
     await expect.poll(async () => (await tape(page)).starts).toBe(3);
@@ -272,7 +272,7 @@ test('do is the key\'s own: in C the two Cs are do and the crowned high do; in B
     expect(await cells(page).locator('img').evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).alt))).toEqual(['Do', 'High do', 'Mi']);
     expect(await written(page)).toEqual(['C', 'C', 'E']);
     await expect(cells(page).locator('.vh')).toHaveText(['C, the first pitch', 'C, 7 steps higher', 'E, 5 steps lower']);
-    await expect(view(page).locator('#pitch-practice-summary')).toContainText('3 notes, with do on C.');
+    await expect(view(page).locator('#pitch-practice-summary')).toContainText('3 notes, in the key of C.');
     // An octave is seven steps of the same rise: the row is as tall as the tune is, and no taller.
     const [low, high, mi] = await tops(page);
     expect((low - high) / (low - mi)).toBeCloseTo(7 / 2, 1);
@@ -280,7 +280,7 @@ test('do is the key\'s own: in C the two Cs are do and the crowned high do; in B
     const cell = (await cells(page).first().boundingBox())!;
     expect(Math.abs(list.height - (cell.height + (low - high)))).toBeLessThan(1.5);
     await playDo(page).click();
-    await expect(status(page)).toHaveText('Do is C.');
+    await expect(status(page)).toHaveText('Do, in the key of C.');
     await expect.poll(async () => (await tape(page)).starts).toBe(1);
     await expectRow(page, 0, [60], 80);
     await play(page).click();
@@ -295,9 +295,9 @@ test('do is the key\'s own: in C the two Cs are do and the crowned high do; in B
     await expect(cells(page).locator('.vh')).toHaveText(['C, the first pitch', 'C, 7 steps higher', 'E flat, 5 steps lower']);
     // Scale points 2 and 4 of B flat major: re twice, an octave apart, and fa. One bell names both res; their places differ.
     expect(await bells(page)).toEqual(['re', 're', 'fa']);
-    await expect(view(page).locator('#pitch-practice-summary')).toContainText('with do on B flat.');
+    await expect(view(page).locator('#pitch-practice-summary')).toContainText('in the key of B flat.');
     await playDo(page).click();
-    await expect(status(page)).toHaveText('Do is B flat.');
+    await expect(status(page)).toHaveText('Do, in the key of B flat.');
     await expect.poll(async () => (await tape(page)).starts).toBe(3);
     // The B flat on the stave, above middle C.
     await expectRow(page, 2, [70], 80);
@@ -319,7 +319,7 @@ test('the pitches sound as the tune\'s video does: its own pitched sound and its
     const before = await source(page);
     expect(before[0].sound.sound).toBe('organ');
     await openPitch(page);
-    await expect(view(page).locator('#pitch-practice-summary')).toHaveText('2 notes, with do on C. One beat each, at 120 beats a minute, with no rests.');
+    await expect(view(page).locator('#pitch-practice-summary')).toHaveText('2 notes, in the key of C. One beat each, at 120 beats a minute, with no rests.');
     await play(page).click();
     await expect.poll(async () => (await tape(page)).starts).toBe(1);
     // A held sound, each note for 0.88 of its beat, so the second is heard to start; the dotted minim is no longer than the crotchet.
@@ -427,7 +427,7 @@ for (const [device, viewport] of [['phone', { width: 390, height: 800 }], ['tabl
             await play(page).tap();
             await expect.poll(async () => (await tape(page)).active).toBe(1);
             await playDo(page).tap();
-            await expect(status(page)).toHaveText('Do is G.');
+            await expect(status(page)).toHaveText('Do, in the key of G.');
             await expect.poll(async () => (await tape(page)).starts).toBe(2);
             await back(page).tap();
             await expect(view(page)).toHaveCount(0);
@@ -1032,7 +1032,7 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
             check(pitch, 'the pitch');
             expect(pitch.tools.map((t) => t.says)).toEqual([
                 { word: 'Play', name: 'Play pitches', title: 'Play pitches', picture: '#pi-play' },
-                { word: 'Do: G', name: 'Play do: G', title: 'Play do: G', picture: 'do.jpg' },
+                { word: 'Do', name: 'Play do', title: 'Play do', picture: 'do.jpg' },
                 { word: 'Close', name: 'Close: back to the tune', title: 'Close: back to the tune', picture: '#pi-clear' },
             ]);
             // That each pitch is given one beat, and not its own length, is shown by a crotchet: it is not the tune's.
@@ -1040,7 +1040,7 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
                 { fact: 'tempo', value: '80', title: '80 beats a minute', seen: true, drawn: true, picture: metronome },
                 { fact: 'each', value: 'each', title: '1 beat each, no rests', seen: true, drawn: true, picture: 'a crotchet' },
             ]);
-            expect(pitch.words).toEqual(['Rhythm', 'Pitch', '80', 'each', 'Play', 'Do:', 'G', 'Close']);
+            expect(pitch.words).toEqual(['Rhythm', 'Pitch', '80', 'each', 'Play', 'Do', 'Close']);
         });
     }
 
@@ -1515,8 +1515,8 @@ test.describe('one Practise, two ways: the tune\'s rhythm and its pitches, a pre
         await expect(rhythmView(page).locator('[data-fact="count-in"]')).toBeHidden();
         await expect(rhythmView(page)).toHaveAccessibleDescription('1 bar of 4/4 at 100 beats a minute, with no count-in.');
         await way(page, 'Pitch').click();
-        await expect(view(page).locator('#pitch-practice-do')).toHaveText('Do: B♭');
-        await expect(view(page).locator('#pitch-practice-do')).toHaveAccessibleName('Play do: B flat');
+        await expect(view(page).locator('#pitch-practice-do')).toHaveText('Do');
+        await expect(view(page).locator('#pitch-practice-do')).toHaveAccessibleName('Play do');
     });
 
     test('the view left behind stops as the other opens, and nothing plays until it is asked for', async ({ page }) => {

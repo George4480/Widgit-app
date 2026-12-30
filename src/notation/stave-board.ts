@@ -387,6 +387,12 @@ export interface FreeTune {
 }
 /** A tune the stave draws: one written on it, in bars, or one with none. */
 export type DrawnTune = StaveTune | FreeTune;
+/** What is written on beats, in bars or with none: a tune, or a rhythm, which has no pitches (rhythm-line.ts). */
+export interface WrittenBeats {
+    readonly time: BeatsPerBar | Free;
+    /** In order of `at`, none overlapping. */
+    readonly notes: readonly TuneNote[];
+}
 
 /** The music a tune can be: at most this many notes and rests (as a board can be this many cards long), each held 1 to 4 beats. */
 export const MAX_EVENTS = PITCH_LIMITS.events.max;
@@ -411,7 +417,7 @@ export const MAX_BOXES = Math.min(MAX_EVENTS * MAX_BEATS_A_NOTE, MAX_TUNE_BEATS)
 export const keyOfTune = (tune: DrawnTune): StaveKey => (tune.time === FREE ? tune.key : staveKeyOf(tune.tonic) ?? STAVE_KEYS[0]);
 
 /** Where the tune's writing ends: the end of its last note or rest written. Its music goes on to the end of the bar (barEndOf). */
-export const lengthOf = (tune: DrawnTune): number => tune.notes.reduce((end, n) => Math.max(end, n.at + n.beats), 0);
+export const lengthOf = (tune: WrittenBeats): number => tune.notes.reduce((end, n) => Math.max(end, n.at + n.beats), 0);
 
 /**
  * Where the tune's last bar ends, and its music with it. A bar is whole once a note or a rest is written in it, as written
@@ -419,10 +425,10 @@ export const lengthOf = (tune: DrawnTune): number => tune.notes.reduce((end, n) 
  * fill the bar. The boxes after it are empty, not rests: no note is written in their bars yet. A tune with no bars ends
  * where its writing does: there is no bar to fill.
  */
-export const barEndOf = (tune: DrawnTune): number => (tune.time === FREE ? lengthOf(tune) : Math.ceil(lengthOf(tune) / tune.time) * tune.time);
+export const barEndOf = (tune: WrittenBeats): number => (tune.time === FREE ? lengthOf(tune) : Math.ceil(lengthOf(tune) / tune.time) * tune.time);
 
 /** The note (or rest) sounding in box `at`: one that starts there or is held through it. */
-export const noteAt = (tune: DrawnTune, at: number): TuneNote | undefined => tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
+export const noteAt = (tune: WrittenBeats, at: number): TuneNote | undefined => tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
 
 /**
  * Write a note (`step`) in box `at`, filling `beats` boxes, or a rest (`step` null), which fills one box whatever
@@ -574,7 +580,7 @@ export interface OwnBeats { readonly from: number; readonly to: number }
  * them the part is waiting to come in, and after them it has finished, and neither is a rest: no rest is written
  * outside them, and none is grouped across their ends, so a rest of the part's own music is written whole where it is.
  */
-export function restsOf(tune: DrawnTune, own?: OwnBeats): TuneRest[] {
+export function restsOf(tune: WrittenBeats, own?: OwnBeats): TuneRest[] {
     const time = tune.time;
     const silent = (i: number) => (own === undefined || (i >= own.from && i < own.to)) && noteAt(tune, i)?.step == null;
     const out: TuneRest[] = [];

@@ -1508,7 +1508,7 @@ test.describe('The grid is the board\'s, and is kept with it @board-grid', () =>
         await expect(gridButton(page)).toBeHidden();
         await expect(chooser(page)).toBeHidden();
         // A grid chosen for the last board that has still to wait its turn, here for a card that is being drawn, is not the
-        // sheet's: its tiles stay on their pictures.
+        // sheet's: its tiles stay on their pictures. Nor is that card, which was pressed for the last board as well.
         await start(page, 'pitch');
         const card = await holdPicture(page, 'drawn');
         await page.locator('#resource-tray .tray-card').first().click();
@@ -1518,9 +1518,12 @@ test.describe('The grid is the board\'s, and is kept with it @board-grid', () =>
         await loadAndWait(page, JSON.stringify(sheet), { name: 'between.json' });
         const [tiles] = await boxes(page);
         await card.release();
-        await expect(said(page)).toHaveText(/ placed in slot /);
+        await page.locator('#resource-tray .tray-card').nth(1).click();
+        await expect(said(page), 'a card pressed on the sheet is the sheet\'s').toHaveText(/^Re, .* placed in slot /);
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-        expect((await boxes(page))[0].slice(0, tiles.length)).toEqual(tiles);
+        const [now] = await boxes(page);
+        expect(now.slice(0, tiles.length)).toEqual(tiles);
+        expect(now.length, 'and the only one').toBe(tiles.length + 1);
         // And a board of cards has it again.
         await start(page, 'rhythm');
         await put(page, 1);

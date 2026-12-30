@@ -1434,6 +1434,41 @@ test.describe('See Song\'s lanes: a board of bells, which has no bars @lanes', (
         expect([ringed(last, cardIn(g720, 'pitch', 11)), ringed(last, cardIn(g720, 'rhythm', 11))], 'the last do, struck on the second page, is ringed').toEqual([true, true]);
     });
 
+    test('what a video of a board writes of its key: "Key of C" in the grid\'s fourth square, "Key of B flat" once that is chosen, and in neither style that do is a pitch, nor a pitch\'s name over a bell', async ({ page }) => {
+        test.setTimeout(120_000);
+        // Every word the page writes on a canvas, as it writes it. (The bells' own words are in their pictures.)
+        await page.addInitScript(() => {
+            const words: string[] = [];
+            (window as any).wordsDrawn = words;
+            const write = CanvasRenderingContext2D.prototype.fillText;
+            CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, text: string, ...at: [number, number, number?]) {
+                words.push(String(text));
+                write.call(this, text, ...at);
+            };
+        });
+        await makeTheBoard(page);
+        const written = async (): Promise<string[]> => {
+            await page.evaluate(() => { (window as any).wordsDrawn.length = 0; });
+            await frameAt(page, BEFORE, 360);
+            return page.evaluate(() => [...new Set<string>((window as any).wordsDrawn)]);
+        };
+        const solfaIn = (words: string[]) => words.filter((w) => /\bdo\b/i.test(w));
+        // Its bells stand in the columns of the notes above them: a pitch written there would be read as the bell's.
+        const pitchesIn = (words: string[]) => words.filter((w) => /^[A-G][♯♭]?$/.test(w));
+        await chooseLanes(page, 'lanesGrid');
+        const inC = await written();
+        expect(inC, 'the grid in C').toEqual(expect.arrayContaining(['Notation', 'My Pitch board', 'Key of C']));
+        expect([solfaIn(inC), pitchesIn(inC)]).toEqual([[], []]);
+        await setAudio(page, { key: 58 });
+        const inFlat = await written();
+        expect(inFlat, 'the grid in B flat').toEqual(expect.arrayContaining(['My Pitch board', 'Key of B flat']));
+        expect([inFlat.includes('Key of C'), solfaIn(inFlat), pitchesIn(inFlat)]).toEqual([false, [], []]);
+        await chooseLanes(page, 'lanes');
+        const lanes = await written();
+        expect(lanes, 'the lanes').toContain('Notation');
+        expect([solfaIn(lanes), pitchesIn(lanes)]).toEqual([[], []]);
+    });
+
     test('in Lanes grid: lines of four beats, sol cut at its line\'s end with its bell written again; the Key in Audio is the key of the stave, and changes neither the cards nor the cues', async ({ page }) => {
         test.setTimeout(200_000);
         await makeTheBoard(page);
@@ -1455,16 +1490,16 @@ test.describe('See Song\'s lanes: a board of bells, which has no bars @lanes', (
             expectEdges(boardLit(f, g), boxIn(g, beat), `beat ${beat}: the beat's own box, and nothing else on the stave`);
         }
 
-        // The fourth square says the board's name and, under it, where do is and no more: "do is C" is a short line in
+        // The fourth square says the board's name and, under it, its key and no more: "Key of C" is a short line in
         // the square's middle. A time and a dot before it would make it more than twice as wide.
         const about = g.about!;
         const said = extentIn(before, { x: about.x, y: about.y + about.height * 0.54, width: about.width, height: about.height * 0.2 }, ([r, gr, b]) => 0.2126 * r + 0.7152 * gr + 0.0722 * b < 120);
         expect(said.n, 'a line under the name').toBeGreaterThan(20);
-        expect((said.x1 - said.x0) / about.width, `"do is C", and no time before it (from ${said.x0} to ${said.x1})`).toBeLessThan(0.21);
+        expect((said.x1 - said.x0) / about.width, `"Key of C", and no time before it (from ${said.x0} to ${said.x1})`).toBeLessThan(0.21);
         expect(Math.abs((said.x0 + said.x1) / 2 - (about.x + about.width / 2)), 'in the middle').toBeLessThan(0.04 * about.width);
 
-        // Do on B flat: two flats on the stave, so its boxes start further in, and do is under middle C. The cards and
-        // the cues are as they were; the fourth square says another do.
+        // In the key of B flat: two flats on the stave, so its boxes start further in, and do is under middle C. The cards
+        // and the cues are as they were; the fourth square says another key.
         const cues = await hook(page, 'getTimings');
         await setAudio(page, { key: 58 });
         expect(await presentation(page), 'still in the grid').toBe('lanesGrid');
@@ -1473,9 +1508,9 @@ test.describe('See Song\'s lanes: a board of bells, which has no bars @lanes', (
         const flat = geoOfBoard('lanesGrid', 640, 360, B_FLAT);
         expect(flat.layout.firstBox).toBeGreaterThan(g.layout.firstBox);
         const inFlat = await frameAt(page, BEFORE, 360);
-        await expectBoardCards(page, inFlat, flat, 'lanesGrid', 0, 'with do on B flat');
+        await expectBoardCards(page, inFlat, flat, 'lanesGrid', 0, 'in the key of B flat');
         expect(differ(before, inFlat, areaOf(g, 'notation').rect), 'the stave is another key\'s').toBeGreaterThan(1);
-        expect(differ(before, inFlat, g.about!), 'the fourth square says another do').toBeGreaterThan(0.3);
+        expect(differ(before, inFlat, g.about!), 'the fourth square says another key').toBeGreaterThan(0.3);
         const beat0 = await frameAt(page, beatMiddle(0), 360);
         expectEdges(boardLit(beat0, flat), boxIn(flat, 0), 'beat 0 in B flat: the box after the two flats');
     });
@@ -1486,7 +1521,7 @@ test.describe('See Song\'s lanes: a board of bells, which has no bars @lanes', (
         expect(await presentation(page), 'a new board\'s video is in the lanes').toBe('lanes');
         // The Audio panel's two lines: how the making went, and what the change did to the lanes.
         const note = page.locator('#lanes-not-now'), ready = page.locator('#audio-status'), said = page.locator('#audio-lanes');
-        const WHY = 'The lanes show the board on the stave. Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.';
+        const WHY = 'The lanes show the board on the stave. The key is E flat, which has three flats. The stave here writes keys of up to two sharps or flats, so it cannot write this board: choose B flat, C, D or F for Key.';
         // Put away, the line is hidden itself: an empty paragraph has no height, but keeps its place in the panel.
         await expect(said, 'nothing to say of a board just made').toBeHidden();
         await expect(said).toHaveJSProperty('hidden', true);
@@ -1531,7 +1566,7 @@ test.describe('See Song\'s lanes: a board of bells, which has no bars @lanes', (
         // A style the person chose is not the lanes' to take back. In a key the stave does not write, Spotlight is
         // chosen; back in one it writes, the video is still in Spotlight, and nothing is said of the lanes.
         await setAudio(page, { key: 64 });
-        await expect(said).toHaveText(/^The video is on the conveyor now\. The lanes show the board on the stave\. Do is on E, a key of four sharps\./);
+        await expect(said).toHaveText(/^The video is on the conveyor now\. The lanes show the board on the stave\. The key is E, which has four sharps\./);
         await revealSettings(page);
         await setMode(page, 'spotlight');
         await setAudio(page, { key: 60 });

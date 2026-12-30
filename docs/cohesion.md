@@ -112,9 +112,9 @@ The audit was made on `128dc65` (main `2c0d939` with the note-length and rest wo
 
 - **"No card is 3 beats long" is not a gap** (`docs/phrase-handoff.md` said it was). Three beats is a minim tied to a
   crotchet, as the owner put it. What is missing is a tie between two cards.
-- **The bells in F were the wrong way round** in the mock-up's table. In the saved music a stave tune's do is the F
-  below middle C, so the cards as tabled matched the stave's C to F, not G to C. The rule is now each note's scale
-  point in the tune's key, whatever its octave.
+- **The bells in F were the wrong way round** in the mock-up's table. In the saved music a stave tune in F has the F
+  below middle C for its tonic, so the cards as tabled matched the stave's C to F, not G to C. The rule is now each
+  note's scale point in the tune's key, whatever its octave.
 
 ## The route
 
@@ -648,8 +648,9 @@ it shaped them; they are built since, and are the next section.
 
 *Since 28 December there is one Practise, which opens the rhythm; the two ways to practise are at the top of either
 view, and the views are in pictures ("Ensemble, stage 3, second part", below). What this view shows and sounds is as
-it was built. A reader is told "Play pitches", "Play do: G" (or whichever pitch do is on) and "Close: back to the tune"
-of the tiles Play, Do and Close.*
+it was built. A reader is told "Play pitches", "Play do" and "Close: back to the tune" of the tiles Play, Do and Close.
+Since 29 December the key is named, and never do as a pitch ("Do is a scale point, and the key is what is named", at
+the end).*
 
 **What a teacher sees**
 - **A second practice button,** beside the first. The two share a row, read across: Practise, the rhythm, the pitch.
@@ -657,7 +658,7 @@ of the tiles Play, Do and Close.*
   - its bell, which is the scale point it is in the tune's key;
   - its pitch under the bell, as the stave writes it;
   - its place: higher on the view the higher it is on the stave, so the row is the tune's shape.
-- **A line that says what is hidden.** How many notes, where do is, that each is played for one beat and the rests are
+- **A line that says what is hidden.** How many notes, in which key, that each is played for one beat and the rests are
   not played.
 - **Play pitches** sounds each note at its own pitch, in the sound the tune's video is made with, one beat each at the
   tune's tempo. Each bell is ringed as it is heard.
@@ -772,20 +773,20 @@ type checker, where a 4 left in by mistake would have drawn bar lines.
 - **A button beside Key,** in the Audio panel of the video's page: "See it on the stave". It is in Key's own row, so
   the panel is no taller and each of its controls is still in view at 1280 x 720.
 - **The board's notes on a treble stave,** in a view over the page. Each note is as long as its card is held, with its
-  pitch written under it. Over the stave, a sentence: how many notes and beats, where do is ("with do on B flat: the
+  pitch written under it. Over the stave, a sentence: how many notes and beats, in which key ("in the key of B flat: the
   Key in Audio"), and why there is no time signature and no bar lines.
 - **Bells in their colours,** hand signs in ink, written note cards in ink with no key signature and nothing said of
   do. A written pitch has no do; its music is filed under C only because the format needs a key.
 - **Lines of sixteen, eight or four beats,** as few as the room allows at a size that can be read. Drawn again when
   the window changes.
-- **The same notes in words,** in a list a screen reader has: "B flat, Do: a minim, 2 beats".
+- **The same notes in words,** in a list a screen reader has: "B flat: a minim, 2 beats".
 - **Back to the video,** Escape, or the browser's Back closes it. The focus returns to the button.
 
 **The keys**
 - The stave here writes keys of up to two sharps or flats. Of the eight keys a board can be made in, those are B
   flat, C, D and F.
 - In B, D flat, E flat or E the button reads "Why not on the stave?". Pressing it writes the reason under the row and
-  takes it away again: "Do is on E flat, a key of three flats. The stave here writes keys of up to two sharps or
+  takes it away again: "The key is E flat, which has three flats. The stave here writes keys of up to two sharps or
   flats, so it cannot write this board: choose B flat, C, D or F for Key."
 - Nothing is drawn in a nearer key. A board in E flat shown in D or in F would be wrong notes.
 
@@ -795,13 +796,14 @@ type checker, where a 4 left in by mistake would have drawn bar lines.
 
 **What a teacher sees**
 - **Lanes and Lanes grid among a bells board's styles.** The three lanes a tune written on the stave has: its rhythm as
-  syllable cards, its stave, and its bells, every card in the column of its own beat.
+  syllable cards, its stave, and its bells, every card in the column of its own beat. (Since 29 December the board's pitches
+  are not written under its stave there, over its bells: "Do is a scale point, and the key is what is named", at the end.)
 - **With no bars.** No bar line in any lane. A page is eight beats: one line of eight in the rows, two of four in the
   grid. It is a page's length and no more.
 - **One bell a note,** with its length on it. A held note's rhythm is cut and tied only where a line ends: in the rows
   a minim over the middle of the line is one ta-a; in the grid, where the line ends between its beats, ta tied to ta.
-- **The grid's fourth square** says the board's name and "do is C". No time, and not "C major": do is scale point 1,
-  and the board says no more than where it is.
+- **The grid's fourth square** says the board's name and "Key of C". No time, and not "C major": the board says no more
+  of its key than the teacher chose. (It said "do is C" until 29 December. Do is scale point 1, and no pitch.)
 - **A cue is a card.** A card held several beats lights each of its beats in turn, for an even share of the card's
   time. A stage hides a card, so every beat of it, in all three lanes.
 
@@ -819,8 +821,7 @@ type checker, where a 4 left in by mistake would have drawn bar lines.
   the C above, and found that B flat's do, D's high do and half of F's bells lay outside it. These two views only
   draw, so they draw a little more: from the B flat under middle C to the F on the top line (`DRAWN_LOWEST`,
   `DRAWN_HIGHEST`). One ledger line below, none above. No bell is refused or moved an octave.
-- **A key is found by the pitch do is on, in any octave.** Pitch's D and F are an octave above the stave's own, and
-  the same key.
+- **A key is found by its tonic, in any octave.** Pitch's D and F are an octave above the stave's own, and the same key.
 
 ### How it is built
 
@@ -844,8 +845,8 @@ type checker, where a 4 left in by mistake would have drawn bar lines.
 - **Bells in colour with their pitches' names, and no switches in the view.**
 - **The lanes for bells only.** For hand signs the Pitch lane would have to show hand-sign cards, and to know whether
   each shows its word.
-- **"do is C",** where a tune written on the stave says "4/4 · C major". The second is still the open question from the
-  pentatonic work.
+- **"Key of C"** ("do is C" until 29 December), where a tune written on the stave says "4/4 · C major". The second is
+  still the open question from the pentatonic work.
 - **Where the button is.** Beside Key, because the key decides what the stave writes. It is not in sight until the
   Audio panel is opened.
 - **Nothing marks the board's end.** Written music ends with a double bar line. That is no bar's line, and it would
@@ -858,7 +859,8 @@ type checker, where a 4 left in by mistake would have drawn bar lines.
 - **A board's file with its cues out of order, opened on its own Create page without its audio.** The page makes the
   video again from the board, which puts the cues back in reading order. The lanes are then to be had, but the style
   was changed to Conveyor as the file opened and the report says why. Picking Lanes again shows them. Opened in See
-  Song, the same file is shown as it is.
+  Song, the same file is shown as it is. (Since 29 December the cues stay as they were saved there too, so the lanes are
+  not to be had for it, and Conveyor and the report are right: "The fruit cards", at the end.)
 - **One line of See Song's is now incomplete:** the Style panel's sentence for a screen reader says the lanes are
   "offered for a tune written on the stave". It is not this work's to edit.
 - **On a board of bells the two lanes are the third row of style cards.** At 1280 x 720 that row is cut by the bottom
@@ -904,13 +906,13 @@ Each choice is named below and is the owner's to change.
 - **Levels that leave a pentatonic class early.** Pitch's and Notation's levels bring in fa at level 3 (level 2 of the
   dictations), before la. Without fa and ti a class could use two levels of Aural perception and one dictation.
 - **Create pages that always offer all eight notes.**
-- **One label that says more than was chosen.** The lanes' title square calls a tune with do on G "G major". For a
+- **One label that says more than was chosen.** The lanes' title square calls a tune in the key of G "G major". For a
   pentatonic tune that is the wrong word. Not changed yet.
 
 **The scale**
 - Do, re, mi, sol and la: degrees 1, 2, 3, 5 and 6 (`PENTATONIC` in `src/music/pitch.ts`). Fa and ti are the two
   degrees a semitone from a neighbour, so no two notes of it are a semitone apart.
-- Movable do, as everything else here: the same five degrees whatever note do is on. A tune's notes are kept as they
+- Movable do, as everything else here: the same five degrees whatever the key is. A tune's notes are kept as they
   were, so no saved file changes and a pentatonic tune is a tune that uses these degrees.
 
 **Part 1: the activities' levels** (`src/exercises/`)
@@ -1148,7 +1150,7 @@ again when the layout comes on and when the window or the tray changes size.
 | The page's name | The bar, after the ways out | A row at the bar's foot, under 1000 px, where the bar is not one row |
 | The kinds of card | The bar, under the name | A row over the tray, where they would run into the logo (Pitch's three, under about 1200 px), or the bar is not one row |
 | The note's length | The bar, after the logo | That row, if there is one; otherwise the start of the strip. Where it would run into the bar's tools, which grow with the window's height: from about 1350 px wide it stands in the bar at any height; at 1280 px wide it does at 720 px tall, with a pixel to spare, and not at 740 |
-| The Pentatonic box, Show the word | The tray's end | That row, where the cards fill the tray. Show the word leaves first |
+| The Pentatonic box, and the box for the cards' words | The tray's end | That row, where the cards fill the tray. The word box leaves first; on a phone the Pentatonic box, since the word box is narrower and fits beside the last cards (29 December) |
 | The side tools | One column, from a stage 605 px tall (a window of about 760 px) | Two columns below that; See Song's three below a stage of 406 px (a window of about 560 px) |
 
 **What it gives, measured.** On Pitch's bells, the page's width by its height:
@@ -1678,7 +1680,8 @@ shown and Undo is the one before.
   "Tune"). The files are the ones the app writes: Save's `<title>_project.json` and Save all's `<title>.seesong`,
   with an underscore wherever the title had a space or a mark, and a browser's " (2)". Where a file is named after
   its board's title, the part has the title as it was typed ("Class 4's samba!", from `Class_4_s_samba_project.json`).
-  No kind's usual title ("My Syllable board") is a name of a board's own. A name taken is given a number; a number
+  No kind's usual title ("My Syllable board") is a name of a board's own, and nor is "see-song", which is what Save
+  calls the file of a board that has no title yet, its video not being made. A name taken is given a number; a number
   that is the teacher's own is left alone (a second "Group 1" is "Group 1 2", never "Group 2").
 - Moving a lane changes the order shown and nothing heard. A copy is the same music under a name and an id of its
   own, so two rhythms, two tunes or three parts of bells are a piece like any other.
@@ -1815,11 +1818,11 @@ loud a part is, and Silent, are the piece's: they are steps, and will be saved a
 and that nothing has been moved; it does not call the piece wrong. What it offers is one tune's tonic put where
 another's is, where the tune can still be shown as it is from there. For a tune with a do, the place offered is
 the one pitch the app has for that name: its own do of that name where it has one (the B flat below middle C to the
-F above it, every do a board can be made with), and the pitch just above them for the four names it has none of. So
-"do on G" is the G above middle C, where a tune written in G has its own do, and it is one sound however the lane is
-drawn. (As first built it was the nearest pitch of that name the lane could draw: the G below for bells, the G
-above on the stave.) Where the lane cannot show the tune from there, the place is not offered, and no other octave
-is put in its stead. A press moves it, says what moved and from
+F above it, every do a board can be made with), and the pitch just above them for the four names it has none of. So a
+tune put in G has its tonic on the G above middle C, where a tune written in G has its own, and it is one sound
+however the lane is drawn. (As first built it was the nearest pitch of that name the lane could draw: the G below for
+bells, the G above on the stave.) Where the lane cannot show the tune from there, the place is not offered, and no other
+octave is put in its stead. A press moves it, says what moved and from
 where, and leaves the focus on Undo. The tune's own music is not changed: the tonic is the piece's (`tonic`), and
 taking it away puts the tune back exactly. A rhythm has no pitch and is given none. Written pitches have no do, none
 is assumed, and nothing is offered for them.
@@ -1852,8 +1855,8 @@ the parts do, so the piece goes back to being as long as its parts.
 8. **"To the start" is off before the first beat**, during the count-in as well, and says why when pressed.
 9. **No loop over a range of beats** (the brief: "optional"). Not built: one more control on every sitting.
 10. **The model's version is still 1** with three things added, since no piece has been saved yet. Stage 3 fixes it.
-11. **"Do on G" is the G above middle C.** No do the app offers is a G, so one had to be chosen. It is where a tune
-    written in G has its own do, and bells from there go up to the G above the stave.
+11. **A tune put in G has its tonic on the G above middle C.** No key a board can be made in is G, so one had to be
+    chosen. It is where a tune written in G has its own, and bells from there go up to the G above the stave.
 12. **A part set to repeat never makes the piece shorter.** The piece keeps its length and says so; a teacher who
     wants it shorter chooses the ending.
 13. **The count-in says the beat of the bar**: "1 of 4" to "4 of 4" twice for two bars, and "3 of 3, 1 of 3, 2 of 3,
@@ -1861,9 +1864,11 @@ the parts do, so the piece goes back to being as long as its parts.
     the start to the bar's length. That the count-in is counted the same way is my reading.)
 14. **A silent part listened to alone is heard**, and a line under the lists says why.
 15. **On a phone a part's lists stay two to a line**, so that what a rehearsal changes is in the window without
-    scrolling the sheet. The price: a choice too long for half the sheet is cut short in the closed list once chosen
-    (at 390 wide, "Play once, then show rests" and "Written note cards"; more at 320), and read whole only as the
-    list opens. The other way, each list as wide as its longest choice needs, costs a line or two of the sheet.
+    scrolling the sheet. A choice too long for half the sheet was cut short in the closed list once chosen ("Play once,
+    then show rests" on any phone, and on a tablet too). Since 29 December a list whose chosen words are longer than its
+    place has more of the line for as long as they are chosen, and every choice is read whole. A list as wide as its
+    longest choice at all times would cost a line or two of the sheet at all times. This costs one, and only while
+    such words are chosen.
 
 **What it is not yet, and which stage each belongs to**
 - Stage 3: "Use in Ensemble" on the Create pages; a part opened where it was made and brought up to date when a
@@ -1911,10 +1916,10 @@ know it refuses it whole and writes nothing. It also keeps the brief's own rule,
 | | |
 |---|---|
 | The file | `<name>.seesong-piece.json`: `{ "file": "seesong-piece", "format": 1, "saved": <when>, "piece": <the arrangement> }` |
-| The piece inside | The arrangement itself (`src/music/arrangement.ts`, version 1), written as it is: nothing left out, nothing added |
+| The piece inside | The arrangement itself (`src/music/arrangement.ts`, version 1; since 29 December version 2 where a rhythm is on a line), written as it is: nothing left out, nothing added |
 | What that holds | Each part's music as it was brought in, its entry, what it does when its music ends, how it is shown, its sound, where it came from; the tempo, the time, the count-in, the steady beat, the ending |
 | Reading it | `src/music/arrangement-file.ts`, with no page: checked as any arrangement is, opened whole or not at all |
-| A newer file, or a newer piece inside | Refused, and said to be newer. No migration is written until there is a second version to migrate from |
+| A newer file, or a newer piece inside | Refused, and said to be newer. An older piece is read as it is: version 2 only adds a way to show a part, so there is nothing to migrate |
 | What the file holds that is not known | Left out, and said |
 
 **Two ways of keeping, and why both.** A file is the copy that lasts and travels. But a page that loses a morning's
@@ -1968,8 +1973,11 @@ What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 the board's saved file. "Use in Ensemble" makes that copy without the file: the Create page times the board as it
 would for its video and hands over the music alone (`src/workspace/send-board.ts`). Nothing new is said about a
 part: where it came from, what it was called, and the digest that tells this copy from the board as it is now are
-what a file gives, less the file's name. The tests hold it to that: a board sent, and the same board saved and
-added by hand, are the same music under the same digest, for a rhythm, for bells in a key and for a tune.
+what a file gives, less the file's name. The tests hold it to that: a board sent, and the same board saved once its
+video is made and added by hand, are the same music under the same digest, for a rhythm, for bells in a key and for a
+tune. (A tune's file always has the tune that is on the stave. The file of a board of cards has the music of its last
+video, or none where it has had no video. So one that was changed after its video gives another music by its file than by
+its button, and one saved before its video is refused. A reader found that on 29 December. It is the next thing to mend.)
 
 **Why it waits in the browser's storage.** The brief rules out the address ("never put phrase data, media or
 private asset identifiers in a public URL"). Between two pages of one site that leaves the browser's own storage or
@@ -2019,10 +2027,11 @@ and that is the order the two buttons were in. It costs a press: the pitches are
 **The practice views, and what a picture cannot say.** The first look at them after the panel's tiles showed 48 words
 behind a picture. Now the controls are cards like the panel's, and the tempo and the count-in are a picture and a
 number each. What was a heading and a sentence is there for a reader, and not drawn: the ringed card says which view
-it is. Three things stay in words. Each beat's Strike, Hold and Rest, because the owner has not chosen pictures for
+it is. Two things stay in words. Each beat's Strike, Hold and Rest, because the owner has not chosen pictures for
 them, and they are what the view teaches. "each", beside a crotchet, over the pitches: they are not played in the tune's
 rhythm, and a crotchet each is what they are played as. (That its rests are left out is told under the pointer and to a
-reader. Nothing drawn says it.) And the pitch do is on, which is a letter.
+reader. Nothing drawn says it.) A third was the pitch of the tune's key, on the tile that sounds do. It has gone from
+there since (29 December): the tile says Do, and the key is told to a reader.
 
 **The beat that is heard is on show.** Cards take more height than buttons of words, and the first build of these
 views put a fourth bar out of sight in a common laptop's window, with neither view following what was heard. Two
@@ -2118,7 +2127,7 @@ window), and a phone has to scroll.
 - A tile is taller than a button of words, so the lanes of a piece start lower in some windows: 47 px from 1180 px wide,
   16 px on an upright tablet, 43 px from 520 to 700 px. On a tablet on its side (910 to 1030 px) they start 61 px higher
   and on a phone 9 px higher, since the bar takes a line less.
-- Words that still have no picture: a part's Name, Sound and "Do is on"; Key and Show the pitch on Notation's panel (Time
+- Words that still have no picture: a part's Name, Sound and Key; Key and Show the pitch on Notation's panel (Time
   and Bell colours have one since: "Words that had a picture already", below); Strike, Hold and Rest in practice.
 - In a window 320 px wide with text at half as large again, a piece is wider than the window, as it was before.
 - That a picture is read the way it is meant is a judgement from looking at it. No teacher or pupil has been asked.
@@ -2351,3 +2360,230 @@ were looked at with grids of 8 by 2, 5 by 4 and 2 by 2.
 - **The picture on Grid** is drawn by the app, since it shows the grid the board has.
 
 **What was tested** is in `test/README.md` ("Rhythm: the board maker").
+
+## Do is a scale point, and the key is what is named (29 December 2026; a draft PR)
+
+**What was asked.** The owner, 29 December: the app is never to say that do is a pitch, and where the scale begins either
+moves or is fixed. What the app plays had kept to that: no solfa name has a pitch of its own, and a board's key is the
+teacher's to choose. Its words had not. Twelve sentences said that do is, or is on, a pitch: "do is C" in the grid video of
+a board of bells, "Do: G" on a tile, "do on C" in Ensemble. A thirteenth, read out for each note of a board on the stave,
+put the two side by side: "C, Do".
+
+**One rule for every sentence.** Where the scale begins is the tune's or the board's key. So the key is what is named,
+and do is only ever the first of the scale: "Key of C", "in the key of B flat", "Do, in the key of G." The same fact is
+said, by the word that owns it. Said the other way round it teaches that do is a pitch, which is what the owner has
+struck out.
+
+**No pitch over a bell.** The video of a board of bells opens in Lanes, where the stave stands over the bells and every
+note over its own. Its pitches were written under the stave. So a new board, with no sentence in it, showed three columns
+with a pitch over do, over re and over mi. They are not written there now, in Lanes or in Lanes grid. See it on the stave
+has no bells beside it, and still writes them.
+
+**In Ensemble the rule is the piece's.** Any part can stand over any other there, so it cannot be one part's own. Where a
+lane of the piece is the bells or the hand signs, no other lane names a pitch. A stave has no names under it, and a stave
+card is shown without its name. A written note card is its pitch's name and nothing else, so it is shown as the same note on
+the stave, and that part's settings say so, and why. Of a stave or a stave card, on which only the names are missing, it is
+said beside "Shown as", once that is opened: a teacher whose tune loses its names as the bells come in looks there.
+"Written note cards" is not offered to a part there. Each part keeps what its teacher chose, and shows it again once there
+is no such lane.
+
+**Movable and Fixed.** The teaching settings said "Do moves" and "Do stays". They were chosen since "fixed do" is the
+name of a way of teaching in which do is always C, which this app must not be taken for. The owner's words are movable
+and fixed, so those are on the cards now. What fixed means here is said under them, "Fixed in the key of", with the
+eight keys to press, and is never written as "fixed do".
+
+**What stays, and why**
+- **Practise the pitch keeps the tune's own pitches under its bells.** That view was asked for with both: the written
+  pitch, and its step in the key. It is where a written tune is heard as steps, so neither can stand for the other.
+- **A tune written on the stave keeps its pitches in its video,** if Show the pitch on Notation's page is on, as it is at
+  first. There the pitches are what was written, and the box is the teacher's. The picture on the start menu is a frame of
+  such a video, and the same file as the test's own frame of it.
+- **A board of bells is "in C", and a tune on the stave "in C major".** The board knows where its scale begins and no
+  more.
+- **What a reader is told of a beat has both:** "Bells: Do. Tune: C." There each lane is named, and nothing stands over
+  anything.
+- **Notation's guide still says that the key is where do is.** It says what the key does, and names no pitch.
+- **A new board begins in the key of C,** and a key that is fixed begins on C, until another is pressed. That is a place
+  to begin, said as a key, and changing it was not asked for.
+
+**What the rule for a piece shuts out, for the owner to weigh.** A piece in which one group reads pitch names, as they stand
+on a glockenspiel's bars, beside a group in do re mi. That group has the stave without names, or the others are put on the
+stave too and the names come back.
+
+**How it is kept.** `test/unit/do-and-key.test.ts` reads every string in the app's code and in its four pages for do said to
+be a pitch or on one. On the code before this it names the twelve, and two labels ("Do is on", "Do stays on"). It knew too
+few ways of saying it at first: two readers wrote 71 between them, and it found 8 of one's 37 and few of the
+other's. It finds all of them now. What a reader is told of a board's notes is read for a solfa name, and what is drawn over
+the bells is read as it is drawn.
+
+## The fruit cards: what a card says, and how a card is known (29 December 2026; a draft PR)
+
+**What was asked.** The owner, 29 December: the fruit's word off the tile, since it makes it cluttered, and the rhythm
+syllables as a choice.
+
+**One rhythm, said once.** A fruit card had four things on it: a note, a character, its name and its rhythm syllables.
+The name and the syllables are two lines of words for one rhythm. The name is off the card now, and the note and the
+character are larger for it. It is still what the card is *called*: under its picture beside the board, and to a reader. A
+card needs a name to be asked for by, and "Beet" is the one pupils and teachers use.
+
+**"ta di" is a box beside the cards,** as "do" is on Hand signs' page. The box is named by the word it shows, so it is the
+card's own word that is pressed, and the whole sentence ("Show the syllables") is for a reader and under the pointer. It
+is an option of the board, not of one card: a press changes every card, as one step of Undo. In the activities the
+teaching settings' switch for words does the same, for the three kinds of card that have a picture without them: the
+fruit, the hand signs and the notes on the stave. It says which they are with a card of each, drawn as the switch has it.
+The syllable cards and the bells have no such picture, so their words stay.
+
+**Nothing is drawn anew.** The pictures are the owner's. Each part is cut from the supplied card and put down again on it,
+larger. The supplied files are untouched, so what they say of where they came from can still be checked.
+
+**A card has to be known by its picture.** A board saves pictures and no more: which card a tile is was found by comparing
+it, byte for byte, with the pictures the page had drawn itself. Two things followed that nobody had seen:
+- New pictures would have made every fruit board saved before its video a board of pictures without a sound. (One saved with
+  its video is known by its music.)
+- The length of a held card is drawn on it by the browser, so a board of bells, hand signs or written note cards that was
+  opened again already was such a board, unless its video had been made. It could not be made into a video at all.
+
+**How a saved board opens was written three times.** The first two went by the pictures, a video's too: it was made afresh
+from what its cards looked like. Two readings found 14 faults each. A photo sounded, a pencil mark was not seen, a card
+moved in See Song was put back where it had been. Rule was added to rule. They were one fault: a video's file holds the
+music it was made with, and its pictures were asked instead. So there are three rules now.
+
+1. **An opened video is played as it was saved.** Its tracks are made from the music in its file, with the tempo, sound,
+   count-in, beat and key chosen, and each of its cues goes to where its beat is at that tempo. What was done to it in See
+   Song stays done: a step moved, repeated or taken out, another picture on a card.
+2. **On its board a picture is the card it looks like.** Where it looks like none, it is what the opened video plays on that
+   tile, so a photo of the class's own bell is that bell in the next video too. Anything else makes no sound.
+3. **What cannot be told is said, and not guessed at:** a length that cannot be read, a card of another page, a picture that
+   could not be fetched, which card a photo stands for where its cue has been moved, whose beats a video's cues are.
+
+**A picture of the teacher's own is known by how it is kept, not by how it looks.** One chosen from the device is written
+into the file as a PNG, and a card as a JPEG. That has been so in every version that has had boards of cards. So a photo, a
+card drawn on, and a card's very picture brought in again are the teacher's at once. They are never taken for the card by
+their look, and the box for the words never changes them. In a card's place in an opened video such a picture is what the
+video plays there (rule 2); anywhere else it is silent. This rests on See Song's part of the code writing a chosen picture
+as it does now (`getBase64Image`). The tests that save such a board and open it again would show it if that changed.
+
+**How a card is known by how it looks.** The picture is made small, 128 points across, and put beside each of the set's
+cards made as small, the earlier fruit cards among them (they are kept for that alone, 7 to 12 KB each). Every card the app
+has drawn was 1024 px square, so a picture of any other size is no card at once. One thing is asked: how far apart the two
+are in the square, two points a side, where they differ most. It is in levels of a colour, 0 to 255, measured in Chromium.
+
+| A picture on a board, beside the card it is most like | In its worst square |
+|---|---|
+| A card as it is now, written again as another file in seven ways | up to 4.8 |
+| An earlier fruit card, beside its small copy | up to 8.3 |
+| **The most that is taken for the card** | **40** |
+| Another card | from 94 |
+
+- The limit stands well clear of both, for the browsers there were none of here to measure. It was 12 while a teacher's mark
+  on a card had to be seen by it.
+- The page works the small pictures out itself, each point the plain mean of those it stands for. Every browser makes a
+  picture small in a way of its own.
+
+**How long a card is held is harder to see** than which card it is: "2 beats" and "3 beats" differ in one small figure.
+- It is read in the corner it is drawn in, and only if it is near enough to be sure: within 5 levels. In the app's own
+  letters the right length is under 2 away, as Safari wrote them, a little lower, too. In ten other fonts the nearest length
+  is 7 and more away, and a wrong one in 24 of 80 tries.
+- "5 beats" to "9 beats", which no card here has, are put beside it with the rest. A later version may have them, and one
+  was read as 3.
+- So a card written in other letters, by a browser that is kept from the app's font, is said to be one whose length could
+  not be read, and is silent. It is never given a length it may not have. In a video its music still says it.
+
+**Nothing waits for a board to be read that does not need it.** The reading asks for pictures the page does not show, so on
+a slow line it takes a while. Meanwhile a card can be placed, the grid chosen, the board saved, and an opened video played
+and saved. Two things need every card. A video that is asked for waits, and "Making your video..." is on show from the
+press. Ensemble cannot wait, since its page opens in the press or not at all: it says that the board is not ready.
+- A request that neither comes nor fails is given up once nothing at all has come for 15 seconds. The page waited for one
+  without end before. A line that is only slow is waited for.
+- If a picture does not come, the page says so. A board that is only partly known is never sent on as if it were whole: how
+  many of its pictures are left out is said with it.
+
+**What is pressed is done to the board it was pressed on.** A card, the box or Video, pressed on one board and still waiting
+for a picture, was done to the file opened after it. Each board that opens now has a queue of its own, and what waited for
+the one before is dropped.
+
+**A video whose music cannot be used** is opened without it, as before. If it was made from cards, they say what the music
+was, so its audio can be made again from them, in the order the video plays them, for bells, hand signs and written note
+cards now as for a rhythm's. A mark of a round or a canon on a picture that is no card goes, and that is said. Its tempo and
+its key were in the music alone, so nothing is made until one is chosen under Audio. The report says that they went, and
+where to choose them. (The panel showed those of the file opened before it.) A tune written on the stave has no cards to say
+it: there the report still says that the audio cannot be made again.
+
+**A video with a song of the teacher's own.** See Song can give a board's video a recording, and its cues are then set to
+that. What the page makes of a change under Audio is tracks of its own in place of what the video has, so this is where a
+teacher's work could go. Before, it did: a video of fruit cards whose own music could not be used had the board's sounds in
+the recording's place, with nothing said. There are three cases.
+- *The song is on the page.* It is never put away, whatever the cues are. The Audio panel says why nothing was changed, and
+  names the song.
+- *The file has only its name, and no cue starts where one of the board's notes does.* The cues are the recording's beats.
+  They stay, no tracks are made for them, and the panel says so.
+- *The file has only its name, and a cue is on the board's beat.* See Song writes down the name of any song it holds, so
+  the video may never have been timed to it. It has the board's own sounds, and that it was saved with another song is said.
+
+The three stand before both ways of making the audio, from the video's music and from its cards. The middle one stood before
+the first way alone until a reader opened a video that had to go the second.
+
+**A card that is shown only in the count-in.** In See Song a picture can be given a cue while the pupils are being counted
+in. With no count-in chosen that cue has no time left. It is put where the next one starts, for no time, and its own time
+is worked out again with the next count-in, from the times the video came with and not from the last change. It was put from
+0 to 0. A cue from 0 to 0 is one that nobody has timed, and the page shows such a card until it is timed: a video whose
+first card it was stood still on it from its start to its end.
+
+**What cannot be told.** A card's picture that came into a file by another way than this app, as a PNG or at another
+size, is taken for the teacher's own, and is silent. A photo in a card's place is known by the note its cue starts with;
+or, in a video whose cues were nudged or tapped again by hand, by its place among them, as long as there is one for each
+note. Where a cue has been taken out as well, nothing says which card the photo was, and that is said before the board's
+next video.
+
+**Why not write the card's name into the saved file?** It would not help a board that exists, which is what was at stake.
+For new ones it would be surer than any look. It is for the side of the work that keeps the saved format.
+
+**A video made again from its board is a new one, and loses its look.** That was settled for its style on 23 December ("The
+three lanes are where a video starts"). The rest goes with it, and was not weighed then: the timing of the pictures, the
+background, the sizes and spacing, a round's loop, a canon's marks. Nothing says so, and Undo does not bring them back. It
+was so before this work, and is as it was.
+
+**Choices that are the owner's**
+- Whether a video made again from its board should keep the look it had. It should, as this is written: a teacher who goes
+  back to add one card has not asked for the rest to go.
+- The names stay under the cards beside the board. They could go from there as well.
+- A part of fruit cards in Ensemble always has its syllables, and one of hand signs its words, however the board was made.
+
+## A rhythm on one line in Ensemble (29 December 2026; a draft PR)
+
+**What was asked.** The owner, 29 December: the rhythm on one line, as percussion music is written, and the untuned
+percussion instrument that plays it written under it.
+
+**A third way of showing a rhythm, and not a new kind of part.** A part is its music, and what it is shown as can be
+changed: that is the arrangement's own rule. So a rhythm's lane may be its cards, its fruit characters, or its notes on a
+line, and the music is the same in each. A board of rhythm syllables begins on the line, since that is what was asked. A
+board of fruit characters keeps them, since they are what those pupils read; the line is one press away.
+
+**The stave's own writing.** Its note shapes, rests, ties and bar lines are the ones Notation uses, set out by
+`src/notation/rhythm-line.ts` on one line with a percussion clef. Its beams are its own: Notation writes nothing shorter
+than a beat, so it has none. Each beat is written inside its own column, so that it
+stands under and over the same beat of the other lanes. All the lines of a picture have one size: the size at which its
+fullest beat has room. A line that changed size from beat to beat would say something about the music that is not so.
+
+**What cannot be written is not guessed at.** The line writes sounds on the quarters and thirds of a beat, which is every
+rhythm card there is. A part with any other keeps its cards, and the line is not offered.
+
+**The instrument's name is the part's Sound,** said where it is read. It is not a second setting. As the lanes are scrolled
+it stays at the left of what is in sight, for as long as any of its line is: a long part is otherwise a line with no name.
+
+**A piece is version 2 only where a line is in it.** A piece that has none is saved as it always was, so an older copy of
+the app opens it. One that has a line is refused there with the reason, and left as it is.
+
+**Two lines set out alike.** Where two rhythms both divide one beat, that beat begins at one place in both lines, so that
+their sounds can be read off one against the other. A single note, and a note of a whole beat or more, stands in the middle
+of its box, as everywhere else in the app; and so does a group that is alone on its beat.
+
+**What it costs.** 9 KB more of script on the Ensemble page (266,551 to 275,837 bytes). The readers of saved boards, about
+55 KB, are fetched with the page and are needed only when a board is brought in. Fetching them then would make the page
+lighter than it is on `main` (254,674). It is the next thing to do for the page's weight.
+
+**Choices that are the owner's**
+- Whether every beat of every line should begin at one place, single notes too. Then a single note would stand left of the
+  middle of its box.
+- Whether a board of fruit characters should begin on the line too.
+- Whether the syllables should stand under the notes as well.

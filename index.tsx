@@ -45,6 +45,7 @@ import { LANES_STYLES, isLanesStyle, type LanesStyle } from "./src/lanes/layout"
 import { drawLanes } from "./src/lanes/draw";
 import { cardPicture, lanePicture, loadLanePictures } from "./src/lanes/pictures";
 import { installOverlayLock } from "./src/ui/overlay-lock";
+import { OPEN_CLASS } from './src/ui/overlay-lock';
 import { VOICE_COLORS, voiceUi } from "./src/ui/voice-colours";
 import { carryOverCalm, keepReduce, keptReduce, reduceOnDevice, resolveReduce } from "./src/ui/reduce-animation";
 import {
@@ -3647,8 +3648,11 @@ function changePage(delta: number) {
 
 /** True while a board is being made from an area's cards (a project begun some other way turns it off). */
 let makeActive = false;
+type HearsOpened = Parameters<MakeDoor['onOpened']>[0];
+/** A project opened before the board maker could hear of it: its script, or the cards of its tray, were still on their way. */
+let openedEarly: Parameters<HearsOpened>[0] | null = null;
 /** The board maker hears each project that opens (src/workspace/make-board.ts): a board made from cards comes back as it was made. */
-let madeOpened: Parameters<MakeDoor['onOpened']>[0] | null = null;
+let madeOpened: HearsOpened | null = (opened) => { openedEarly = opened; };
 /** True while the project that opens is the open one's video made again by a board maker (`MakeDoor.openDoor(true)`). */
 let openingAgain = false;
 /**
@@ -3937,8 +3941,13 @@ function gridsTried(): GridsTried {
     if (gridsChosen.generation !== projectGeneration) gridsChosen = { generation: projectGeneration, tried: new GridsTried() };
     return gridsChosen.tried;
 }
-/** The page to look at once Undo or Redo has put the board back on another grid: null where it is on the one it was on. */
-const pageOfGridPutBack = (): number | null => gridsTried().putBack({ pages: pageBoxes(), grid: boardGrid() });
+/** Who hears Undo and Redo, once the board is as they put it back (the word box). */
+let boardPutBack: (() => void) | null = null;
+/** Undo or Redo has put the board back: the page to look at where it is on another grid now, null where it is on the one it was on. */
+function pageOfGridPutBack(): number | null {
+    boardPutBack?.();
+    return gridsTried().putBack({ pages: pageBoxes(), grid: boardGrid() });
+}
 /** Who hears the grid as the strip of pages shows the board (the Grid button). */
 let gridShown: Parameters<MakeDoor['onGrid']>[0] | null = null;
 /**
@@ -4034,27 +4043,43 @@ function hideMakeNotice() {
     if (notice && !notice.hidden) { notice.hidden = true; notice.textContent = ''; }
 }
 // A press or a key is the person moving on: the press that brought a notice comes before it, so it is not taken away
-// by its own press.
-document.addEventListener('pointerdown', hideMakeNotice, true);
-document.addEventListener('keydown', hideMakeNotice, true);
+// by its own press. One on a layer over the page is not: a notice told as a file was opened lies under the report of
+// that, and its OK took it away unseen. It is read out as the layer goes, when a reader is back on the page.
+const underALayer = () => document.documentElement.classList.contains(OPEN_CLASS);
+for (const press of ['pointerdown', 'keydown']) document.addEventListener(press, () => { if (!underALayer()) hideMakeNotice(); }, true);
+new MutationObserver(() => {
+    const notice = document.getElementById('make-notice'), live = document.getElementById('resource-live');
+    if (underALayer() || !notice || notice.hidden || !live) return;
+    live.textContent = '';
+    live.textContent = notice.textContent;
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-/** The blank project a made board begins as: one blank A4 page on the Define view, on `grid`, with any song already added. */
+/**
+ * The blank project a made board begins as: one blank A4 page on the Define view, on `grid`, with any song already added.
+ * It begins once the maker's script has come, and a file can be opened before that: it was asked for later than the page
+ * was, so the blank board takes the place of none. A file that is open is left as it is, and one still being read opens
+ * over the blank board when it is ready.
+ */
 async function startMakeProject(grid: BoardGrid) {
-    projectGeneration++;
+    if (openedEarly) return;
+    const mine = ++projectGeneration;
     forgetTilePictures();
-    latestOpened = ++projectsBegun;
+    if (projectsBegun === 0) latestOpened = ++projectsBegun;
     appState.mode = 'karaoke';
     makeActive = true;
     switchView('loading-view');
     try {
+        const paper = await blankPageImage(BOARD_GRID.width, BOARD_GRID.height);
+        if (projectGeneration !== mine) return;
         appState.origin = emptyOrigin();
         resetIds();
-        appState.pages = [{ image: await blankPageImage(BOARD_GRID.width, BOARD_GRID.height), width: BOARD_GRID.width, height: BOARD_GRID.height, symbols: [], sequence: [] }];
+        appState.pages = [{ image: paper, width: BOARD_GRID.width, height: BOARD_GRID.height, symbols: [], sequence: [] }];
         appState.currentPageIndex = 0;
         appState.interaction.selectedIndices.clear();
         appState.gridConfig = withGrid(appState.gridConfig, grid);
         await recordSources();
         await loadSongForSync();
+        if (projectGeneration !== mine) return;
         beginHistory();
         switchView('define-symbols-view');
         updateMakeUI();
@@ -4068,6 +4093,15 @@ async function startMakeProject(grid: BoardGrid) {
     }
 }
 
+/** The board as it is, each tile's picture as `said` gives it. */
+const boardNow = (said: (picture: HTMLImageElement) => string) => appState.pages.map((p) => ({
+    width: p.width, height: p.height,
+    tiles: p.symbols.filter((t) => t.customImage).map((t) => ({ ...(t.id ? { id: t.id } : {}), x: t.x, y: t.y, width: t.width, height: t.height, picture: said(t.customImage as HTMLImageElement) })),
+}));
+
+/** The views a video is on show on: the Result view, and See Song's own on which its order and its cues are set, where a file can have been saved. */
+const SHOWS_THE_VIDEO = ['order-view', 'sync-view', 'result-view'];
+
 const makeDoor: MakeDoor = {
     start: (grid = FIRST_GRID) => startMakeProject(grid),
     pageTiles: pageBoxes,
@@ -4078,6 +4112,7 @@ const makeDoor: MakeDoor = {
         gridShown = listener;
         listener(boardGrid(), projectGeneration);
     },
+    onPutBack(listener) { boardPutBack = listener; },
     placeTile(pageIdx, box, picture) {
         const page = appState.pages[pageIdx];
         if (!page) return;
@@ -4091,9 +4126,10 @@ const makeDoor: MakeDoor = {
         resizeCanvas(); drawCanvas();
         saveHistoryState();
     },
-    async settings() {
-        if (appState.currentView !== 'result-view') return undefined;
-        return { ...modelOfApp(await collectSources()).settings, view: 'result-view' };
+    async video() {
+        if (!SHOWS_THE_VIDEO.includes(appState.currentView)) return undefined;
+        const video = toDraft(modelOfApp(await collectSources()));
+        return SHOWS_THE_VIDEO.includes(video.settings.view) ? video : undefined;   // the board may be on show by then
     },
     shownStyle() {
         return appState.currentView === 'result-view' ? appState.styleConfig.presentationMode : undefined;
@@ -4102,7 +4138,7 @@ const makeDoor: MakeDoor = {
         saveHistoryState();
         appState.pages.forEach((page, i) => {
             for (const sym of page.symbols) {
-                const next = sym.customImage ? map.get(getBase64Image(sym.customImage as HTMLImageElement)) : undefined;
+                const next = sym.customImage ? map.get((sym.customImage as HTMLImageElement).src) : undefined;
                 if (next) sym.customImage = next;
             }
             invalidatePageBoxes(i);
@@ -4110,38 +4146,9 @@ const makeDoor: MakeDoor = {
         resizeCanvas(); drawCanvas();
         saveHistoryState();
     },
-    snapshot() {
-        return appState.pages.map((p) => ({
-            width: p.width, height: p.height,
-            tiles: p.symbols.filter((t) => t.customImage).map((t) => ({ x: t.x, y: t.y, width: t.width, height: t.height, picture: getBase64Image(t.customImage as HTMLImageElement) })),
-        }));
-    },
-    marks() {
-        // Each place the marks name, as the tile `snapshot` lists it: a tile with a picture, numbered among its page's.
-        const placeOf = (page: number, sym: number) => {
-            const tiles = appState.pages[page]?.symbols;
-            if (!tiles?.[sym]?.customImage) return null;
-            return { page, tile: tiles.slice(0, sym).filter((t) => t.customImage).length };
-        };
-        // An entry of the song's list is its step's tile, or (an order nobody set has no steps) its own tile.
-        const placeOfEntry = (f: SymbolTile) => {
-            const step = f.occurrenceId ? appState.globalSequence.find((s) => s.id === f.occurrenceId) : undefined;
-            if (step) return placeOf(step.page, step.sym);
-            const page = f.pageIndex ?? -1;
-            const sym = f.id ? (appState.pages[page]?.symbols.findIndex((t) => t.id === f.id) ?? -1) : -1;
-            return sym >= 0 ? placeOf(page, sym) : null;
-        };
-        const c = appState.styleConfig;
-        return {
-            round: { start: appState.round.start, end: appState.round.end },
-            canon: {
-                entries: [...(c.canonEntries ?? [])], starts: [...(c.canonStarts ?? [])], ends: [...(c.canonEnds ?? [])],
-                loopStart: c.canonLoopStart ?? -1, loopEnd: c.canonLoopEnd ?? -1,
-            },
-            order: appState.globalSequence.map((s) => placeOf(s.page, s.sym)),
-            list: appState.symbols.map(placeOfEntry),
-        };
-    },
+    snapshot: () => boardNow(getBase64Image),
+    tiles: () => boardNow((picture) => picture.src),
+    cues: () => appState.symbols.map((cue) => ({ tile: cue.id ?? '', start: cue.startTime || 0, end: cue.endTime || 0 })),
     // A video made again begins its own history, so Undo does not put back what it cleared.
     marksCleared: (cleared) => showMarksNote(cleared, false),
     openDoor(again = false) {
@@ -4161,7 +4168,13 @@ const makeDoor: MakeDoor = {
     say: announceMake,
     tell: tellMake,
     holdExports: (work) => holdExportsUntil(work),
-    onOpened: (listener) => { madeOpened = listener; },
+    onOpened(listener) {
+        madeOpened = listener;
+        const early = openedEarly;
+        openedEarly = null;
+        // Told once the maker has finished setting itself up: it does that in one go.
+        if (early) queueMicrotask(() => listener(early));
+    },
     ownHistory(history) {
         makerHistory = history;
         updateUndoRedoUI();
@@ -9199,7 +9212,8 @@ function staveLanes(music: BoardMusic): LanesWay {
  * of the stave's: src/teach/board-stave.ts), and its cues must be as Pitch's Create made them, one a card in the order
  * the board is read, so that the cards of the video are the notes of its music.
  *
- * A board has no bars, so nothing is said of a time, and of its key only where do is: the board says no more than that.
+ * A board has no bars, so nothing is said of a time, and of its key only its name: not that it is major, which the board
+ * does not say, and not that do is a pitch, which it never is (do is the first note of whichever key is chosen).
  * Its cue is a card: a card held for several beats lights each of them in turn, for an even share of the cue's time.
  */
 function bellsLanes(music: BoardMusic, style: LanesStyle): LanesWay {
@@ -9248,7 +9262,7 @@ function bellsLanes(music: BoardMusic, style: LanesStyle): LanesWay {
             cueOf: (b) => cueOfBeat[b] ?? -1,
             // A board's cue is a card, whose colour is not the stave's paper: a beat's box is covered as the paper is.
             boxColour: () => '#ffffff',
-            about: { time: '', key: `do is ${read.doOn!.spoken}` },
+            about: { time: '', key: `Key of ${read.key!}` },
         },
         why: '', clause: '',
     };
