@@ -13,7 +13,7 @@
 
 import { toRhythm, type PitchDefinition } from '../music/pitch';
 import {
-    HIGHEST_STEP, NOTE_NAMES, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES, bellColourOf, boxOf, countInFor, eventsOf, headKindOf, hitOf,
+    BELL_COLOURS, HIGHEST_STEP, NOTE_NAMES, STAVE_KEYS, STAVE_PAGE, STEPS, TIMES, bellColourOf, boxOf, countInFor, eventsOf, headKindOf, hitOf,
     isBeatsPerBar, keyLabelOf, keyOfTune, layoutOf, lengthOf, lineBandOf, pagesOf, pitchNameOf, tuneOf, type StaveTune,
 } from '../notation/stave-board';
 import {
@@ -104,6 +104,10 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     // is one view on show and one history entry: practice-view.ts).
     const rhythmDialog = byId<HTMLDialogElement>('rhythm-practice'), pitchDialog = byId<HTMLDialogElement>('pitch-practice');
     const practice = rhythmDialog && rhythmPractice(rhythmDialog), pitches = pitchDialog && pitchPractice(pitchDialog);
+    const closeViews = () => {
+        if (rhythmDialog?.open) practice?.close();
+        if (pitchDialog?.open) pitches?.close();
+    };
     /** Show the tune as `open` shows it, or say why it cannot be. */
     const practise = (open: (tune: PitchDefinition) => PractiseShown, cannot: string) => {
         try {
@@ -127,6 +131,9 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
         const toPitch = byId<HTMLButtonElement>('rhythm-practice-as-pitch'), toRhythmView = byId<HTMLButtonElement>('pitch-practice-as-rhythm');
         if (toPitch) toPitch.onclick = () => { beatLeft = steady?.checked ?? shared.audio.beat; practice.close(); asPitch(); };
         if (toRhythmView) toRhythmView.onclick = () => { pitches.close(); asRhythm(beatLeft); };
+        // The stave taken off the page takes the view over it with it. (A video whose sound was changed is made again, and
+        // opens when it is ready: by then the teacher may be back at the stave, and practising.)
+        new MutationObserver(() => { if (view.style.display === 'none') closeViews(); }).observe(view, { attributes: true, attributeFilter: ['style'] });
     }
 
     // Use in Ensemble: the tune's music, sent to the Ensemble page as a part (send-board.ts), in the press itself.
@@ -349,9 +356,10 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             return make(tune, { openDoor, ...(settings ? { settings } : {}), marks });
         },
         opened(opened) {
-            // A project that opens (one chosen before the view was, and only now read) takes the view over the stave with it.
-            if (rhythmDialog?.open) practice?.close();
-            if (pitchDialog?.open) pitches?.close();
+            // A project that opens (one chosen before the view was, and only now read) takes the view over the stave with
+            // it, and what the last press on a tile came to is over.
+            closeViews();
+            refused.hidden = true;
             const tune = opened ? tuneOf(opened.definition as PitchDefinition, opened.stave ?? {}) : null;
             // The video this page has just made: the board is as it was.
             if (making && tune && tuneKey(tune) === tuneKey(making)) return true;
@@ -420,6 +428,12 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     key.replaceChildren(...STAVE_KEYS.map((k) => Object.assign(document.createElement('option'), { value: String(k.tonic), textContent: k.name })));
     key.onchange = () => change({ type: 'key', tonic: Number(key.value) });
     colours.onchange = () => change({ type: 'colours', on: colours.checked });
+    // What it does, beside its words: do, mi and sol as the stave writes them, each in its bell's colour.
+    byId('stave-bells')?.replaceChildren(...[1, 3, 5].map((degree) => {
+        const note = noteSvg(1);
+        note.style.setProperty('--bell', BELL_COLOURS[degree - 1]);
+        return note;
+    }));
     names.onchange = () => change({ type: 'names', on: names.checked });
     /**
      * Do what a tile is for, once at a time. It is off while that is done, and keeps the keyboard's focus: were it

@@ -169,12 +169,19 @@ h1:focus { outline: none; }
 .back {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
     min-height: 44px;
-    padding: 0 12px;
-    color: var(--primary-text);
+    padding: 0 14px 0 6px;
+    color: inherit;
     font-weight: 700;
-    border-radius: var(--radius-sm);
+    text-decoration: none;
+    background: var(--surface-2);
+    border: 2px solid var(--border-strong);
+    border-radius: var(--radius);
 }
+.back:hover { background: var(--surface-3); }
+/* The app's own picture for the way out to this menu, on the pale ground it is drawn for (src/hub/app-pictures.ts). */
+.back .app-pic { flex: none; width: 32px; height: 32px; padding: 3px; border-radius: 9px; background: #ddd9ff; }
 .back:focus-visible { outline: 4px solid var(--primary); outline-offset: 2px; }
 
 /* A tablet standing up, or a narrow window: two by two. */
@@ -247,6 +254,8 @@ h1:focus { outline: none; }
    The focus outline and the link colour are forced to the system's by the browser without any rule here. */
 @media (forced-colors: active) {
     .tile { border: 3px solid CanvasText; }
+    /* The two doors of an area are drawn in the page's words' own near white, which a light page hid. */
+    .tile .pic { color: CanvasText; }
     .door:hover .tile { border-color: Highlight; }
     /* The band is its edge too, and its button an edge of its own, so it is still seen to be one. */
     .lanes-door { border: 3px solid CanvasText; }

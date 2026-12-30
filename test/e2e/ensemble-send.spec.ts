@@ -204,6 +204,13 @@ test.describe('Use in Ensemble: a board goes straight from a Create page to a pi
         await ready(page);
         await expect(heads(page)).toHaveCount(1);
         expect(await waiting(page)).toBeNull();
+        // So has the page that was there before, which the browser's own Back may show as it was left, not loaded again.
+        const board = writeSent({ resource: FRUIT.music, pictures: 0, sent: WHEN });
+        await page.evaluate(([key, text]) => localStorage.setItem(key, text), [SENT_KEY, board] as const);
+        await Promise.all([page.waitForEvent('load'), page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); })]);
+        await ready(page);
+        await expect(heads(page), 'one more part').toHaveCount(2);
+        expect(await waiting(page)).toBeNull();
 
         // A device whose storage refuses: nothing is sent, and no tab is opened for nothing.
         await create(page, 'rhythm');

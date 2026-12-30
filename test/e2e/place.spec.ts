@@ -867,7 +867,7 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                             return { size: b.width, inside: b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom, beforeItsName: b.right <= w.left + 0.5, nameInside: w.left >= box.left && w.right <= box.right - 4 && w.top >= box.top && w.bottom <= box.bottom, tall: Math.round(box.height),
                                 nearItsEdge: b.left - box.left <= 10 && b.left - box.left < box.right - w.right };
                         })(),
-                        // Create's picture, against its word; and whether the settings' picture is shown.
+                        // Create's picture, against its word; and the settings' picture.
                         picture: (() => {
                             const svg = create.querySelector('svg')!, b = svg.getBoundingClientRect(), w = create.querySelector('span')!.getBoundingClientRect();
                             return { size: b.width, inside: b.left >= create.getBoundingClientRect().left && b.right <= create.getBoundingClientRect().right && b.top >= create.getBoundingClientRect().top && b.bottom <= create.getBoundingClientRect().bottom,
@@ -887,11 +887,10 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 expect(m.oneLine, `"Create" on one line, ${at}`).toBe(true);
                 // Its picture: before its word where the bar is one row; over its word on a phone, where the button is
                 // then no wider than its word alone was, so the title has the room it had. The settings' picture is on
-                // their button where the bar has room for it: not on a phone, whose first row it would not fit, nor in
-                // a window just wider than one (to 720 px), where with it "Teaching settings" took two lines in
-                // Notation's bar and the bar was 54 px tall for 44.
+                // their button at every width: with the one word "Settings" beside it the button is narrower than the
+                // words "Teaching settings" alone, which had room for no picture in a window up to 720 px wide.
                 expect(m.picture, `Create's picture, ${at}`).toEqual(width > 700 ? { size: 28, inside: true, wordInside: true, where: 'before its word' } : { size: 20, inside: true, wordInside: true, where: 'over its word' });
-                expect(m.settingsPicture, `the settings' picture, ${at}`).toBe(width > 720 ? 28 : 0);
+                expect(m.settingsPicture, `the settings' picture, ${at}`).toBe(28);
                 // Where the bar is one row, each of its buttons is one line: 44 px, none on two lines.
                 if (width > 700) expect([m.heights.back, m.heights.settings], `the way back and the settings, each on one line, ${at}`).toEqual([44, 44]);
                 // The way back: its section's picture before its name, the name inside the link with room after it, and
@@ -899,10 +898,9 @@ test.describe('across from an area\'s Resources to its Create, and back @make', 
                 // the first row. (A check that the link was "on one line" could not fail: a link laid out this way is
                 // always one box, and its name is one word.)
                 expect(m.backPicture, `the way back's picture, ${at}`).toEqual({ size: width > 700 ? 34 : 30, inside: true, beforeItsName: true, nameInside: true, tall: 44, nearItsEdge: true });
-                // On the narrowest phone the way back and the settings are one row of one line each for Rhythm and for
-                // Pitch (the words "Back to Rhythm" took two lines there). Notation's name is longer: there the
-                // settings' button takes two lines, and the row is no taller than the two lines of words made it.
-                if (width === 320) expect(m.heights.settings, `the settings' button, ${at}`).toBe(area === 'notation' ? 54 : 44);
+                // On the narrowest phone too the way back and the settings are one row of one line each, Notation's as well,
+                // whose name is the longest (the words "Teaching settings" took two lines beside it, and 54 px).
+                if (width === 320) expect(m.heights.settings, `the settings' button, ${at}`).toBe(44);
                 expect(m.back.b - m.back.y, `the way back: a target 44 px tall, ${at}`).toBeGreaterThanOrEqual(44);
                 expect(m.back.x, `the way back is inside the bar, ${at}`).toBeGreaterThanOrEqual(m.bar.x - 0.5);
                 expect(m.create.b - m.create.y, `a target 44 px tall, ${at}`).toBeGreaterThanOrEqual(44);

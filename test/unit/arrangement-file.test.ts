@@ -3,7 +3,7 @@
 // text out, text in.
 import { describe, expect, it } from 'vitest';
 import { ARRANGEMENT_VERSION, validateArrangement, type Arrangement } from '../../src/music/arrangement';
-import { ASIDE_MOST, ASIDE_ROOM, PIECE_FILE, PIECE_FILE_FORMAT, PIECE_FILE_MOST, pieceFileName, readAside, readPiece, writeAside, writePiece } from '../../src/music/arrangement-file';
+import { ASIDE_MOST, ASIDE_ROOM, PIECE_FILE, PIECE_FILE_FORMAT, PIECE_FILE_MOST, pieceFileName, readAside, readPiece, roomAside, writeAside, writePiece } from '../../src/music/arrangement-file';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
 
 const EXAMPLE = demoArrangement('piece-example');
@@ -146,6 +146,21 @@ describe('the pieces put away are kept on the device together', () => {
         // The room for them all is a good deal less than a device gives a site (some five million characters), with the
         // piece on show kept beside them.
         expect(ASIDE_ROOM).toBeLessThanOrEqual(2_500_000);
+    });
+
+    it('how many of them there is room for is known before they are written, and is as many as are written', () => {
+        const long = (letter: string, share: number) => letter.repeat(Math.round(ASIDE_ROOM * share));
+        const kept = (texts: readonly string[]) => readAside(writeAside(texts)).length;
+        for (const [texts, room] of [
+            [[], 0], [['one'], 1], [Array.from({ length: 8 }, (_, i) => `piece ${i}`), 8], [Array.from({ length: 11 }, (_, i) => `piece ${i}`), 8],
+            [[long('a', 0.5), long('b', 0.5)], 2], [['short', long('c', 0.9), long('d', 0.2)], 1], [[long('e', 0.6), 'short', long('f', 0.5)], 2],
+            // The last is among them however long it is: the piece a teacher has just put away is offered to the device,
+            // which may refuse it and is then said to have, and is never dropped here without a word.
+            [[long('g', 1.5)], 1], [['short', long('h', 1.5)], 1],
+        ] as const) {
+            expect(roomAside(texts)).toBe(room);
+            expect(kept(texts)).toBe(room);
+        }
     });
 
     it('a text that was not written here holds none of them; and what is in it that is no text is left out', () => {

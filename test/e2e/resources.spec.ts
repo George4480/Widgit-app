@@ -8,7 +8,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
+import { helpPicture, scalePicture } from '../../src/exercises/level-pictures';
 import { ACTIVITIES, keysOf, levelsOf } from '../../src/exercises/model';
+import { soundsOf } from '../../src/exercises/rhythm-time';
+import { APP_PICTURES, appPicture, type AppPicture } from '../../src/hub/app-pictures';
 import { LAYOUT, MIDI, PITCH_NAME, isStaveNote, noteY, type StaveNote } from '../../src/notation/stave';
 import { frequencyOf, frequencyOfMidi } from '../../src/music/pitch';
 import { CARD_NOTES } from '../../src/teach/resource-sets';
@@ -43,6 +46,33 @@ async function heardAll(page: Page): Promise<Round> {
     return (await round(page))!;
 }
 const choice = (page: Page, id: string) => page.locator(`.choice[data-card="${id}"]`);
+/**
+ * What each button and way back on show is: the app's picture on it, by its name in the app; its word; and its whole
+ * name, which a screen reader says. In the order they stand. A picture is named only where it can be seen: 28 px at least
+ * and about twice as large as its word is tall, and its outline told from its ground (3 to 1). A name that is more than the
+ * word is given only where a pointer resting there is told it too, and a reader is told it once.
+ */
+async function faces(page: Page): Promise<string[][]> {
+    const drawn = Object.fromEntries((Object.keys(APP_PICTURES) as AppPicture[]).map((name) => [name, appPicture(name)]));
+    const seen = await page.evaluate((markups) => {
+        const holder = document.createElement('template');
+        const names = new Map(Object.entries(markups).map(([name, markup]) => { holder.innerHTML = markup; return [holder.content.firstElementChild!.outerHTML, name]; }));
+        return [...document.querySelectorAll<HTMLElement>('.back, .actions button, .actions .button')].filter((b) => b.checkVisibility()).map((b) => ({
+            word: b.innerText.trim(), letters: parseFloat(getComputedStyle(b).fontSize), name: b.getAttribute('aria-label') ?? '', told: b.title, after: b.getAttribute('aria-description'),
+            pictures: [...b.querySelectorAll('svg, img')].map((p) => {
+                const { width, height } = p.getBoundingClientRect(), outline = p.querySelector('g');
+                return { name: names.get(p.outerHTML) ?? 'not one of the app\'s', shown: p.checkVisibility({ opacityProperty: true, visibilityProperty: true }), width, height, ground: getComputedStyle(p).backgroundColor, ink: outline ? getComputedStyle(outline).stroke : '' };
+            }),
+        }));
+    }, drawn);
+    return seen.map(({ word, letters, name, told, after, pictures }) => [
+        pictures.map((p) => (!p.shown || p.width < 28 || p.width < 1.4 * letters || p.width > 2.6 * letters || Math.abs(p.width - p.height) > 1 ? `${p.name}, not seen: ${p.width} x ${p.height}`
+            : contrastRatio(parseColour(p.ink), parseColour(p.ground)) < 3 ? `${p.name}, ${p.ink} on ${p.ground}` : p.name)).join(' and '),
+        word,
+        told !== name ? `${name || word}, but "${told}" under the pointer` : name && after !== '' ? `${name}, said twice` : name || word,
+    ]);
+}
+const BACK = ['prev', 'Back', 'Back'], STOP = ['stop', 'Stop', 'Stop'], NEXT = ['next', 'Next', 'Next'];
 /** A Pitch card's step from do: do 0 … ti 6, the high do 7. */
 const stepOf = (id: string) => CARD_NOTES[id].degree - 1 + 7 * CARD_NOTES[id].octave;
 /** How much of its colour a picture keeps under a computed CSS filter: 1 with none, 0 when grey (saturate and grayscale are read). */
@@ -353,7 +383,7 @@ test.describe('ready-made activities @resources', () => {
         expect(await page.evaluate(() => [localStorage.getItem('seesong.exercise.best.pitch.perception.bells.3.pentatonic'), localStorage.getItem('seesong.exercise.best.pitch.perception.bells.3')]))
             .toEqual([String(final), '111']);
         // Every way on from the score stays on the pentatonic scale: the levels, the way back, and the next level.
-        await expect(page.getByRole('link', { name: 'Choose a level' })).toHaveAttribute('href', '#pitch/perception/bells/pentatonic');
+        await expect(page.getByRole('link', { name: 'All the levels' })).toHaveAttribute('href', '#pitch/perception/bells/pentatonic');
         await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '#pitch/perception/bells/pentatonic');
         await expect(page.getByRole('button', { name: 'Try Level 4, pentatonic' })).toBeFocused();
         await page.getByRole('button', { name: 'Try Level 4, pentatonic' }).click();
@@ -436,8 +466,319 @@ test.describe('ready-made activities @resources', () => {
         expect(await page.locator('.results li').evaluateAll((ls) => ls.map((l) => l.className))).toEqual(['independent', 'not-yet', 'prompted', 'independent', 'independent', 'independent', 'independent', 'independent']);
         await expect(page.locator('.results li').nth(2)).toHaveAttribute('aria-label', 'Round 3: right after hearing it again');
         await expect(page.getByRole('button', { name: 'Try Level 3' })).toBeFocused();
-        await page.getByRole('link', { name: 'Choose a level' }).click();
+        await page.getByRole('link', { name: 'All the levels' }).click();
         await expect(page.locator('.levels [data-level="2"] .best')).toHaveText(`Best: ${final}`);
+    });
+
+    test('every button of an activity and every way back is the app\'s picture for what it does and one word, and keeps its whole name @smoke', async ({ page }) => {
+        // Tapped from its levels to its end: four rounds.
+        await open(page, '#rhythm/tap/characters');
+        await expect.poll(() => faces(page), { message: 'the levels' }).toEqual([BACK]);
+        await page.locator('.levels [data-level="1"]').click();
+        await expect.poll(() => faces(page), { message: 'the start' }).toEqual([BACK, ['play', 'Start', 'Start']]);
+        await page.locator('button.play').click();
+        for (let n = 1; n <= 4; n++) {
+            await expect.poll(() => faces(page), { message: `round ${n}, before it is tapped` }).toEqual([STOP]);
+            await page.evaluate((taps) => (window as any).__seesongTest.exercises.tap(taps), soundsOf((await round(page))!.sequence).sounds.map((s) => ({ at: s.at, ...(s.held ? { up: s.at + s.length - 0.1 } : {}) })));
+            const on = n < 4 ? NEXT : ['flag-end', 'Score', 'See my score'];
+            await expect.poll(() => faces(page), { message: `round ${n}, tapped` }).toEqual([STOP, ['restart', 'Again', 'Try again'], on]);
+            await page.getByRole('button', { name: on[2], exact: true }).click();
+        }
+        await expect.poll(() => faces(page), { message: 'the end' }).toEqual([BACK, ['next', 'Level 2', 'Try Level 2'], ['restart', 'Again', 'Play again'], ['prev', 'Levels', 'All the levels']]);
+        await page.getByRole('link', { name: 'All the levels' }).click();
+        await expect(page).toHaveURL(/#rhythm\/tap\/characters$/);
+
+        // Heard and answered: the same card heard again, and then with the cards.
+        await enter(page, 'pitch', 'perception', 'bells', 1);
+        await page.locator('button.play').click();
+        const r = await heardAll(page);
+        await expect.poll(() => faces(page), { message: 'heard' }).toEqual([STOP, ['speaker', 'Again', 'Hear it again']]);
+        await choice(page, r.sequence[1]).click();
+        await expect.poll(() => faces(page), { message: 'answered' }).toEqual([STOP, ['speaker', 'Again', 'Hear it again with the cards'], NEXT]);
+
+        // A tune written down: a card put in can be taken back.
+        await enter(page, 'rhythm', 'dictation', 'characters', 2);
+        await page.locator('button.play').click();
+        const d = await heardAll(page);
+        await choice(page, d.choices[0]).click();
+        await expect.poll(() => faces(page), { message: 'a card put in' }).toEqual([STOP, ['speaker', 'Again', 'Hear it again'], ['undo', 'Undo', 'Undo']]);
+    });
+
+    test('what a page of levels chooses between is seen: each look by its own card, each scale by its bells, and each level of Keep the beat by the help it gives', async ({ page }) => {
+        const drawn = (markup: string) => page.evaluate((m) => { const t = document.createElement('template'); t.innerHTML = m; return t.content.firstElementChild!.outerHTML; }, markup);
+        await open(page, '#pitch/perception/bells');
+        const looks = page.getByRole('radiogroup', { name: 'Cards' }).getByRole('radio'), scales = page.getByRole('radiogroup', { name: 'Scale' }).getByRole('radio');
+        await expect(looks).toHaveText(['Bells', 'Hand signs']);
+        const shown: string[] = [];
+        for (const i of [0, 1]) {
+            await looks.nth(i).click();
+            await expect(looks.nth(i)).toHaveAttribute('aria-checked', 'true');
+            const card = await page.locator('.levels .cards img').first().getAttribute('src');
+            await expect(looks.nth(i).locator('img'), 'the look\'s picture is the first card of its levels').toHaveAttribute('src', card!);
+            await expect(looks.nth(i).locator('img')).toHaveAttribute('alt', '');
+            shown.push(card!);
+        }
+        expect(shown[0]).not.toBe(shown[1]);
+        expect(await looks.locator('img').evaluateAll((all) => all.map((im) => im.getAttribute('src'))), 'whichever is chosen, each look is shown by its own').toEqual(shown);
+        await expect(scales).toHaveText(['Whole scale', 'Pentatonic']);
+        expect(await scales.locator('svg').evaluateAll((s) => s.map((e) => e.outerHTML))).toEqual([await drawn(scalePicture('whole')), await drawn(scalePicture('pentatonic'))]);
+
+        await open(page, '#rhythm/pulse/beat');
+        const levels = levelsOf('rhythm', 'pulse', 'beat');
+        expect(levels.length).toBeGreaterThan(2);
+        await expect(page.locator('.levels .level')).toHaveCount(levels.length);
+        for (const [i, level] of levels.entries()) {
+            const inside = page.locator('.levels .level').nth(i).locator('.cards');
+            await expect(inside).toHaveAttribute('aria-hidden', 'true');
+            expect(await inside.evaluate((c) => [...c.children].map((e) => e.outerHTML)), level.name).toEqual([await drawn(helpPicture(level))]);
+            // The speaker is level with the clicks and the lamp with the lights: with the two changed about, each level
+            // would promise the help that it does not give.
+            const middles = await inside.evaluate((c) => ['.click-sign', '.click', '.lamp-sign', '.light'].map((what) => { const r = c.querySelector(what)!.getBoundingClientRect(); return (r.top + r.bottom) / 2; }));
+            expect(Math.abs(middles[0] - middles[1]), `${level.name}: the speaker is beside the clicks`).toBeLessThan(4);
+            expect(Math.abs(middles[2] - middles[3]), `${level.name}: the lamp is beside the lights`).toBeLessThan(4);
+            expect(middles[3] - middles[1], `${level.name}: two rows, the clicks over the lights`).toBeGreaterThan(10);
+        }
+        // A beat that has it is filled, one that has not is an outline, and each is told from the tile (3 to 1).
+        const second = page.locator('.levels .level').nth(1);                                  // the light alone
+        const marks = await second.evaluate((l) => ({ tile: getComputedStyle(l).backgroundColor, on: getComputedStyle(l.querySelector('.on')!).fill, off: getComputedStyle(l.querySelector('.off')!).fill, ring: getComputedStyle(l.querySelector('.off')!).stroke }));
+        expect(marks.off, 'a beat without it').toBe('none');
+        for (const mark of [marks.on, marks.ring]) expect(contrastRatio(parseColour(mark), parseColour(marks.tile)), `${mark} on ${marks.tile}`).toBeGreaterThanOrEqual(3);
+    });
+
+    test('forced colours: a choice\'s word leaves its button\'s edge whole on a phone, and the help a level gives is drawn in the colour of its words, on a light page and on a dark one', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        for (const colorScheme of ['light', 'dark'] as const) {
+            await page.emulateMedia({ forcedColors: 'active', colorScheme });
+            await open(page, '#pitch/perception/bells');
+            const buttons = page.locator('.looks button, .scales button');
+            await expect(buttons).toHaveCount(4);
+            for (let i = 0; i < 4; i++) {
+                // This look paints a ground behind words, as tall as the letters can be. Of the six rows of pixels at the foot
+                // of the button, between its round corners, two are its edge: one colour from end to end, and not the ground's.
+                const { clip, word } = await buttons.nth(i).evaluate((b) => {
+                    const box = b.getBoundingClientRect();
+                    return { clip: { x: Math.ceil(box.left) + 12, y: Math.round(box.bottom) - 5, width: Math.floor(box.width) - 24, height: 6 }, word: (b as HTMLElement).innerText };
+                });
+                const png = (await page.screenshot({ clip, animations: 'disabled' })).toString('base64');
+                const whole = await page.evaluate(async (data) => {
+                    const im = new Image();
+                    im.src = `data:image/png;base64,${data}`;
+                    await im.decode();
+                    const c = new OffscreenCanvas(im.width, im.height), ctx = c.getContext('2d')!;
+                    ctx.drawImage(im, 0, 0);
+                    const row = (y: number) => ctx.getImageData(0, y, im.width, 1).data, ground = row(0).slice(0, 3);
+                    const far = (d: Uint8ClampedArray, k: number, from: Uint8ClampedArray) => Math.max(...[0, 1, 2].map((n) => Math.abs(d[k + n] - from[n])));
+                    return Array.from({ length: im.height }, (_, y) => row(y)).filter((d) => {
+                        for (let k = 0; k < d.length; k += 4) if (far(d, k, d) > 8) return false;
+                        return far(d, 0, ground) > 60;
+                    }).length;
+                }, png);
+                expect(whole, `${word}, ${colorScheme}: rows of its edge that are whole`).toBe(2);
+            }
+            await open(page, '#rhythm/pulse/beat');
+            const seen = await page.locator('.levels .level').nth(1).evaluate((l) => {
+                const all = (sel: string, what: 'fill' | 'stroke') => [...new Set([...l.querySelectorAll(sel)].map((e) => getComputedStyle(e)[what]))];
+                return { words: [getComputedStyle(l.querySelector('.desc')!).color], drawn: [all('.on', 'fill'), all('.off', 'stroke'), all('.lamp-sign circle', 'fill'), all('.lamp-sign path', 'stroke')], empty: all('.off', 'fill'), page: getComputedStyle(document.body).backgroundColor };
+            });
+            expect(seen.page, 'the page asked for').toBe(colorScheme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)');
+            expect(seen.drawn, `${colorScheme}: the beats, the outlines and the lamp`).toEqual([seen.words, seen.words, seen.words, seen.words]);
+            expect(seen.empty).toEqual(['none']);
+        }
+    });
+
+    test('with the pictures nothing is cut and nothing is wider than the window: at 320 px, there and on a phone with the text at twice its size', async ({ page }) => {
+        const wide = () => page.evaluate(() => ({
+            page: document.documentElement.scrollWidth - innerWidth,
+            out: [...document.querySelectorAll<HTMLElement>('main *')].filter((e) => e.checkVisibility() && !e.closest('svg') && e.getBoundingClientRect().width > 0)
+                .filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5 || e.getBoundingClientRect().left < -0.5).map((e) => e.className || e.tagName),
+            // A word past the edge of the button it is on.
+            cut: [...document.querySelectorAll<HTMLElement>('.back, .to-section, .open-settings, .actions button, .actions .button, .looks button, .scales button')].filter((b) => b.checkVisibility()).filter((b) => {
+                const box = b.getBoundingClientRect(), word = b.querySelector('span')!.getBoundingClientRect();
+                return word.left < box.left - 0.5 || word.right > box.right + 0.5 || word.bottom > box.bottom + 0.5 || box.height < 44;
+            }).map((b) => b.innerText),
+        }));
+        const NOTHING = { page: 0, out: [], cut: [] };
+        /** Whether the title is on a line of its own, under the settings. */
+        const ownLine = () => page.evaluate(() => document.querySelector('.bar h1')!.getBoundingClientRect().top >= document.querySelector('.open-settings')!.getBoundingClientRect().bottom);
+        // On a tablet held upright, in the browser's own larger text: the bar has an area's name in its middle, and gives it a
+        // line of its own where the three do not fit on one.
+        const browser = await page.context().newCDPSession(page);
+        for (const standard of [24, 28, 32]) {
+            await browser.send('Page.setFontSizes', { fontSizes: { standard } });
+            for (const area of ['#notation', '#rhythm', '#pitch']) {
+                await page.setViewportSize({ width: 768, height: 1024 });
+                await open(page, area);
+                for (const width of [701, 744, 768, 820]) {
+                    await page.setViewportSize({ width, height: 1024 });
+                    expect(await wide(), `${area}, the area's page, at ${width} px, the browser's text at ${standard} px`).toEqual(NOTHING);
+                    // Where they do fit on one, they have one: what is under the bar begins no lower than it need.
+                    if (standard === 24 || (standard === 28 && width > 701)) expect(await ownLine(), `${area}, the title by itself, at ${width} px, the browser's text at ${standard} px`).toBe(false);
+                }
+            }
+            // The levels' bar has one way in it, and room for the title beside it in any of these.
+            for (const levels of ['#rhythm/pulse/beat', '#pitch/perception/bells']) {
+                await open(page, levels);
+                for (const width of [701, 768]) {
+                    await page.setViewportSize({ width, height: 1024 });
+                    expect({ ...await wide(), ownLine: await ownLine() }, `${levels}, the levels, at ${width} px, the browser's text at ${standard} px`).toEqual({ ...NOTHING, ownLine: false });
+                }
+            }
+        }
+        await browser.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+        for (const [width, height, size] of [[320, 640, '100%'], [320, 640, '200%'], [390, 844, '200%']] as const) {
+            await page.setViewportSize({ width, height });
+            // The bar of an area's own page holds the most: its section's name beside the settings, Notation's the longest.
+            // And under it are the names of its activities, Pitch's the longest.
+            for (const area of ['#notation', '#rhythm', '#pitch']) {
+                await open(page, area);
+                await page.evaluate((s) => { document.documentElement.style.fontSize = s; }, size);
+                expect(await wide(), `${area}, the area's page, at ${width} px and ${size}`).toEqual(NOTHING);
+            }
+            for (const hash of ['#pitch/perception/bells', '#rhythm/tap/characters', '#rhythm/pulse/beat', '#notation/reading/pitches']) {
+                await open(page, hash);
+                await page.evaluate((s) => { document.documentElement.style.fontSize = s; }, size);
+                expect(await wide(), `${hash}, the levels, at ${width} px and ${size}`).toEqual(NOTHING);
+                await page.locator('.levels [data-level="1"]').click();
+                await expect(page.locator('button.play')).toBeVisible();
+                expect(await wide(), `${hash}, the start, at ${width} px and ${size}`).toEqual(NOTHING);
+                if (hash !== '#rhythm/tap/characters') continue;
+                // On through a round, to the end: its row of three is the widest there is.
+                await page.locator('button.play').click();
+                for (let n = 1; n <= 4; n++) {
+                    await expect.poll(async () => { const r = await round(page); return [r?.index, r?.answered]; }).toEqual([n - 1, false]);
+                    expect(await wide(), `round ${n}, before it is tapped, at ${width} px and ${size}`).toEqual(NOTHING);
+                    await page.evaluate((taps) => (window as any).__seesongTest.exercises.tap(taps), soundsOf((await round(page))!.sequence).sounds.map((s) => ({ at: s.at, ...(s.held ? { up: s.at + s.length - 0.1 } : {}) })));
+                    await expect(page.locator('button.next')).toBeVisible();
+                    expect(await wide(), `round ${n}, tapped, at ${width} px and ${size}`).toEqual(NOTHING);
+                    await page.locator('button.next').click();
+                }
+                await expect(page.getByRole('heading', { level: 1 })).toHaveText('Well done!');
+                await expect(page.locator('.actions .button, .actions button')).toHaveCount(3);
+                expect(await wide(), `the end, at ${width} px and ${size}`).toEqual(NOTHING);
+                // In high contrast the browser paints a ground behind the words of the score, as tall as its letters can be: it
+                // reaches up over the title, whose letters are whole all the same.
+                await page.emulateMedia({ forcedColors: 'active' });
+                const title = await page.locator('h1').evaluate((h) => { scrollTo(0, 0); const r = document.createRange(); r.selectNodeContents(h); const b = r.getBoundingClientRect(); return { x: Math.floor(b.left), y: Math.floor(b.top), width: Math.ceil(b.width) + 1, height: Math.ceil(b.height) + 1 }; });
+                const drawn = async () => (await page.screenshot({ clip: title, animations: 'disabled' })).toString('base64'), whole = await drawn();
+                const score = page.locator('main .big');
+                await expect(score).toHaveCount(1);
+                await score.evaluate((e) => { (e as HTMLElement).style.visibility = 'hidden'; });
+                const lost = await page.evaluate(async ([withScore, alone]) => {
+                    const read = async (data: string) => { const im = new Image(); im.src = `data:image/png;base64,${data}`; await im.decode(); const c = new OffscreenCanvas(im.width, im.height), ctx = c.getContext('2d')!; ctx.drawImage(im, 0, 0); return ctx.getImageData(0, 0, im.width, im.height).data; };
+                    const a = await read(alone), b = await read(withScore), far = (d: Uint8ClampedArray, k: number) => Math.abs(d[k] - a[0]) + Math.abs(d[k + 1] - a[1]) + Math.abs(d[k + 2] - a[2]) > 200;
+                    let ink = 0, gone = 0;
+                    for (let k = 0; k < a.length; k += 4) if (far(a, k)) { ink++; if (!far(b, k)) gone++; }
+                    return { ink, gone };
+                }, [whole, await drawn()]);
+                expect(lost.ink, 'the title is drawn there').toBeGreaterThan(200);
+                expect(lost.gone, `of the title's letters under the score's ground, at ${width} px and ${size}`).toBe(0);
+                await page.emulateMedia({ forcedColors: null });
+            }
+        }
+    });
+
+    test('on a phone a row of choices is as wide as the page, its choices share it, and a look\'s word is beside its picture, on two lines where it is of two parts; the help is drawn smaller than on a computer', async ({ page }) => {
+        const rows = () => page.evaluate(() => {
+            const box = (e: Element) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, height: r.height, bottom: r.bottom, top: r.top }; };
+            return { page: box(document.querySelector('.levels')!), rows: [...document.querySelectorAll('.looks, .scales')].map((row) => ({ kind: row.classList.contains('looks') ? 'looks' : 'scales', box: box(row),
+                choices: [...row.querySelectorAll('button')].map((b) => ({ button: box(b), picture: box(b.querySelector('img, .scale-pic')!), word: box(b.querySelector('span')!) })) })) };
+        });
+        for (const width of [360, 390, 412]) {
+            await page.setViewportSize({ width, height: 844 });
+            for (const [hash, kinds] of [['#rhythm/tap/characters', ['looks']], ['#pitch/perception/bells', ['looks', 'scales']]] as const) {
+                await open(page, hash);
+                const seen = await rows();
+                expect(seen.rows.map((r) => r.kind)).toEqual(kinds);
+                for (const { kind, box, choices } of seen.rows) {
+                    const at = `${hash}, ${kind}, at ${width} px`;
+                    expect([box.left, box.right], `${at}: as wide as the levels under it`).toEqual([seen.page.left, seen.page.right]);
+                    expect(choices.length, at).toBe(2);
+                    expect(Math.abs(choices[0].button.width - choices[1].button.width), `${at}: shared`).toBeLessThanOrEqual(1);
+                    for (const { button, picture, word } of choices) {
+                        expect(button.height, `${at}: no taller than its picture and what is round it`).toBeLessThanOrEqual(50);
+                        if (kind === 'looks') {
+                            expect(word.left, `${at}: the word after the picture`).toBeGreaterThanOrEqual(picture.right);
+                            expect(word.top, `${at}: and beside it, not under it`).toBeLessThan(picture.bottom - 10);
+                        } else expect(word.top, `${at}: the word under the notes`).toBeGreaterThanOrEqual(picture.bottom);
+                    }
+                }
+            }
+        }
+        // From 520 px to 700 the two rows are one line, and each choice has the room its words ask for: none is on two
+        // lines, or cut.
+        for (const width of [520, 568, 640, 700]) {
+            await page.setViewportSize({ width, height: 844 });
+            await open(page, '#pitch/perception/bells/pentatonic');
+            const words = await page.locator('.looks button, .scales button').evaluateAll((all) => all.map((b) => {
+                const word = document.createRange(), edge = b.getBoundingClientRect();
+                word.selectNodeContents(b.querySelector('span')!);
+                const lines = [...word.getClientRects()];
+                return { word: (b as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), lines: new Set(lines.map((l) => Math.round(l.top))).size, inside: lines.every((l) => l.left >= edge.left && l.right <= edge.right) };
+            }));
+            expect(words, `at ${width} px`).toEqual(['Bells', 'Hand signs', 'Whole scale', 'Pentatonic'].map((word) => ({ word, lines: 1, inside: true })));
+            const [looks, scales] = (await rows()).rows;
+            expect(Math.max(looks.box.top, scales.box.top), `at ${width} px: one line`).toBeLessThan(Math.min(looks.box.bottom, scales.box.bottom));
+        }
+        // A little narrower the two rows are one line still, with "Hand signs" on two: each whole on one, they would take a line
+        // each, and the levels under them would begin lower.
+        for (const width of [480, 500, 519]) {
+            await page.setViewportSize({ width, height: 844 });
+            await open(page, '#pitch/perception/bells/pentatonic');
+            const [looks, scales] = (await rows()).rows;
+            expect(Math.max(looks.box.top, scales.box.top), `at ${width} px: one line`).toBeLessThan(Math.min(looks.box.bottom, scales.box.bottom));
+        }
+        // "Fruit characters" on two lines at 390 px: each of its words whole on its own.
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open(page, '#rhythm/tap/characters');
+        const fruit = page.locator('.looks button').filter({ hasText: 'Fruit characters' }).locator('span');
+        expect(await fruit.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; })).toBe(2);
+        const help = async (width: number) => { await page.setViewportSize({ width, height: 844 }); await open(page, '#rhythm/pulse/beat'); return Math.round((await page.locator('.help-pic').first().boundingBox())!.width); };
+        expect([await help(390), await help(1280)]).toEqual([212, 260]);
+    });
+
+    test('the pictures take no room from the levels: Keep the beat\'s four are all in view on a phone, upright and on its side, each with its help beside its name; and in a window up to 860 px wide the two rows of choices are one line', async ({ page }) => {
+        for (const [width, height] of [[390, 664], [375, 667], [360, 640], [320, 568], [844, 390], [740, 360], [700, 480]] as const) {
+            await page.setViewportSize({ width, height });
+            await open(page, '#rhythm/pulse/beat');
+            const seen = await page.evaluate(() => {
+                const middle = (e: Element) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+                return { over: document.documentElement.scrollHeight - innerHeight, levels: [...document.querySelectorAll('.level')].map((l) => ({ beside: Math.abs(middle(l.querySelector('.help-pic')!) - middle(l.querySelector('.word')!)) < 6, large: l.querySelector('.help-pic')!.getBoundingClientRect().width >= 150 })) };
+            });
+            expect(seen.over, `nothing to scroll, at ${width} x ${height}`).toBeLessThanOrEqual(0);
+            expect(seen.levels, `at ${width} x ${height}`).toEqual(Array(4).fill({ beside: true, large: true }));
+        }
+        // With a best score beside each level's name, and the browser's text larger, the help is drawn still, in a row of its
+        // own room: it had what the two left of the row, which on a phone was nothing.
+        const browser = await page.context().newCDPSession(page);
+        await page.evaluate(() => { for (const level of [1, 2, 3, 4]) localStorage.setItem(`seesong.exercise.best.rhythm.pulse.beat.${level}`, '800'); });
+        for (const standard of [16, 20, 24, 32]) {
+            await browser.send('Page.setFontSizes', { fontSizes: { standard } });
+            for (const [width, height] of [[320, 568], [360, 640], [390, 664], [430, 740], [844, 390]] as const) {
+                await page.setViewportSize({ width, height });
+                await open(page, '#rhythm/pulse/beat');
+                const seen = await page.evaluate(() => {
+                    const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+                    return {
+                        best: [...document.querySelectorAll('.level .best')].map((b) => b.textContent),
+                        small: [...document.querySelectorAll('.level .help-pic')].map((p) => Math.round(p.getBoundingClientRect().width)).filter((w) => w < 64),
+                        wide: document.documentElement.scrollWidth - innerWidth,
+                        over: [...document.querySelectorAll('.level')].filter((l) => { const parts = [...l.querySelectorAll('.word, .help-pic, .best, .desc')].map((p) => p.getBoundingClientRect()); return parts.some((a, i) => parts.slice(i + 1).some((b) => over(a, b))); }).length,
+                        // The best score is at the end of the line, after the help, or on the next.
+                        early: [...document.querySelectorAll('.level')].filter((l) => { const [best, help] = ['.best', '.help-pic'].map((p) => l.querySelector(p)!.getBoundingClientRect()); return best.left < help.right && best.top < help.bottom; }).length,
+                    };
+                });
+                expect(seen, `best scores, ${width} x ${height}, the browser's text at ${standard} px`).toEqual({ best: Array(4).fill('Best: 800'), small: [], wide: 0, over: 0, early: 0 });
+            }
+        }
+        await browser.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+        for (const width of [667, 701, 740, 768, 820, 860, 861]) {
+            await page.setViewportSize({ width, height: 700 });
+            await open(page, '#pitch/perception/bells');
+            const rows = await page.locator('.looks, .scales').evaluateAll((all) => all.map((r) => Math.round(r.getBoundingClientRect().top)));
+            expect(rows, `at ${width} px`).toEqual([rows[0], rows[0]]);
+            // Their names are said still where they are not shown.
+            for (const name of ['Cards', 'Scale']) await expect(page.getByRole('radiogroup', { name, exact: true }), `at ${width} px`).toBeVisible();
+        }
     });
 
     test('dictation: a card cannot be answered before it is heard; each card lights as it sounds; Undo takes one back @smoke', async ({ page }) => {
@@ -747,7 +1088,9 @@ test.describe('ready-made activities @resources', () => {
         const opener = page.getByRole('button', { name: 'Teaching settings', exact: true });
         const onButton = await opener.locator('svg').evaluateAll((all) => all.map((svg) => ({ markup: svg.outerHTML, unread: svg.getAttribute('aria-hidden'), size: svg.getBoundingClientRect().width,
             beforeItsWords: svg.getBoundingClientRect().right <= svg.parentElement!.querySelector('span')!.getBoundingClientRect().left })));
-        await expect(opener).toHaveText('Teaching settings');
+        await expect(opener).toHaveText('Settings');
+        await expect(opener).toHaveAttribute('title', 'Teaching settings');
+        await expect(opener, 'its whole name is said once').toHaveAccessibleDescription('');
         await opener.click();
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
         expect(onButton, 'the button\'s picture').toEqual([{ markup: await dialog.locator('h2 .pic svg').evaluate((svg) => svg.outerHTML), unread: 'true', size: 28, beforeItsWords: true }]);
@@ -775,10 +1118,18 @@ test.describe('ready-made activities @resources', () => {
             'What is seen': ['light', 'words', 'calm'], 'Tempo': ['countIn', 'bySpeed'], 'What is heard': ['hearAgain', 'replayAnswer', 'readingSound'], 'Pitch: where do is': [] });
         expect(await dialog.locator('details.group').evaluateAll((gs) => gs.map((g) => [...g.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map((r) => r.name).filter((n, i, all) => all.indexOf(n) === i))), 'the speeds under Tempo; the two ways and the keys under where do is')
             .toEqual([[], ['tempo'], [], ['changeKey', 'key']]);
-        expect(await dialog.getByRole('checkbox').evaluateAll((cs) => cs.map((c) => (c as HTMLInputElement).labels![0].textContent))).toEqual([
+        expect(await dialog.getByRole('checkbox').evaluateAll((cs) => cs.map((c) => (c as HTMLInputElement).labels![0].querySelector(':scope > span')!.textContent))).toEqual([
             'Light each card as it sounds', 'Show the words on the hand signs and the pitches under the stave notes', 'Reduce animation: nothing grows or slides (on this device, in See Song too)',
             'Count four beats in before a rhythm', 'Quicker answers score more (shows a speed bar)',
-            'Offer "Hear it again" before answering', 'After a wrong answer, play it again with the right cards', 'Read the note: play the note as it appears']);
+            'Let it be heard again before answering', 'After a wrong answer, play it again with the right cards', 'Read the note: play the note as it appears']);
+        // Three have the app's own picture for what they are about, before their words: the count-in, the runner of the
+        // quick speed, and the speaker of what is heard.
+        const markups = Object.fromEntries((['count-in', 'runner', 'speaker'] as const).map((n) => [n, appPicture(n)]));
+        expect(await dialog.locator('label.switch').evaluateAll((ls, drawings) => {
+            const t = document.createElement('template');
+            const names = new Map(Object.entries(drawings).map(([n, m]) => { t.innerHTML = m; return [t.content.firstElementChild!.outerHTML, n]; }));
+            return ls.filter((l) => l.querySelector('svg, img')).map((l) => [l.querySelector('input')!.name, names.get(l.querySelector('svg, img')!.outerHTML)]);
+        }, markups)).toEqual([['countIn', 'count-in'], ['bySpeed', 'runner'], ['hearAgain', 'speaker']]);
         // The three are named by their group's own name, Tempo (to a screen reader the row was still "Speed").
         expect(await dialog.getByRole('radiogroup', { name: 'Tempo', exact: true }).getByRole('radio').evaluateAll((rs) => rs.map((r) => (r as HTMLInputElement).labels![0].textContent))).toEqual(['Slow', 'Steady', 'Quick']);
         await expect(dialog.getByRole('radiogroup', { name: 'Speed' })).toHaveCount(0);
@@ -1020,7 +1371,7 @@ test.describe('ready-made activities @resources', () => {
         await page.keyboard.press('Enter');
         await expect.poll(async () => (await groups()).map((g) => g.open)).toEqual([false, false, true, false]);
         await page.keyboard.press('Tab');
-        await expect(dialog.getByRole('checkbox', { name: 'Offer "Hear it again" before answering' })).toBeFocused();
+        await expect(dialog.getByRole('checkbox', { name: 'Let it be heard again before answering' })).toBeFocused();
         // Two drawers opened one straight after the other, before the page has heard of either opening: the one opened
         // last is the one open, and it stays so once the page has heard of both. Each is opened by a press, or with
         // no press at all (as a browser's find-in-page opens one), in every pairing. (The others were shut when the
@@ -1945,7 +2296,7 @@ test.describe('ready-made activities @resources', () => {
         const dialog = page.getByRole('dialog', { name: 'Teaching settings' });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByRole('checkbox', { name: /colou?r/i }), 'nothing colours the stave notes: do is not C').toHaveCount(0);
-        for (const name of ['Quicker answers score more (shows a speed bar)', 'Light each card as it sounds', 'Offer "Hear it again" before answering', 'Show the words on the hand signs and the pitches under the stave notes'])
+        for (const name of ['Quicker answers score more (shows a speed bar)', 'Light each card as it sounds', 'Let it be heard again before answering', 'Show the words on the hand signs and the pitches under the stave notes'])
             await dialog.getByRole('checkbox', { name }).uncheck();
         await dialog.getByRole('checkbox', { name: 'Reduce animation: nothing grows or slides (on this device, in See Song too)' }).check();
         await dialog.getByRole('radio', { name: 'Slow' }).check();
@@ -2036,7 +2387,10 @@ test.describe('ready-made activities @resources', () => {
                 // all in view. It is so still: the cards are taller there by what the gaps between the levels gave up.
                 if (width === 360 && height === 800) expect(m.over, `no taller than it was, ${at}`).toBeLessThanOrEqual(hash === '#pitch/perception/bells/pentatonic' ? 10 : 0);
                 const most = Math.max(...m.levels.map((level) => level.sizes.length));
-                if (most === 0) continue;   // Keep the beat's levels have no cards
+                if (most === 0) {           // Keep the beat's levels have no cards, and were all in view at every size
+                    expect(m.over, `all of the page in view, ${at}`).toBeLessThanOrEqual(0);
+                    continue;
+                }
                 withCards++;
                 const sizes = m.levels.flatMap((level) => level.sizes);
                 const size = sizes[0][0];

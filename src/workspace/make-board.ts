@@ -25,6 +25,7 @@ import { drawNoteBadge } from '../teach/note-badge';
 import { madeFromOther } from '../teach/place';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, RESOURCE_SETS, outsidePentatonic, resourceSetFor, type ResourceSet } from '../teach/resource-sets';
 import { CARD_FILES } from './card-art';
+import { noteSvg } from './note-svg';
 import { openMade, type SetOpenResult } from './open-made';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
 import { sendToEnsemble } from './send-board';
@@ -287,7 +288,12 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
  */
 function wireControls(door: MakeDoor, set: ResourceSet, refill: () => void) {
     const controls = byId('make-controls'), go = byId<HTMLButtonElement>('btn-make-video');
-    const beatsField = byId('make-beats-field');
+    const beatsField = byId('make-beats-field'), beatsNote = byId('make-beats-note'), beatsChoice = byId<HTMLSelectElement>('make-beats');
+    // The note of the length chosen, drawn as Notation's length keys draw it.
+    if (beatsNote && beatsChoice) {
+        beatsChoice.onchange = () => beatsNote.replaceChildren(noteSvg(Number(beatsChoice.value), true));
+        beatsChoice.onchange(new Event('change'));
+    }
     const scaleField = byId('make-scale-field'), scaleBox = byId<HTMLInputElement>('make-pentatonic');
     if (scaleField && scaleBox) {
         const away = outsidePentatonic(set);

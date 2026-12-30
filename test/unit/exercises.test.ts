@@ -47,8 +47,12 @@ describe('the activities and their levels', () => {
     // of the page would load.
     it('no pattern in the app looks behind', () => {
         const root = path.resolve(__dirname, '../..');
-        const files = ['index.tsx', ...(fs.readdirSync(path.join(root, 'src'), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => `src/${f}`)];
-        expect(files).toEqual(expect.arrayContaining(['index.tsx', 'src/exercises/page.ts', 'src/ensemble/page.ts', 'src/workspace/stave-maker.ts']));
+        // Every script a page loads: the app's own, whatever its file is called, and what is written in the pages themselves.
+        const pages = fs.readdirSync(root, { withFileTypes: true }).flatMap((e) => (e.isFile() && e.name.endsWith('.html') ? [e.name]
+            : e.isDirectory() && !/^(node_modules|dist|dist-test|docs|test|\.)/.test(e.name) && fs.existsSync(path.join(root, e.name, 'index.html')) ? [`${e.name}/index.html`] : []));
+        expect(pages).toEqual(expect.arrayContaining(['index.html', 'resource-creator/index.html', 'resources/index.html', 'ensemble/index.html']));
+        const files = ['index.tsx', ...pages, ...(fs.readdirSync(path.join(root, 'src'), { recursive: true }) as string[]).filter((f) => /\.[cm]?[jt]sx?$/.test(f)).map((f) => `src/${f}`)];
+        expect(files).toEqual(expect.arrayContaining(['index.tsx', 'src/exercises/page.ts', 'src/ensemble/page.ts', 'src/workspace/stave-maker.ts', 'src/audio/wav.mjs']));
         expect(files.flatMap((f) => fs.readFileSync(path.join(root, f), 'utf8').split('\n').flatMap((line, i) => (/\(\?<[=!]/.test(line) ? [`${f}:${i + 1}`] : [])))).toEqual([]);
     });
 

@@ -67,6 +67,40 @@ test.describe('make your own Pitch board @pitch-make', () => {
         await expect(page.locator('#progress-stepper')).toBeHidden();
     });
 
+    test('Note length shows the note of the length chosen, as the stave writes it, in the list before its words; it changes with the list and stays in step with it after a reload @smoke', async ({ page }) => {
+        await startMaking(page);
+        const length = page.getByRole('combobox', { name: 'Note length', exact: true });
+        await expect(length).toBeVisible();
+        const drawn = page.locator('#make-beats-field svg');
+        const KINDS = ['crotchet', 'minim', 'dotted', 'semibreve'];
+        await expect(drawn).toHaveCount(1);
+        // What it is called is its name to a reader and under the pointer: the picture and the list's words say the rest.
+        await expect(page.locator('#make-beats-field')).toHaveAttribute('title', 'Note length');
+        for (const beats of [2, 3, 4, 1, 3]) {
+            await length.selectOption(String(beats));
+            await expect(drawn, `${beats} beats`).toHaveAttribute('data-kind', KINDS[beats - 1]);
+            // It stands in the list's own box, clear of the words after it, and a press on it is a press on the list.
+            expect(await page.evaluate(() => {
+                const list = document.querySelector<HTMLSelectElement>('#make-beats')!, box = list.getBoundingClientRect(), note = document.querySelector('#make-beats-field svg')!.getBoundingClientRect();
+                const words = box.left + parseFloat(getComputedStyle(list).borderLeftWidth) + parseFloat(getComputedStyle(list).paddingLeft);
+                return { inside: note.width > 5 && note.left > box.left && note.top > box.top && note.bottom < box.bottom, clear: note.right <= words + 0.5,
+                    pressed: document.elementFromPoint(note.left + note.width / 2, note.top + note.height / 2) === list };
+            }), `${beats} beats, where the note stands`).toEqual({ inside: true, clear: true, pressed: true });
+        }
+        // A browser may bring the list's choice back after a reload, or not: either way the note is the choice's.
+        await page.reload();
+        await expect(length).toBeVisible();
+        await expect(drawn).toHaveCount(1);
+        await expect.poll(async () => await drawn.getAttribute('data-kind') === KINDS[Number(await length.inputValue()) - 1]).toBe(true);
+    });
+
+    test('where the browser has brought the list\'s choice back before the page has run, the note shown first is that length\'s', async ({ page }) => {
+        await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.querySelector<HTMLSelectElement>('#make-beats')!.value = '3'; }, { once: true }));
+        await startMaking(page);
+        await expect(page.getByRole('combobox', { name: 'Note length', exact: true })).toHaveValue('3');
+        await expect(page.locator('#make-beats-field svg')).toHaveAttribute('data-kind', 'dotted');
+    });
+
     test('the hand signs are a screen of their own, reached by a link; a board never has bells and hand signs together; same notes, held for the length chosen', async ({ page }) => {
         await startMaking(page);
         await expect(tray(page).locator('[data-card="hand-do"]')).toHaveCount(0);

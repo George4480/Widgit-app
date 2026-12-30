@@ -96,6 +96,23 @@ test.describe('rhythm: tapping activities @resources', () => {
         expect(r.results.map((x) => [x.right, x.replays])).toEqual([[true, 0], [true, 1]]);
     });
 
+    test('Keep the beat: a level that gives a light gives it with "Light each card as it sounds" turned off too: that setting is for cards, and the light is the help the level is named for', async ({ page }) => {
+        await page.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('seesong.exercise.settings', JSON.stringify({ light: false })); });
+        await enter(page, 'pulse', 'beat', 2);                                                  // with the light only
+        await page.locator('button.play').click();
+        await expect(page.locator('.lamp.lit')).toHaveCount(1, { timeout: 8_000 });
+        // Cards are left as they are: heard to the end, none was lit.
+        await enter(page, 'tap', 'characters', 1);
+        await page.evaluate(() => {
+            const lit: string[] = [];
+            Object.assign(window, { cardsLit: lit });
+            new MutationObserver((all) => { for (const { target } of all) if ((target as Element).matches('.slot.lit')) lit.push((target as Element).getAttribute('aria-label')!); }).observe(document.querySelector('.slots')!, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        });
+        await page.locator('button.play').click();
+        await expect(page.locator('.status')).toHaveText('Your turn: tap it', { timeout: 15_000 });
+        expect(await page.evaluate(() => (window as any).cardsLit)).toEqual([]);
+    });
+
     test('Keep the beat: within a tenth of a beat is green and full points; further off is amber, early or late, for half; extra taps cost', async ({ page }) => {
         await enter(page, 'pulse', 'beat', 4);
         await page.locator('button.play').click();

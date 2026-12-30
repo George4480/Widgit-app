@@ -10,12 +10,18 @@ main { width: min(1120px, 100%); margin: 0 auto; display: flex; flex-direction: 
    levels) the teaching settings. The title is in the middle wherever the two sides can be equal; a side that needs more
    than its half takes it, so nothing runs under the title. */
 .bar { width: 100%; display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); align-items: center; gap: 12px; }
-.bar h1 { grid-column: 2; margin: 0; font-size: clamp(1.25rem, 2.6vw, 1.9rem); text-align: center; text-wrap: balance; }
+/* (In the system's own colours each line of words has a ground behind it as tall as its letters can be, and the score's,
+   under the title, is 100 px of letters: the title is drawn over it.) */
+.bar h1 { position: relative; grid-column: 2; margin: 0; font-size: clamp(1.25rem, 2.6vw, 1.9rem); text-align: center; text-wrap: balance; }
 .bar h1:focus { outline: none; }
 .ways { grid-column: 1; grid-row: 1; justify-self: start; display: flex; align-items: center; gap: 8px; }
-.back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; white-space: nowrap;
-    color: var(--primary-text); font-weight: 700; border-radius: var(--radius-sm); }
+/* Each button and way back has the app's own picture for what it does, and one word (src/hub/app-pictures.ts). The pictures
+   are drawn for a pale ground, which each brings with it here. */
+.app-pic { flex: none; display: block; width: 32px; height: 32px; padding: 3px; border-radius: 9px; background: var(--pic-ground, #ddd9ff); }
 .open-settings { grid-column: 3; grid-row: 1; justify-self: end; }
+/* Much larger text on a tablet held upright: an area's two ways, its title and the settings are wider than the window
+   together, and the title takes a row of its own, as it does on a phone. (The em here is the browser's own size of text.) */
+@media (min-width: 701px) and (max-width: 26em) { .bar.with-create h1 { grid-column: 1 / -1; } }
 /* One of a few choices is ringed where the keyboard is, also where the browser does not say that a ring is due: WebKit
    says so of a choice Tab reached and not of the next, reached by an arrow key. The page's own note of the keyboard
    (keyboard-ring.ts) stands in for it. */
@@ -24,21 +30,19 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
 button, .button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
-.open-settings, .to-create, .to-section, .actions button, .actions .button {
+.open-settings, .to-create, .to-section, .back, .actions button, .actions .button {
     min-height: 48px; padding: 0 20px; font-weight: 700; border-radius: var(--radius); background: var(--surface-2);
     border: 2px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
 }
-.open-settings, .to-create, .to-section { min-height: 44px; padding: 0 14px; font-size: 0.95rem; gap: 8px; }
+.open-settings, .to-create, .to-section, .back { min-height: 44px; padding: 0 14px; font-size: 0.95rem; gap: 8px; }
+.actions button, .actions .button { gap: 10px; }
 /* Each carries the picture of where it leads, before its words: the way back has its section's own (the start menu's
    card for it), Create's is the start menu's Create door, and the settings' is the one on their dialog. */
 .open-settings svg, .to-create svg { flex: none; width: 28px; height: 28px; }
 .to-section img { width: 34px; height: 34px; }
-.to-section { padding-left: 6px; }
-.to-create, .to-section { color: inherit; white-space: nowrap; }
-.to-create:hover, .to-section:hover { background: var(--surface-3); }
-/* The settings' picture is left off where the bar has no room for it: on a phone, whose first row it would not fit,
-   and in a window just wider than one, where with it "Teaching settings" took two lines in Notation's bar. */
-@media (max-width: 720px) { .open-settings svg { display: none; } }
+.to-section, .back { padding-left: 6px; }
+.to-create, .to-section, .back { color: inherit; white-space: nowrap; }
+.to-create:hover, .to-section:hover, .back:hover { background: var(--surface-3); }
 .actions button.primary, .settings button.primary { background: var(--btn-primary); color: var(--on-primary); border-color: var(--primary-edge); }
 .actions button.primary:hover { background: var(--btn-primary-hover); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -53,7 +57,8 @@ main[data-ready] :is(.progress, .beats, .slots, .lamps, .speed, .status, .pad, .
 .intro .how span { display: block; text-wrap: balance; }
 .intro .what { margin-top: 10px; font-size: 1.05rem; color: var(--text-muted); text-wrap: balance; }
 main[data-ready] .actions { margin-top: clamp(10px, 4vh, 40px); }
-main[data-ready] .actions .play { min-width: min(17rem, 100vw - 40px); min-height: 4.5rem; padding: 0.5em 2em; border-radius: 999px; font-size: clamp(1.5rem, 4.2vh, 2.1rem); box-shadow: var(--shadow); }
+main[data-ready] .actions .play { min-width: min(17rem, 100vw - 40px); min-height: 4.5rem; padding: 0.5em min(2em, 8vw); border-radius: 999px; font-size: clamp(1.5rem, 4.2vh, 2.1rem); box-shadow: var(--shadow); }
+main[data-ready] .actions .play .app-pic { width: 1.8em; height: 1.8em; padding: 0.2em; border-radius: 0.5em; }
 
 .lead { font-size: clamp(1.05rem, 2vw, 1.3rem); margin: 0; text-align: center; }
 .note { color: var(--text-muted); margin: 0; text-align: center; }
@@ -89,8 +94,17 @@ img { display: block; }
 .choosers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; }
 .looks, .scales { display: inline-flex; align-items: center; gap: 6px; padding: 6px; background: var(--surface); border-radius: var(--radius); }
 .looks-label { padding: 0 8px; color: var(--text-muted); font-weight: 700; }
-.looks button, .scales button { min-height: 44px; padding: 0 18px; border: 2px solid transparent; border-radius: var(--radius-sm); background: transparent; font-weight: 700; }
+.looks button, .scales button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 8px; border: 2px solid transparent; border-radius: var(--radius-sm); background: transparent; font-weight: 700; }
 .looks button[aria-checked="true"], .scales button[aria-checked="true"] { background: var(--btn-primary); color: var(--on-primary); }
+.looks button img { width: 34px; height: 34px; border-radius: 7px; background: #fff; }
+/* The bells' colours stand on the dark ground they were chosen for, on a chosen button too. */
+.scale-pic { flex: none; display: block; width: 66px; height: 34px; padding: 2px 4px; border-radius: 8px; background: var(--bg); color: var(--text); }
+/* In a window too narrow for the two rows with their names side by side, the names are left to a screen reader, as they are on
+   a phone: the pictures say them. So the rows stay on one line, and the levels as high up as they were. */
+@media (max-width: 860px) {
+    .looks-label { display: none; }
+    .scale-pic { width: 50px; height: 26px; }
+}
 .levels { list-style: none; margin: 4px 0 0; padding: 0; width: 100%; max-width: 980px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 1.8vh, 16px); }
 .level { height: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "word best" "desc desc" "cards cards"; gap: 2px 12px; align-content: start;
     padding: 12px 16px; color: inherit; text-decoration: none; background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); }
@@ -103,6 +117,24 @@ img { display: block; }
    empty. That size (--was) is still the least they are. */
 .level .cards { --was: clamp(36px, 5.5vh, 50px); }
 .level .cards img { width: var(--was); height: auto; aspect-ratio: 1; border-radius: 8px; background: #fff; }
+/* A switch in the settings with the app's own picture for what it is about, before its words. */
+.settings .switch .app-pic { width: 30px; height: 30px; }
+/* Keep the beat has no cards: its levels show the help they give, beat by beat. On a phone and in a low window it stands on
+   the line of the level's name, so that its four levels are all in view there. */
+.help-pic { display: block; width: min(100%, 260px); height: auto; }
+@media (max-width: 700px), (max-height: 500px) {
+    .level.with-help { display: flex; flex-wrap: wrap; }
+    /* In larger text there is not room on it for the best score as well: the score goes on to the next. */
+    .level.with-help .cards { flex: 1 1 64px; margin: 0; align-self: center; }
+    .level.with-help .best { order: 1; }
+    .level.with-help .desc { order: 2; flex: 1 0 100%; }
+    .level.with-help .help-pic { width: min(100%, 212px); }
+}
+@media (max-width: 700px) and (max-height: 500px) { .level.with-help .help-pic { width: min(100%, 150px); } }
+.help-pic .on { fill: var(--primary); }
+.help-pic .light .on, .help-pic .lamp-sign circle { fill: var(--warn); }
+.help-pic .off { fill: none; stroke: var(--text-faint); stroke-width: 1.6; }
+.help-pic .lamp-sign path { fill: none; stroke: var(--warn); stroke-width: 2.4; stroke-linecap: round; }
 /* In a window 600 px tall or more they are as large as there is room for, up to 64 px, and one size on a page: what
    the row of the level with the most cards holds on one line. So no row takes two lines that took one. (A shorter
    window has no height to give: there they are as they were.) */
@@ -329,8 +361,10 @@ main[data-result="right"] .status { color: var(--success); }
 @media (max-width: 700px) {
     body { padding: 10px 12px; }
     /* Two rows: the way back and the settings, then the title. Create stands at the end of the title's row, in a
-       narrow column of its own which the settings above it span, so it takes no room from the first row. */
+       narrow column of its own which the settings above it span, so it takes no room from the first row. In larger
+       text the words of that row grow with the rest as far as the window has room for the two of them. */
     .bar { grid-template-columns: auto 1fr auto auto; }
+    .open-settings, .to-section, .back { font-size: min(0.95rem, 6.1vw); }
     .bar h1 { grid-column: 1 / -1; grid-row: 2; }
     .bar.with-create h1 { grid-column: 1 / 4; }
     .ways { display: contents; }
@@ -364,8 +398,21 @@ main[data-result="right"] .status { color: var(--success); }
     .beat-preview .dot { flex: none; width: 11px; }
     .beat-preview .tap-mark { flex: none; width: 28px; }
     .door .txt { align-items: flex-start; }
-    .door .word { margin: 0; font-size: 1.15rem; }
+    .door .word { margin: 0; font-size: min(1.15rem, 10vw); }
     .door .desc { font-size: 0.95rem; }
+    /* Two choices to a row, each its picture beside its word where that fits, and over it where it does not. The two rows
+       are one line where both fit (a phone on its side). What each is called is left to a screen reader: the pictures
+       say it. */
+    .choosers { width: 100%; }
+    .looks, .scales { flex: 1 1 auto; }
+    .looks button, .scales button { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px; line-height: 1.15; font-size: min(1rem, 7.5vw); }
+    /* The word's longest part is what has to fit beside the picture (a word of two parts takes two lines there); with
+       larger text it does not, and the picture goes over it. */
+    .looks button { flex-wrap: wrap; gap: 2px 6px; }
+    .looks button span { flex: 1 1 auto; width: min-content; max-width: max-content; }
+    /* A scale's picture is over its word, which makes its row up to 6 px taller than the word alone did. */
+    .scales button { flex-direction: column; gap: 1px; padding: 1px 4px; }
+    .scale-pic { width: 43px; height: 22px; padding: 1px 3px; }
     /* The levels are 8 px apart here, so that with larger cards a page of four that was all in view still is. */
     .levels { grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .level { padding: 8px 12px; }
@@ -401,6 +448,13 @@ main[data-result="right"] .status { color: var(--success); }
        5 px for this.) */
     .settings:not(.check) { scroll-padding-block: 8px 80px; }
     .settings form > .actions { grid-area: auto; grid-column: 1 / -1; position: sticky; bottom: 0; justify-content: flex-end; margin: 0 -14px; padding: 10px 14px 12px; background: var(--surface); }
+}
+/* From here the two rows of choices are one line with every word whole, each choice as wide as its own words ask for: with
+   half a row each, "Hand signs" was broken in two. (Narrower, that would give each row a line of its own, and the levels
+   would begin that much lower.) */
+@media (min-width: 520px) and (max-width: 700px) {
+    .looks button, .scales button { flex-basis: auto; }
+    .looks button span { width: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -451,6 +505,12 @@ html[data-calm] .settings input[type="checkbox"] { transition: none; }
     .preview .dot { border: 2px solid CanvasText; }
     .preview .dot:first-child { background: CanvasText; }
     .slot.lit, .looks button[aria-checked="true"], .scales button[aria-checked="true"] { border-color: Highlight; }
+    /* This look paints a ground behind each line of words, as tall as the letters can be. On a phone a scale's word stands
+       close to the foot of its button, and that ground lay over the button's edge. The button is plain: they need none. */
+    .looks button span, .scales button span { forced-color-adjust: none; color: ButtonText; }
+    /* What a level gives, in the colour of its words: the lilac and the yellow are pale on a light page. */
+    .help-pic .on, .help-pic .light .on, .help-pic .lamp-sign circle { fill: currentColor; }
+    .help-pic .off, .help-pic .lamp-sign path { stroke: currentColor; }
     .speed .fill, .beats li.lit, .independent { background: Highlight; }
     .lamp.on-time { background: CanvasText; }
     .lamp.early, .lamp.late { background: Canvas; border-color: CanvasText; color: CanvasText; }

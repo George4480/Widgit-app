@@ -5,9 +5,9 @@ import { noteIcon } from '../notation/stave-page';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** A note of `beats` beats, 1 to 4. */
-export function noteSvg(beats: number): SVGSVGElement {
-    const icon = noteIcon(beats);
+/** A note of `beats` beats, 1 to 4, in the middle of its own room; `alone` where no other note stands beside it to be level with. */
+export function noteSvg(beats: number, alone = false): SVGSVGElement {
+    const icon = noteIcon(beats, alone);
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('viewBox', icon.viewBox);
     svg.setAttribute('aria-hidden', 'true');
