@@ -4,6 +4,111 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble, stage 4, first part: a piece is made into videos, for the whole class and for each group
+
+**Where this comes from:** the owner's brief of 28 December, whose fourth stage this begins. A piece could be built, heard
+and kept, and nothing could be taken from it to a class. The brief asks for a follow-along video of the whole ensemble,
+for each part's own practice in the ensemble's time, for the ensemble with one part's sound left out, and for paper; and
+that none of them has to be built a second time. These are the three videos. Paper is the next draft.
+
+**Export**
+- **Export** is a new tile in the bar, after Next, under the picture a video has on the Create pages. It opens a sheet
+  over the page. A piece that is playing stops.
+- **The sheet has a row for all the parts, and a row for each part** in its lane's colour, with the picture and the name
+  its lane has. All the parts have one file, **Video**. A part has two: **Alone**, the part by itself, and **Without**,
+  the whole piece with that part's sound left out, for the group that plays it. A piece of one part has one row and one
+  file, since the three would be the same.
+- **A press makes the file** and gives it to the device as a download, named after the piece: `Example piece`, `Example
+  piece - Drum alone`, `Example piece - without Drum`. Where two parts' names would make one file's name, each has the
+  number of its lane before it.
+- **Several can be pressed.** They are made one at a time, in the order they were pressed. What is being made is named at
+  the foot of the sheet, with how far it has got, and **Stop** beside it. One that waits is taken out by a second press.
+  One that is saved has a tick. Stop saves nothing and lets go of what waited.
+- **Nothing is half made unseen.** Close and Escape stop a file that is being made, and shut the sheet at the next press.
+  The browser asks before the page is left with one half made. The screen is kept awake, where the device can do that,
+  until the last is done.
+- **Each tile is a picture and one word,** as the page's are, and says the whole of what its file is to a screen reader:
+  `Without: a video of the whole piece, without the sound of "Drum"`. A file being made, waiting or saved says so too.
+
+**What a video is**
+- 1280 by 720, thirty pictures a second, with sound: an MP4 where the browser can make one, a WebM where it cannot (what
+  plays a WebM is said once, with the first file). See Song's own renderer makes it, in the browser. Nothing is sent
+  anywhere.
+- **It is as long as the piece is when it plays:** its count-in, its beats, and the ring of its last sound. The example's
+  is 9.6 seconds. A piece's videos are all as long as one another, so a group's own can be started with the class's.
+- **The whole piece** is the page's lanes, a page of them at a time, each with its picture and name at its head. The beat
+  that sounds is lit down every lane, between two dark lines. In the count-in a number on a white disc counts up, as the
+  page counts, with a dot for each of its beats. Once the piece is over nothing is lit. A part that is not heard has the
+  sign for that on its head.
+- **A part alone** has its name over it and two lines of its lane: the line being played keeps still, and the other turns
+  to what comes next. A piece of one line has that line in the middle. The part is where it is in the piece: what it waits
+  is counted, and it greys when it has finished. It is heard here though it is silent in the piece.
+- **Without a part,** the picture is the whole piece's, with a ring in that lane's colour round the part's lane and the
+  not-heard sign on its head; every other part that the piece lets be heard is heard.
+- **What is seen turns with what is heard.** Each picture shows the beat that sounds in the middle of its thirtieth of a
+  second, worked out in whole numbers from the tempo, so no rounding moves a turn. The sound is the one Play gives: the
+  same samples, from the same place in the code.
+
+**Where a file cannot be made, that is said, and nothing is made that is not what it says**
+
+| Where | What is said or done |
+|---|---|
+| The browser makes no video with sound: it has no encoder for the pictures or for the sound, or none that takes pictures of this size | As the sheet opens: "This browser cannot make a video with sound. Press Save, and open the piece in Chrome or Edge on a computer." Every tile is off |
+| A file that would hold nothing it is for: a part alone that makes no sound, or the others where none of them is heard | Its tile is off, and a press on it says why |
+| A part that this version cannot show or play | Every file it would be seen or heard in is off, with what the page says of that part |
+| A card's picture could not be fetched | "A picture could not be fetched, so no video was made. Check the connection and try again." No video is made with a card missing. The same press makes it once the picture can come |
+| What writes the file could not be fetched | "What makes a video could not be fetched. Check the connection. If it still cannot, press Save and load this page again." |
+| The making broke off part of the way | "The video stopped part of the way through, so nothing was saved. Close other tabs and programs, and try again." |
+| Anything else, the device refusing the file among it | "The video could not be made, so nothing was saved. Press Save, load this page again, and try once more." |
+| Export is slow to come, or does not come | "Fetching Export..." after seven tenths of a second; or that it could not be fetched, and what to do |
+
+One file that fails lets go of those that waited behind it: what stopped it would stop them.
+
+**A piece gone on with in another tab, while Export is open.** A tab that is behind another is loaded again when it is
+come back to (stage 3). With its Export sheet open it now waits: the sheet, and the file it may be making, are of the
+piece as that tab has it, and loading the page again would have dropped them, or had the browser ask about leaving. It is
+looked at again as the sheet is shut.
+
+**What it costs.** The page starts with 262,941 bytes of script in ten files, 5,953 more than it did: 2,600 in its own
+(the tile, the fetching of the sheet, and the pictures of a part alone and of the piece without one), 2,660 in the lanes'
+drawing (below), and 693 in what it shares with other pages. `build.spec.ts` held it under 260,000 and holds it under
+265,000 now. The sheet, with what paints a video, is 10,248 bytes and comes when Export is pressed, with See Song's
+renderer (12,890). What writes the file comes when the first file is asked for: 813,271 bytes, the library that See Song's
+own videos are written with. Here, on four processors and no graphics card, a piece of 16 bars at 72 a minute (57 seconds
+of video) took 8 to 10 seconds a file, and each file was 4 to 7 MB.
+
+**Not as tidy as it could be**
+- **Where the browser cannot make a video with sound, there is none.** Nothing is recorded as the piece plays instead:
+  that would take as long as the piece for each file, and would be another way of making one, with its own faults. The
+  sheet says which browsers can.
+- **A video is made in the tab that asked for it.** With that tab out of sight a browser may give it little time, and the
+  making waits. The sheet does not say so.
+- **A part made silent in the piece is heard in its own "Alone" file.** That is what the file is for. Its tile does not
+  say that it differs from what Play gives.
+- **A script that did not come is not asked for again by every browser.** The Chromium these tests run in (153) keeps the
+  failure for as long as the page is open; a newer one (158) asks again at the next press. The words say what works in
+  both: load the page again. The piece is kept.
+- **The lanes' drawing is one, for the page and for a video.** So what only a video draws (a lane's head with its picture,
+  the not-heard sign, the dark lines beside the light) comes with the page, as 2,660 bytes of its start.
+- **Two pictures stand in** for ones the owner may want to draw: a video of a part alone, and of the piece without a part.
+- **Paper is not here:** a part's page and the score, as PDF, are the next draft.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts`, what is on the bar, in the order of the work | Play, Rewind, Back, Next, then Smaller | Export between Next and Smaller | it is what is done with a piece once it plays as it should |
+| `ensemble.spec.ts`, how many pictures the page has (four places), the picture each control has, and the names a reader is given | 17, 17, 24 and 18; no Export | one more in each; Export under the picture a video has on the Create pages; "Export: videos to save" | the new tile |
+| `build.spec.ts`, the Ensemble page's script | under 260,000 bytes | under 265,000, and the Export sheet and the renderer scripts of their own that the page does not start with | above |
+| `arrangement-parts.test.ts` (unit), what is wrong with a part | the part and what is said | and whether it is its lane or its sound | a file is off for the one where it shows the part, for the other where the part is heard |
+| `ensemble-pictures.test.ts` (unit), the owner's logos on the page | six | seven: a video's is the sheet's first tile | it was drawn for that |
+| `rhythm-line.test.ts`, `lanes-parts.test.ts` (unit), a page of lanes | asked for with or without labels | with or without heads | a head has a picture and a name; the page has them as buttons, a video has them drawn |
+
+**New tests.** `test/e2e/ensemble-export.spec.ts`, 33 (one also runs in Firefox and WebKit): the three kinds of video made
+and read back, and the sheet. `test/unit/film.test.ts`, 26: what a video shows, and its clock.
+`test/unit/arrangement-resources.test.ts`, 11: the files a piece offers. Nine more in `test/unit/lanes-parts.test.ts`, on
+the page of a video. `test/README.md` says what each looks at, and what the deliberate faults showed.
+
 ## Unreleased — Ensemble, stage 3, last part: a part is opened where it was made, changed there, and put back when Update is pressed
 
 **Where this comes from:** the owner's brief of 28 December, whose third stage this ends. A part of a piece could be

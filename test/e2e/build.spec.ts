@@ -187,8 +187,13 @@ test.describe('production build @build', () => {
         // It reads a saved board and draws lanes: it has no use for the app's own script, a PDF reader or the board maker.
         for (const file of files) expect(file, 'the app\'s code on the Ensemble page').not.toMatch(/resource-creator|pdf|jspdf|jszip|html2canvas|purify|make-board/i);
         const bytes = files.map((f) => fs.statSync(path.join(outDir, f)).size).reduce((a, b) => a + b, 0);
-        // What reads a saved board, with the project's readers, is fetched once the page stands, and is not among them.
-        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(260_000);
+        // What reads a saved board, with the project's readers, is fetched once the page stands, and is not among them. Nor is
+        // what makes a video of a piece: the Export sheet, what paints a video's frames one after another and what writes the file.
+        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(265_000);
+        for (const later of ['export-sheet', 'render']) {
+            expect(files.some((f) => new RegExp(`/${later}-[\\w-]+\\.js$`).test(f)), `"${later}" among what the page starts with`).toBe(false);
+            expect(fs.readdirSync(path.join(outDir, 'assets')).filter((f) => new RegExp(`^${later}-.*\\.js$`).test(f)), `"${later}", a script of its own`).toHaveLength(1);
+        }
         expect(fs.readdirSync(path.join(outDir, 'assets')).filter((f) => /^read-board-.*\.js$/.test(f)), 'the reader of saved boards, a script of its own').toHaveLength(1);
 
         const { context, external } = await servedContext(browser);

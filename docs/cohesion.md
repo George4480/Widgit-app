@@ -2722,3 +2722,70 @@ board sent from a Create page opens Ensemble in a tab of its own, and does not t
   first now, and an ordinary board's does not. It is worth doing for all of them at once, in the way the piece is kept.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
+
+## Ensemble, stage 4, first part: a piece made into videos (31 December 2026)
+
+What changed is listed in `CHANGELOG.md`. This is why it is as it is.
+
+**One piece, every file.** The page keeps one arrangement, and a file is that arrangement with one thing said of it: what
+is to be heard (`Hear`: every part, one part alone, or every part but one). `resourcesOf` lists the files from the piece
+and keeps nothing of its own about them. So nothing is built a second time for a group, and no file can fall behind its
+piece.
+
+**What is heard decides what is seen.** A file is asked for by one press, not by a choice of picture and a choice of
+sound. With one part heard, the picture is that part by itself, large enough for the back of a room. With one part left
+out, the picture is still the whole piece: the group that plays the part reads the others to come in with them, and finds
+its own lane by the ring round it.
+
+**See Song's renderer, called as it stands.** `src/render.ts` makes a video from a canvas, a sound and a clock. Ensemble
+calls it and changes nothing in it, so a piece's videos are made by what makes See Song's: the same two kinds of file, the
+same rule for how many bits a second, the same watch on an encoder that stops answering. What is Ensemble's own is the
+picture (`src/ensemble/film.ts`) and the sound (the piece's mixer).
+
+**The page's drawing, at a video's size.** The whole piece in a video is drawn by what draws the page's timeline
+(`drawParts`), so a lane cannot look one way on the page and another on the wall. A video asks three things more of it: a
+head on each lane with its picture and name, which the page has as buttons beside its canvas; no ruler; and a dark line
+down each side of the light, since yellow on white is faint through a projector. They are in the one drawing, and so in
+the page's start, rather than written a second time for videos.
+
+**The turn of a beat, in whole numbers.** `beatOfFrame` gives the beat a picture shows: the one that sounds in the middle
+of that picture's time. It is worked out from the tempo in whole numbers. Worked out from a time in seconds, a picture
+whose middle falls on a turn would go one way at one tempo and the other at the next. Its test holds what is seen to
+within half a picture of what is heard, at every tempo from 40 to 160 and every count-in.
+
+**The same sound as Play.** The mixer that Play made for the piece is the one a video is made from, so what is heard on
+the page is what is in the file, and it is worked out once.
+
+**As long as each other.** Every file of a piece runs from its count-in to the ring of its last sound, whatever is heard
+in it. A part that waits eight bars has those eight bars in its own video, counted as its lane counts them. A group's
+video started with the class's stays with it.
+
+**A part alone is heard, though it is silent in the piece.** A part is made silent on the page to hear the others. Its own
+file would then be empty, which nobody asks for by pressing it. (`levelsOf` has had this rule since the page could play
+one part alone.)
+
+**Nothing is made that is not what it says.** A video with one card's picture missing looks right at a glance and is wrong
+on the wall. So every picture a video shows is in before its first is painted, or no video is made, and that is said. A
+file that would hold no sound it is for is not offered as if it did.
+
+**One at a time.** Making a video takes all a tablet has. Two at once would each take twice as long. So what is pressed
+waits its turn, in the order it was pressed. A press on one that waits takes it out, as a press put it in. A press on the
+one being made does nothing but say so: Stop is the one way to stop it, so that a double press on a tile stops nothing.
+
+**Fetched when it is pressed.** The sheet, what paints a video and what writes its file are no part of building a piece,
+which is done many times before a video is wanted. The readers of saved boards (stage 3) are fetched once the page stands,
+since a script missing at the moment a file is chosen loses a teacher's place. Here nothing is lost by it: the page says
+that Export did not come, and the piece is kept.
+
+**Under the sheet the page waits.** A tab that another has gone on from is loaded again when it is come back to. Not with
+the sheet open: what it shows, and may be making, is the piece as that tab has it. It is looked at again as the sheet is
+shut.
+
+**What it is not yet**
+- Paper: each part's page and the score. The next draft.
+- A video where the browser has no encoder for one. Recording the piece as it plays was weighed and left: as long as the
+  piece for each file, and a second way of making a video.
+- A stretch of the piece (rehearsal's loop), a size other than 1280 by 720, or an upright video for a phone.
+- Words, and playing along with a track: neither is in a piece yet.
+
+**What was tested** is in `test/README.md` ("The Ensemble page").

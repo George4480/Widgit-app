@@ -14,7 +14,7 @@ function symbol(id: string): { box: string; body: string } {
     expect(found, `${id} is in the sprite`).not.toBeNull();
     return { box: found![1], body: found![2].trim() };
 }
-const LOGOS = ['ensemble', 'everyone', 'tempo', 'beats', 'settings', 'repeat'] as const;
+const LOGOS = ['ensemble', 'everyone', 'video', 'tempo', 'beats', 'settings', 'repeat'] as const;
 const ALL = [...LOGOS, 'lanes', ...Object.keys(FROM_THE_APP), ...Object.keys(STAND_INS)] as Picture[];
 
 describe('the Ensemble page\'s pictures', () => {
@@ -31,7 +31,7 @@ describe('the Ensemble page\'s pictures', () => {
         for (const [name, body] of Object.entries(STAND_INS)) expect(theirs.has(`<g ${DRAWN}>${body}</g>`), name).toBe(false);
         expect(new Set(ALL.map(pictureMarkup)).size).toBe(ALL.length);
     });
-    it('the six logos of its own are the owner\'s pictures, each its own file; every other is a drawing', () => {
+    it('its logos are the owner\'s pictures, each its own file; every other is a drawing', () => {
         for (const name of ALL) {
             const markup = pictureMarkup(name);
             if ((LOGOS as readonly string[]).includes(name)) expect(markup, name).toMatch(new RegExp(`^<img class="ens-pic" src="[^"]*/${name}\\.png[^"]*" alt="" draggable="false">$`));

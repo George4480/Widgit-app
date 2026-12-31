@@ -585,6 +585,18 @@ export function timedEvents(arr: Pick<Arrangement, 'tempo' | 'countIn'> & Timeli
     });
 }
 
+/**
+ * The beat that a frame of a video of the piece shows, at `fps` frames a second (0 is the first frame): the one sounding
+ * in the middle of the frame's time, so what is seen changes no more than half a frame from its click. Below 0 is the
+ * count-in, -1 its last beat; the piece's length is its end, for as long as the last sounds ring.
+ *
+ * It is worked out in whole numbers from the tempo, and not from a time in seconds, which would be rounded: a frame whose
+ * middle falls just where one beat gives way to the next shows the beat before, at every tempo.
+ */
+export function beatOfFrame(arr: Pick<Arrangement, 'tempo' | 'countIn'> & Timeline, frame: number, fps: number): number {
+    return Math.min(Math.ceil(((2 * frame + 1) * arr.tempo) / (120 * fps)) - 1 - arr.countIn, lengthOf(arr));
+}
+
 // ---- What is heard ----
 
 /** A choice of what to hear, over what the parts say of themselves: one part alone, or every part but one (to play it oneself). */

@@ -56,12 +56,13 @@
 // on it as a board, and Update there brings the part up to date (src/teach/part-open.ts). It is a step like any other. The
 // file the part came from, and any other piece it is in, are as they were.
 //
-// Making its videos is the next stage.
+// The files for a class and for each of its groups are made from the piece as it stands, by Export (export-sheet.ts): that
+// is fetched when it is first asked for.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { drawParts, lineHeadsTop, partHue, partsGeometryOf, partsShapeOf, type PartsFrame } from '../lanes/draw';
 import { BAND, beatAt, boundaryOf, cardRectOf, columnOf, partsSizeFor, type PartsFit, type PartsShape } from '../lanes/layout';
-import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../lanes/pictures';
+import { lanePictureUrl, loadLanePictures } from '../lanes/pictures';
 import { Player, type Cue, type TakeOver } from '../exercises/player';
 import { PIECE_FILE_MOST, pieceFileName, readPiece, writePiece } from '../music/arrangement-file';
 import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, lengthOf, levelsOf, plural, tonicOf, type Arrangement, type Hear, type Part, type WhenShorter } from '../music/arrangement';
@@ -79,15 +80,14 @@ import {
 } from '../teach/arrangement-edit';
 import { OPEN_KEY, bringBack, cameBack, openedPart, partChanged, readOpen, writeOpen, type PartOpen } from '../teach/part-open';
 import { PART_HASH, SECTION_NAMES, createOf, type Section } from '../teach/place';
-import { cardsOfPiece, frameOf } from './frame';
+import { cardsOfPiece, frameOf, headPictureOf } from './frame';
+import { drawing, el, face, fetched, handOver, LOOK, quiet, tile, wholeName, type Kid } from './elements';
 import { pictureMarkup, type Picture } from './pictures';
 import { notKeptWords, Pieces, sameAs, type NotKept } from './pieces';
 import { takeEnsembleTab } from '../workspace/ensemble-tab';
 
 /** The parts this page takes in a piece. The arrangement itself takes more; past eight, a lane is too low to read across a room. */
 export const PARTS_MOST = 8;
-const BACKGROUND = '#ffffff';
-const LOOK = { background: BACKGROUND, card: cardPicture, icon: (section: Section) => lanePicture(section) };
 
 /** A lane's height on the timeline, in the page's pixels: lower on a narrow window. The ruler is sized with it. */
 const LANE = { wide: 112, narrow: 96, ruler: 34 } as const;
@@ -133,8 +133,9 @@ let hear: Hear = null;
 let playing = false;
 let counting: { readonly count: number; readonly of: number } | null = null;
 const player = new Player();
-/** The piece's sound, worked out once for the arrangement it is of. */
+/** The piece's sound, worked out once for the arrangement it is of: for Play, and for the files made of it. */
 let mixer: { readonly of: Arrangement; readonly make: ReturnType<typeof mixerOf> } | null = null;
+const mixerFor = (arr: Arrangement): ReturnType<typeof mixerOf> => (mixer?.of === arr ? mixer : (mixer = { of: arr, make: mixerOf(arr) })).make;
 /**
  * What was last given to be heard, and the tempo it was at: a change made while it plays carries on from where its
  * sound has got to (carryOn). Test builds look at it too.
@@ -155,50 +156,11 @@ let toldSeen: Told | null = null;
 
 // ---- Making elements ----
 
-type Kid = Node | string | null | false | undefined;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Readonly<Record<string, string | number | boolean>> = {}, ...kids: Kid[]): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    for (const [name, value] of Object.entries(attrs)) {
-        if (value === false) continue;
-        if (name === 'class') node.className = String(value);
-        else if (name === 'text') node.textContent = String(value);
-        else node.setAttribute(name, value === true ? '' : String(value));
-    }
-    for (const kid of kids) if (kid !== null && kid !== false && kid !== undefined) node.append(kid);
-    return node;
-}
-
-/** A picture, from the markup it is written as: an SVG is not made as the page's other elements are. */
-function drawing(markup: string): Element {
-    const made = document.createElement('template');
-    made.innerHTML = markup;
-    return made.content.firstElementChild!;
-}
 /** Names as they are told: "a"; "a" and "b"; "a", "b" and "c". */
 const listed = (names: readonly string[]): string => {
     const all = names.map((name) => `"${name}"`);
     return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
 };
-/** Words for a screen reader alone. */
-const quiet = (text: string): HTMLSpanElement => el('span', { class: 'ens-visually-hidden', text });
-/** What a tile shows: a picture on a card, and one word under it. */
-const face = (picture: Picture | { readonly src: string }, ...word: Kid[]): Kid[] => [
-    el('span', { class: 'ens-card' }, typeof picture === 'string' ? drawing(pictureMarkup(picture)) : el('img', { class: 'ens-pic', src: picture.src, alt: '', draggable: 'false' })), ...word,
-];
-/**
- * A tile's whole name, for a reader and under the pointer, where it is more than the word on it. What is under the pointer
- * is given to a reader as a description too, after the name: the same words again, so the description is said to be none.
- */
-const wholeName = (word: string, name: string): Record<string, string> => (name === word ? {} : { 'aria-label': name, title: name, 'aria-description': '' });
-/**
- * A picture tile, as the app's other pages have them: a picture on a card, and one word under it. `name` is what it does
- * in full, and has the word in it, so that a teacher who says the word they see reaches it.
- */
-function tile(picture: Picture | { readonly src: string }, word: string, name: string, attrs: Readonly<Record<string, string | number | boolean>> = {}): HTMLButtonElement {
-    const { class: cls, ...rest } = attrs;
-    return el('button', { type: 'button', class: `ens-tile${cls ? ` ${cls}` : ''}`, ...wholeName(word, name), ...rest }, ...face(picture, el('span', { class: 'ens-word', text: word })));
-}
-
 /** A place where something is told beside a control (`told`): empty and out of sight until it is. */
 const toldAt = (place: string): HTMLParagraphElement => el('p', { class: 'ens-told', 'data-told': place, hidden: true });
 /**
@@ -241,6 +203,10 @@ const keyOf = (node: Node | null): string | null => (node instanceof HTMLElement
 
 /** A box that is typed in. */
 const boxOf = (target: EventTarget | null): HTMLInputElement | null => (target instanceof HTMLInputElement && (target.type === 'text' || target.type === 'number') ? target : null);
+/** Whether something is open over the page (its question, or the Export sheet), so that nothing on the page itself can be used. */
+const isUnder = (): boolean => document.querySelector('dialog[open]') !== null;
+/** The keys that save: Ctrl and S, or Command and S. */
+const savesBy = (e: KeyboardEvent): boolean => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's';
 /** Whether a box holds something typed that the piece has not been given: it differs from what the piece has (kept as the box's own first value). */
 const typedIn = (box: HTMLInputElement): boolean => box.value !== box.defaultValue;
 /** What was typed in a box, as it is taken to the piece: from here the box holds nothing of its own, and is shown what the piece has. */
@@ -366,6 +332,8 @@ const play = tile('play', 'Play', 'Play', { class: 'ens-play go', 'data-key': 'p
 const first = tile('rewind', 'Rewind', 'Rewind to the start: before the first beat');
 const earlier = tile('back', 'Back', 'Back a beat');
 const later = tile('next', 'Next', 'Next beat');
+/** The files that can be made of the piece. */
+const exporting = tile('export', 'Export', 'Export: videos to save', { 'aria-haspopup': 'dialog', 'data-key': 'export' });
 const where = el('p', { class: 'ens-beat', id: 'ens-beat' });
 const tempo = el('input', { type: 'number', min: ARRANGEMENT_LIMITS.tempo.min, max: ARRANGEMENT_LIMITS.tempo.max, step: 1, inputmode: 'numeric', 'data-key': 'tempo' });
 const metre = el('div', { class: 'ens-metre' });
@@ -420,7 +388,7 @@ const said = el('p', { class: 'ens-visually-hidden', id: 'ens-said', role: 'stat
 const zoomBox = el('div', { class: 'ens-group ens-zoom', role: 'group', 'aria-label': 'How much of the piece is in view' }, smaller, fit, larger);
 const settingsBox = el('div', { class: 'ens-group ens-settings', role: 'group', 'aria-label': 'How the piece goes' }, setBeside('Tempo', 'Tempo', 'tempo', tempo, 'ens-tempo'), metre, pieceSet);
 const controls = el('div', { class: 'ens-controls' },
-    el('div', { class: 'ens-group ens-transport', role: 'group', 'aria-label': 'Playing the piece, and the beat shown' }, play, first, earlier, later, where, hearing),
+    el('div', { class: 'ens-group ens-transport', role: 'group', 'aria-label': 'Playing the piece, the beat shown, and exporting it' }, play, first, earlier, later, exporting, where, hearing),
     zoomBox, settingsBox, pieceSettings,
 );
 const toldPiece = toldAt('piece');
@@ -467,7 +435,7 @@ let drawn: { readonly frame: PartsFrame; readonly width: number; readonly height
 /** How the lanes are fitted into the timeline: the whole piece on one line, lanes of the page's height, their names beside them, a ruler over them. */
 function fitOf(arr: Arrangement): PartsFit & { readonly band: number } {
     const band = narrow() ? LANE.narrow : LANE.wide;
-    return { beats: lengthOf(arr), band, labels: false, ruler: Math.round((LANE.ruler * band) / BAND) };
+    return { beats: lengthOf(arr), band, heads: false, ruler: Math.round((LANE.ruler * band) / BAND) };
 }
 
 /** The column at which the whole piece is as wide as the window, within what a column may be. */
@@ -810,11 +778,11 @@ document.addEventListener('click', (e) => {
 // A list opens as the press goes down, and a box takes the focus then, which on a phone brings the keyboard up.
 document.addEventListener('mousedown', (e) => { if (meantForTheLast(e, pressedOn(e))) e.preventDefault(); }, true);
 
-/** The picture on a lane's head: how its part is shown. For cards, the first of the cards its lane shows; for the stave, Notation's own picture. */
-function pictureOf({ card, section }: PartLane): { readonly url: string; readonly card: boolean } | null {
-    const file = card === null ? undefined : CARD_FILES[card];
-    if (file) return { url: file.url, card: true };
-    return section ? { url: lanePictureUrl(section), card: false } : null;
+/** The picture on a lane's head: the one a video has at its left (frame.ts). */
+function iconOf(lane: PartLane): HTMLElement {
+    const of = headPictureOf(lane);
+    if (of === null) return el('span', { class: 'ens-head-icon' });
+    return 'card' in of ? el('img', { class: 'ens-head-icon card', src: CARD_FILES[of.card].url, alt: '' }) : el('img', { class: 'ens-head-icon', src: lanePictureUrl(of.section), alt: '' });
 }
 
 /**
@@ -827,14 +795,12 @@ function headOf(part: Part, index: number, lane: PartLane, band: number, heard: 
     const id = part.id;
     const isChosen = chosen === id;
     const repeats = part.entry.whenShorter === 'ostinato';
-    const picture = pictureOf(lane);
-    const icon = picture ? el('img', { class: `ens-head-icon${picture.card ? ' card' : ''}`, src: picture.url, alt: '' }) : el('span', { class: 'ens-head-icon' });
     const played = part.shown.as === 'line' ? instrumentFor(part.sound.voice)?.name : undefined;
     // Its name says what it is and what it opens, and stays the same; whether its settings are open is its state.
     const pick = el('button', {
         type: 'button', class: 'ens-head-pick', 'aria-expanded': isChosen ? 'true' : 'false', 'aria-controls': inspector.id, 'data-key': `pick:${id}`,
         'aria-label': `${part.name}: ${kindWords(part)}.${played ? ` Sound: ${played}.` : ''}${repeats ? ' Repeats.' : ''}${heard ? '' : ' Not heard now.'} Settings`, 'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
-    }, icon, el('span', { class: 'ens-head-words' }, el('span', { class: 'ens-head-name', text: part.name }), (repeats || !heard) && el('span', { class: 'ens-head-state' },
+    }, iconOf(lane), el('span', { class: 'ens-head-words' }, el('span', { class: 'ens-head-name', text: part.name }), (repeats || !heard) && el('span', { class: 'ens-head-state' },
         repeats && el('span', { class: 'ens-head-repeats', title: 'Repeats' }, drawing(pictureMarkup('repeat'))),
         !heard && el('span', { class: 'ens-head-tag', title: 'Not heard' }, drawing(pictureMarkup('notHeard')), quiet('Not heard')))));
     // Opened with the keyboard, the settings take the focus, at their first control: they are at the foot of the page,
@@ -1590,8 +1556,7 @@ function sound(planOf: (arr: Arrangement, mix: Mix) => Playing, over: TakeOver |
     if (!arr) return;
     let plan: Playing;
     try {
-        if (mixer?.of !== arr) mixer = { of: arr, make: mixerOf(arr) };
-        plan = planOf(arr, mixer.make.mix(hear));
+        plan = planOf(arr, mixerFor(arr).mix(hear));
     } catch (e) {
         // A part whose sound this version has not got cannot be played: said, and nothing plays.
         if (!(e instanceof PartError) && !(e instanceof ArrangementError)) throw e;
@@ -1671,6 +1636,36 @@ play.addEventListener('click', () => {
     render('play');
 });
 hearAll.addEventListener('click', () => listen(null, 'play'));
+
+/** Whether Export has been pressed, and its sheet is on its way. */
+let sheetComing = false;
+exporting.addEventListener('click', (e) => {
+    if (secondPress(e) || sheetComing || piece() === null) return;
+    menuFor = null;
+    pause();
+    tell(null);
+    render('export');
+    void openExportSheet();
+});
+/** The files that can be made of the piece, on a sheet over the page: of the piece as it is once the sheet has come. */
+async function openExportSheet(): Promise<void> {
+    sheetComing = true;
+    const slow = setTimeout(() => { tell({ where: 'piece', text: 'Fetching Export...', refused: false }); say(told.text); showTold(); }, 700);
+    const sheet = await fetched(import('./export-sheet'));
+    clearTimeout(slow);
+    sheetComing = false;
+    const arr = piece();
+    if (arr === null || isUnder()) return;
+    if (!sheet) {
+        tell({ where: 'piece', text: 'Export could not be fetched. Check the connection. If it still cannot, press Save and load this page again.', refused: true });
+        say(told.text);
+        render();
+        return;
+    }
+    if (told?.text === 'Fetching Export...') { tell(null); showTold(); }
+    const { lanes } = lanesOfPiece(arr);
+    sheet.openExport({ arr, mixer: () => mixerFor(arr), pictureOf: (id) => iconOf(lanes.find((lane) => lane.id === id)!), secondPress, from: exporting, closed: catchUp });
+}
 
 // ---- Changing the piece ----
 
@@ -1847,7 +1842,9 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.repeat && e.target instanceof HTMLButtonElement) e.preventDefault();
 }, true);
 document.addEventListener('keydown', (e) => {
-    if (ask.open || e.defaultPrevented) return;
+    if (e.defaultPrevented) return;
+    // Under a question or the Export sheet the page does nothing by its keys; nor does the browser, which would save the page itself.
+    if (isUnder()) { if (savesBy(e)) e.preventDefault(); return; }
     const box = boxOf(e.target);
     if (e.key === 'Escape') {
         // A part being slid by its handle is left where it was, and nothing else is put away by that Escape.
@@ -1878,7 +1875,7 @@ document.addEventListener('keydown', (e) => {
     }
     // Save by the keyboard, as it is everywhere: left to the browser, the key would save the page itself, which is
     // not the piece. What is typed in a box and not yet taken is taken first, so the file has it.
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+    if (savesBy(e)) {
         e.preventDefault();
         if (e.repeat || piece() === null) return;
         if (box && typedIn(box)) box.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1943,11 +1940,7 @@ fit.addEventListener('click', () => zoom('fit'));
  * and is there by the time a board is chosen, on a page left open after the connection has gone too. (A board of cards needs
  * its cards' pictures as well, which are fetched for it then.) Undefined where it has not come in SILENT seconds.
  */
-const SILENT = 15;
-const boardReader = (): Promise<typeof import('./read-board') | undefined> => Promise.race([
-    import('./read-board').catch(() => undefined),
-    new Promise<undefined>((give) => { setTimeout(give, SILENT * 1000); }),
-]);
+const boardReader = (): Promise<typeof import('./read-board') | undefined> => fetched(import('./read-board'));
 window.addEventListener('load', () => { void boardReader(); });
 
 /**
@@ -2137,12 +2130,7 @@ function saveNow(): void {
     const arr = piece();
     if (!arr) return;
     const name = pieceFileName(arr);
-    const url = URL.createObjectURL(new Blob([writePiece(arr, new Date().toISOString())], { type: 'application/json' }));
-    const link = el('a', { href: url, download: name, hidden: true });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    handOver(new Blob([writePiece(arr, new Date().toISOString())], { type: 'application/json' }), name);
     pieces.filed(arr);
     tell({ where: 'file', text: `Saved in this device's downloads as "${name}". It opens on another device too.`, refused: false });
     say(told.text);
@@ -2213,18 +2201,18 @@ chooser.addEventListener('change', () => {
 example.addEventListener('click', () => commit(demoArrangement(pieces.id), 'An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four.', null));
 
 // A file dragged onto the page is a board to add, wherever on the page it is let go. Left to the browser, it would be
-// opened in this tab, and the piece would be gone with the page. While the page is asking whether to leave, it is not taken.
+// opened in this tab, and the piece would be gone with the page. While something is open over the page, it is not taken.
 const carriesFiles = (e: DragEvent): boolean => [...(e.dataTransfer?.types ?? [])].includes('Files');
 document.addEventListener('dragover', (e) => {
     if (!carriesFiles(e)) return;
     e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = ask.open ? 'none' : 'copy';
+    if (e.dataTransfer) e.dataTransfer.dropEffect = isUnder() ? 'none' : 'copy';
 });
 document.addEventListener('drop', (e) => {
     if (!carriesFiles(e)) return;
     e.preventDefault();
     const files = [...(e.dataTransfer?.files ?? [])];
-    if (files.length > 0 && !ask.open) void bring(files);
+    if (files.length > 0 && !isUnder()) void bring(files);
 });
 
 // ---- Leaving ----
@@ -2274,11 +2262,15 @@ window.addEventListener('beforeunload', (e) => {
 /**
  * A piece may be open in two tabs, and be gone on with in one of them. This one, come back to, is loaded again then, to
  * show what is kept now: changed as it is, there would be two pieces of the one (pieces.ts). Not while it plays, nor where
- * something would be lost by it: then it is left as it is, and what becomes of the two is told at the next change.
+ * something would be lost by it: then it is left as it is, and what becomes of the two is told at the next change. Nor
+ * while its Export sheet is open: what that shows, and the file it may be making, are of the piece as this tab has it.
+ * It is looked at again as the sheet is shut.
  */
 function catchUp(): void {
-    if (!playing && pieces.behind && losing() === null) location.reload();
+    if (!playing && !exportOpen() && pieces.behind && losing() === null) location.reload();
 }
+/** Whether the Export sheet is open over the page. */
+const exportOpen = (): boolean => document.querySelector('dialog.ens-export') !== null;
 /** A moment after the page is come back to: a file chosen in the device's own chooser is given as its window shuts, and is to be taken first. */
 const CAUGHT_UP_AFTER = 400;
 const catchUpSoon = (): void => { setTimeout(catchUp, CAUGHT_UP_AFTER); };
@@ -2339,6 +2331,24 @@ if (import.meta.env.MODE === 'test') {
             kept: () => ({ here: pieces.kept, onFile: pieces.onFile }),
             /** What the timeline shows now, as a picture. */
             shown: () => canvas.toDataURL('image/png'),
+            /**
+             * What a video of the piece should be, for a file that was made to be put beside: its picture at each of
+             * `beats` as a PNG (below 0 is the count-in; the piece's length is its end), painted by what paints the
+             * video's frames; and the sound it is made from, as a WAV file in base64, with how long it runs. `hear` is
+             * what the video lets be heard. Null with no piece.
+             */
+            film: async (heard: Hear, beats: readonly number[]) => {
+                const arr = piece();
+                if (arr === null) return null;
+                const [{ painterOf }, { encodeWav }, { SAMPLE_RATE, clamp }] = await Promise.all([import('./make-video'), import('../audio/wav.mjs'), import('../exercises/sound')]);
+                const { canvas: film, paint } = await painterOf(arr, heard, new AbortController().signal);
+                const pictures = beats.map((b) => { paint(b); return film.toDataURL('image/png'); });
+                const { samples, seconds } = mixerFor(arr).mix(heard);
+                const bytes = encodeWav(clamp(samples), SAMPLE_RATE);
+                let text = '';
+                for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+                return { pictures, seconds, wav: btoa(text) };
+            },
             /** How wide a beat's column is drawn, and whether that is what fits the piece in the window. */
             zoom: () => ({ column, fitted }),
             /**

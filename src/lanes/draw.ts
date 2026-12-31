@@ -40,8 +40,8 @@ import { drawContentMask, type ResolvedMaskMode } from '../scaffold';
 import { REST_CARD, type LaneItem, type Lanes } from '../teach/lanes';
 import { drawNoteBadge } from '../teach/note-badge';
 import {
-    CARD, ICON_FRAME, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, barLinesIn, boundaryOf, boxRectOf, cardRectOf, columnOf, labelWidth, lanesGeometry,
-    lineSpan, nameRectOf, pageOf, partsGeometry, pictureCorner,
+    CARD, HEAD, ICON_FRAME, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, barLinesIn, boundaryOf, boxRectOf, cardRectOf, columnOf, headIn, headLinesMost,
+    headNameRoom, labelWidth, lanesGeometry, lineSpan, nameRectOf, pageOf, partsGeometry, pictureCorner,
     type Label, type LaneName, type LanePlace, type LanesGrid, type LanesStyle, type PartsFit, type PartsGeometry, type PartsShape, type Rect,
 } from './layout';
 
@@ -701,12 +701,15 @@ export const lineHeadsTop = (g: LanesGrid, area: LanePlace): number => area.orig
 
 /** A lane of a piece of several parts: one part, under its own name. */
 export interface PartsLane {
-    /** The part's name, on its label. */
+    /** The part's name, at its head. */
     readonly name: string;
     /** The lane's colour, mixed a little into the background as a tune's lanes' are. */
     readonly hue: string;
-    /** The picture on its label; undefined for none, and while it loads. */
-    readonly icon: Picture | undefined;
+    /**
+     * The picture at its head, in a video: a card of its music, or (`logo`) its section's round logo. No picture for none,
+     * and while it loads. `sign` is a small one on its corner, for what is so of the part in this video: that it is not heard.
+     */
+    readonly head: { readonly picture: Picture | undefined; readonly logo: boolean; readonly sign?: Picture };
     /**
      * What it shows. Cards, each on its beat of the piece: `lengths` where each is a note that says how long it is, as a
      * bell does (`corner`: where on the card, the top left where left out); `ties` where they are tied to each other, as
@@ -747,6 +750,10 @@ export interface PartsFrame {
     readonly fit?: PartsFit;
     /** Where what is in sight of the frame begins, across it, in its pixels: its left edge where left out. A timeline is scrolled. */
     readonly sight?: number;
+    /** Which of the piece's pages is shown, from 0: the one the beat is on where left out. Another has nothing lit, and what is past on it is faded. */
+    readonly page?: number;
+    /** The piece is over: nothing is lit, and all of it is past. (Without this its last beat stays lit, as a tune's does.) */
+    readonly over?: boolean;
 }
 
 /**
@@ -755,9 +762,8 @@ export interface PartsFrame {
  */
 export const PART_HUES: readonly string[] = [LANE_HUES.rhythm, LANE_HUES.notation, LANE_HUES.pitch, LANE_HUES.about];
 export const partHue = (index: number): string => PART_HUES[index % PART_HUES.length];
-
-/** The smallest a part's name is written on its label, as a share of the label's font: longer names are cut short. */
-export const PART_NAME_LEAST = 0.75;
+/** A lane's colour made dark enough to be read on its own pale ground: the mark on the beat its part comes in on, and the ring round it in a video without its sound. */
+export const strongOf = (hue: string): string => washOf(INK, hue, 0.55);
 
 /**
  * How the states of a part that are not its music are drawn (the owner, 28 December 2026: waiting, a rest and having
@@ -783,7 +789,7 @@ export const STATES = {
      * The others are no fainter than large print may be against the waiting ground (three to one).
      */
     count: { size: 26, now: 0.9, other: 0.5 },
-    /** The mark on the beat a part comes in on: its line's width and its flag's size, at k = 1. */
+    /** The mark on the beat a part comes in on: its line's width and its flag's size, at marks = 1. */
     entry: { width: 2.5, flag: 12 },
     /** Where a part starts again: a thick line and a thin one, their gap, how strong, and the size of the words beside them. */
     repeat: { thick: 3, thin: 1.2, gap: 3, alpha: 0.6, font: 9 },
@@ -794,12 +800,12 @@ export const RULER = {
     ground: '#f1eefb',
     /** The beats' numbers and the bars' names: their sizes at k = 1. */
     beat: 14, bar: 12,
-    /** A bar line through the lanes, and the double line where the piece ends: widths at k = 1, and how strong. */
+    /** A bar line through the lanes, and the double line where the piece ends: widths at marks = 1, and how strong. */
     line: 1.5, lineAlpha: 0.3, end: { thin: 1.5, thick: 4, gap: 3, alpha: 0.55 },
     /** A timeline's fainter line between two beats of one bar: its width at k = 1, and how strong. */
     beatLine: 1, beatLineAlpha: 0.09,
-    /** The playhead: the beat now, down every lane, and its number on the ruler. */
-    playhead: 'rgba(255, 214, 51, 0.4)', head: '#ffd633',
+    /** The playhead: the beat now, down every lane, and its number on the ruler. In a video it has a dark line down each side, this wide at marks = 1: seen from the back of a room, and where its yellow is not told from a lane's colour. */
+    playhead: 'rgba(255, 214, 51, 0.4)', head: '#ffd633', sides: 1.5,
 } as const;
 
 /**
@@ -834,6 +840,9 @@ export const partsShapeOf = (f: Pick<PartsFrame, 'time' | 'lanes'>): PartsShape 
 /** The frame's lanes laid out (partsGeometry), for a caller that needs to know where a beat or a lane is in what drawParts draws. */
 export const partsGeometryOf = (w: number, h: number, f: Pick<PartsFrame, 'time' | 'lanes' | 'fit'>): PartsGeometry => partsGeometry(w, h, partsShapeOf(f), f.fit);
 
+/** Whether a frame is a picture of a video, which turns its pages and is read from the back of a room: a timeline, and a sheet, have a ruler over the lanes. */
+const inVideo = (g: PartsGeometry): boolean => g.ruler === 0;
+
 /**
  * Draw a frame `w` by `h` pixels of a piece of several parts: a lane for each part, every beat of the piece a column
  * down them all. Each lane is drawn as a tune's lanes are (the same cards, stave, ties and faded past), or as a rhythm on
@@ -843,17 +852,18 @@ export const partsGeometryOf = (w: number, h: number, f: Pick<PartsFrame, 'time'
  * The beat now is one playhead down every lane, and bar lines run through them all, so what sounds together is seen
  * together. A stave's white paper, and a line's, lies over the playhead: it lights its own box while its part plays or
  * rests, and where the part is waiting or has finished the playhead is drawn again over the paper (drawMarks). With a ruler
- * (a timeline, `fit`), the beats are numbered over the lanes and the bars named.
+ * (a timeline, `fit`), the beats are numbered over the lanes and the bars named. A page of a video has the lanes' heads at
+ * its left, and its marks are as large however many lanes there are (`marks`, layout.ts).
  */
 export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f: PartsFrame): void {
     const g = partsGeometryOf(w, h, f);
     const k = g.k;
-    const page = shownPage(g, f.beat, f.beats);
+    const page = f.page ?? shownPage(g, f.beat, f.beats);
     // The beats this frame shows: from `first`, a line of them, the piece ending at `end` on it or after it.
     const first = page * g.layout.perPage;
     const view: View = { first, end: f.beats, w };
-    // After the piece's last beat, that beat stays lit, as a tune's does.
-    const now = f.beat >= 0 ? Math.min(f.beat, f.beats - 1) : -1;
+    // After the piece's last beat, that beat stays lit, as a tune's does, until the piece is said to be over.
+    const now = f.over ? Infinity : f.beat >= 0 ? Math.min(f.beat, f.beats - 1) : -1;
     // The lit box is one look down the frame: the sheet's over colours where any stave among the lanes has them.
     const colours = f.lanes.some((l) => l.content?.as === 'stave' && l.content.tune.colours);
     // The rhythms on a line are drawn alike: their heads are one size, and a beat that two of them divide begins at one
@@ -885,10 +895,78 @@ export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f
         else if (lane.content?.as === 'cards') drawCards(ctx, g, area, lane.content.items, look, page, lane.content.lengths);
         drawMarks(ctx, g, area, lane, f.background, view, now, paper, heads);
         if (paper && lane.content?.as === 'line' && lane.content.plays !== '') drawPlays(ctx, g, area, paper, lane.content.plays, f.sight ?? 0, w);
-        if (f.fit?.labels !== false) drawLabel(ctx, area.label, lane.name, lane.icon, k, PART_NAME_LEAST);
         ctx.restore();
     });
-    for (const d of g.dividers) divider(ctx, d.x0, d.y0, d.x1, d.y1, k);
+    if (g.heads > 0) drawHeads(ctx, g, f);
+    for (const d of g.dividers) divider(ctx, d.x0, d.y0, d.x1, d.y1, g.marks);
+    ctx.restore();
+}
+
+/** The lanes' heads, in a video: each lane's colour, the picture of how its part is shown, and its name. */
+function drawHeads(ctx: CanvasRenderingContext2D, g: PartsGeometry, f: PartsFrame) {
+    const m = g.marks, room = headNameRoom(g.heads, m);
+    ctx.save();
+    // The names are one size: smaller than HEAD's where a word of any of them would not fit whole (Boomwhackers), but no
+    // smaller than its least.
+    ctx.font = `700 ${HEAD.font * m}px ${FONT}`;
+    const longest = Math.max(0, ...f.lanes.flatMap((lane) => lane.name.split(/\s+/)).map((word) => ctx.measureText(word).width));
+    ctx.font = `700 ${Math.max(HEAD.least, HEAD.font * Math.min(1, room / Math.max(longest, 1))) * m}px ${FONT}`;
+    // Every head has as many lines for its name as the longest of them takes, so the pictures are one size.
+    const names = f.lanes.map((lane, i) => wrap(ctx, lane.name, room, headLinesMost(g.areas[i].rect.height, m)));
+    const lines = Math.max(1, ...names.map((said) => said.length));
+    f.lanes.forEach((lane, i) => {
+        const at = headIn(g.areas[i].rect, g.heads, m, lines), { picture, logo, sign } = lane.head;
+        ctx.save();
+        clipTo(ctx, at.rect);
+        ctx.fillStyle = washOf(f.background, lane.hue);
+        ctx.fillRect(at.rect.x, at.rect.y, at.rect.width, at.rect.height);
+        ctx.fillStyle = lane.hue;
+        ctx.fillRect(at.edge.x, at.edge.y, at.edge.width, at.edge.height);
+        if (picture && logo) drawLogo(ctx, picture, at.picture.x + at.picture.width / 2, at.picture.y + at.picture.height / 2, at.picture.width / 2, 0);
+        else if (picture) drawCard(ctx, at.picture, '', { card: () => picture }, { now: false, opacity: 1, tied: false, hides: null, maskAs: '', badge: 0 }, g.k);
+        if (sign) drawSign(ctx, at.picture, sign, m);
+        ctx.fillStyle = INK;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        // A name of fewer lines than the longest stands in the middle of the room for them.
+        names[i].forEach((said, n) => ctx.fillText(said, at.name.x, at.name.y + (n + (lines - names[i].length) / 2) * HEAD.line * m));
+        ctx.restore();
+    });
+    ctx.restore();
+}
+
+/** A small picture on a tile of its own, as the page has one in a lane's head, over the top corner of the head's picture at `on`. */
+function drawSign(ctx: CanvasRenderingContext2D, on: Rect, sign: Picture, m: number) {
+    const side = Math.min(HEAD.sign * m, on.width * 0.55), x = on.x + on.width - side * 0.85, y = on.y - side * 0.15, pad = side * 0.1;
+    ctx.beginPath();
+    ctx.roundRect(x, y, side, side, side * 0.28);
+    ctx.fillStyle = HEAD.signGround;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.75 * m;
+    ctx.stroke();
+    ctx.drawImage(sign.image, x + pad, y + pad, side - 2 * pad, side - 2 * pad);
+}
+
+/**
+ * A part's name and picture over its own lines, in a video of that part alone: across the frame in `r`, as its lane's
+ * head is beside the others (drawHeads). The lane's colour runs down the frame's edge as far as `foot`.
+ */
+export function drawHeading(ctx: CanvasRenderingContext2D, r: Rect, foot: number, lane: Pick<PartsLane, 'name' | 'hue' | 'head'>, background: string): void {
+    const pad = r.height / 10, edge = r.height / 8, side = r.height - 2 * pad, x = r.x + edge + 1.5 * pad, words = x + side + 2 * pad;
+    const { picture, logo } = lane.head;
+    ctx.save();
+    ctx.fillStyle = washOf(background, lane.hue);
+    ctx.fillRect(r.x, r.y, r.width, r.height);
+    ctx.fillStyle = lane.hue;
+    ctx.fillRect(r.x, r.y, edge, foot - r.y);
+    if (picture && logo) drawLogo(ctx, picture, x + side / 2, r.y + r.height / 2, side / 2, 0);
+    else if (picture) drawCard(ctx, { x, y: r.y + pad, width: side, height: side }, '', { card: () => picture }, { now: false, opacity: 1, tied: false, hides: null, maskAs: '', badge: 0 }, r.height / 80);
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${r.height / 2}px ${FONT}`;
+    ctx.fillText(wrap(ctx, lane.name, r.x + r.width - words - 2 * pad, 1)[0] ?? '', words, r.y + r.height / 2);
     ctx.restore();
 }
 
@@ -896,40 +974,41 @@ export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f
 interface View { readonly first: number; readonly end: number; readonly w: number }
 
 /**
- * Where beat `beat` of the piece begins across the frame: the frame's left edge for a beat at or before the line's
- * first, its right edge for one after the line's last, and otherwise the middle of the gap before the beat's column.
+ * Where beat `beat` of the piece begins across the frame: the lanes' left edge, which is the frame's or the end of the
+ * heads in it, for a beat at or before the line's first; the frame's right edge for one after the line's last; and
+ * otherwise the middle of the gap before the beat's column.
  */
-function edgeOf(g: LanesGrid, area: LanePlace, view: View, beat: number): number {
+function edgeOf(g: PartsGeometry, area: LanePlace, view: View, beat: number): number {
     const local = beat - view.first;
-    if (local <= 0) return 0;
+    if (local <= 0) return g.heads;
     if (local >= g.layout.perLine) return view.w;
     return boundaryOf(g, area, local);
 }
 
 /** A lane's ground: its colour where its part plays or rests, muted with fine lines where it waits, dimmed where it has finished. */
-function drawGround(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace, lane: PartsLane, background: string, view: View) {
+function drawGround(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePlace, lane: PartsLane, background: string, view: View) {
     const { y, height } = area.rect;
-    const k = g.k;
+    const k = g.k, x0 = g.heads;
     const from = edgeOf(g, area, view, lane.from), to = edgeOf(g, area, view, lane.to);
     // The piece ends where its last beat does; a line with room after it (the last page of a video) is the background there.
     const end = view.end - view.first >= g.layout.perLine ? view.w : edgeOf(g, area, view, view.end);
     const active = washOf(background, lane.hue);
     ctx.save();
     clipTo(ctx, area.rect);
-    if (from > 0) {
+    if (from > x0) {
         ctx.fillStyle = washOf(background, STATES.grey, STATES.waiting);
-        ctx.fillRect(0, y, from, height);
+        ctx.fillRect(x0, y, from - x0, height);
         // Fine lines across it, down to the right: a ground that is plainly not music.
         ctx.save();
         ctx.beginPath();
-        ctx.rect(0, y, from, height);
+        ctx.rect(x0, y, from - x0, height);
         ctx.clip();
         ctx.strokeStyle = INK;
         ctx.globalAlpha = STATES.hatch.alpha;
         ctx.lineWidth = STATES.hatch.width * k;
         const step = STATES.hatch.step * k;
         ctx.beginPath();
-        for (let x = -height; x < from; x += step) { ctx.moveTo(x, y); ctx.lineTo(x + height, y + height); }
+        for (let x = x0 - height; x < from; x += step) { ctx.moveTo(x, y); ctx.lineTo(x + height, y + height); }
         ctx.stroke();
         ctx.restore();
     }
@@ -985,7 +1064,8 @@ function drawRuler(ctx: CanvasRenderingContext2D, g: PartsGeometry, view: View, 
  * again where they need to be (drawMarks).
  */
 function drawThrough(ctx: CanvasRenderingContext2D, g: PartsGeometry, view: View, now: number) {
-    const k = g.k, area = g.areas[0];
+    // They belong to the frame and to no one lane: as wide however many lanes there are.
+    const k = g.marks, area = g.areas[0];
     const { perLine } = g.layout;
     // The lanes' own top: under a timeline's ruler, and wherever the lanes begin on a page of a video, which has none.
     const top = g.span.top, bottom = g.span.bottom;
@@ -995,6 +1075,7 @@ function drawThrough(ctx: CanvasRenderingContext2D, g: PartsGeometry, view: View
         const x0 = boundaryOf(g, area, now - view.first), x1 = boundaryOf(g, area, now - view.first + 1);
         ctx.fillStyle = RULER.playhead;
         ctx.fillRect(x0, top, x1 - x0, bottom - top);
+        if (inVideo(g)) lightSides(ctx, g, x0, x1, top, bottom);
     }
     ctx.strokeStyle = INK;
     const lineAt = (i: number) => {
@@ -1021,6 +1102,14 @@ function drawThrough(ctx: CanvasRenderingContext2D, g: PartsGeometry, view: View
     ctx.restore();
 }
 
+/** The dark lines down the two sides of the playhead, in a video: inside its column. */
+function lightSides(ctx: CanvasRenderingContext2D, g: PartsGeometry, x0: number, x1: number, top: number, bottom: number) {
+    const wide = RULER.sides * g.marks;
+    ctx.fillStyle = INK;
+    ctx.fillRect(x0, top, wide, bottom - top);
+    ctx.fillRect(x1 - wide, top, wide, bottom - top);
+}
+
 /** The double line where the piece ends: a thin one at `x` and a thick one after it. */
 function endLine(ctx: CanvasRenderingContext2D, k: number, x: number, top: number, bottom: number) {
     const E = RULER.end;
@@ -1042,7 +1131,9 @@ function endLine(ctx: CanvasRenderingContext2D, k: number, x: number, top: numbe
  * the paper the lane's stave drew, if it drew one, and `heads` the notes of a rhythm on a line.
  */
 function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePlace, lane: PartsLane, background: string, view: View, now: number, paper: Rect | null = null, heads: readonly SceneHead[] = []) {
-    const k = g.k;
+    // The marks that are read across a room, a count, a flag, which time through, are the frame's size (`m`), and what
+    // lies in the lane is the lane's.
+    const k = g.k, m = g.marks, film = inVideo(g);
     const { perLine } = g.layout;
     const { y, height } = area.rect;
     const last = view.first + perLine;
@@ -1076,11 +1167,13 @@ function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePl
         }
         ctx.globalAlpha = 1;
         if (onLine(now) && (now < lane.from || now >= lane.to)) {
+            const l = boundaryOf(g, area, now - view.first), r = boundaryOf(g, area, now - view.first + 1);
             ctx.fillStyle = RULER.playhead;
-            stretch(boundaryOf(g, area, now - view.first), boundaryOf(g, area, now - view.first + 1));
+            stretch(l, r);
+            if (film) lightSides(ctx, g, l, r, paper.y, paper.y + paper.height);
         }
         // Music in bars ends with a bar line of its own; with none, nothing on the paper says that the piece ends there.
-        if (g.time === null && view.end <= last && lane.beats >= view.end) endLine(ctx, k, boundaryOf(g, area, view.end - view.first), paper.y, paper.y + paper.height);
+        if (g.time === null && view.end <= last && lane.beats >= view.end) endLine(ctx, m, boundaryOf(g, area, view.end - view.first), paper.y, paper.y + paper.height);
         ctx.restore();
     }
     if (lane.from > view.first) {
@@ -1089,7 +1182,7 @@ function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePl
         ctx.fillStyle = INK;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = `700 ${STATES.count.size * k}px ${FONT}`;
+        ctx.font = `700 ${Math.min(STATES.count.size * m, height / 2)}px ${FONT}`;
         for (let beat = view.first; beat < Math.min(lane.from, last); beat++) {
             const count = countOn(beat, lane.from, g.time);
             if (count === null) continue;
@@ -1099,19 +1192,22 @@ function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePl
         }
         ctx.globalAlpha = 1;
     }
-    // The beat it comes in on: a line down the lane with a flag at its head, in the lane's own colour made strong.
-    if (lane.from > 0 && onLine(lane.from)) {
-        const x = markAt(lane.from);
-        const flag = STATES.entry.flag * k;
-        ctx.fillStyle = washOf(INK, lane.hue, 0.55);
-        ctx.fillRect(x - (STATES.entry.width * k) / 2, y + 4 * k, STATES.entry.width * k, height - 8 * k);
+    // The beat it comes in on: a line down the lane with a flag at its head, in the lane's own colour made strong. In a
+    // video that turns its page on that beat, it stands at the end of the page before as well, its flag turned back into
+    // the lane: the group sees that it is next to come in.
+    const flagAt = (x: number, way: 1 | -1) => {
+        const flag = STATES.entry.flag * m * way, wide = STATES.entry.width * m;
+        ctx.fillStyle = strongOf(lane.hue);
+        ctx.fillRect(x - wide / 2, y + 4 * k, wide, height - 8 * k);
         ctx.beginPath();
         ctx.moveTo(x, y + 4 * k);
-        ctx.lineTo(x + flag, y + 4 * k + flag / 2);
-        ctx.lineTo(x, y + 4 * k + flag);
+        ctx.lineTo(x + flag, y + 4 * k + Math.abs(flag) / 2);
+        ctx.lineTo(x, y + 4 * k + Math.abs(flag));
         ctx.closePath();
         ctx.fill();
-    }
+    };
+    if (lane.from > 0 && onLine(lane.from)) flagAt(markAt(lane.from), 1);
+    else if (film && lane.from === last) flagAt(boundaryOf(g, area, perLine), -1);
     // Where it starts again: a thick line and a thin one, as a repeat is marked, and which time through begins there.
     lane.repeats.forEach((beat, i) => {
         if (!onLine(beat)) return;
@@ -1126,44 +1222,31 @@ function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePl
         if (!head || thin + R.thin * k < area.origin.x + (head.x - NOTE.head.rx * S * (head.size ?? 1)) * g.scale) ctx.fillRect(thin, y + 6 * k, R.thin * k, height - 12 * k);
         ctx.globalAlpha = 1;
         const words = ordinal(i + 2);
-        ctx.font = `700 ${R.font * k}px ${FONT}`;
+        ctx.font = `700 ${R.font * m}px ${FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        const wide = ctx.measureText(words).width + 8 * k, tall = 13 * k;
-        const px = x + (R.thick / 2 + R.gap + R.thin + 3) * k, py = y + 5 * k;
+        const wide = ctx.measureText(words).width + 8 * m, tall = 13 * m;
+        // Beside the line on the page. In a video, where the words are larger beside the cards, on the line itself: beside
+        // it they would lie over the corner of a card.
+        const px = film ? Math.max(g.heads + 2 * m, x - wide / 2) : x + (R.thick / 2 + R.gap + R.thin + 3) * k, py = y + 5 * k;
         ctx.beginPath();
         ctx.roundRect(px, py, wide, tall, tall / 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(words, px + 4 * k, py + tall / 2);
+        ctx.fillText(words, px + 4 * m, py + tall / 2);
     });
     ctx.restore();
 }
 
 // ---- Labels, lines between, the about square ----
 
-/**
- * A lane's label. `least`: the smallest its name is written, as a share of the label's font; a name too long for the
- * label's room at that size is cut short with an ellipsis. A section's name is short and is given no least: it is
- * written as small as fits it whole. A part's name is whatever a teacher typed.
- */
-function drawLabel(ctx: CanvasRenderingContext2D, l: Label, said: string, icon: Picture | undefined, k: number, least = 0) {
+/** The label of a tune's lane: its section's logo and name, on a dark pill. */
+function drawLabel(ctx: CanvasRenderingContext2D, l: Label, name: string, icon: Picture | undefined, k: number) {
     ctx.save();
     // The name at its font, smaller where it would not fit the room the label has.
-    let font = l.font;
-    let name = said;
-    ctx.font = `700 ${font}px ${FONT}`;
+    ctx.font = `700 ${l.font}px ${FONT}`;
     const wide = ctx.measureText(name).width;
-    if (wide > l.text.width) {
-        const fits = l.text.width / wide;
-        font *= Math.max(least, fits);
-        ctx.font = `700 ${font}px ${FONT}`;
-        if (fits < least) {
-            // Too long even at its smallest: cut after the last letters that fit with the ellipsis; one letter is always kept.
-            while (name.length > 1 && ctx.measureText(`${name.trimEnd()}…`).width > l.text.width) name = name.slice(0, -1);
-            name = `${name.trimEnd()}…`;
-        }
-    }
+    if (wide > l.text.width) ctx.font = `700 ${l.font * (l.text.width / wide)}px ${FONT}`;
     // Measured from the line the letters stand on, for the name's height as well as its width.
     ctx.textBaseline = 'alphabetic';
     const metrics = ctx.measureText(name);
@@ -1172,28 +1255,31 @@ function drawLabel(ctx: CanvasRenderingContext2D, l: Label, said: string, icon: 
     ctx.beginPath();
     ctx.roundRect(l.rect.x, l.rect.y, width, l.rect.height, l.rect.height / 2);
     ctx.fill();
-    const r = l.icon.size / 2;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(l.icon.cx, l.icon.cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    if (icon && icon.width > 0 && icon.height > 0) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(l.icon.cx, l.icon.cy, r - k, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        // Larger than its circle by the picture's dark frame each way, so the circle cuts the frame off (ICON_FRAME).
-        const side = (2 * r - 2 * k) / (1 - 2 * ICON_FRAME);
-        ctx.drawImage(icon.image, l.icon.cx - side / 2, l.icon.cy - side / 2, side, side);
-        ctx.restore();
-    }
+    drawLogo(ctx, icon, l.icon.cx, l.icon.cy, l.icon.size / 2, k);
     // The name's letters, from the top of the tallest to the line they stand on, centred on the pill's middle; a tail below
     // the line, as Rhythm's y, hangs as in print. Measured in the font drawn, so it holds at every size.
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'left';
     ctx.fillText(name, l.text.x, l.text.y + metrics.actualBoundingBoxAscent / 2);
+    ctx.restore();
+}
+
+/** A section's logo in a white circle of radius `r`, `edge` of which is left white around it; the circle alone while it loads. */
+function drawLogo(ctx: CanvasRenderingContext2D, logo: Picture | undefined, cx: number, cy: number, r: number, edge: number) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    if (!logo || logo.width <= 0 || logo.height <= 0) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - edge, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    // Larger than its circle by the picture's dark frame each way, so the circle cuts the frame off (ICON_FRAME).
+    const side = (2 * r - 2 * edge) / (1 - 2 * ICON_FRAME);
+    ctx.drawImage(logo.image, cx - side / 2, cy - side / 2, side, side);
     ctx.restore();
 }
 

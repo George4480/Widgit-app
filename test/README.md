@@ -2675,7 +2675,7 @@ The piece most of these run on is the example an empty page offers (`src/teach/a
 fixture the owner set (28 December 2026): eight beats in two bars of four; a drum's four beats repeat exactly once;
 fruit finish after beat four; bells wait until beat five; a tune's note struck on beat four is held over the bar line.
 
-`test/unit/lanes-parts.test.ts` (159 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
+`test/unit/lanes-parts.test.ts` (168 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
 draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
 lanes' own tests):
 
@@ -3049,7 +3049,7 @@ What reads a saved board is a script of its own, and three tests in `ensemble.sp
 nothing pressed, and a board is added with the connection gone; where it cannot be fetched, that is said once for all the
 boards given, the piece is as it was, and the page loaded again adds them; and where no answer comes, the page waits for it
 once and then does what was asked of it next. `build.spec.ts` holds that it is a script apart, and the page's own under
-260,000 bytes.
+265,000 bytes (260,000 before the page had Export).
 
 **A saved board, read by the cards on it.** `test/e2e/ensemble-saved.spec.ts` (41 browser tests; one also runs in Firefox and
 WebKit) saves boards on their own pages and brings the files into a piece, beside what the same board's own button sends:
@@ -3149,6 +3149,63 @@ piece with nothing else to take back; looking at it showed that for the first bo
 all, which is mended. And nothing checked that the tab is Ensemble's again once a part has come back. With the three new
 checks in, seven more runs (the three, one more for the start page, and the three that had waited) were all caught, each
 by what it was put in for.
+
+**A piece's videos (stage 4).** `test/e2e/ensemble-export.spec.ts` (33 browser tests; one also runs in Firefox and
+WebKit). Three files are made, each by a press on its tile, taken as the device is given them, and read back: the whole
+piece, the bells by itself, and the piece without the bells. Each is 1280 by 720 and has 288 pictures for the example's
+9.6 seconds, with a track of sound as long. At turns of the beat (the first beat, beat five where the bells come in, beat
+six, and the end) the last picture before the turn and the first after it are each put beside what the page's own painter
+gives for both beats: here a picture is 19 to 25 dB nearer its own beat's, and 10 is asked. The sound is put beside the
+sound it was made from: within 5 ms of it, and like it (0.96 and 0.97 here, 0.8 is asked). The bells' own video has the
+bells' sound, and the one without them has the others': each is ten times nearer its own than the whole band's, in how
+loud each tenth of a second is. What Play gives to be heard is what a video is made from: as long, each beat at its time,
+and as loud in each to the sixteen bits a file keeps. One test more makes the whole piece's video in every browser the
+checks run in, or finds the sheet saying that this browser cannot. The whole file passes in the Chromium these checks use
+(153) and in a newer one (158).
+
+The rest of the file is the sheet. It opens over the page with a row for all the parts and one for each, the focus on its
+name, and each tile says what its file is; a playing piece stops; a piece of one part has one row and one file; a file
+that would hold nothing is off and says why. Several pressed are made in their order, with how far the one being made has
+got; one that waits is taken out by a second press, and not by the second of a double press; a press on the one being made
+says so. Stop saves nothing, lets go of what waited and gives the focus to the tile; Close and Escape stop first and shut
+next; the browser asks before the page is left with a file half made, and not after; a sheet the browser shuts by itself
+leaves nothing being made. The screen is asked to stay awake once for a run of files, again when the page is back in
+sight, and is let go after the last. Three browsers that cannot make a video (no encoder; none for this size; one that
+fails at being asked) say so as the sheet opens, with every tile off. Whatever goes wrong while a video is made is told,
+once, and what waited is not tried; so is a file the device will not take, which is not marked as saved. A picture that
+could not be fetched makes no video, a part whose own are there is made all the same, and the same press makes the first
+once they can come. Export that is slow says so, opens once for two presses, and gives the focus back to its tile whatever
+had it meanwhile; Export or the writer that cannot be fetched says so, the next press is answered (by the sheet or the
+file, or by the same words: a browser may not ask again), and both come once the page is loaded again, with the piece as
+it was. Gone on with in another tab while the sheet is open, the tab is left as it is, what it makes is of the piece as it
+has it, and it is loaded again as the sheet is shut. Nothing of Export is fetched before it is pressed. On a phone, a
+small phone and a laptop, with eight parts, the sheet is in the window, its last row can be reached, and every tile is 44
+px or more.
+
+`test/unit/film.test.ts` (26) has what a video shows: which part it is of; the lines a part by itself has, at every
+length; the band as the page's lanes, with nothing lit in the count-in or after the end, the not-heard sign and the ring;
+the count, up and never down, and where it stands; the pictures needed before the first frame; and the clock, at every
+tempo from 40 to 160 and every count-in up to eight, with what is seen no more than half a picture from what is heard.
+`test/unit/arrangement-resources.test.ts` (11) has the files a piece offers, their names, and what cannot be made and why.
+`test/unit/lanes-parts.test.ts` has the page of a video: a head on each lane, no ruler, marks as large however many lanes,
+the dark sides of the light.
+
+**The faults for the videos (75, and six more runs).** 32 faults were put into the rules for the unit tests, one at a
+time: 31 failed an expectation, and one got through. Nothing looked at the dark lines beside the light where it crosses
+the paper of a part that is waiting; a test does now. Of 42 for the browser, 34 failed an expectation at once and four
+were caught only by a wait. Two of those ran to the test's whole two minutes: a browser's question about leaving was
+answered there by staying, so the page was never loaded again (it is answered by leaving now, and what was asked is looked
+at after). One waited for a progress bar that had been put away (its value is read from the page now), and one for a page
+to load, which says so. Four got through, and each showed something. A guard against a browser that fails at being asked
+what it can make did nothing: See Song's own asking has it, and the guard is gone. The focus was given back to Export by
+the browser itself wherever Export had it as the sheet opened; a test now gives it to another control while the sheet is
+on its way, and the line is caught. The focus on the sheet's name as it opens is the browser's own doing in this Chromium,
+the name being the first thing in the sheet that can have it. The line stays for a browser that would choose Close, the
+check that runs in every browser looks at it, and it has not been seen to fail. And a second press while the sheet is on
+its way opened no second sheet whether or not it was ignored, since no sheet is opened over one that is open; what
+ignoring it is for (one asking, one answer) has a test. With those in, six of these were run again, and each failed what
+it was put in for. One fault more, for the guard that opens no sheet over the page's own question, got through as it was
+expected to: no test has that question on the page while a sheet is on its way.
 
 **What a board is for, as pictures (the same part).** `test/e2e/notation-make.spec.ts`, "what the tune is for": at
 1280 x 720, 1024 x 768, 390 x 800, 360 x 740 and 320 x 640 the four tiles are on one line in the order the work goes, in

@@ -36,7 +36,7 @@ function rhythm(list: readonly (readonly [number, readonly Onset[]])[], time: Dr
 /** A page of a video of lanes of these shapes, and a timeline of so many beats with columns so wide. */
 const page = (time: number | null, lanes: PartsShape['lanes'] = [{ as: 'line' }]): PartsGeometry => partsGeometry(1280, 720, { time, lanes });
 const timeline = (time: number | null, beats: number, column: number, band = 112): PartsGeometry => {
-    const shape: PartsShape = { time, lanes: [{ as: 'line' }] }, fit = { beats, band, labels: false, ruler: 30 } as const;
+    const shape: PartsShape = { time, lanes: [{ as: 'line' }] }, fit = { beats, band, heads: false, ruler: 30 } as const;
     const size = partsSizeFor(shape, fit, column);
     return partsGeometry(size.width, size.height, shape, fit);
 };

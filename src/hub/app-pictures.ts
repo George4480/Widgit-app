@@ -35,6 +35,7 @@ export const APP_PICTURES = {
     'count-in': `<g stroke="none" fill="#1b1740" font-family="Andika, sans-serif" font-weight="700" font-size="35" text-anchor="middle"><text x="16" y="29">1</text><text x="48" y="29">2</text><text x="16" y="60">3</text><text x="48" y="60">4</text></g>`,
     flag: `<path d="M15 5v54"/><path d="M15 8h37l-8 12 8 12H15z" fill="#009e73"/>`,
     'flag-end': `<path d="M15 5v54"/><path d="M15 8h37l-8 12 8 12H15z" fill="#fff"/><path d="M15 8h37l-8 12 8 12H15z" fill="none"/><rect x="19" y="12" width="8" height="8" fill="#1b1740" stroke="none"/><rect x="35" y="12" width="8" height="8" fill="#1b1740" stroke="none"/><rect x="27" y="20" width="8" height="8" fill="#1b1740" stroke="none"/>`,
+    film: `<rect x="6" y="26" width="52" height="32" rx="4" fill="#3d3a7a"/><path d="M27 34v16l14-8z" fill="#fff" stroke-width="2.4"/><path d="M6 13l47-9 3.5 14-47 9z" fill="#fff"/><path d="M17 11.5l6.5 14M29 9.2l6.5 14M41 7l6.5 14" stroke-width="5.6"/><path d="M6 13l47-9 3.5 14-47 9z" fill="none"/>`,
     runner: `<circle cx="38" cy="11" r="6.5" fill="#f4d6b0"/><path d="M36 18l-6 21M36 24l12 7M36 24l-12 4M30 39l15 6 1 12M30 39l-13 11-10-1" stroke-width="4.6"/>`,
 } as const;
 

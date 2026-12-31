@@ -849,17 +849,24 @@ export function mixerOf(arr: Arrangement): { readonly seconds: number; readonly 
 /** The piece as samples, with what is heard chosen (mixerOf, for one mix). */
 export const mixOf = (arr: Arrangement, hear: Hear = null): Mix => mixerOf(arr).mix(hear);
 
+/** Something that stands in the way of a part being heard (its sound) or shown (its lane), in words. */
+export interface PartProblem {
+    readonly part: string;
+    readonly of: 'sound' | 'lane';
+    readonly message: string;
+}
+
 /**
  * What stands in the way of showing or playing an arrangement as it is, part by part, in words: a sound this version
  * has not got, or a lane that cannot show its part's music. None means every part can be heard and shown.
  */
-export function partProblems(arr: Arrangement, style: LanesStyle = 'lanes'): { readonly part: string; readonly message: string }[] {
-    const out: { part: string; message: string }[] = [];
+export function partProblems(arr: Arrangement, style: LanesStyle = 'lanes'): PartProblem[] {
+    const out: PartProblem[] = [];
     for (const p of arr.parts) {
         const known = p.music.kind === 'rhythm' ? instrumentFor(p.sound.voice) : pitchSoundFor(p.sound.voice);
-        if (!known) out.push({ part: p.id, message: `There is no ${p.music.kind === 'rhythm' ? 'instrument' : 'sound'} called "${p.sound.voice.slice(0, 40)}" to play "${p.name}".` });
+        if (!known) out.push({ part: p.id, of: 'sound', message: noVoice(p).message });
         const lane = laneOf(arr, p, style);
-        if (lane.ok === false) out.push({ part: p.id, message: lane.why });
+        if (lane.ok === false) out.push({ part: p.id, of: 'lane', message: lane.why });
     }
     return out;
 }

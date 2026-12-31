@@ -105,10 +105,9 @@ export const ICON_FRAME = 40 / 560;
  */
 export const LABEL_COLUMN = 76;
 
-/** A lane's place in a frame, whichever lane it is: where it is, its label, and its cards or its paper. */
+/** A lane's place in a frame, whichever lane it is: where it is, and its cards or its paper. */
 export interface LanePlace {
     readonly rect: Rect;
-    readonly label: Label;
     /** Where the stave's page (0, 0) is in the frame: a beat's column is its box, `scale` frame pixels to a page pixel. */
     readonly origin: { readonly x: number; readonly y: number };
     /** The cards of a lane of cards: how big, and the middle of each line's row. */
@@ -119,6 +118,7 @@ export interface LanePlace {
 
 export interface LaneArea extends LanePlace {
     readonly lane: LaneName;
+    readonly label: Label;
 }
 
 /** What every lane of a frame shares: the frame's scale, the lines its beats are laid in, and the stave's scale. */
@@ -257,23 +257,31 @@ export interface PartsShape {
 }
 
 /**
- * How a piece's lanes are fitted into a frame. Left out, the frame is a page of a video: a column of labels, a page of
- * the piece's beats, and the frame's height shared out among the lanes. A timeline is the same lanes with the whole
- * piece on its one line, lanes of a height of their own, the lanes' names beside the frame and not in it, and a ruler
- * of the beats over the lanes.
+ * How a piece's lanes are fitted into a frame. Left out, the frame is a page of a video: a column of the lanes' heads, a
+ * page of the piece's beats, and the frame's height shared out among the lanes. A timeline is the same lanes with the
+ * whole piece on its one line, lanes of a height of their own, their heads beside the frame and not in it, and a ruler of
+ * the beats over the lanes.
  */
 export interface PartsFit {
     /** The beats on the frame's one line, made up to whole bars: the whole piece's, for a timeline. Left out: a page's (partsPageBeats). */
     readonly beats?: number;
     /** How tall each lane is, in the frame's pixels. Left out: the frame's height shared among the lanes (no fewer than three shares). */
     readonly band?: number;
-    /** Whether the frame has its column of labels (it has, unless this is false). */
-    readonly labels?: boolean;
+    /** Whether the frame has the lanes' heads in it, in a column at its left (it has, unless this is false). */
+    readonly heads?: boolean;
     /** Room over the lanes for a ruler of the beats, in the frame's pixels: none where left out. */
     readonly ruler?: number;
 }
 
 export interface PartsGeometry extends LanesGrid {
+    /**
+     * Frame pixels to a pixel of a 360-pixel-high frame, for what has to be read across a room however many lanes there
+     * are: the heads, the numbers of a wait, the mark on the beat a part comes in on, which time through. In a page of a
+     * video `k` is the lanes' own, smaller where they are lower, and this is the frame's. On a timeline the two are one.
+     */
+    readonly marks: number;
+    /** How wide the column of heads is, at the frame's left: 0 where the frame has none. The lanes' grounds start after it. */
+    readonly heads: number;
     /** A place for each lane, in the lanes' order. */
     readonly areas: readonly LanePlace[];
     readonly dividers: readonly { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }[];
@@ -296,6 +304,39 @@ export const BAND = 120;
 
 /** The beats a page of a piece's lanes holds: whole bars, as many as come to PAGE_BEATS or fewer (one bar, of a bar longer than that); PAGE_BEATS where the piece has no bars. */
 export const partsPageBeats = (time: number | null): number => (time === null ? PAGE_BEATS : Math.max(1, Math.floor(PAGE_BEATS / time)) * time);
+/** The beats a line of one part by itself holds, where it has two lines: half a page's, or a whole bar where that is no whole number of bars. */
+export const partsHalfBeats = (time: number | null): number => { const half = partsPageBeats(time) / 2; return time === null || half % time === 0 ? half : time; };
+
+/**
+ * A lane's head, in a video of a piece: the lane's colour down its edge, a picture of how its part is shown, and the
+ * part's name under it, as the head beside it has on the page. Sizes at marks = 1: how wide the edge is; the most a side
+ * of the picture is; the name's letters, and the least they may be where a long word needs them smaller; from one line of
+ * them to the next; the gap between picture and name; and what is left free round the two. A small sign may stand on the
+ * picture's corner, on a tile of the page's own colour for them.
+ */
+export const HEAD = { edge: 5, picture: 64, font: 10, least: 8, line: 11.5, gap: 2.5, free: 3.5, sign: 20, signGround: '#c7c3ff' } as const;
+/** The lines a name may have in its head: two, where the lane is high enough to leave its picture the larger part. */
+export const headLinesMost = (height: number, marks: number): number => (height >= 80 * marks ? 2 : 1);
+/** How wide a line of a name may be in a column of heads `heads` wide. */
+export const headNameRoom = (heads: number, marks: number): number => heads - (HEAD.edge + 2 * HEAD.free) * marks;
+
+/**
+ * Where a head's things go beside the lane at `lane`, in a column `heads` wide, for names of `lines` lines at most: the
+ * picture and the name one under the other in the middle of the lane. Every head of a frame is given the same `lines`, so
+ * their pictures are one size and stand at one height in their lanes.
+ */
+export function headIn(lane: Rect, heads: number, marks: number, lines: number): { readonly rect: Rect; readonly edge: Rect; readonly picture: Rect; readonly name: { readonly x: number; readonly y: number } } {
+    const words = lines * HEAD.line * marks, gap = HEAD.gap * marks, edge = HEAD.edge * marks;
+    const side = Math.max(0, Math.min(HEAD.picture * marks, headNameRoom(heads, marks), lane.height - 2 * HEAD.free * marks - gap - words));
+    const cx = edge + (heads - edge) / 2, top = lane.y + (lane.height - side - gap - words) / 2;
+    return {
+        rect: { x: 0, y: lane.y, width: heads, height: lane.height },
+        edge: { x: 0, y: lane.y, width: edge, height: lane.height },
+        picture: { x: cx - side / 2, y: top, width: side, height: side },
+        // The middle of the name's first line.
+        name: { x: cx, y: top + side + gap + (HEAD.line * marks) / 2 },
+    };
+}
 
 /** The beats a frame's one line holds: a page's, or as many as a fit gives, made up to whole bars. */
 const lineBeats = (time: number | null, fit: PartsFit): number => {
@@ -317,10 +358,12 @@ function leadOf(shape: PartsShape): { readonly lead: number; readonly key: Stave
     return { lead: clef === 0 ? 0 : clef + signs + (shape.time === null ? P.lead : P.time), key: staves[0]?.key ?? NO_KEY };
 }
 
-/** The frame's pixels at each side of the lanes' columns, and the stave's scale, for lanes `band` high at scale `k`. */
-function sidesOf(band: number, k: number, labels: boolean): { readonly margin: number; readonly left: number; readonly rightPad: number; readonly scale: number } {
-    const margin = 6 * k;
-    return { margin, left: labels ? margin + LABEL_COLUMN * k + margin : margin, rightPad: 8 * k, scale: (band - 2 * margin) / staveReach(1) };
+/** The frame's pixels at each side of the lanes' columns, the room over and under what is in a lane, and the stave's scale, for lanes `band` high at scale `k`. */
+function sidesOf(band: number, k: number, marks: number, withHeads: boolean): { readonly margin: number; readonly heads: number; readonly left: number; readonly rightPad: number; readonly scale: number } {
+    const margin = 6 * k, side = 6 * marks;
+    // The heads are as wide as a tune's three lanes' column of labels, so the columns of the two start at one place.
+    const heads = withHeads ? side + LABEL_COLUMN * marks : 0;
+    return { margin, heads, left: heads + side, rightPad: 8 * marks, scale: (band - 2 * margin) / staveReach(1) };
 }
 
 /**
@@ -332,8 +375,10 @@ function sidesOf(band: number, k: number, labels: boolean): { readonly margin: n
  * What differs for other pieces follows from what the lanes are:
  *   - with no stave and no rhythm on a line among them, no room is kept for a clef: the columns start where the lanes do;
  *   - staves in different keys share their columns, which start after the widest key signature among them;
- *   - more than three lanes are each lower, and their cards and staves smaller; fewer than three are no taller than three
- *     would be, in the middle of the frame, so a part looks the same alone as it does among the others.
+ *   - more than three lanes are each lower, and all that is in them is smaller with them, the gaps and the strokes too: a
+ *     card is as large as its beat's column leaves it until a lane is lower than that. What is read across a room, the
+ *     heads and the marks, stays as large as it is beside three (`marks`). Fewer than three are no taller than three
+ *     would be, in the middle of the frame, so a part looks the same beside one other as it does among more.
  * A stave, as a rhythm's one line, is written in 2, 3 or 4 beats in a bar, or with no bars: a piece in another time has
  * lanes of cards only.
  *
@@ -344,10 +389,9 @@ export function partsGeometry(w: number, h: number, shape: PartsShape, fit: Part
     const n = shape.lanes.length;
     const ruler = fit.ruler ?? 0;
     const bandH = fit.band ?? (h - ruler) / Math.max(n, LEAST_BANDS);
-    // A page's strokes and gaps are the frame's; a timeline's are its lanes', whatever their number.
-    const k = fit.band === undefined ? h / 360 : bandH / BAND;
+    const k = bandH / BAND, marks = fit.band === undefined ? h / 360 : k;
     const top = fit.band === undefined ? ruler + (h - ruler - n * bandH) / 2 : ruler;
-    const { margin, left, rightPad, scale } = sidesOf(bandH, k, fit.labels !== false);
+    const { margin, heads, left, rightPad, scale } = sidesOf(bandH, k, marks, fit.heads !== false);
     const right = w - rightPad;
 
     // The line: of whole bars. Its first box follows what a stave has before it (leadOf); with no stave, it is where the lanes start.
@@ -371,15 +415,14 @@ export function partsGeometry(w: number, h: number, shape: PartsShape, fit: Part
     const areas = shape.lanes.map((lane, i): LanePlace => {
         const rect = { x: 0, y: top + bandH * i, width: w, height: bandH };
         const mid = rect.y + bandH / 2;
-        const label = pillLabel(margin, mid - (PILL.height * k) / 2, k, LABEL_COLUMN * k);
         const oy = mid - (reachTop + staveReach(1) / 2) * scale;
         const origin = { x: ox, y: oy };
-        if (lane.as !== 'cards') return { rect, label, origin, paper: { x: left, y: oy + reachTop * scale, width: right - left, height: staveReach(1) * scale } };
+        if (lane.as !== 'cards') return { rect, origin, paper: { x: left, y: oy + reachTop * scale, width: right - left, height: staveReach(1) * scale } };
         const tie = lane.ties ? TIE_ROOM * k : 0;
-        return { rect, label, origin, cards: { side, rows: [mid - tie / 2] } };
+        return { rect, origin, cards: { side, rows: [mid - tie / 2] } };
     });
     const dividers = Array.from({ length: Math.max(0, n - 1) }, (_, i) => ({ x0: 0, y0: top + bandH * (i + 1), x1: w, y1: top + bandH * (i + 1) }));
-    return { k, layout, scale, areas, dividers, ruler, span: { top, bottom: top + n * bandH }, time };
+    return { k, marks, heads, layout, scale, areas, dividers, ruler, span: { top, bottom: top + n * bandH }, time };
 }
 
 /**
@@ -388,7 +431,7 @@ export function partsGeometry(w: number, h: number, shape: PartsShape, fit: Part
  */
 export function partsSizeFor(shape: PartsShape, fit: PartsFit & { readonly band: number }, column: number): { readonly width: number; readonly height: number } {
     const P = STAVE_PAGE;
-    const { left, rightPad, scale } = sidesOf(fit.band, fit.band / BAND, fit.labels !== false);
+    const { left, rightPad, scale } = sidesOf(fit.band, fit.band / BAND, fit.band / BAND, fit.heads !== false);
     const perLine = lineBeats(shape.time, fit);
     const bars = shape.time === null ? 1 : perLine / shape.time;
     const boxWidth = Math.max(1, column / scale - P.gap * S);

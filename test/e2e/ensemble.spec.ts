@@ -320,7 +320,7 @@ test.describe('Ensemble: pictures before words', () => {
      */
     const PICTURE_OF: Readonly<Record<string, string>> = {
         Menu: 'pi-out', Undo: 'pi-undo', Redo: 'pi-redo', Save: 'pi-save', Open: 'pi-load', New: 'this page\'s own', Add: 'pi-add', Example: 'pi-pm-lanes', Rhythm: 'rhythm.png', Pitch: 'pitch.png', Notation: 'notation.png',
-        Play: 'pi-play', Pause: 'pi-pause', Rewind: 'pi-rewind', Back: 'pi-prev', Next: 'pi-next', All: 'everyone.png', Smaller: 'pi-zoom-out', Fit: 'this page\'s own', Larger: 'pi-zoom-in',
+        Play: 'pi-play', Pause: 'pi-pause', Rewind: 'pi-rewind', Back: 'pi-prev', Next: 'pi-next', Export: 'pi-film', All: 'everyone.png', Smaller: 'pi-zoom-out', Fit: 'this page\'s own', Larger: 'pi-zoom-in',
         Tempo: 'tempo.png', Beats: 'beats.png', Settings: 'settings.png', 'Count-in': 'pi-count-in', 'Steady beat': 'pi-steady', Ends: 'pi-flag-end',
         // (Edit has the picture of the page it goes to: the one its own name says, below.)
         Edit: '', More: 'this page\'s own', Up: 'pi-up', Down: 'pi-down', Copy: 'this page\'s own', Remove: 'pi-bin', Close: 'pi-clear',
@@ -415,19 +415,19 @@ test.describe('Ensemble: pictures before words', () => {
             await open(page);
             expect((await expectPictures(page, 'the first screen', 7)).map((t) => t.word)).toEqual(['Menu', 'Add', 'Open', 'Example', 'Rhythm', 'Pitch', 'Notation']);
             await example(page);
-            const names_ = (await expectPictures(page, 'a piece', 17)).map((t) => t.word);
+            const names_ = (await expectPictures(page, 'a piece', 18)).map((t) => t.word);
             // In the order of the work, on every window: the piece and its file; playing it; how much is in view; how it goes.
-            expect(names_.filter((w) => w !== 'Menu')).toEqual(['Undo', 'Redo', 'Save', 'Open', 'New', 'Add', 'Play', 'Rewind', 'Back', 'Next', 'Smaller', 'Fit', 'Larger', 'Tempo', 'Beats', 'Settings']);
+            expect(names_.filter((w) => w !== 'Menu')).toEqual(['Undo', 'Redo', 'Save', 'Open', 'New', 'Add', 'Play', 'Rewind', 'Back', 'Next', 'Export', 'Smaller', 'Fit', 'Larger', 'Tempo', 'Beats', 'Settings']);
             await openPiece(page);
-            expect((await expectPictures(page, 'the piece\'s settings open', 17)).filter((t) => t.on).map((t) => t.word), 'what is open or on').toEqual(['Fit', 'Settings']);
+            expect((await expectPictures(page, 'the piece\'s settings open', 18)).filter((t) => t.on).map((t) => t.word), 'what is open or on').toEqual(['Fit', 'Settings']);
             await headOf(page, 'Bells').click();
             await inspector(page).getByRole('button', { name: 'More: move, copy or remove' }).click();
-            const open_ = (await expectPictures(page, 'a part\'s settings and its menu', 24)).map((t) => t.word);
+            const open_ = (await expectPictures(page, 'a part\'s settings and its menu', 25)).map((t) => t.word);
             expect(open_.slice(-8)).toEqual(['Edit', 'Settings', 'More', 'Up', 'Down', 'Copy', 'Remove', 'Close']);
             await page.keyboard.press('Escape');
             await openMore(page);
             await field(page, 'Listen to').selectOption({ label: 'This part alone' });
-            expect((await expectPictures(page, 'one part heard', 18)).map((t) => t.word)).toContain('All');
+            expect((await expectPictures(page, 'one part heard', 19)).map((t) => t.word)).toContain('All');
             // Taken back to nothing, with only Redo to press on the bar: what is for a piece goes, and its lines with it.
             await page.getByRole('button', { name: 'Undo' }).click();
             await expect(page.getByRole('heading', { level: 2, name: 'Start a piece' })).toBeVisible();
@@ -687,7 +687,7 @@ test.describe('Ensemble: pictures before words', () => {
         expect(controls.filter((c) => c.also !== '').map((c) => `${c.name} | ${c.also}`), 'anything read after a name').toEqual([]);
         expect(controls.map((c) => c.name).sort()).toEqual([
             '4 beats in a bar, as "Tune" is written', 'Add a board', 'Back a beat', 'Back to the start menu', 'Bells: Bells, 4 beats. Settings', 'Close the settings of Drum', 'Count-in', 'Drum: Rhythm, 4 beats. Sound: Hand drum. Repeats. Settings',
-            'Edit "Drum" in Rhythm', 'Edit "Tune" in Notation', 'Fit the whole piece in the window', 'Fruit: Fruit characters, 4 beats. Settings', 'How loud', 'How many times', 'Larger: less of the piece in the window', 'Listen to', 'More: move, copy or remove', 'Name', 'Name of the piece',
+            'Edit "Drum" in Rhythm', 'Edit "Tune" in Notation', 'Export: videos to save', 'Fit the whole piece in the window', 'Fruit: Fruit characters, 4 beats. Settings', 'How loud', 'How many times', 'Larger: less of the piece in the window', 'Listen to', 'More: move, copy or remove', 'Name', 'Name of the piece',
             'New piece: this one is put away', 'Next beat', 'Open a saved piece', 'Play', 'Redo', 'Repeat: when its music ends', 'Rewind to the start: before the first beat', 'Save the piece as a file', 'Settings: count-in, steady beat, ending',
             'Settings: name, look and sound', 'Shown as', 'Smaller: more of the piece in the window', 'Sound', 'Steady beat', 'Tempo', 'The piece ends', 'Try "Bells" in G', 'Tune: Tune on the stave, 8 beats. Settings', 'Undo', 'bar', 'beat',
         ].sort());

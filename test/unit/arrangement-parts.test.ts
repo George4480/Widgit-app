@@ -475,7 +475,7 @@ describe('what the piece sounds like', () => {
         const odd = piece([hearing(drumPart, { voice: 'kazoo' }), tunePart]);
         expect(() => soundOf(odd)).toThrow('There is no instrument called "kazoo" to play "Drum".');
         expect(() => soundOf(piece([drumPart, hearing(tunePart, { voice: 'kazoo' })]))).toThrow('There is no sound called "kazoo" to play "Tune".');
-        expect(partProblems(odd)).toEqual([{ part: 'drum', message: 'There is no instrument called "kazoo" to play "Drum".' }]);
+        expect(partProblems(odd)).toEqual([{ part: 'drum', of: 'sound', message: 'There is no instrument called "kazoo" to play "Drum".' }]);
         // A part that is not heard is not asked for its sound.
         expect(() => soundOf(odd, { only: 'tune' })).not.toThrow();
     });
@@ -551,7 +551,7 @@ describe('a part is not its lane: the same music shown another way', () => {
         expect(why(piece([showing(tunePart, { as: 'cards', set: 'rhythm' })]), 'tune')).toBe('"Tune" is a tune, and these cards are not for a tune.');
         // F sharp has no written-pitch card: they are the pitches with no sharps or flats.
         expect(why(piece([showing(tunePart, { as: 'cards', set: 'pitches' })]), 'tune')).toBe('A note of "Tune" has no card among these: they are the pitches from middle C up to the C above, with no sharps or flats.');
-        expect(partProblems(piece([showing(tunePart, { as: 'cards', set: 'rhythm' })]))).toEqual([{ part: 'tune', message: '"Tune" is a tune, and these cards are not for a tune.' }]);
+        expect(partProblems(piece([showing(tunePart, { as: 'cards', set: 'rhythm' })]))).toEqual([{ part: 'tune', of: 'lane', message: '"Tune" is a tune, and these cards are not for a tune.' }]);
         // A board of bells in the key of E flat: the stave here does not write that key, and says which it does.
         const flat = partOf(boardOf('pitch', 'Flat', [['do', 1]], { tonic: 63 }), { id: 'flat', name: 'Flat' });
         expect(why(piece([showing(flat, { as: 'stave', colours: false, names: true })], { time: null }), 'flat')).toMatch(/^"Flat" cannot be shown on the stave\. The key is E flat, which has three flats\./);
