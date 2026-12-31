@@ -244,6 +244,20 @@ test.describe('the Export sheet @ensemble-export', () => {
         page.on('download', (d) => names.push(d.suggestedFilename()));
         return names;
     }
+    /**
+     * The browser takes the sound of the next file and gives nothing back until it is let go, as a slow one may for seconds.
+     * The renderer waits for it there, and sees nothing of a stop meanwhile. The file after that one is made as ever.
+     */
+    async function holdSound(page: Page): Promise<{ readonly taken: () => Promise<unknown>; readonly letGo: () => Promise<void> }> {
+        await page.evaluate(() => {
+            const flush = AudioEncoder.prototype.flush;
+            AudioEncoder.prototype.flush = function (this: AudioEncoder) {
+                AudioEncoder.prototype.flush = flush;
+                return new Promise<void>((give) => { (window as any).__letGo = give; }).then(() => flush.call(this));
+            };
+        });
+        return { taken: () => page.waitForFunction(() => !!(window as any).__letGo), letGo: () => page.evaluate(() => (window as any).__letGo()) };
+    }
     /** Put the piece on the page changed: a piece that no press here makes in one step. */
     const change = (page: Page, how: string): Promise<void> => page.evaluate((body) => {
         const hook = (window as any).__seesongTest.ensemble, arr = hook.piece();
@@ -388,6 +402,27 @@ test.describe('the Export sheet @ensemble-export', () => {
         const kind = await expectedKind(page, { sound: true });
         await alone.click();
         await expect.poll(() => got, { timeout: 90_000 }).toEqual([`Example piece - Drum alone.${kind}`]);
+    });
+
+    test('Stop is answered at once, whatever the browser is in the middle of; what is pressed next is made meanwhile, and nothing comes of what was stopped', async ({ page }) => {
+        await example(page);
+        const got = downloads(page), sound = await holdSound(page), kind = await expectedKind(page, { sound: true });
+        await openSheet(page);
+        await offer(page, 'All the parts', 'Video').click();
+        await sound.taken();
+        await stop(page).click();
+        await expect(foot(page)).toHaveText('Stopped: "Example piece" was not saved.');
+        await expect(stop(page)).toBeHidden();
+        // The browser has the first one's sound still. The next does not wait for it, and is not let go with it.
+        await offer(page, 'Drum', 'Alone').click();
+        await expect.poll(() => got, { timeout: 90_000 }).toEqual([`Example piece - Drum alone.${kind}`]);
+        const saved = new RegExp(`^Saved in this device's downloads as "Example piece - Drum alone\\.${kind}"\\.`);
+        await expect(foot(page)).toHaveText(saved);
+        await sound.letGo();
+        await page.waitForTimeout(1500);
+        expect(got).toHaveLength(1);
+        await expect(foot(page)).toHaveText(saved);
+        await expect(offer(page, 'All the parts', 'Video')).not.toHaveClass(/\bsaved\b|\bwaiting\b/);
     });
 
     test('Close and Escape stop a file that is being made, and shut the sheet only at the next press', async ({ page }) => {
@@ -671,11 +706,13 @@ test.describe('the Export sheet @ensemble-export', () => {
 
     test('a sheet that the browser shuts by itself leaves nothing being made unseen', async ({ page }) => {
         await example(page);
-        const got = downloads(page);
+        const got = downloads(page), sound = await holdSound(page);
         await openSheet(page);
         await offer(page, 'All the parts', 'Video').click();
         await offer(page, 'Drum', 'Alone').click();
         await expect(stop(page)).toBeVisible();
+        // (The browser is in the middle of the first one's sound, and stays there: what is let go does not wait for it.)
+        await sound.taken();
         await page.evaluate(() => (document.querySelector('dialog.ens-export') as HTMLDialogElement).close());
         await expect(sheet(page)).toHaveCount(0);
         await expect(exportTile(page)).toBeFocused();

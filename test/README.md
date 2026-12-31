@@ -3204,7 +3204,7 @@ all, which is mended. And nothing checked that the tab is Ensemble's again once 
 checks in, seven more runs (the three, one more for the start page, and the three that had waited) were all caught, each
 by what it was put in for.
 
-**A piece's videos (stage 4).** `test/e2e/ensemble-export.spec.ts` (33 browser tests; one also runs in Firefox and
+**A piece's videos (stage 4).** `test/e2e/ensemble-export.spec.ts` (34 browser tests; one also runs in Firefox and
 WebKit). Three files are made of the tests' piece, each by a press on its tile, taken as the device is given them, and
 read back: the whole piece, the bells by itself, and the piece without the bells. Each is 1280 by 720 and has 288
 pictures for that piece's 9.6 seconds, with a track of sound as long. At turns of the beat (the first beat, beat five
@@ -3221,9 +3221,11 @@ The rest of the file is the sheet. It opens over the page with a row for all the
 name, and each tile says what its file is; a playing piece stops; a piece of one part has one row and one file; a file
 that would hold nothing is off and says why. Several pressed are made in their order, with how far the one being made has
 got; one that waits is taken out by a second press, and not by the second of a double press; a press on the one being made
-says so. Stop saves nothing, lets go of what waited and gives the focus to the tile; Close and Escape stop first and shut
+says so. Stop saves nothing, lets go of what waited and gives the focus to the tile. It is answered at once, though the
+browser is in the middle of writing the file's sound (the test keeps it there): the next file is made meanwhile, and
+nothing comes of the first when the sound is given back. Close and Escape stop first and shut
 next; the browser asks before the page is left with a file half made, and not after; a sheet the browser shuts by itself
-leaves nothing being made. The screen is asked to stay awake once for a run of files, again when the page is back in
+leaves nothing being made, with the sound kept there too. The screen is asked to stay awake once for a run of files, again when the page is back in
 sight, and is let go after the last. Three browsers that cannot make a video (no encoder; none for this size; one that
 fails at being asked) say so as the sheet opens, with every tile off. Whatever goes wrong while a video is made is told,
 once, and what waited is not tried; so is a file the device will not take, which is not marked as saved. A picture that
@@ -3260,6 +3262,13 @@ its way opened no second sheet whether or not it was ignored, since no sheet is 
 ignoring it is for (one asking, one answer) has a test. With those in, six of these were run again, and each failed what
 it was put in for. One fault more, for the guard that opens no sheet over the page's own question, got through as it was
 expected to: no test has that question on the page while a sheet is on its way.
+
+**What a slower machine found.** The first run of these tests on GitHub failed one that had always passed here: a sheet
+that the browser had shut left the page still asking before it was left. Nothing was wrong with the test. A stop was seen
+only when the renderer next looked for one, and it does not look while the browser writes the sound: a moment here, longer
+there. So on a slow device Stop had no answer for that long, and a file pressed in that time was let go without a word.
+The wait on the renderer now ends with the stop, as every other wait in the making did. Two tests keep the browser at the
+sound for as long as they need, so that no machine is too quick to show it; both failed on the code as it was.
 
 **What a board is for, as pictures (the same part).** `test/e2e/notation-make.spec.ts`, "what the tune is for": at
 1280 x 720, 1024 x 768, 390 x 800, 360 x 740 and 320 x 640 the four tiles are on one line in the order the work goes, in

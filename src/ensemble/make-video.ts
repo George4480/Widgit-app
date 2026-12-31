@@ -36,12 +36,11 @@ export const formatHere = (): Promise<ExportFormat | null> => (format ??= hasWeb
     ? pickExportFormat(SIZE, { sampleRate: SAMPLE_RATE, channels: 1 }, (kind) => BITRATE[kind])
     : Promise.resolve(null));
 
-/** What a promise gives; or that the making was stopped, as soon as it is. */
+/** What a promise gives; or that the making was stopped, as soon as it is. What the promise comes to after that is nobody's. */
 function unlessStopped<T>(signal: AbortSignal, coming: Promise<T>): Promise<T> {
     return new Promise((give, fail) => {
         const stop = (): void => fail(new FastRenderCancelled());
-        if (signal.aborted) { stop(); return; }
-        signal.addEventListener('abort', stop, { once: true });
+        if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
         void coming.then(give, fail).finally(() => signal.removeEventListener('abort', stop));
     });
 }
@@ -112,7 +111,10 @@ async function videoOf(arr: Arrangement, hear: Hear, mixer: ReturnType<typeof mi
 
     let painted: number | null = null;
     try {
-        const file = await renderFast({
+        // The renderer looks for a stop between one thing and the next, and waits for what the browser is in the middle of: a
+        // whole sound to be written, say, which a slow one may take seconds for. Whoever stopped it does not wait with it. It
+        // ends by itself, at its next look.
+        const file = await unlessStopped(signal, renderFast({
             size: SIZE, format: as, fps: FILM.fps, durationSec: seconds, bitrate: BITRATE[as.kind], canvas, audioBuffer, onProgress, signal,
             hidden: () => document.hidden,
             // The picture changes with the beat, and with nothing else: between beats it is the one that is there.
@@ -121,12 +123,10 @@ async function videoOf(arr: Arrangement, hear: Hear, mixer: ReturnType<typeof mi
                 if (beat !== painted) paint(beat);
                 painted = beat;
             },
-        });
-        // Stopped as the last of it was written, it was stopped all the same.
-        if (signal.aborted) throw new FastRenderCancelled();
+        }));
         return { file, kind: as.kind };
     } catch (e) {
-        if (e instanceof FastRenderCancelled || signal.aborted) throw new FastRenderCancelled();
+        if (e instanceof FastRenderCancelled) throw e;
         console.warn('[ensemble] a video stopped part of the way through:', e);
         throw new NotMade(STOPPED);
     }

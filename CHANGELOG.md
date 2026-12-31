@@ -117,6 +117,9 @@ that none of them has to be built a second time. These are the three videos. Pap
 - **Nothing is half made unseen.** Close and Escape stop a file that is being made, and shut the sheet at the next press.
   The browser asks before the page is left with one half made. The screen is kept awake, where the device can do that,
   until the last is done.
+- **Stopped, it is over at once,** whatever the browser is in the middle of. It says so, the page can be left without
+  being asked, and the next file can be begun. (A slow device may take seconds to write a sound, and See Song's renderer
+  waits for that before it sees the stop. The sheet no longer waits with it.)
 - **Each tile is a picture and one word,** as the page's are, and says the whole of what its file is to a screen reader:
   `Without: a video of the whole piece, without the sound of "Drum"`. A file being made, waiting or saved says so too.
 
@@ -193,7 +196,7 @@ of video) took 8 to 10 seconds a file, and each file was 5 to 10 MB.
 | `ensemble-pictures.test.ts` (unit), the owner's logos on the page | six | seven: a video's is the sheet's first tile | it was drawn for that |
 | `rhythm-line.test.ts`, `lanes-parts.test.ts` (unit), a page of lanes | asked for with or without labels | with or without heads | a head has a picture and a name; the page has them as buttons, a video has them drawn |
 
-**New tests.** `test/e2e/ensemble-export.spec.ts`, 33 (one also runs in Firefox and WebKit): the three kinds of video made
+**New tests.** `test/e2e/ensemble-export.spec.ts`, 34 (one also runs in Firefox and WebKit): the three kinds of video made
 and read back, and the sheet. `test/unit/film.test.ts`, 26: what a video shows, and its clock.
 `test/unit/arrangement-resources.test.ts`, 11: the files a piece offers. Nine more in `test/unit/lanes-parts.test.ts`, on
 the page of a video. `test/README.md` says what each looks at, and what the deliberate faults showed.
