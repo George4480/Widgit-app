@@ -10,7 +10,7 @@
 // and the ending. The boards the parts were made from are not needed to open it. Nothing here reaches for a page or a
 // disk: text in, text out.
 
-import { ARRANGEMENT_VERSION, validateArrangement, type Arrangement } from './arrangement';
+import { ARRANGEMENT_VERSION, cutTo, validateArrangement, type Arrangement } from './arrangement';
 
 /** What a piece's file says it is. */
 export const PIECE_FILE = 'seesong-piece';
@@ -42,7 +42,7 @@ export function writePiece(piece: Arrangement, saved?: string): string {
 
 /** A name as a file's can be: with what a file name cannot hold taken out, and no longer than one may well be; `or` where nothing is left of it. */
 export function fileTitle(title: string, or = 'Piece'): string {
-    const base = title.normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80).trim();
+    const base = cutTo(title.normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, ''), 80);
     return base === '' ? or : base;
 }
 

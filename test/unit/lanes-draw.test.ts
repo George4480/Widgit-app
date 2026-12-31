@@ -2087,6 +2087,16 @@ describe('wrap', () => {
         expect(wrap(tenEach, 'Supercalifragilistic', 70, 2)).toEqual(['Superc…']);
         for (const l of wrap(tenEach, 'Supercalifragilistic expialidocious', 70, 2)) expect(l.length * 10).toBeLessThanOrEqual(70);
     });
+
+    it('cuts between two letters, and never through one: a note that is a picture is two units long, and an accent may stand after its letter', () => {
+        const note = '\u{1F3B5}', accented = 'e\u0301';
+        for (const width of [60, 70]) {
+            expect(wrap(tenEach, note.repeat(9), width, 1)).toEqual([`${note.repeat(width === 60 ? 2 : 3)}…`]);
+            expect(wrap(tenEach, accented.repeat(9), width, 1)).toEqual([`${accented.repeat(width === 60 ? 2 : 3)}…`]);
+        }
+        // Where there is room for nothing, that is said and no more, whatever the word is made of.
+        for (const word of ['abc', note.repeat(3), '\u0301\u0301\u0301']) expect(wrap(tenEach, word, 5, 1)[0].length).toBeLessThanOrEqual(2);
+    });
 });
 
 // ---- A board of bells: a tune with no bars ----

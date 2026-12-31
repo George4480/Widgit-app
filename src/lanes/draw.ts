@@ -42,7 +42,7 @@ import { REST_CARD, type LaneItem, type Lanes } from '../teach/lanes';
 import { drawNoteBadge } from '../teach/note-badge';
 import {
     CARD, HEAD, ICON_FRAME, LANE_NAMES, LIT_PAD, PAST_OPACITY, RING, STAVE_REACH, TIED, barLinesIn, boundaryOf, boxRectOf, cardRectOf, columnOf, headIn, headLinesMost,
-    headNameRoom, labelWidth, lanesGeometry, lineSpan, nameRectOf, pageOf, partsGeometry, pictureCorner,
+    headNameRoom, labelWidth, lanesGeometry, lineBeats, lineSpan, nameRectOf, pageOf, partsGeometry, pictureCorner,
     type Label, type LaneName, type LanePlace, type LanesGrid, type LanesStyle, type PartsFit, type PartsGeometry, type PartsShape, type Rect,
 } from './layout';
 
@@ -753,6 +753,11 @@ export interface PartsFrame {
     readonly page?: number;
     /** The piece is over: nothing is lit, and all of it is past. (Without this its last beat stays lit, as a tune's does.) */
     readonly over?: boolean;
+    /**
+     * The frame is a line of a printed page. A stave may be all there is on it, so where the piece ends is marked on the
+     * stave's own paper; and its lanes may be low, so cards leave room over them for which time through it is.
+     */
+    readonly printed?: boolean;
 }
 
 /**
@@ -797,8 +802,8 @@ export const STATES = {
 /** The ruler over a timeline's lanes, and the lines and the playhead that run from it down every lane. */
 export const RULER = {
     ground: '#f1eefb',
-    /** The beats' numbers and the bars' names: their sizes at k = 1. */
-    beat: 14, bar: 12,
+    /** The beats' numbers and the bars' names: their sizes at marks = 1, and how strong they are but for the beat now's. */
+    beat: 14, bar: 12, alpha: 0.72,
     /** A bar line through the lanes, and the double line where the piece ends: widths at marks = 1, and how strong. */
     line: 1.5, lineAlpha: 0.3, end: { thin: 1.5, thick: 4, gap: 3, alpha: 0.55 },
     /** A timeline's fainter line between two beats of one bar: its width at k = 1, and how strong. */
@@ -827,17 +832,21 @@ export function ordinal(n: number): string {
     return `${n}${ones === 1 ? 'st' : ones === 2 ? 'nd' : ones === 3 ? 'rd' : 'th'}`;
 }
 
+/** Whether a part starts again on the line of a printed page that a frame is. */
+const startsAgain = (f: Pick<PartsFrame, 'time' | 'fit' | 'page'>, lane: PartsLane): boolean => (
+    lane.repeats.some((beat) => Math.floor(beat / lineBeats(f.time, f.fit ?? {})) === (f.page ?? 0)));
+
 /** The lanes' shapes, for their places in a frame (partsGeometry). */
-export const partsShapeOf = (f: Pick<PartsFrame, 'time' | 'lanes'>): PartsShape => ({
+export const partsShapeOf = (f: Pick<PartsFrame, 'time' | 'lanes' | 'fit' | 'page' | 'printed'>): PartsShape => ({
     time: f.time,
     lanes: f.lanes.map((l) => (l.content?.as === 'stave'
         ? { as: 'stave', key: keyOfTune(l.content.tune) }
         : l.content?.as === 'line' ? { as: 'line' }
-        : { as: 'cards', ties: l.content?.as === 'cards' && l.content.ties })),
+        : { as: 'cards', ties: l.content?.as === 'cards' && l.content.ties, ...(f.printed && l.repeats.length > 0 ? { times: startsAgain(f, l) ? 'here' : 'elsewhere' } : {}) })),
 });
 
 /** The frame's lanes laid out (partsGeometry), for a caller that needs to know where a beat or a lane is in what drawParts draws. */
-export const partsGeometryOf = (w: number, h: number, f: Pick<PartsFrame, 'time' | 'lanes' | 'fit'>): PartsGeometry => partsGeometry(w, h, partsShapeOf(f), f.fit);
+export const partsGeometryOf = (w: number, h: number, f: Pick<PartsFrame, 'time' | 'lanes' | 'fit' | 'page' | 'printed'>): PartsGeometry => partsGeometry(w, h, partsShapeOf(f), f.fit);
 
 /** Whether a frame is a picture of a video, which turns its pages and is read from the back of a room: a timeline, and a sheet, have a ruler over the lanes. */
 const inVideo = (g: PartsGeometry): boolean => g.ruler === 0;
@@ -914,7 +923,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f
         if (lane.content?.as === 'stave') paper = drawStave(ctx, g, area, lane.content.tune, look, page, alike);
         else if (lane.content?.as === 'line') ({ paper, heads } = drawLine(ctx, g, area, lane.content.rhythm, look, page, alike) ?? { paper, heads });
         else if (lane.content?.as === 'cards') drawCards(ctx, g, area, lane.content.items, look, page, lane.content.lengths);
-        drawMarks(ctx, g, area, lane, f.background, view, now, paper, heads);
+        drawMarks(ctx, g, area, lane, f, view, now, paper, heads);
         if (paper && lane.content?.as === 'line' && lane.content.plays !== '') drawPlays(ctx, g, area, paper, lane.content.plays, f.sight ?? 0, w);
         ctx.restore();
     });
@@ -925,7 +934,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f
 
 /** The lanes' heads, in a video: each lane's colour, the picture of how its part is shown, and its name. */
 function drawHeads(ctx: CanvasRenderingContext2D, g: PartsGeometry, f: PartsFrame) {
-    const m = g.marks, room = headNameRoom(g.heads, m);
+    const m = g.headSize, room = headNameRoom(g.heads, m);
     ctx.save();
     // The names are one size: smaller than HEAD's where a word of any of them would not fit whole (Boomwhackers), but no
     // smaller than its least.
@@ -1040,7 +1049,7 @@ function drawGround(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LaneP
 
 /** The ruler: each beat's number over its column, each bar named over its first beat, and the beat now picked out. */
 function drawRuler(ctx: CanvasRenderingContext2D, g: PartsGeometry, view: View, now: number) {
-    const k = g.k, area = g.areas[0];
+    const k = g.marks, area = g.areas[0];
     const { perLine } = g.layout;
     const shown = Math.min(perLine, view.end - view.first);
     ctx.save();
@@ -1063,11 +1072,11 @@ function drawRuler(ctx: CanvasRenderingContext2D, g: PartsGeometry, view: View, 
             ctx.fill();
         }
         ctx.fillStyle = INK;
-        ctx.globalAlpha = beat === now ? 1 : 0.72;
+        ctx.globalAlpha = beat === now ? 1 : RULER.alpha;
         ctx.font = `700 ${RULER.beat * k}px ${FONT}`;
         ctx.fillText(String(beat + 1), mid, beatY);
         if (time !== null && beat % time === 0) {
-            ctx.globalAlpha = 0.72;
+            ctx.globalAlpha = RULER.alpha;
             ctx.textAlign = 'left';
             ctx.font = `700 ${RULER.bar * k}px ${FONT}`;
             ctx.fillText(`Bar ${beat / time + 1}`, c.x, g.ruler * 0.27);
@@ -1151,7 +1160,7 @@ function endLine(ctx: CanvasRenderingContext2D, k: number, x: number, top: numbe
  * before it comes in, the mark on the beat it comes in on, and a line where each further time through begins. `paper` is
  * the paper the lane's stave drew, if it drew one, and `heads` the notes of a rhythm on a line.
  */
-function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePlace, lane: PartsLane, background: string, view: View, now: number, paper: Rect | null = null, heads: readonly SceneHead[] = []) {
+function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePlace, lane: PartsLane, { background, printed = false }: PartsFrame, view: View, now: number, paper: Rect | null = null, heads: readonly SceneHead[] = []) {
     // The marks that are read across a room, a count, a flag, which time through, are the frame's size (`m`), and what
     // lies in the lane is the lane's.
     const k = g.k, m = g.marks, film = inVideo(g);
@@ -1193,8 +1202,9 @@ function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePl
             stretch(l, r);
             if (film) lightSides(ctx, g, l, r, paper.y, paper.y + paper.height);
         }
-        // Music in bars ends with a bar line of its own; with none, nothing on the paper says that the piece ends there.
-        if (g.time === null && view.end <= last && lane.beats >= view.end) endLine(ctx, m, boundaryOf(g, area, view.end - view.first), paper.y, paper.y + paper.height);
+        // Music in bars ends with a bar line of its own; with none, nothing on the paper says that the piece ends there. (On a
+        // printed page it is said either way.)
+        if ((g.time === null || printed) && view.end <= last && lane.beats >= view.end) endLine(ctx, m, boundaryOf(g, area, view.end - view.first), paper.y, paper.y + paper.height);
         ctx.restore();
     }
     if (lane.from > view.first) {
@@ -1242,19 +1252,22 @@ function drawMarks(ctx: CanvasRenderingContext2D, g: PartsGeometry, area: LanePl
         const thin = x + (R.thick / 2 + R.gap) * k, head = heads.find((h) => h.at === beat);
         if (!head || thin + R.thin * k < area.origin.x + (head.x - NOTE.head.rx * S * (head.size ?? 1)) * g.scale) ctx.fillRect(thin, y + 6 * k, R.thin * k, height - 12 * k);
         ctx.globalAlpha = 1;
-        const words = ordinal(i + 2);
-        ctx.font = `700 ${R.font * m}px ${FONT}`;
+        // The words, on a dark ground of their own. On a printed page, which is held in a hand and may have low lanes, they are
+        // as large as the bars' names over them.
+        const words = ordinal(i + 2), u = printed ? (m * RULER.bar) / R.font : m;
+        ctx.font = `700 ${R.font * u}px ${FONT}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        const wide = ctx.measureText(words).width + 8 * m, tall = 13 * m;
-        // Beside the line on the page. In a video, where the words are larger beside the cards, on the line itself: beside
-        // it they would lie over the corner of a card.
-        const px = film ? Math.max(g.heads + 2 * m, x - wide / 2) : x + (R.thick / 2 + R.gap + R.thin + 3) * k, py = y + 5 * k;
+        const wide = ctx.measureText(words).width + 8 * u, tall = 13 * u;
+        // Beside the line on the page. In a video and in print, where the words are larger beside the cards, on the line itself:
+        // beside it they would lie over the corner of a card. In print it is at the lane's top, and the cards under it leave it
+        // that room (TIMES_ROOM).
+        const px = film || printed ? Math.max(g.heads + 2 * m, x - wide / 2) : x + (R.thick / 2 + R.gap + R.thin + 3) * k, py = y + (printed ? m : 5 * k);
         ctx.beginPath();
         ctx.roundRect(px, py, wide, tall, tall / 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(words, px + 4 * m, py + tall / 2);
+        ctx.fillText(words, px + 4 * u, py + tall / 2);
     });
     ctx.restore();
 }
@@ -1357,7 +1370,8 @@ export function wrap(ctx: Pick<CanvasRenderingContext2D, 'measureText'>, text: s
         const kept = l.split(' ');
         while (kept.length > 1 && !fits(kept.join(' '))) kept.pop();
         let cut = kept.join(' ');
-        while (cut.length > 1 && !fits(cut)) cut = cut.slice(0, -1);
+        // A letter at a time, with the accents after it: some (a picture of a note among them) are two units long.
+        while (cut.length > 1 && !fits(cut)) cut = cut.replace(/\P{M}?\p{M}*$/u, '');
         return `${cut.trimEnd()}…`;
     });
 }

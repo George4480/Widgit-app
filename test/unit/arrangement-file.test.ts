@@ -61,6 +61,8 @@ describe('a piece is written as a file of its own', () => {
         expect(pieceFileName({ title: '...' })).toBe('Piece.seesong-piece.json');
         expect(pieceFileName({ title: 'Été à la plage' })).toBe('Été à la plage.seesong-piece.json');
         expect(pieceFileName({ title: 'x'.repeat(200) })).toBe(`${'x'.repeat(80)}.seesong-piece.json`);
+        // Cut between two letters, and not through one: a picture of a note is two units long.
+        expect(pieceFileName({ title: `A${'\u{1F3B5}'.repeat(59)}` })).toBe(`A${'\u{1F3B5}'.repeat(39)}.seesong-piece.json`);
     });
 });
 

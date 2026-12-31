@@ -184,6 +184,9 @@ export const ARRANGEMENT_LIMITS = {
     times: { min: 2, max: Math.floor(RHYTHM_LIMITS.seconds * RHYTHM_LIMITS.tempo.max / 60) },
 } as const;
 
+/** A name cut to `most` units, or one fewer where that would be through a letter: some (a picture of a note among them) are two units long. */
+export const cutTo = (name: string, most: number): string => name.slice(0, most).replace(/[\ud800-\udbff]$/, '').trimEnd();
+
 export class ArrangementError extends Error {
     constructor(readonly problems: readonly Problem[]) {
         super(`This arrangement is not valid: ${problems.map((p) => `${p.path}: ${p.message}`).join('; ')}`);

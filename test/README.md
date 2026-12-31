@@ -2785,7 +2785,7 @@ pressed over half its lane). The twelve run on the unit tests were caught. Of th
 through at first: the short rest, the sharp, and a tune that begins with a crotchet. The first two were too thin to be
 seen in a picture with one dot to a pixel, and nothing asked about the third. All eight are caught now.
 
-`test/unit/lanes-parts.test.ts` (173 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
+`test/unit/lanes-parts.test.ts` (180 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
 draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
 lanes' own tests):
 
@@ -2824,14 +2824,14 @@ Twenty-six deliberate faults were put into the line, one at a time, twenty in ho
 its page. Twenty-four were caught at once and one more once the file that holds it was run; the last, the mark drawn
 through a note, led to the check of it.
 
-`test/unit/arrangement-edit.test.ts` (71) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
+`test/unit/arrangement-edit.test.ts` (72) tests the steps (`src/teach/arrangement-edit.ts`), on boards made as
 Create makes them:
 
 | What | How it is checked |
 |---|---|
 | Bringing a board in | The first starts the piece at its tempo, count-in and beat; a tune written in bars gives its time, and says so; a tune in another time is refused in both names; sixteen parts and no more; a board the model cannot hold is refused in words |
 | The board is not touched | Frozen before use, so a write would throw; the part's music equals the board's and is no part of it |
-| What a part is called | From the names the app's own Save and Save all give a file (`savedName`, taken from a board really saved in a browser test): the board's own title where the file is named after it, with its capitals and spaces; the file's name where that is its own; what it is ("Drum", "Tune") where both are the name every board of its kind starts with, for each of the six kinds; a browser's "(2)" left off; cut to 60 letters. Numbered from 2 where taken, whatever its capitals: a number this page gave is counted on from ("Drum 3" after "Drum 2"), and a teacher's own number is left alone (a second "Group 1" is "Group 1 2") |
+| What a part is called | From the names the app's own Save and Save all give a file (`savedName`, taken from a board really saved in a browser test): the board's own title where the file is named after it, with its capitals and spaces; the file's name where that is its own; what it is ("Drum", "Tune") where both are the name every board of its kind starts with, for each of the six kinds; a browser's "(2)" left off; cut to 60 letters, and never through one that is two units long. Numbered from 2 where taken, whatever its capitals: a number this page gave is counted on from ("Drum 3" after "Drum 2"), and a teacher's own number is left alone (a second "Group 1" is "Group 1 2") |
 | Taking out, copying, moving | Taking one out changes nothing else, and a part that repeats goes on repeating; the last part is no step; the only part that does not repeat, taken out, makes the first of the others play once and says so. A copy is under its original. Moving changes the order and nothing heard: the sound is compared |
 | A refusal names the part in the way | A step that would leave another part's repeat coming in after the piece had ended (a part taken out, another brought in earlier, the bars taken away) is refused in that part's name, with the beat it comes in on and where the piece would end |
 | A step that changes nothing | Eight of them (a name typed as it was, a beat, a choice, a way of being shown, a tempo, a time, a title, each as it is): each gives back the very arrangement it was given, so the page has nothing to say and Undo nothing to take |
@@ -3264,7 +3264,7 @@ all, which is mended. And nothing checked that the tab is Ensemble's again once 
 checks in, seven more runs (the three, one more for the start page, and the three that had waited) were all caught, each
 by what it was put in for.
 
-**A piece's videos (stage 4).** `test/e2e/ensemble-export.spec.ts` (35 browser tests; one also runs in Firefox and
+**A piece's videos (stage 4).** `test/e2e/ensemble-export.spec.ts` (37 browser tests; one also runs in Firefox and
 WebKit). Three files are made of the tests' piece, each by a press on its tile, taken as the device is given them, and
 read back: the whole piece, the bells by itself, and the piece without the bells. Each is 1280 by 720 and has 288 pictures
 for that piece's 9.6 seconds, with a track of sound as long. At turns of the beat (the first beat, beat five where the
@@ -3278,31 +3278,32 @@ every browser the checks run in, or finds the sheet saying that this browser can
 these checks use (153) and in a newer one (158).
 
 The rest of the file is the sheet. It opens over the page with a row for all the parts and one for each, the focus on its
-name, and each tile says what its file is; a playing piece stops; a piece of one part has one row and one file; a file
-that would hold nothing is off and says why. Several pressed are made in their order, with how far the one being made has
-got; one that waits is taken out by a second press, and not by the second of a double press; a press on the one being made
-says so. Stop saves nothing, lets go of what waited and gives the focus to the tile. It is answered at once, though the
-browser is in the middle of writing the file's sound (the test keeps it there): the next file is made meanwhile, and
-nothing comes of the first when the sound is given back. Close and Escape stop first and shut next; the browser asks
-before the page is left with a file half made, and not after; a sheet the browser shuts by itself leaves nothing being
-made, and the page can be left from then on without being asked about, though it has not yet been told that its sheet is
-shut. The screen is asked to stay awake once for a run of files, again when the page is back in sight, and is let go after
-the last. Three browsers that cannot make a video (no encoder; none for this size; one that fails at being asked) say so
-as the sheet opens, with every tile off. Whatever goes wrong while a video is made is told, once, and what waited is not
-tried; so is a file the device will not take, which is not marked as saved. A picture that could not be fetched makes no
-video, a part whose own are there is made all the same, and the same press makes the first once they can come. Export that
-is slow says so, opens once for two presses, and gives the focus back to its tile whatever had it meanwhile; Export or the
-writer that cannot be fetched says so, the next press is answered (by the sheet or the file, or by the same words: a
-browser may not ask again), and both come once the page is loaded again, with the piece as it was. Gone on with in another
-tab while the sheet is open, the tab is left as it is, what it makes is of the piece as it has it, and it is loaded again
-as the sheet is shut. Nothing of Export is fetched before it is pressed. On a phone, a small phone and a laptop, with
-eight parts, the sheet is in the window, its last row can be reached, and every tile is 44 px or more.
+name, and each tile says what its file is; a playing piece stops; a piece of one part has one row, with a video and a PDF;
+a file that would hold nothing is off and says why. Several pressed are made in their order, with how far the one being
+made has got; one that waits is taken out by a second press, and not by the second of a double press; a press on the one
+being made says so. Stop saves nothing, lets go of what waited and gives the focus to the tile. It is answered at once,
+though the browser is in the middle of writing the file's sound (the test keeps it there): the next file is made
+meanwhile, and nothing comes of the first when the sound is given back. Close and Escape stop first and shut next; the
+browser asks before the page is left with a file half made, and not after; a sheet the browser shuts by itself leaves
+nothing being made, and the page can be left from then on without being asked about, though it has not yet been told that
+its sheet is shut. The screen is asked to stay awake once for a run of files, again when the page is back in sight, and is
+let go after the last. Three browsers that cannot make a video (no encoder; none for this size; one that fails at being
+asked) say so as the sheet opens, with every video's tile off. Whatever goes wrong while a video is made is told, once,
+and what waited is not tried; so is a file the device will not take, which is not marked as saved. A picture that could
+not be fetched makes no video, a part whose own are there is made all the same, and the same press makes the first once
+they can come. Export that is slow says so, opens once for two presses, and gives the focus back to its tile whatever had
+it meanwhile; Export or the writer that cannot be fetched says so, the next press is answered (by the sheet or the file,
+or by the same words: a browser may not ask again), and both come once the page is loaded again, with the piece as it was.
+Gone on with in another tab while the sheet is open, the tab is left as it is, what it makes is of the piece as it has it,
+and it is loaded again as the sheet is shut. Nothing of Export is fetched before it is pressed. On a phone, a small phone
+and a laptop, with eight parts, the sheet is in the window, its last row can be reached, and every tile is 44 px or more.
+On two sizes of phone each part's row is one line, its name with its files beside it.
 
 `test/unit/film.test.ts` (26) has what a video shows: which part it is of; the lines a part by itself has, at every
 length; the band as the page's lanes, with nothing lit in the count-in or after the end, the not-heard sign and the ring;
 the count, up and never down, and where it stands; the pictures needed before the first frame; and the clock, at every
 tempo from 40 to 160 and every count-in up to eight, with what is seen no more than half a picture from what is heard.
-`test/unit/arrangement-resources.test.ts` (11) has the files a piece offers, their names, and what cannot be made and why.
+`test/unit/arrangement-resources.test.ts` (12) has the files a piece offers, their names, and what cannot be made and why.
 `test/unit/lanes-parts.test.ts` has the page of a video: a head on each lane, no ruler, marks as large however many lanes,
 the dark sides of the light.
 
@@ -3340,6 +3341,77 @@ So on a slow device Stop had no answer for that long, and a file pressed in that
 on the renderer now ends with the stop, as every other wait in the making did. A test keeps the browser at the sound for
 as long as it needs, so that no machine is too quick to show it; it failed on the code as it was.
 
+**A piece on paper (stage 4, last part).** `test/unit/ensemble-paper.test.ts` (41) has how a piece is set out, and what is
+on a sheet. More than twelve hundred pieces are set out (every length up to 26 bars and three longer ones up to the
+longest there may be, in every time and in none, with one part and with up to 16): every beat is on a line, no line and no
+sheet is empty, a line is whole bars and the same bars for every group, and no lane is lower and no writing smaller than
+is said. Of what is drawn: each line is a page of the page's own lanes, once and in order, with nothing lit and as wide as
+the sheet inside its edges; the pictures to load first are those that are drawn, and no others; the heading of a score and
+of a part's page, with names as long as a piece may have, each clear of the next to the feet of its letters, and a name
+that is one long word on two lines and whole; and what is said under a part that has finished, which with its lines is
+every beat of the piece. Which time through a part is lies over no card, with one part and with up to ten, in five times,
+on every line; and every card is whole in its lane, with the room its tie has. The song's bells, which start again once,
+are as large on every line of the score and of their own page, and in the middle of their lane on all but the one.
+
+`test/unit/pdf-file.test.ts` (7) reads the file back twice: by another program (pdf.js), with each page's paper and every
+dot of its picture; and byte by byte, for what a forgiving reader mends without a word. `test/unit/lanes-parts.test.ts`
+has a line of a printed page: the marks' size and the heads', the end of the piece on a stave's own paper, which time
+through it is, as large as the bars' names and clear of the cards, where the cards stand on a line that has it and on one
+that has not, and the paper's round corners, under a stave and under the veil of a part that waits.
+`test/unit/stave-page.test.ts` has a stave on paper that is laid already: it paints no ground of its own.
+`test/unit/lanes-draw.test.ts` has a long name cut between two letters, and not through one that is two units long or
+before its accent.
+
+`test/e2e/ensemble-paper.spec.ts` (20 browser tests; one also runs in Firefox and WebKit) makes a PDF as a teacher does,
+by a press, and reads it back. Each page is A4, the way up its picture is, with one picture of it to its edges; every dot
+is put beside the same page drawn by the app without a file; and apart from that drawing, that a page is not empty and
+fills its paper to the free edge and no more. A group's own page is the same page as in the piece's file, and after a
+change it is of the piece as it is now. With nothing to pack a picture with, each page is a JPEG that no eye tells from
+the sheet (45.6 dB at the least here, and 42 is asked). A PDF is made with the connection gone. How much is done is shown
+page by page, and the canvas is given back. Stop is answered in the middle of a page, by a browser that packs as it is
+given and by one that packs all it is given at once, before half of that page is done. Among videos a PDF takes its turn.
+A card, or a picture of the heading's, that could not be fetched makes no page, is said, and is asked for again at the
+next press. A part that cannot be shown has no page and is in no score, and the others have theirs. Whatever goes wrong is
+told, and so is a file that the device will not take. What was told of a saved file stays told when a slow browser answers
+only then that it can make no video.
+
+What is proved is what is in the file, in the browsers these run in. No page has been printed by these tests, and none has
+been looked at by them: the pages of eight kinds of piece were looked at by eye as they were made, and three things that
+no test had asked for were found so. Which time through it is was the smallest writing on the page, and lay over a card's
+corner; a piece's name that took two lines on a group's page touched the metronome under it; and a stave's white paper had
+two square corners. Each has its check now, seen to fail first.
+
+The check of the first of those asked too little: that the words were off the middle of a card. Pages of pieces with
+nothing but cards, looked at later, had them over the corners of a card at the head of a line, and of the cards on both
+sides of every repeat in a score. The check is of the whole card now. The first mend of that lowered the cards of a part
+that starts again on every line it has, for words that stand on one: seen on the song's pages, and with a check now that a
+card is in the middle of its lane where nothing is written over it. A second reading of the code found the names: cut
+through the middle of a letter, or cut short on one line where there was a second. What lies under those words on a stave
+and on a rhythm's line was then measured in the dots of 336 pages, the stave's in each of the five keys it writes: a short
+piece of the stave's top line in the lowest lanes, and nothing else but the end of a beam of semiquavers in the middle of a
+line. (No test does that measuring: it is of how the pages were on 31 December 2026.)
+
+**The faults for the printed pages (200, one at a time).** 132 were put into what the unit tests look at, and four got
+through: no room kept for the strip under a part that has finished; the ruler's writing fainter; where a part has neither
+stave nor line, the words for which time it is moved over the lanes' heads; and the veil over a waiting part's paper in a
+square, which no test had looked at. Of the first 32 for the browser, 28 were caught at once, two
+of them by a wait that ran out (a tile that was off, and a button that was called something else). Four got through. No
+turn for the page between two strips, and a page packed all in one strip, changed nothing that a test could see, since
+this browser's packing gives the page a turn of its own at times: two tests now count what has been packed when Stop is
+answered. A sheet drawn small in a corner of its paper was the same in the file as in the drawing it was put beside: the
+free edge is measured now. And a file named without its ending was given one by this browser: the name is read from the
+page. With those in, each was run again and failed what it was put in for. The rest: a video's name without its ending;
+the stave's square corners, which 21 unit tests and one in the browser caught; and three for the built page, where what
+writes a PDF, what makes a video or the whole sheet came with the page's start, each caught by the page's weight and, with
+that limit lifted, by the check that looks for their words. The last 31 were for the words over the cards and for the
+names: one got through, a tied card a little lower than it should be, and the check asks for its tie's whole room now.
+
+**The three lanes' 46 golden frames were made again** for the paper's corners, and put beside the old ones dot for dot. In
+each, 44 to 388 dots differ, all of them in the corners of the stave's paper and in its outermost two rows and columns. A
+first mend of those corners, by cutting what is drawn to them, had also moved up to 2,428 dots of a frame by a hair, some
+in the middle of the notes. The usual comparison allows for that much, and passed it; with `GOLDEN_EXACT=1` it did not. So
+that is how the frames are compared after any change to how the lanes are drawn.
+
 **What a board is for, as pictures (the same part).** `test/e2e/notation-make.spec.ts`, "what the tune is for": at
 1280 x 720, 1024 x 768, 390 x 800, 360 x 740 and 320 x 640 the four tiles are on one line in the order the work goes, in
 three groups with a line between; each is a picture that is there to be drawn and one word under its middle, 44 px or
@@ -3373,15 +3445,14 @@ be pressed is 44 px or more; each is whole in the window and its word can be rea
 the controls are in one order at every size. Each control that is not such a picture and word is one of five that are
 named: a lane's head, a part's handle, the piece's name, its tempo, and what may be tried. (Only the tiles were looked at
 until a reading put in a bare button of seven words, and the test passed.) The page's words are pinned as whole sentences
-wherever one is told.
-`test/unit/ensemble-pictures.test.ts` (5 tests) is the set of pictures, with no page: each picture the page shares with
-the rest of the app is the one in the shared file (`src/hub/app-pictures.ts`), which `test/unit/app-pictures.test.ts` (3
-tests) holds to the app's own drawing, line for line; each drawn here is like no other; the six that are the
-owner's are each a file of its own; none has a script, a link or a word in it; the tile's colours are the other pages'.
-`test/unit/pictograms.test.ts` (2 tests) is the Create pages' own set: a picture the code asks for by its address is
-there, and every one has something drawn in it. (One that is not there draws nothing, and nothing says so.)
-What is told of a piece (`test/unit/arrangement*.test.ts`) has the new sentences, and one new test of how many keys are
-said in words, two to twelve.
+wherever one is told. `test/unit/ensemble-pictures.test.ts` (5 tests) is the page's set of pictures and its Export
+sheet's, with no page: each picture shared with the rest of the app is the one in the shared file
+(`src/hub/app-pictures.ts`), which `test/unit/app-pictures.test.ts` (3 tests) holds to the app's own drawing, line for
+line; each drawn here is like no other; the six that are the owner's are each a file of its own; none has a script, a link
+or a word in it; the tile's colours are the other pages'. `test/unit/pictograms.test.ts` (2 tests) is the Create pages'
+own set: a picture the code asks for by its address is there, and every one has something drawn in it. (One that is not
+there draws nothing, and nothing says so.) What is told of a piece (`test/unit/arrangement*.test.ts`) has the new
+sentences, and one new test of how many keys are said in words, two to twelve.
 
 **Its deliberate faults, one at a time (41, and four more runs).** Seven in the rule for what waits, ten on the
 Create pages, eight on the Ensemble page, seven in the strip, nine in Notation's tiles. 39 were caught at first by
