@@ -706,17 +706,36 @@ test.describe('the Export sheet @ensemble-export', () => {
 
     test('a sheet that the browser shuts by itself leaves nothing being made unseen', async ({ page }) => {
         await example(page);
-        const got = downloads(page), sound = await holdSound(page);
+        const got = downloads(page), sound = await holdSound(page), kind = await expectedKind(page, { sound: true });
         await openSheet(page);
         await offer(page, 'All the parts', 'Video').click();
         await offer(page, 'Drum', 'Alone').click();
-        await expect(stop(page)).toBeVisible();
-        // (The browser is in the middle of the first one's sound, and stays there: what is let go does not wait for it.)
+        // (The browser is in the middle of the first one's sound, and stays there until it is let go.)
         await sound.taken();
         await page.evaluate(() => (document.querySelector('dialog.ens-export') as HTMLDialogElement).close());
-        await expect(sheet(page)).toHaveCount(0);
+        await expect(page.locator('dialog.ens-export'), 'put away, once the page has been told that it is shut').toHaveCount(0);
         await expect(exportTile(page)).toBeFocused();
-        // Nothing is being made any more: the page is left without the browser asking, as it would ask for a file half made.
+        // Were the first still being made, it would come before one that is asked for now; and the second would come after it.
+        await sound.letGo();
+        await openSheet(page);
+        await offer(page, 'Bells', 'Alone').click();
+        await expect.poll(() => got.length, { timeout: 90_000 }).toBeGreaterThan(0);
+        expect(got).toEqual([`Example piece - Bells alone.${kind}`]);
+    });
+
+    // The browser tells the page that a sheet is shut with the next picture it draws. That is a moment here, and longer where
+    // drawing is slow. In this test it is never told.
+    test('once the browser has shut the sheet the page is left without being asked about, though the page has not been told of it yet', async ({ page }) => {
+        await example(page);
+        const got = downloads(page), sound = await holdSound(page);
+        await openSheet(page);
+        await offer(page, 'All the parts', 'Video').click();
+        await sound.taken();
+        await page.evaluate(() => {
+            document.addEventListener('close', (e) => { e.stopImmediatePropagation(); }, true);
+            (document.querySelector('dialog.ens-export') as HTMLDialogElement).close();
+        });
+        await expect(sheet(page)).toHaveCount(0);
         // (Asked, the answer here is to leave: the page is loaded again either way, and what was asked is looked at after.)
         const asked: string[] = [];
         page.on('dialog', (dialog) => { asked.push(dialog.type()); void dialog.accept(); });

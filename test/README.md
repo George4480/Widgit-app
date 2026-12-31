@@ -3209,18 +3209,18 @@ all, which is mended. And nothing checked that the tab is Ensemble's again once 
 checks in, seven more runs (the three, one more for the start page, and the three that had waited) were all caught, each
 by what it was put in for.
 
-**A piece's videos (stage 4).** `test/e2e/ensemble-export.spec.ts` (34 browser tests; one also runs in Firefox and
+**A piece's videos (stage 4).** `test/e2e/ensemble-export.spec.ts` (35 browser tests; one also runs in Firefox and
 WebKit). Three files are made of the tests' piece, each by a press on its tile, taken as the device is given them, and
-read back: the whole piece, the bells by itself, and the piece without the bells. Each is 1280 by 720 and has 288
-pictures for that piece's 9.6 seconds, with a track of sound as long. At turns of the beat (the first beat, beat five
-where the bells come in, beat six, and the end) the last picture before the turn and the first after it are each put beside what the page's own painter
-gives for both beats: here a picture is 19 to 25 dB nearer its own beat's, and 10 is asked. The sound is put beside the
-sound it was made from: within 5 ms of it, and like it (0.96 and 0.97 here, 0.8 is asked). The bells' own video has the
-bells' sound, and the one without them has the others': each is ten times nearer its own than the whole band's, in how
-loud each tenth of a second is. What Play gives to be heard is what a video is made from: as long, each beat at its time,
-and as loud in each to the sixteen bits a file keeps. One test more makes the whole piece's video in every browser the
-checks run in, or finds the sheet saying that this browser cannot. The whole file passes in the Chromium these checks use
-(153) and in a newer one (158).
+read back: the whole piece, the bells by itself, and the piece without the bells. Each is 1280 by 720 and has 288 pictures
+for that piece's 9.6 seconds, with a track of sound as long. At turns of the beat (the first beat, beat five where the
+bells come in, beat six, and the end) the last picture before the turn and the first after it are each put beside what the
+page's own painter gives for both beats: here a picture is 19 to 25 dB nearer its own beat's, and 10 is asked. The sound
+is put beside the sound it was made from: within 5 ms of it, and like it (0.96 and 0.97 here, 0.8 is asked). The bells'
+own video has the bells' sound, and the one without them has the others': each is ten times nearer its own than the whole
+band's, in how loud each tenth of a second is. What Play gives to be heard is what a video is made from: as long, each
+beat at its time, and as loud in each to the sixteen bits a file keeps. One test more makes the whole piece's video in
+every browser the checks run in, or finds the sheet saying that this browser cannot. The whole file passes in the Chromium
+these checks use (153) and in a newer one (158).
 
 The rest of the file is the sheet. It opens over the page with a row for all the parts and one for each, the focus on its
 name, and each tile says what its file is; a playing piece stops; a piece of one part has one row and one file; a file
@@ -3228,20 +3228,20 @@ that would hold nothing is off and says why. Several pressed are made in their o
 got; one that waits is taken out by a second press, and not by the second of a double press; a press on the one being made
 says so. Stop saves nothing, lets go of what waited and gives the focus to the tile. It is answered at once, though the
 browser is in the middle of writing the file's sound (the test keeps it there): the next file is made meanwhile, and
-nothing comes of the first when the sound is given back. Close and Escape stop first and shut
-next; the browser asks before the page is left with a file half made, and not after; a sheet the browser shuts by itself
-leaves nothing being made, with the sound kept there too. The screen is asked to stay awake once for a run of files, again when the page is back in
-sight, and is let go after the last. Three browsers that cannot make a video (no encoder; none for this size; one that
-fails at being asked) say so as the sheet opens, with every tile off. Whatever goes wrong while a video is made is told,
-once, and what waited is not tried; so is a file the device will not take, which is not marked as saved. A picture that
-could not be fetched makes no video, a part whose own are there is made all the same, and the same press makes the first
-once they can come. Export that is slow says so, opens once for two presses, and gives the focus back to its tile whatever
-had it meanwhile; Export or the writer that cannot be fetched says so, the next press is answered (by the sheet or the
-file, or by the same words: a browser may not ask again), and both come once the page is loaded again, with the piece as
-it was. Gone on with in another tab while the sheet is open, the tab is left as it is, what it makes is of the piece as it
-has it, and it is loaded again as the sheet is shut. Nothing of Export is fetched before it is pressed. On a phone, a
-small phone and a laptop, with eight parts, the sheet is in the window, its last row can be reached, and every tile is 44
-px or more.
+nothing comes of the first when the sound is given back. Close and Escape stop first and shut next; the browser asks
+before the page is left with a file half made, and not after; a sheet the browser shuts by itself leaves nothing being
+made, and the page can be left from then on without being asked about, though it has not yet been told that its sheet is
+shut. The screen is asked to stay awake once for a run of files, again when the page is back in sight, and is let go after
+the last. Three browsers that cannot make a video (no encoder; none for this size; one that fails at being asked) say so
+as the sheet opens, with every tile off. Whatever goes wrong while a video is made is told, once, and what waited is not
+tried; so is a file the device will not take, which is not marked as saved. A picture that could not be fetched makes no
+video, a part whose own are there is made all the same, and the same press makes the first once they can come. Export that
+is slow says so, opens once for two presses, and gives the focus back to its tile whatever had it meanwhile; Export or the
+writer that cannot be fetched says so, the next press is answered (by the sheet or the file, or by the same words: a
+browser may not ask again), and both come once the page is loaded again, with the piece as it was. Gone on with in another
+tab while the sheet is open, the tab is left as it is, what it makes is of the piece as it has it, and it is loaded again
+as the sheet is shut. Nothing of Export is fetched before it is pressed. On a phone, a small phone and a laptop, with
+eight parts, the sheet is in the window, its last row can be reached, and every tile is 44 px or more.
 
 `test/unit/film.test.ts` (26) has what a video shows: which part it is of; the lines a part by itself has, at every
 length; the band as the page's lanes, with nothing lit in the count-in or after the end, the not-heard sign and the ring;
@@ -3268,12 +3268,22 @@ ignoring it is for (one asking, one answer) has a test. With those in, six of th
 it was put in for. One fault more, for the guard that opens no sheet over the page's own question, got through as it was
 expected to: no test has that question on the page while a sheet is on its way.
 
-**What a slower machine found.** The first run of these tests on GitHub failed one that had always passed here: a sheet
-that the browser had shut left the page still asking before it was left. Nothing was wrong with the test. A stop was seen
-only when the renderer next looked for one, and it does not look while the browser writes the sound: a moment here, longer
-there. So on a slow device Stop had no answer for that long, and a file pressed in that time was let go without a word.
-The wait on the renderer now ends with the stop, as every other wait in the making did. Two tests keep the browser at the
-sound for as long as they need, so that no machine is too quick to show it; both failed on the code as it was.
+**What GitHub's machines found.** Two runs of these tests there failed one that had always passed here: the browser shut
+the sheet by itself, and then asked before the page was loaded again. A sheet that the browser shuts is out of sight at
+once, and the focus is back on Export; the page is told of it only with the next picture that the browser draws, and until
+then it held that a file was being made. Where drawing is slow that picture is late, and the test, which looked at no more
+than the sheet and the focus, was there before it. It was made to happen here: with twelve blurred layers drawn afresh for
+every picture, the page had not been told in eight trials of eight, and the browser asked in all eight. Hardly anyone
+leaves a page that quickly, but nothing would have been lost, so nothing should have been asked. The page now looks
+whether its sheet is open, and in eight trials like those nothing was asked. One test keeps the page from ever being told.
+The older one now says what it is for: what was being made is let go, so that the next file asked for is the first to
+come. Each failed with its own fault in the code.
+
+**What was put right on the way.** The first of those two failures was put down to something else, which is a fault of its
+own. A stop was seen only when the renderer next looked for one, and it does not look while the browser writes the sound.
+So on a slow device Stop had no answer for that long, and a file pressed in that time was let go without a word. The wait
+on the renderer now ends with the stop, as every other wait in the making did. A test keeps the browser at the sound for
+as long as it needs, so that no machine is too quick to show it; it failed on the code as it was.
 
 **What a board is for, as pictures (the same part).** `test/e2e/notation-make.spec.ts`, "what the tune is for": at
 1280 x 720, 1024 x 768, 390 x 800, 360 x 740 and 320 x 640 the four tiles are on one line in the order the work goes, in

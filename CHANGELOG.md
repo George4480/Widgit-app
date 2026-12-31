@@ -123,8 +123,8 @@ that none of them has to be built a second time. These are the three videos. Pap
   the foot of the sheet, with how far it has got, and **Stop** beside it. One that waits is taken out by a second press.
   One that is saved has a tick. Stop saves nothing and lets go of what waited.
 - **Nothing is half made unseen.** Close and Escape stop a file that is being made, and shut the sheet at the next press.
-  The browser asks before the page is left with one half made. The screen is kept awake, where the device can do that,
-  until the last is done.
+  The browser asks before the page is left with one half made, and not once the sheet is shut. The screen is kept awake,
+  where the device can do that, until the last is done.
 - **Stopped, it is over at once,** whatever the browser is in the middle of. It says so, the page can be left without
   being asked, and the next file can be begun. (A slow device may take seconds to write a sound, and See Song's renderer
   waits for that before it sees the stop. The sheet no longer waits with it.)
@@ -172,10 +172,10 @@ looked at again as the sheet is shut.
 
 **What it costs.** The page starts with 6 KB of script more: 2,600 bytes in its own (the tile, the fetching of the sheet,
 and the pictures of a part alone and of the piece without one), 2,660 in the lanes' drawing (below), and 693 in what it
-shares with other pages. The whole is given above, with the song. The sheet, with what paints a video, is 10,248 bytes and comes when Export is pressed, with See Song's
-renderer (12,890). What writes the file comes when the first file is asked for: 813,271 bytes, the library that See Song's
-own videos are written with. Here, on four processors and no graphics card, a piece of 16 bars at 72 a minute (57 seconds
-of video) took 8 to 10 seconds a file, and each file was 5 to 10 MB.
+shares with other pages. The whole is given above, with the song. The sheet, with what paints a video, is 10,202 bytes and
+comes when Export is pressed, with See Song's renderer (12,890). What writes the file comes when the first file is asked
+for: 813,271 bytes, the library that See Song's own videos are written with. Here, on four processors and no graphics
+card, a piece of 16 bars at 72 a minute (57 seconds of video) took 8 to 10 seconds a file, and each file was 5 to 10 MB.
 
 **Not as tidy as it could be**
 - **Where the browser cannot make a video with sound, there is none.** Nothing is recorded as the piece plays instead:
@@ -204,7 +204,7 @@ of video) took 8 to 10 seconds a file, and each file was 5 to 10 MB.
 | `ensemble-pictures.test.ts` (unit), the owner's logos on the page | six | seven: a video's is the sheet's first tile | it was drawn for that |
 | `rhythm-line.test.ts`, `lanes-parts.test.ts` (unit), a page of lanes | asked for with or without labels | with or without heads | a head has a picture and a name; the page has them as buttons, a video has them drawn |
 
-**New tests.** `test/e2e/ensemble-export.spec.ts`, 34 (one also runs in Firefox and WebKit): the three kinds of video made
+**New tests.** `test/e2e/ensemble-export.spec.ts`, 35 (one also runs in Firefox and WebKit): the three kinds of video made
 and read back, and the sheet. `test/unit/film.test.ts`, 26: what a video shows, and its clock.
 `test/unit/arrangement-resources.test.ts`, 11: the files a piece offers. Nine more in `test/unit/lanes-parts.test.ts`, on
 the page of a video. `test/README.md` says what each looks at, and what the deliberate faults showed.

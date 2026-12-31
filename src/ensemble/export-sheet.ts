@@ -159,8 +159,11 @@ export function openExport({ arr, mixer, pictureOf, secondPress, from, closed }:
         waiting.length = 0;
         making?.stop.abort();
     }
-    /** The browser asks, in its own words, before the page is left with a file half made. */
-    const asked = (e: BeforeUnloadEvent): void => { e.preventDefault(); e.returnValue = ''; };
+    /**
+     * The browser asks, in its own words, before the page is left with a file half made. Not once the sheet is shut: a sheet
+     * that the browser shuts is told of ("close", below) with the next picture it draws, which is late where drawing is slow.
+     */
+    const asked = (e: BeforeUnloadEvent): void => { if (sheet.open) { e.preventDefault(); e.returnValue = ''; } };
 
     halt.addEventListener('click', halted);
     close.addEventListener('click', (e) => {
