@@ -763,8 +763,8 @@ export const PART_NAME_LEAST = 0.75;
  * How the states of a part that are not its music are drawn (the owner, 28 December 2026: waiting, a rest and having
  * finished are different, and "must not modify the source phrase"):
  *   - waiting to come in: a muted ground with fine lines across it, every beat of the wait counted as its bar is
- *     counted, from one up to the number of beats in the bar and never down (the owner, 28 December 2026: "never
- *     count down, its from the start to the bar duration length"), and a mark on the beat it comes in on;
+ *     counted, from one up to the number of beats in the bar and never down (the owner, 28 December 2026), and a
+ *     mark on the beat it comes in on;
  *   - finished: a dimmed, empty ground, darker than any lane's own colour, with nothing written on it. A stave is
  *     drawn in whole bars, so its paper goes on to the end of the bar its part finished in: that stretch is dimmed as
  *     the ground is and is empty too, with no rest in it, since the part's music has none there;

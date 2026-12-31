@@ -15,7 +15,7 @@
 
 import { parsePitch, type PitchDefinition } from '../music/pitch';
 import { STAVE_PAGE, boxOf, cueCount, eventsOf, keyOfTune, layoutOf, lineBandOf, type Rect, type StaveTune } from '../notation/stave-board';
-import { defaultGrid, defaultScaffold } from '../project';
+import { defaultGrid, defaultScaffold } from '../project/defaults';
 import type { BoardResource } from '../project/resources';
 import { lanesStart } from './board-lanes';
 import { BoardError, fileOf, scheduleOf, soundOf, tracksOf, type CompiledBoard } from './compile-board';

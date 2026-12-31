@@ -1819,6 +1819,12 @@
         @media (max-width: 999px) {
             #make-bar-head { grid-column: 1 / -1; justify-self: center; align-items: center; padding-left: 0; border-left: 0; }
         }
+        /* A part of a piece on show (body.has-part, set by index.tsx): its name is in the bar on the stave's page too, which
+           has no other heading in sight. It is whatever a teacher called it, so there may not be room for the whole of it. */
+        body.has-part #make-bar-head { display: flex; flex: 0 1 auto; box-sizing: border-box; min-width: 0; align-self: center; }
+        body.has-part :is(.app-left, #make-bar-head, .make-title) { max-width: 100%; }
+        body.has-part .make-title { overflow: hidden; text-overflow: ellipsis; }
+        body.has-part #stave-title { display: none; }
         /* The note's length, at the start of the tools' side of the bar, with the same line before the tools. */
         #make-bar-length { grid-area: tools; justify-self: start; padding-right: 7px; border-right: 2px solid var(--border); }
         /* The row over the tray holds only what the bar has no room for: with nothing in it, it is not shown. */
@@ -3693,7 +3699,7 @@
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #8f89ee; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #8f89ee; font-size: 0.9rem;">5. Ensemble</strong>
-                Puts a copy of the board's music on the Ensemble page, as one group's part in a piece with other boards. The board here is not changed, and changing it later changes no piece.
+                Puts a copy of the board's music on the Ensemble page, as one group's part in a piece with other boards. The board here is not changed, and changing it later changes no piece. A part opened here from its piece, with Edit, has Update in this button's place: it puts what you changed in that piece.
             </div>
         </div>
         <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">
@@ -3722,7 +3728,7 @@
             </div>
             <div style="background: var(--surface); padding: 12px; border-radius: 6px; border-left: 4px solid #8f89ee; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                 <strong style="display: block; margin-bottom: 5px; color: #8f89ee; font-size: 0.9rem;">5. Ensemble</strong>
-                Puts a copy of the tune on the Ensemble page, as one group's part in a piece with other boards. The tune here is not changed, and changing it later changes no piece.
+                Puts a copy of the tune on the Ensemble page, as one group's part in a piece with other boards. The tune here is not changed, and changing it later changes no piece. A part opened here from its piece, with Edit, has Update in this button's place: it puts what you changed in that piece.
             </div>
         </div>
         <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 15px;">

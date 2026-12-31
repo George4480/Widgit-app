@@ -108,9 +108,8 @@ test.describe('where a page is, and the ways out of it that can be seen @make', 
             await expect(back(page).locator('.ctl-label')).toHaveText(v.back.word);
             await expect(back(page).locator('.ctl-label')).toBeVisible();
             expect(await back(page).evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname + new URL(a.href).hash)).toBe(v.back.to);
-            // Its picture: a Create page's way back has its section's own (the start menu's card for it; the owner,
-            // 23 December 2026: "why are these not the rhythm logo?"), loaded, and not read out. See Song's own way back,
-            // to the menu, has the drawing of a way out.
+            // Its picture: a Create page's way back has its section's own (the start menu's card for it), loaded, and
+            // not read out. See Song's own way back, to the menu, has the drawing of a way out.
             const pictured = await back(page).evaluate((a) => {
                 const img = a.querySelector<HTMLImageElement>('img.pi'), way = a.querySelector('svg.pi use');
                 return { pictures: a.querySelectorAll('.pi').length, file: img ? new URL(img.src).pathname.split('/').pop()!.replace(/-[\w-]+(\.png)$/, '$1') : null, alt: img?.getAttribute('alt') ?? null, loaded: img ? img.complete && img.naturalWidth > 0 : null, wayOut: way?.getAttribute('href') ?? null };

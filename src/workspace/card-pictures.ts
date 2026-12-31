@@ -64,15 +64,30 @@ export const isKnown = (src: string): boolean => drawn.has(src) || found.has(src
  * any of them, so a slow line has all the time it needs, and in seconds that the page was awake.
  */
 const SILENT = 15;
+/**
+ * For how many seconds after that nothing more is asked for. A board may be put beside the cards of several sets, one set
+ * after another: once the line has gone quiet they are all refused together, and not after as long again for each.
+ */
+const GIVEN_UP = 5;
 const askedFor = new Set<AbortController>();
 let silence = 0;
 let clock: ReturnType<typeof setInterval> | undefined;
+function stopCounting(): void {
+    clearInterval(clock);
+    clock = undefined;
+    silence = 0;
+}
+function count(): void {
+    if (++silence >= SILENT) for (const one of askedFor) one.abort();
+    if (silence >= SILENT + GIVEN_UP) stopCounting();
+}
 
 /** The picture at an address, as a data URL; undefined where it is refused, or given up. */
 async function fetched(url: string): Promise<string | undefined> {
+    if (silence >= SILENT) return undefined;
     const mine = new AbortController();
     askedFor.add(mine);
-    clock ??= setInterval(() => { if (++silence >= SILENT) for (const one of askedFor) one.abort(); }, 1000);
+    clock ??= setInterval(count, 1000);
     try {
         silence = 0;
         const response = await fetch(url, { signal: mine.signal });
@@ -88,8 +103,35 @@ async function fetched(url: string): Promise<string | undefined> {
         return undefined;
     } finally {
         askedFor.delete(mine);
-        if (askedFor.size === 0) { clearInterval(clock); clock = undefined; }
+        if (askedFor.size === 0 && silence < SILENT) stopCounting();
     }
+}
+
+/**
+ * The app's bold letters, which a held card's length is written in. A page starts them itself, and they may still be on
+ * their way: a length drawn before they are there is in other letters, and is not the one on the board. Given up as a
+ * picture is; where a network keeps them out, a length is read in the letters there are. Whether they are there.
+ *
+ * They are asked for once for the page, whatever is read by them: boards chosen together wait for them together, and not one
+ * after another for as long again. Where they did not come they are asked for afresh, but not by what was waiting with them.
+ */
+const LETTERS = '700 16px Andika';
+let lettersAsked: Promise<boolean> | undefined;
+/** `then`, once the page has been awake for `n` seconds more: counted as the pictures' silence is. Gives the way to call it off. */
+function afterSeconds(n: number, then: () => void): () => void {
+    let gone = 0;
+    const tick = setInterval(() => { if (++gone >= n) { clearInterval(tick); then(); } }, 1000);
+    return () => clearInterval(tick);
+}
+function letters(): Promise<boolean> {
+    lettersAsked ??= new Promise<boolean>((give) => {
+        const stop = afterSeconds(SILENT, () => give(false));
+        void document.fonts.load(LETTERS).then(() => document.fonts.check(LETTERS), () => false).then((there) => { stop(); give(there); });
+    }).then((there) => {
+        if (!there) afterSeconds(GIVEN_UP, () => { lettersAsked = undefined; });
+        return there;
+    });
+    return lettersAsked;
 }
 
 type Pictures = Map<string, Promise<HTMLImageElement>>;
@@ -331,6 +373,29 @@ export function fetchOthers(set: ResourceSet, bare: boolean): void {
     for (const group of picturesOf(set, bare).slice(1)) for (const { picture } of group()) picture.catch(() => undefined);
 }
 
+/** The colour of the frame round every card of a set (red, green and blue), and where a card made small has it, clear of the length written on it. */
+const FRAMES: Readonly<Record<ResourceSet['id'], readonly number[]>> = {
+    rhythm: [212, 203, 253], syllables: [212, 203, 253], pitch: [255, 206, 166], handsigns: [255, 206, 166], notation: [206, 230, 254], pitches: [212, 240, 225],
+};
+const FRAME: Part = { x: LOOK / 2, y: 2, w: 1, h: 1 };
+/**
+ * The sets of cards, for a board that does not say which it is made of: first the one that has a picture of it, where that
+ * is known, and otherwise those whose frame is most like that of the first that can be a card. It is only where to begin
+ * (learnByLook): a set that is none of the board's costs the time to fetch its pictures.
+ */
+export async function likelySets(pictures: readonly string[]): Promise<readonly ResourceSet[]> {
+    const known = pictures.map(cardOfPicture).find((is) => is !== undefined);
+    let far = (set: ResourceSet): number => (set.cards.some((c) => c.id === known?.card) ? 0 : 1);
+    for (const src of known ? [] : pictures) {
+        const picture = isKnown(src) ? undefined : await decoded(src, '').catch(() => undefined);
+        if (picture?.naturalWidth !== CARD || picture.naturalHeight !== CARD) continue;
+        const { colours } = reader()(picture, FRAME);
+        far = (set) => FRAMES[set.id].reduce((sum, colour, i) => sum + Math.abs(colour - colours[i]), 0);
+        break;
+    }
+    return [...RESOURCE_SETS].sort((a, b) => far(a) - far(b));
+}
+
 /** The pictures of a board that are none of the page's cards, as far as could be found out: none of them sounds. */
 export interface LooksRead {
     /** Those that are a card whose length could not be read. */
@@ -339,6 +404,8 @@ export interface LooksRead {
     readonly unsure: ReadonlySet<string>;
     /** Those that are a card of another page. */
     readonly others: ReadonlySet<string>;
+    /** Whether the lengths were read in the app's own letters: false where a held set's were, and those had not come. */
+    readonly lettered: boolean;
 }
 
 /**
@@ -371,10 +438,12 @@ export async function learnByLook(set: ResourceSet, pictures: Iterable<string>, 
         await breathe();
     }
     let missing = false;
+    const lettersFor = set.timing === 'held' && strange.size > 0 ? letters() : undefined;
     for (const group of picturesOf(set, bare)) {
         if (strange.size === 0) break;
-        const cards: Known[] = [];
-        for (const { is, picture } of group()) {
+        const cards: Known[] = [], asked = group();
+        await lettersFor;
+        for (const { is, picture } of asked) {
             try { cards.push(knownAs(is, await picture, read)); } catch { missing = true; }
             await breathe();
         }
@@ -385,6 +454,6 @@ export async function learnByLook(set: ResourceSet, pictures: Iterable<string>, 
             await breathe();
         }
     }
-    const left = new Set(strange.keys()), none = new Set<string>();
-    return missing ? { unread, unsure: left, others: none } : { unread, unsure: none, others: left };
+    const left = new Set(strange.keys()), none = new Set<string>(), lettered = (await lettersFor) ?? true;
+    return missing ? { unread, unsure: left, others: none, lettered } : { unread, unsure: none, others: left, lettered };
 }

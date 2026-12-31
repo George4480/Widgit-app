@@ -41,10 +41,9 @@
 // from, what is seldom changed is put away until it is asked for, and what the piece can hold grows underneath, in
 // the model.
 //
-// Pictures before words (the owner, 28 December 2026: "Pictures is better than words it's the hole premise of the entire
-// repo"). A button is a picture and one word (pictures.ts, tile). A list or a box has a word or two of its name beside it,
-// and a picture where there is one. What each does in full is its name for a screen reader and what is shown under the
-// pointer, and what is seen of it is always in that name.
+// Pictures before words, as in the whole app. A button is a picture and one word (pictures.ts, tile). A list or a box
+// has a word or two of its name beside it, and a picture where there is one. What each does in full is its name for a
+// screen reader and what is shown under the pointer, and what is seen of it is always in that name.
 //
 // The piece is kept in two ways (src/music/arrangement-file.ts says what a piece's file is). Save gives it to the
 // device as a file of its own, which holds everything the piece is made of: it opens on another device with none of
@@ -52,6 +51,10 @@
 // to another day, has the piece as it was left. Neither is the other: what is kept on the device is this device's only.
 // A piece that another takes the place of (New, Open) is put away and not thrown away: it is kept there too, and Undo
 // brings it back, on another day as well. Where the device will not keep them, the page says so, and asks before it is left.
+//
+// What a part plays is not changed here but where it was made: Edit opens that page, in this tab, with the part's music
+// on it as a board, and Update there brings the part up to date (src/teach/part-open.ts). It is a step like any other. The
+// file the part came from, and any other piece it is in, are as they were.
 //
 // Making its videos is the next stage.
 
@@ -62,22 +65,24 @@ import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../l
 import { Player, type Cue, type TakeOver } from '../exercises/player';
 import { PIECE_FILE_MOST, pieceFileName, readPiece, writePiece } from '../music/arrangement-file';
 import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, lengthOf, levelsOf, plural, tonicOf, type Arrangement, type Hear, type Part, type WhenShorter } from '../music/arrangement';
+import { keyName } from '../music/pitch';
 import { SECTION_PICTURES } from '../hub/section-pictures';
 import { CARD_FILES } from '../workspace/card-art';
-import { PartError, lanesOfPiece, mixerOf, partAt, playFrom, playOn, type Mix, type PartLane, type Playing } from '../teach/arrangement';
+import { PartError, boardOf, lanesOfPiece, madeIn, mixerOf, partAt, playFrom, playOn, type Mix, type PartLane, type Playing } from '../teach/arrangement';
 import { demoArrangement } from '../teach/arrangement-demo';
 import { SENT_KEY, readSent } from '../teach/board-sent';
 import { instrumentFor } from '../teach/instruments';
 import {
     LOUDNESS, NAME_MOST, TIMES, TITLE_MOST, WHEN_WORDS, addPart, beatSaid, countInChoices, duplicatePart, endChoices, fromWords, kindWords, loudnessOf, movePart,
     placementWords, removePart, renamePart, sameLane, setBeat, setCountIn, setEnds, setEntry, setLoudness, setShown, setTempo, setTime, setTimes, setTitle, setTonic,
-    setVoice, setWhenShorter, shownChoices, timeFixedBy, timesChoices, tonalProposals, tonalSaid, tonicChoices, tonicLabel, voiceChoices, type Edit, type Loudness,
+    setVoice, setWhenShorter, partsToAdapt, shownChoices, timeFixedBy, timesChoices, tonalProposals, tonalSaid, tonicChoices, tonicLabel, voiceChoices, type Edit, type Loudness,
 } from '../teach/arrangement-edit';
-import { createOf, type Section } from '../teach/place';
+import { OPEN_KEY, bringBack, cameBack, openedPart, partChanged, readOpen, writeOpen, type PartOpen } from '../teach/part-open';
+import { PART_HASH, SECTION_NAMES, createOf, type Section } from '../teach/place';
 import { cardsOfPiece, frameOf } from './frame';
 import { pictureMarkup, type Picture } from './pictures';
 import { notKeptWords, Pieces, sameAs, type NotKept } from './pieces';
-import { readBoard } from './read-board';
+import { takeEnsembleTab } from '../workspace/ensemble-tab';
 
 /** The parts this page takes in a piece. The arrangement itself takes more; past eight, a lane is too low to read across a room. */
 export const PARTS_MOST = 8;
@@ -169,6 +174,11 @@ function drawing(markup: string): Element {
     made.innerHTML = markup;
     return made.content.firstElementChild!;
 }
+/** Names as they are told: "a"; "a" and "b"; "a", "b" and "c". */
+const listed = (names: readonly string[]): string => {
+    const all = names.map((name) => `"${name}"`);
+    return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
+};
 /** Words for a screen reader alone. */
 const quiet = (text: string): HTMLSpanElement => el('span', { class: 'ens-visually-hidden', text });
 /** What a tile shows: a picture on a card, and one word under it. */
@@ -184,7 +194,7 @@ const wholeName = (word: string, name: string): Record<string, string> => (name 
  * A picture tile, as the app's other pages have them: a picture on a card, and one word under it. `name` is what it does
  * in full, and has the word in it, so that a teacher who says the word they see reaches it.
  */
-function tile(picture: Picture, word: string, name: string, attrs: Readonly<Record<string, string | number | boolean>> = {}): HTMLButtonElement {
+function tile(picture: Picture | { readonly src: string }, word: string, name: string, attrs: Readonly<Record<string, string | number | boolean>> = {}): HTMLButtonElement {
     const { class: cls, ...rest } = attrs;
     return el('button', { type: 'button', class: `ens-tile${cls ? ` ${cls}` : ''}`, ...wholeName(word, name), ...rest }, ...face(picture, el('span', { class: 'ens-word', text: word })));
 }
@@ -334,9 +344,8 @@ const fileBox = el('div', { class: 'ens-group ens-file', role: 'group', 'aria-la
 
 const start = el('section', { class: 'ens-start', 'aria-labelledby': 'ens-start-h' },
     el('h2', { id: 'ens-start-h', text: 'Start a piece' }),
-    // What a board becomes here, and that a piece is not one board of each kind (the owner, 28 December 2026: "What if you
-    // want more than one of these same ones in the lanes"). The ways to where boards are made come last, under what they
-    // are, so that they are not read as the lanes.
+    // What a board becomes here, and that a piece is not one board of each kind: several of its lanes may be of the same
+    // kind. The ways to where boards are made come last, under what they are, so that they are not read as the lanes.
     el('p', { class: 'ens-start-says', text: `A board for each group, up to ${PARTS_MOST}: the same kind or different.` }),
     el('div', { class: 'ens-start-do' }, addFirst, openFirst, example),
     toldAt('start'),
@@ -831,7 +840,7 @@ function headOf(part: Part, index: number, lane: PartLane, band: number, heard: 
     // Opened with the keyboard, the settings take the focus, at their first control: they are at the foot of the page,
     // every other lane's head away by Tab. Escape there brings the focus back to this head. A press of the mouse or a
     // finger leaves the focus on the head: on a phone, a box given the focus would bring the keyboard up over the lanes.
-    pick.addEventListener('click', (e) => { if (!secondPress(e)) choose(id, e.detail === 0 && chosen !== id ? `more:${id}` : `pick:${id}`); });
+    pick.addEventListener('click', (e) => { if (!secondPress(e)) choose(id, e.detail === 0 && chosen !== id ? `edit:${id}` : `pick:${id}`); });
     // With the keyboard, a lane is moved from its head: Alt and an arrow up or down (and from its menu, in its settings).
     pick.addEventListener('keydown', (e) => {
         if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -964,6 +973,59 @@ function listen(to: Hear, focus?: string): void {
     say(hearingWords(arr) ?? allWords(arr));
     render(focus);
     carryOn();
+}
+
+/** Whether it has been told that opening a part loses what the piece could not take of another. */
+let leftTold = false;
+
+/**
+ * Open a part on the page it was made on, in this tab, with its music there as a board. The piece is as it was until
+ * Update is pressed on that page, which comes back here. Where it cannot be opened, why is told and nothing is left.
+ * `focus` is what was pressed.
+ */
+function openPart(id: string, focus: string): void {
+    const here = live(id);
+    if (!here) return;
+    const { name } = here.part;
+    const no = (why: string): void => apply(id, { ok: false, why }, () => '', focus);
+    const made = boardOf(here.part);
+    if (made.ok === false) { no(made.why); return; }
+    // A board on its way into the piece would go with the page.
+    if (readings.length > 0) { no('A board is still being read. Press Edit again in a moment.'); return; }
+    // The piece is what the part comes back to, so it has to be the one on show here then. Another tab may have put another
+    // in its place. What there is to tell of that is told before the page is left: pressed again, the part is opened.
+    if (!pieces.comesBack) {
+        const gone = pieces.keep(true);
+        tell(null);
+        tellNotKept(gone);
+        if (!pieces.comesBack) { no(`"${name}" cannot be opened: this device could not keep the piece, so it would not be here to come back to.`); return; }
+        if (gone.length > 0) { render(focus); return; }
+    }
+    // What was changed in a part that the piece could not take is on that part's page alone, one press of Back from here,
+    // and the part opened next takes its place in the tab.
+    const left = partInTab();
+    if (left?.left && !leftTold) {
+        leftTold = true;
+        no(`What you changed in "${left.name}" is not in the piece, and opening "${name}" now loses it. Your browser's Back goes to its board. To open "${name}" all the same, press Edit again.`);
+        return;
+    }
+    try {
+        sessionStorage.setItem(OPEN_KEY, writeOpen(openedPart(here.arr, here.part, made.board)!));   // a part with a board came from one
+    } catch {
+        no(`"${name}" cannot be opened: this browser has no room to send it.`);
+        return;
+    }
+    pause();
+    location.assign(`/resource-creator-${made.board.set}/${PART_HASH}`);
+}
+
+/** The way to change what a part plays: its section's own picture, and Edit. Off where that page cannot open it: a press says why. */
+function editOf(part: Part): HTMLButtonElement {
+    const id = part.id, section = madeIn(part), key = `edit:${id}`;
+    const button = tile({ src: SECTION_PICTURES[section] }, 'Edit', `Edit "${part.name}" in ${SECTION_NAMES[section]}`, { 'data-key': key });
+    setOff(button, !boardOf(part).ok);
+    button.addEventListener('click', () => openPart(id, key));
+    return button;
 }
 
 /**
@@ -1136,7 +1198,7 @@ function inspectorOf(arr: Arrangement, part: Part, index: number): Node[] {
             el('div', { class: 'ens-insp-who' }, swatch, el('h2', { text: part.name }),
                 // What it is, to be seen. Where it lies is on its lane, for whoever sees that, and is said for whoever does not.
                 el('p', { class: 'ens-kind' }, `${kindWords(part)}${tonal ? `, ${tonal}` : ''}`, quiet(`. ${placementWords(arr, part)}`))),
-            el('div', { class: 'ens-insp-do' }, rest, menuOf(part, index, arr.parts.length), close),
+            el('div', { class: 'ens-insp-do' }, editOf(part), rest, menuOf(part, index, arr.parts.length), close),
         ),
         // Where it lies in the piece, and what is heard of it: what a rehearsal changes.
         el('div', { class: 'ens-insp-fields' },
@@ -1294,15 +1356,25 @@ function shareWindow(): void {
     main.style.setProperty('--controls', `${staysOver(controls) ? controls.offsetHeight : 0}px`);
 }
 
-/** What is told beside a control, where its place is on the page now. */
+/**
+ * What is told beside a control, where its place is on the page now; and that boards for the piece on show are being read,
+ * for as long as they are, whatever else is told and put away meanwhile.
+ */
 function showTold(): void {
+    const set = readingHere(), top = topOf(piece());
+    const line = set?.slow ? readingWords(set) : '';
     for (const place of main.querySelectorAll<HTMLElement>('[data-told]')) {
         const here = told !== null && place.dataset.told === told.where;
-        place.textContent = here ? told.text : '';
-        place.hidden = !here;
+        const words = [here && told.text, place.dataset.told === top && line].filter(Boolean).join(' ');
+        place.textContent = words;
+        place.hidden = words === '';
         place.classList.toggle('refused', here && told.refused);
     }
     shareWindow();
+    if (line !== '' && set !== readingSeen) {
+        readingSeen = set;
+        placeInSight(top);
+    }
     if (told === toldSeen) return;
     toldSeen = told;
     toldInSight();
@@ -1310,9 +1382,12 @@ function showTold(): void {
     if (told !== null && told.where === chosen && staysOver(inspector)) chosenInSight();
 }
 
+/** Where what is not of one part, or of the toolbar, is told: under the bar with the piece's file, or beside the buttons that begin a piece. */
+const topOf = (arr: Arrangement | null): 'file' | 'start' => (arr === null ? 'start' : 'file');
+const placeInSight = (where: string): void => main.querySelector(`[data-told="${CSS.escape(where)}"]`)?.scrollIntoView({ block: 'nearest' });
 /** What is told, brought into sight: under a control at the foot of the window, or under a part's settings, it would be told to nobody. */
 function toldInSight(): void {
-    if (told !== null) main.querySelector(`[data-told="${CSS.escape(told.where)}"]`)?.scrollIntoView({ block: 'nearest' });
+    if (told !== null) placeInSight(told.where);
 }
 
 /**
@@ -1357,8 +1432,9 @@ function render(focus?: string): void {
     work.hidden = arr === null;
     title.hidden = arr === null;
     heading.classList.toggle('ens-visually-hidden', arr !== null);
-    // A piece undone back to nothing can be done again: Undo and Redo stay while there is anything to redo.
-    tools.hidden = arr === null && pieces.undo + pieces.redo === 0;
+    // A piece undone back to nothing can be done again: Undo and Redo stay while there is anything to redo. They are there
+    // too while the first board is being read, once that is told: Undo is what lets go of it.
+    tools.hidden = arr === null && pieces.undo + pieces.redo === 0 && readingHere()?.slow !== true;
     addMore.parentElement!.hidden = arr === null;
     fileBox.hidden = arr === null;
     showOff(undo, redo);
@@ -1425,7 +1501,7 @@ function render(focus?: string): void {
 
         // What is worth knowing of the piece. Where its tunes are not in one key, what may be tried is one press away,
         // and no more than tried: nothing is moved until it is pressed, and it can be undone.
-        const proposals = tonalProposals(arr);
+        const proposals = tonalProposals(arr), toAdapt = partsToAdapt(arr, proposals);
         // First, where it is so, that this device is not keeping the piece: it stands there until it is, or it is saved.
         const notKept = pieces.kept || pieces.onFile ? [] : [el('li', { class: 'ens-not-kept', text: 'This device is not keeping the piece: its storage is full or switched off. Save before you leave.' })];
         morphKids(notes, [...notKept, ...findingsOf(arr).map((f) => {
@@ -1445,6 +1521,15 @@ function render(focus?: string): void {
                     commit(edit.arr, '', { where: 'file', text: `"${moved?.name}" is now ${moved ? tonalSaid(moved) : ''}. Its own music is not changed, and Undo puts it back.`, refused: false }, 'undo');
                 });
                 item.append(' ', button);
+            }
+            // Or a part is changed where it was made, to fit: the third way, beside leaving it as it is. It is one whose own
+            // page has the key for it, which may be the other part.
+            for (const part of toAdapt) {
+                const its = arr.parts.find((p) => p.id === part)!, key = `adapt:${part}`;
+                const adapt = el('button', { type: 'button', class: 'small ens-adapt', 'data-key': key, ...wholeName('', `Edit "${its.name}" in ${SECTION_NAMES[madeIn(its)]}`) },
+                    el('img', { class: 'ens-pic', src: SECTION_PICTURES[madeIn(its)], alt: '', draggable: 'false' }), `Edit "${its.name}"`);
+                adapt.addEventListener('click', () => openPart(part, key));
+                item.append(' ', adapt);
             }
             return item;
         })]);
@@ -1690,7 +1775,7 @@ function step(by: 'Undo' | 'Redo'): void {
  * then, and not of the page: what a press took of something typed, as it went down, is not shown there yet.
  */
 const nothingToDo = new Map<HTMLButtonElement, () => boolean>([
-    [undo, () => pieces.undo === 0],
+    [undo, () => pieces.undo === 0 && readingHere() === undefined],
     [redo, () => pieces.redo === 0],
     [first, () => beat < 0],
     [earlier, () => beat < 0],
@@ -1748,7 +1833,12 @@ pieceSet.addEventListener('click', (e) => {
     if (pieceMore || !over) (over ? pieceSettings : controls).scrollIntoView({ block: 'nearest' });
     toldInSight();
 });
-press(undo, 'There is nothing to undo.', () => step('Undo'));
+/** Undo takes back what was done last. While boards are being read for the piece, that is that they were given. */
+function undoLast(): void {
+    const set = readingHere();
+    if (set) letGoOf(set); else step('Undo');
+}
+press(undo, 'There is nothing to undo.', undoLast);
 press(redo, 'There is nothing to do again.', () => step('Redo'));
 // A key held down presses a button once. Enter held a moment too long would otherwise press whatever the first press
 // gave the focus to: a tonic that is tried gives it to Undo, and the key's repeats would undo it, and then the steps
@@ -1801,8 +1891,8 @@ document.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) {
         e.preventDefault();
-        if (pieces.undo > 0) step('Undo');
-        else say('There is nothing to undo.');
+        if (isOff(undo)) say('There is nothing to undo.');
+        else undoLast();
     } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
         e.preventDefault();
         if (pieces.redo > 0) step('Redo');
@@ -1848,47 +1938,150 @@ fit.addEventListener('click', () => zoom('fit'));
 // ---- Bringing boards in ----
 
 /**
+ * What reads a saved board (read-board.ts), with the project's own readers and what knows a card by its picture: a sixth of
+ * the page's script, and nothing that a piece needs to be opened, played or changed. So it is fetched once the page stands,
+ * and is there by the time a board is chosen, on a page left open after the connection has gone too. (A board of cards needs
+ * its cards' pictures as well, which are fetched for it then.) Undefined where it has not come in SILENT seconds.
+ */
+const SILENT = 15;
+const boardReader = (): Promise<typeof import('./read-board') | undefined> => Promise.race([
+    import('./read-board').catch(() => undefined),
+    new Promise<undefined>((give) => { setTimeout(give, SILENT * 1000); }),
+]);
+window.addEventListener('load', () => { void boardReader(); });
+
+/**
+ * Boards that have been given to the page, until they are read. A board of cards is known by its cards' pictures, which on
+ * a slow line take seconds to come, and the page can be used all the while. So: more boards given to the same piece join
+ * them, and what there is to tell of them all is told once, after whatever has been told meanwhile; they go into the piece
+ * they were given to, and no other that has come on show since; Undo lets go of them (undoLast); and the page is not left
+ * without its being asked (losing).
+ */
+interface Reading {
+    /** The files, in the order they are read in, and which of them is being read. */
+    readonly files: File[];
+    at: number;
+    /** The piece they are for, by its id. */
+    into: string;
+    /** What was told as they were given: it is over with once they are read. */
+    readonly before: Told | null;
+    /** The parts that have been added, by name; what else there is to tell of them; and those whose file did not say its key, with the one they are in here. */
+    readonly added: string[];
+    readonly also: string[];
+    readonly keyless: { readonly name: string; readonly key: string }[];
+    /** Why others were not added; those that were not read, since what reads them could not be fetched; and those whose piece was not on show any more. */
+    readonly not: string[];
+    readonly unread: string[];
+    readonly away: string[];
+    /** Whether they have taken long enough for it to be told that they are being read. */
+    slow: boolean;
+    /** Whether they are over with, read or let go of; and what lets go of them, so that nothing waits for them any more. */
+    over: boolean;
+    readonly stop: () => void;
+}
+/** They are read one set at a time: read together, each would count the room left in the piece before the other had used it. */
+const readings: Reading[] = [];
+/** Those that are for the piece on show; and the one of them that it was last told of, in sight, that it is being read. */
+const readingHere = (): Reading | undefined => readings.find((set) => set.into === pieces.id);
+let readingSeen: Reading | undefined;
+const readingWords = (set: Reading): string => (set.files.length === 1 ? 'Reading the board...' : 'Reading the boards...');
+/** How long they may take before it is told, in thousandths of a second: mostly they are there at once. */
+const SLOW = 700;
+
+/** What there is to tell of a set of boards, in words. */
+function toldOf(set: Reading): string {
+    const keys = new Map<string, string[]>();
+    for (const { name, key } of set.keyless) keys.set(key, [...(keys.get(key) ?? []), name]);
+    const was = (names: readonly string[]): string => (names.length === 1 ? 'was' : 'were');
+    const them = (names: readonly string[]): string => (names.length === 1 ? 'it' : 'them');
+    return [
+        ...set.also,
+        ...[...keys].map(([key, names]) => (names.length === 1 ? `${listed(names)} was saved without its key: here it is in ${key}.` : `${listed(names)} were saved without their key: here they are in ${key}.`)),
+        ...set.not,
+        set.away.length > 0 && `${listed(set.away)} ${was(set.away)} not added: the piece ${set.away.length === 1 ? 'it was' : 'they were'} for is put away.`,
+        set.unread.length > 0 && `${set.unread.length === 1 ? listed(set.unread) : `${set.unread.length} boards`} ${was(set.unread)} not added: a part of this page could not be fetched. Check the connection, load the page again, and add ${them(set.unread)} then.`,
+    ].filter(Boolean).join(' ');
+}
+
+/**
+ * A set of boards is over with, read or let go of: the parts are on show, and what there is to tell is told, under the bar
+ * that Add is in (on a narrow window the toolbar is under the lanes, out of sight from there). What was told before they
+ * were given goes; what has been told since stays, and is told first.
+ */
+function setOver(set: Reading, last = ''): void {
+    set.over = true;
+    readings.splice(readings.indexOf(set), 1);
+    const arr = piece(), words = [toldOf(set), last].filter(Boolean).join(' ');
+    if (arr) loadPictures(arr);
+    if (told === set.before) told = null;
+    else if (told !== null && told.where === 'start' && arr !== null) told = { ...told, where: 'file' };
+    if (words !== '') told = { where: topOf(arr), text: [told?.text, words].filter(Boolean).join(' '), refused: told?.refused === true || set.not.length + set.away.length + set.unread.length > 0 };
+    if (set.added.length > 0 || words !== '') say([...set.added.map((name) => `"${name}" is added.`), words].filter(Boolean).join(' '));
+    render();
+    if (set.added.length > 0) carryOn();
+}
+
+/** Undo, pressed while boards are being read for the piece, lets go of those that are not in it yet, and takes back nothing else. */
+function letGoOf(set: Reading): void {
+    const names = set.files.slice(set.at).map((file) => file.name);
+    set.stop();
+    setOver(set, `${listed(names)} ${names.length === 1 ? 'is' : 'are'} not added.`);
+}
+
+/**
  * Bring each file's board in as a part, in the order the files are given (a file chooser gives them in an order of its
  * own). Each part added is said. What was not added is told, with why, and so is anything else that changed (a piece
  * that takes a tune's time).
  */
-async function bringNow(files: readonly File[]): Promise<void> {
-    const added: string[] = [];
-    const also: string[] = [];
-    const not: string[] = [];
-    for (const file of files) {
-        const full = (): boolean => (piece()?.parts.length ?? 0) >= PARTS_MOST;
+async function readSet(set: Reading): Promise<void> {
+    const away = (): boolean => pieces.id !== set.into;
+    for (; set.at < set.files.length; set.at += 1) {
+        const file = set.files[set.at];
+        const full = (): boolean => !away() && (piece()?.parts.length ?? 0) >= PARTS_MOST;
         const noRoom = `"${file.name}" was not added: this page takes up to ${PARTS_MOST} parts in a piece.`;
+        const saved = await isPieceFile(file);
+        if (set.over) return;
         // A saved piece is not a board. With nothing on the page yet, one given on its own is opened, as Open would
         // open it; otherwise it is left alone and what to do with it is said.
-        if (await isPieceFile(file)) {
-            if (files.length === 1 && piece() === null) { await openNow(file); return; }
-            not.push(`"${file.name}" is a saved piece, not a board. Open it on its own, with Open.`);
+        if (saved) {
+            if (set.files.length > 1 || piece() !== null) { set.not.push(`"${file.name}" is a saved piece, not a board. Open it on its own, with Open.`); continue; }
+            await openNow(file);
+            if (set.over) return;
+            // Boards given as it was being opened are for it.
+            set.into = pieces.id;
             continue;
         }
         // A piece that is full already takes no board: the file is not read as one.
-        if (full()) { not.push(noRoom); continue; }
-        const read = await readBoard(file);
-        if (read.ok === false) { not.push(read.why); continue; }
+        if (full()) { set.not.push(noRoom); continue; }
+        // Not fetched for the first, it is not waited for again for each of the others.
+        const reader = set.unread.length > 0 ? undefined : await boardReader();
+        if (set.over) return;
+        if (!reader) { set.unread.push(file.name); continue; }
+        const read = await reader.readBoard(file).catch((error) => {
+            console.error('A board could not be read:', error);
+            return { ok: false as const, why: `"${file.name}" could not be read.` };
+        });
+        if (set.over) return;
+        if (read.ok === false) { set.not.push(read.why); continue; }
+        if (away()) { set.away.push(file.name); continue; }
         // The room is counted again once the file is read: a copy made while it was being read may have taken the last
         // place, and the part would have been a ninth.
-        if (full()) { not.push(noRoom); continue; }
+        if (full()) { set.not.push(noRoom); continue; }
         const edit = addPart(piece(), read.resource, { file: read.file, on: new Date().toISOString(), pieceId: pieces.id });
-        if (edit.ok === false) { not.push(`"${file.name}" was not added. ${edit.why}`); continue; }
-        added.push(`"${edit.arr.parts[edit.arr.parts.length - 1].name}" is added.`);
-        if (edit.note) also.push(edit.note);
+        if (edit.ok === false) { set.not.push(`"${file.name}" was not added. ${edit.why}`); continue; }
+        const { name } = edit.arr.parts[edit.arr.parts.length - 1];
+        set.added.push(name);
+        if (edit.note) set.also.push(edit.note);
         // What the board holds that a part does not take is said, not left to be missed later.
-        if (read.pictures > 0) also.push(`"${file.name}" has ${read.pictures === 1 ? 'a picture on it that is not played, so it is' : `${read.pictures} pictures on it that are not played, so they are`} no part of its music: a part is the music, shown with its cards, and ${read.pictures === 1 ? 'the picture is' : 'the pictures are'} not in the piece.`);
+        if (read.pictures > 0) set.also.push(`"${file.name}" has ${read.pictures === 1 ? 'a picture on it that is not played, so it is' : `${read.pictures} pictures on it that are not played, so they are`} no part of its music: a part is the music, shown with its cards, and ${read.pictures === 1 ? 'the picture is' : 'the pictures are'} not in the piece.`);
+        if (read.unread > 0) set.also.push(`How long ${read.unread === 1 ? `a card on "${file.name}" is held could not be read, so it is` : `${read.unread} of the cards on "${file.name}" are held could not be read, so they are`} not in the part.`);
+        if (read.keyHere !== undefined) set.keyless.push({ name, key: keyName(read.keyHere) });
+        // What the file says that this version cannot do is not changed for it with nothing said.
+        if (read.keyNot !== undefined) set.also.push(`"${file.name}" was saved in a key this version does not have: here it is in ${keyName(read.keyNot)}.`);
+        if (read.soundHere !== undefined) set.also.push(`"${file.name}" was saved with a sound this version does not have: here its sound is ${read.soundHere}.`);
         pieces.put(edit.arr);
     }
-    const arr = piece();
-    if (arr) loadPictures(arr);
-    const shown = [...also, ...not].join(' ');
-    // Told under the bar that Add is in: on a narrow window the toolbar is under the lanes, out of sight from there.
-    tell(shown === '' ? null : { where: arr ? 'file' : 'start', text: shown, refused: not.length > 0 });
-    say([...added, shown].filter(Boolean).join(' '));
-    render();
-    if (added.length > 0) carryOn();
+    setOver(set);
 }
 
 // ---- A piece's own file ----
@@ -1974,13 +2167,32 @@ fresh.addEventListener('click', (e) => {
     commit(null, 'A new piece: add a board to begin it.', putAway(was, null, 'Undo'));
 });
 
-/**
- * One set of files at a time. A set given while another is still being read waits for it: read together, each would
- * count the room left in the piece before the other had used it, and the two would pass the most a piece takes.
- */
+/** What is being brought in or opened, one after another: boards wait for a piece that is being opened, and the other way round. */
 let bringing: Promise<void> = Promise.resolve();
 function bring(files: readonly File[]): Promise<void> {
-    bringing = bringing.then(() => bringNow(files));
+    const here = readingHere();
+    if (here) {
+        here.files.push(...files);
+        if (here.slow) render();
+        return bringing;
+    }
+    let stop = (): void => {};
+    const stopped = new Promise<void>((resolve) => { stop = resolve; });
+    const set: Reading = { files: [...files], at: 0, into: pieces.id, before: told, added: [], also: [], keyless: [], not: [], unread: [], away: [], slow: false, over: false, stop };
+    readings.push(set);
+    const read = (): Promise<void> => readSet(set).catch((error) => {
+        console.error('The boards could not be read:', error);
+        if (!set.over) letGoOf(set);
+    });
+    bringing = bringing.then(() => (set.over ? undefined : Promise.race([read(), stopped])));
+    // Undo lets go of them from now on.
+    showOff(undo);
+    setTimeout(() => {
+        if (set.over) return;
+        set.slow = true;
+        if (set === readingHere()) say(readingWords(set));
+        render();
+    }, SLOW);
     return bringing;
 }
 
@@ -2021,15 +2233,20 @@ document.addEventListener('drop', (e) => {
 let leaving = false;
 /**
  * What leaving would lose, in the words the page asks with; null where it loses nothing that has not been told: every
- * piece there has been is kept on this device, or is as it was last saved or opened. Then nothing is asked, by the page
- * or by the browser.
+ * piece there has been is kept on this device, or is as it was last saved or opened, and no board is on its way into one.
+ * Then nothing is asked, by the page or by the browser.
  */
 function losing(): string | null {
-    const lost = pieces.losing();
-    if (lost === null) return null;
-    return lost.by === null
-        ? `This device could not keep the piece, and it ${lost.saved ? 'has changed since it was last saved' : 'has not been saved'}. It is lost when you leave. To keep it, stay and press Save.`
-        : `"${lost.title}" is put away, and this device could not keep it. It is lost when you leave. To keep it, stay, press ${lost.by} until it is as you left it, and press Save.`;
+    const lost = pieces.losing(), unread = readings.flatMap((set) => set.files.slice(set.at).map((file) => file.name));
+    const words = [
+        lost !== null && (lost.by === null
+            ? `This device could not keep the piece, and it ${lost.saved ? 'has changed since it was last saved' : 'has not been saved'}. It is lost when you leave. To keep it, stay and press Save.`
+            : `"${lost.title}" is put away, and this device could not keep it. It is lost when you leave. To keep it, stay, press ${lost.by} until it is as you left it, and press Save.`),
+        unread.length > 0 && (unread.length === 1
+            ? `${listed(unread)} is still being read, and is not in the piece yet. It is not added if you leave now.`
+            : `${listed(unread)} are still being read, and are not in the piece yet. They are not added if you leave now.`),
+    ].filter(Boolean);
+    return words.length === 0 ? null : words.join(' ');
 }
 back.addEventListener('click', (e) => {
     const lost = losing();
@@ -2054,14 +2271,27 @@ window.addEventListener('beforeunload', (e) => {
     e.preventDefault();
     e.returnValue = '';
 });
+/**
+ * A piece may be open in two tabs, and be gone on with in one of them. This one, come back to, is loaded again then, to
+ * show what is kept now: changed as it is, there would be two pieces of the one (pieces.ts). Not while it plays, nor where
+ * something would be lost by it: then it is left as it is, and what becomes of the two is told at the next change.
+ */
+function catchUp(): void {
+    if (!playing && pieces.behind && losing() === null) location.reload();
+}
+/** A moment after the page is come back to: a file chosen in the device's own chooser is given as its window shuts, and is to be taken first. */
+const CAUGHT_UP_AFTER = 400;
+const catchUpSoon = (): void => { setTimeout(catchUp, CAUGHT_UP_AFTER); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') catchUpSoon(); });
+window.addEventListener('focus', catchUpSoon);
 // Come back to with the browser's own Back, the page may be just as it was left, and not loaded again. Leaving it is then
-// asked about afresh. And where another page has been at work since (a board sent to Ensemble opens one), this one is loaded
-// again, to show what is kept now: the next change made here would write over that with what this page still has. So it is
-// where a board waits to be taken as a part, which is done as the page loads: the browser stopped the tab it was sent to.
+// asked about afresh, and another page may have been at work since. And where a board waits to be taken as a part, or a part
+// to be brought up to date, it is loaded again for that: the browser stopped the page it was sent to.
 window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
     leaving = false;
-    if (pieces.stale || boardWaits()) location.reload();
+    if (boardWaits() || partSentBack() !== null) location.reload();
+    else catchUp();
 });
 
 // Test builds only: a look at the piece on show (production builds drop this; build.spec checks).
@@ -2145,6 +2375,54 @@ let greeting = '';
     }
 })();
 
+/** What is told of the piece as it was found. */
+const found = told;
+
+/** The part that this tab last opened on its own page, as that page has it; null for none. */
+function partInTab(): PartOpen | null {
+    let text: string | null = null;
+    try { text = sessionStorage.getItem(OPEN_KEY); } catch { /* storage refused: nothing was opened */ }
+    const read = text === null ? null : readOpen(text);
+    return read?.ok ? read.open : null;
+}
+/** The same while it is on its way back from there, waiting to be brought up to date. */
+function partSentBack(): PartOpen | null {
+    const open = partInTab();
+    return open?.back ? open : null;
+}
+/** The part that has just come back: the focus goes to its lane's head, from where its settings open. */
+let cameTo: string | null = null;
+/**
+ * A part that has come back (Update, on its Create page) has the music it has now, once: a step, so Undo gives it back
+ * what it had. It is told under the bar, beside Undo, with whatever there is to know of the part now that there was not
+ * before (that the piece ends before the part does, say). Where the piece on show has not got the part, or has it as another
+ * tab has changed it since, nothing is put in its place. Its board stays in the tab's storage, for whoever goes back to that
+ * page.
+ */
+(() => {
+    const open = partSentBack();
+    if (open === null) return;
+    const was = piece(), edit = bringBack(was, open);
+    try { sessionStorage.setItem(OPEN_KEY, writeOpen(cameBack(open, edit?.ok === true))); } catch { /* it was read from there, and is no longer now */ }
+    // A piece kept here that could not be opened is told first, as it is before a board that was sent (below).
+    const first = told?.refused ? `${told.text} ` : '';
+    const tells = (text: string, refused: boolean): void => { told = { where: topOf(was), text: first + text, refused: refused || first !== '' }; };
+    const back = 'Your browser\'s Back goes to its board.';
+    if (edit === null) {
+        tells(`${partChanged(was, open) === null ? `"${open.name}" is not in this piece any more, so nothing was changed.` : `"${open.name}" has been changed here since it was opened, so it was left as it is.`} ${back}`, true);
+        return;
+    }
+    if (edit.ok === false) { tells(`"${open.name}" is as it was. ${edit.why} ${back}`, true); return; }
+    const part = edit.arr.parts.find((p) => p.id === open.id)!;
+    cameTo = part.id;
+    if (edit.arr === was) { tells(`Nothing in "${part.name}" was changed.`, false); return; }
+    pieces.put(edit.arr);
+    loadPictures(edit.arr);
+    const knew = findingsOf(was!).map((f) => f.message);
+    const news = findingsOf(edit.arr).filter((f) => f.parts.includes(part.id) && !knew.includes(f.message)).map((f) => f.message);
+    tells([`"${part.name}" is as you changed it in ${SECTION_NAMES[madeIn(part)]}.`, edit.note, ...news].filter(Boolean).join(' '), false);
+})();
+
 /** Whether a board sent from a Create page is on the device still. */
 function boardWaits(): boolean {
     try { return localStorage.getItem(SENT_KEY) !== null; } catch { return false; }
@@ -2162,8 +2440,10 @@ function boardWaits(): boolean {
     } catch { /* storage refused: nothing was sent */ }
     if (text === null) return;
     const was = piece();
-    // A piece kept here that could not be opened is told first: this board is not to be taken for what became of it.
-    const first = told?.refused ? `${told.text} ` : '';
+    // A piece kept here that could not be opened is told first: this board is not to be taken for what became of it. So is
+    // a part that has just been brought up to date.
+    const had = told !== null && (told.refused || told !== found) ? told : null;
+    const first = had === null ? '' : `${had.text} `;
     const refuse = (why: string): void => { told = { where: was ? 'file' : 'start', text: `${first}The board from Create was not added${why}`, refused: true }; };
     const read = readSent(text);
     if (read.ok === false) { refuse(`. ${read.why}`); return; }
@@ -2176,10 +2456,13 @@ function boardWaits(): boolean {
     // The teacher's own, a card of another page, or one whose length could not be read.
     const pictures = read.pictures === 0 ? '' : ` ${read.pictures === 1 ? 'A picture on it could not be read as a card, so it is' : `${read.pictures} pictures on it could not be read as cards, so they are`} not in the piece.`;
     told = {
-        where: 'file', refused: first !== '',
+        where: 'file', refused: had?.refused ?? false,
         text: `${first}"${name}" is added: a copy of your board.${edit.note ? ` ${edit.note}` : ''}${pictures}`,
     };
 })();
 say(told?.text ?? greeting);
 render();
+// (Without the page being moved for it: what is told is at the top.)
+if (cameTo !== null) heads.querySelector<HTMLElement>(`[data-key="${CSS.escape(`pick:${cameTo}`)}"]`)?.focus({ preventScroll: true });
+takeEnsembleTab();
 injectVercelAnalytics();

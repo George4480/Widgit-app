@@ -197,7 +197,7 @@ input[type="text"], input[type="number"], select {
 .ens-notes { margin: 0; padding: 0 0 0 1.2em; color: var(--text-muted); display: flex; flex-direction: column; gap: 6px; line-height: 1.4; }
 /* What is offered of a part goes onto as many lines as its name needs: on one, a long name made the page wider than a
    phone, and the part's settings then opened off the screen. */
-.ens-try { margin: 4px 6px 0 0; white-space: normal; overflow-wrap: anywhere; color: var(--text); }
+:is(.ens-try, .ens-adapt) { margin: 4px 6px 0 0; vertical-align: middle; white-space: normal; overflow-wrap: anywhere; color: var(--text); }
 .ens-notes:empty { display: none; }
 
 /* The inspector: the settings of the part chosen, and of no other. It stays at the foot of the window, and over the
@@ -278,6 +278,9 @@ input[type="text"], input[type="number"], select {
    shareWindow), the toolbar goes with the page. */
 @media (min-width: 701px) {
     main.ens-no-room .ens-controls { position: static; scroll-margin-bottom: max(0px, var(--sheet, 0px) - 16px); }
+    /* What the part is goes onto a second line beside its buttons before they go onto one under it, which took the height
+       of a button from the lanes. */
+    .ens-insp-who { flex: 1 1 14em; }
 }
 /* One that is low (a phone on its side) has no room for the lanes beside either at any time. Neither stays over the page
    here: the settings come after the lanes, and are brought into sight as they are opened (page.ts, chosenInSight). (In

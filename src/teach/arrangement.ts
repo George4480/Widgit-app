@@ -10,6 +10,8 @@
 // - `partOf` brings a board's music in as a part. It is a copy: nothing done to the part reaches the board, and the
 //   board is not touched by being read. What the copy's numbers mean is said from what the board was made as, and a
 //   digest of the board's music as it was is kept, so the copy can be told from the board as it is later.
+// - `boardOf` is the same read the other way: a part's music as a board again, for the page it was made on to open. It
+//   is a copy too, or the reason that page cannot have it: nothing is made up for what the page has no card or key for.
 // - `laneOf` is what a part's lane shows: its cards, each on its own beat of the piece, its tune on the stave, or its
 //   rhythm on one line, with what it is played on (asked for by the owner on 29 December 2026). A
 //   part that has not come in yet shows nothing: waiting is not resting (the owner, 28 December 2026: a Shh on each of
@@ -31,11 +33,11 @@ import {
     lengthOf, levelsOf, musicAsPlayed, ownBeats, passesOf, placedEvents, placementOf, scheduleOf, stateAt, timedEvents, validateArrangement, versionOf,
     type Arrangement, type Hear, type Part, type PartMusic, type PartState, type Placement, type Representation, type Tonal,
 } from '../music/arrangement';
-import { frequencyOf, midiOf, type PitchDefinition } from '../music/pitch';
+import { frequencyOf, isKey, midiOf, type PitchDefinition } from '../music/pitch';
 import { shapeOf, type RhythmDefinition } from '../music/rhythm';
 import { lineNoteOf, saidOf, type DrawnRhythm, type LineNote } from '../notation/rhythm-line';
 import { FREE, isBeatsPerBar, keyOfTune, pitchNameOf, staveKeyOf, tuneOf, type DrawnTune, type TuneNote } from '../notation/stave-board';
-import type { BoardResource } from '../project/resources';
+import { resourceProblem, type BoardResource } from '../project/resources';
 import { boardOnStave } from './board-stave';
 import { FRUIT_CARDS } from './cards';
 import { clickHits, tracksSeconds } from './compile';
@@ -43,8 +45,8 @@ import { instrumentFor } from './instruments';
 import { REST_CARD, bellOf, saidCards, type LaneItem, type Lanes } from './lanes';
 import { BELL_CARDS, noteKey } from './pitch-cards';
 import { pitchSoundFor } from './pitch-sounds';
-import { SECTION_OF, type Section } from './place';
-import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, NOTATION_RESOURCES, RESOURCE_SETS, SYLLABLE_RESOURCES, resourceSetFor } from './resource-sets';
+import { SECTION_NAMES, SECTION_OF, type Section } from './place';
+import { CARD_BEATS, CARD_LENGTH, CARD_NOTES, CARD_PITCHES, NOTATION_RESOURCES, RESOURCE_SETS, SYLLABLE_RESOURCES, cardOfEvent, resourceSetFor, type ResourceSet } from './resource-sets';
 
 /** Something about a part that cannot be done, in words a teacher can act on. */
 export class PartError extends Error {
@@ -78,6 +80,9 @@ export function digestOf(resource: BoardResource): string {
     const { kind, set, definition, sound, stave } = resource;
     return `sha256:${toHex(sha256Bytes(new TextEncoder().encode(stable({ kind, set, definition, sound, stave }))))}`;
 }
+
+/** Whether two values say the same, however each was put together. */
+export const alike = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -139,6 +144,58 @@ export function partOf(resource: BoardResource, as: { readonly id: string; reado
 
 /** The most characters a part's name holds (src/music/arrangement.ts): a board's title may be twice as long. */
 const PART_NAME_MOST = 60;
+
+/** A part's music as the board it was made on, for the page that makes such boards to open; or why that page cannot. */
+export type PartBoard =
+    | { readonly ok: true; readonly board: BoardResource }
+    | { readonly ok: false; readonly why: string };
+
+/** The cards (or, for a tune, the stave) of the page a part's board was made on; undefined where the piece does not say, or says one this version has not. */
+const madeWith = ({ from }: Part): ResourceSet | undefined => (from === null ? undefined : resourceSetFor(from.set === 'stave' ? 'notation' : from.set));
+
+/** The section whose Create page a part's board was made on; where the piece does not say, the one that makes music of its kind. */
+export function madeIn(part: Part): Section {
+    const set = madeWith(part);
+    return set ? SECTION_OF[set.id] : part.music.kind === 'rhythm' ? 'rhythm' : part.music.bars ? 'notation' : 'pitch';
+}
+
+/**
+ * A part's music as a board again: what `partOf` was given, read back out of the part, for the page it was made on to
+ * open (`board.set` names the page).
+ *
+ * It is the part's own music, in its own key and at its own tempo, not as this piece plays it; on the sound the part has in the
+ * piece; and, for a tune on the stave, with the colours and names its lane has there. The steady beat is not a part's,
+ * so the board has it, as a new board does. Nothing is made up: where that page has no card for a note, no such key or
+ * no such sound, or there is no such page, the reason is given instead.
+ */
+export function boardOf(part: Part): PartBoard {
+    const cannot = (why: string): PartBoard => ({ ok: false, why });
+    const { music, from, shown } = part;
+    const written = from?.set === 'stave';
+    const set = madeWith(part);
+    if (!set) return cannot(`It is not known which page "${part.name}" was made on.`);
+    // The cards Notation had before its stave: written pitches, with no bars and no key. To open them on the stave
+    // would be to give them both.
+    if (set.id === 'notation' && !written) return cannot(`"${part.name}" was made from stave cards, which no page makes any more. Make it again on Notation's stave, or in Pitch with written note cards.`);
+
+    const { voice } = part.sound;
+    if (!(music.kind === 'rhythm' ? instrumentFor(voice) : pitchSoundFor(voice))) return cannot(`"${part.name}" is played on a sound this version does not have. Choose another for it first.`);
+    const board: BoardResource = {
+        id: 'board', kind: music.kind, set: set.id, definition: clone(music.definition),
+        sound: { ...(music.kind === 'rhythm' ? { instrument: voice } : { sound: voice }), beat: true },
+        ...(written ? { stave: shown.as === 'stave' ? { colours: shown.colours, names: shown.names } : { colours: false, names: true } } : {}),
+    };
+    // What that page can make: a part that came from it can always go back, but a piece's file may have been changed by hand.
+    const page = SECTION_NAMES[SECTION_OF[set.id]];
+    const unfit = (why: string): PartBoard => cannot(`${page} cannot open "${part.name}": ${why}.`);
+    if (resourceProblem(board) !== null || music.bars !== written || (music.kind === 'pitch' && music.tonal !== (written ? 'key' : TONAL_OF_SET[set.id]))) return unfit('its music is not as that page makes it');
+    if (music.kind === 'pitch') {
+        if (written) return tuneOf(music.definition) === null ? unfit('its stave cannot write it') : { ok: true, board };
+        if (!isKey(music.definition.tonic)) return unfit('it is in a key that page does not have');
+    }
+    if (music.definition.events.some((e) => cardOfEvent(set, e) === undefined)) return unfit(`it has no card for one of its ${music.kind === 'rhythm' ? 'rhythms' : 'notes'}`);
+    return { ok: true, board };
+}
 
 // ---- What a part's lane shows ----
 

@@ -611,8 +611,8 @@ describe('the example on a timeline: each part\'s states, drawn as what they are
         expect(fillsOf(timeline(soon, 1), washOf(INK, partHue(BELLS), 0.55))[0].x).toBeCloseTo(bound(d, 2) - (STATES.entry.width * d.g.k) / 2, 9);
     });
 
-    // The owner, 28 December 2026, on a picture of this lane counted "4 3 2 1": "never count down, its from the start to
-    // the bar duration length". A wait is counted as its bar is: one on the bar's first beat, up to the bar's last.
+    // The owner, 28 December 2026, on a picture of this lane counted "4 3 2 1": never down. A wait is counted as its bar
+    // is: one on the bar's first beat, up to the bar's last.
     it.each([[-1, null], [0, 1], [1, 2], [2, 3], [3, 4], [4, null], [6, null]] as const)('waiting, at beat %i: the bar before it comes in is counted up from one, each beat under its own number, and the count on the beat now is the strong one', (beat, strong) => {
         const d = timeline(EXAMPLE, beat);
         const lane = laneRect(d, BELLS);

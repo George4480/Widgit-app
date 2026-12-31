@@ -27,6 +27,7 @@ import { noteTheKeyboard } from '../exercises/keyboard-ring';
 import type { ResourceSet } from '../teach/resource-sets';
 import { printedPage } from '../runtime/paper';
 import type { MakeDoor, MakeResult, MakerShared, OwnMaker } from './make-door';
+import type { PartMaker } from './open-part';
 import { noteSvg } from './note-svg';
 import { openMade } from './open-made';
 import { pitchPractice } from './pitch-practice';
@@ -93,8 +94,18 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
      * music at every tempo and count-in (MAX_TUNE_BEATS), so no tune written is let go.
      */
     const music = (tune: StaveTune): BoardResource | null => (tune.notes.some((n) => n.step !== null)
-        ? staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn })
+        ? staveMusicOf(tune, { title: shared.title(), tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn })
         : null);
+
+    /** The tune written, as the music that goes to the Ensemble page; or why there is none to go. */
+    const tuneNow = (): ReturnType<PartMaker['now']> => {
+        try {
+            const board = music(editor.state.tune);
+            return board ? { ok: true, board, pictures: 0 } : { ok: false, why: NOTHING_YET };
+        } catch (error) {
+            return { ok: false, why: error instanceof BoardError ? error.message : 'This tune cannot be used in a piece as it is.' };
+        }
+    };
 
     // Practise: the tune in one of two views, over the stave. Its rhythm, beat by beat, without its pitches; or its
     // pitches in order, without its rhythm, in the sound its video is made with. The panel's one tile opens the rhythm;
@@ -139,14 +150,10 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     if (send) {
         send.onclick = (e) => {
             if (e.detail > 1) return;                                                           // the rest of a double click sends nothing more
-            try {
-                const board = music(editor.state.tune);
-                if (!board) { refuse(NOTHING_YET); return; }
-                const sent = sendToEnsemble(board, 0);
-                (sent.ok ? say : refuse)(sent.says);
-            } catch (error) {
-                refuse(error instanceof BoardError ? error.message : 'This tune cannot be used in a piece as it is.');
-            }
+            const now = tuneNow();
+            if (now.ok === false) { refuse(now.why); return; }
+            const sent = sendToEnsemble(now.board, 0);
+            (sent.ok ? say : refuse)(sent.says);
         };
     }
 
@@ -292,7 +299,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     const make = async (tune: StaveTune): Promise<void> => {
         // What is wrong with the tune (no note yet, too long) is said beside the button, before anything else happens.
         try {
-            staveMusicOf(tune, { title: set.boardTitle, tempo: shared.audio.tempo });
+            staveMusicOf(tune, { title: shared.title(), tempo: shared.audio.tempo });
         } catch (e) {
             refuse(e instanceof BoardError ? e.message : 'The board could not be made into a video.');
             return;
@@ -305,7 +312,7 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
             await fonts;
             const pictures = picturesOf(tune);
             made = compileStave({
-                title: set.boardTitle, tune, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn,
+                title: shared.title(), tune, tempo: shared.audio.tempo, sound: shared.audio.sound, beat: shared.audio.beat, countIn: shared.audio.countIn,
                 picture: (p) => pictures.get(placeKey(p)) ?? '',
             });
         } catch (e) {
@@ -562,9 +569,20 @@ export async function prepareStave(door: MakeDoor, set: ResourceSet, shared: Mak
     view.classList.add('is-stave');
     root.hidden = false;
     showAudio = shared.wireAudio(own);
+    // A part of a piece that is open here: its tune is on the stave from the start, with nothing to undo.
+    const { part } = shared, tune = part && tuneOf(part.board.definition as PitchDefinition, part.board.stave ?? {});
+    if (tune) {
+        editor = newEditor(tune);
+        shared.hearAs(part.board);
+        showAudio();
+        door.keepMusic(music(tune));
+        refreshHistory();
+    }
     new ResizeObserver(() => { if (fit()) show(false); }).observe(frame);
     fit();
     show(false);
+    if (tune && send) part.on({ now: tuneNow, refuse, say, ensemble: send, video: go, yellow: 'is-go', plain: '' });
+    say(shared.says);
     void fonts.then(() => paint());
     return { ok: true };
 }

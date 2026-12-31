@@ -135,6 +135,40 @@ export function placeOf(variant: string | null): Place {
     };
 }
 
+/** The Ensemble page, where parts are put together in a piece. */
+export const ENSEMBLE = '/ensemble/';
+/**
+ * The name of the tab that the Ensemble page is in, for as long as it is: a board sent from a Create page goes to that tab,
+ * and not to one more for each (src/workspace/ensemble-tab.ts).
+ */
+export const ENSEMBLE_TAB = 'seesong-ensemble';
+
+/**
+ * How the address of a Create page says that a part of a piece is open on it (src/teach/part-open.ts). It says no more
+ * than that: which part, and its music, are in the tab's own storage.
+ */
+export const PART_HASH = '#part';
+
+/**
+ * A Create page with a part of a piece open on it, `name` being what the part is called there. It was opened from its
+ * piece and goes back to it, so that is the way back; the section's activities are no step from here. The page is the
+ * same page otherwise, and its guide is the same guide.
+ */
+export function withPart(place: Place, name: string): Place {
+    return {
+        ...place,
+        title: `${name} — ${place.title}`,
+        back: { href: ENSEMBLE, word: 'Ensemble', says: 'Back to Ensemble', goesTo: 'Ensemble' },
+        across: null,
+        helper: 'Change the part, then press Update.',
+        words: place.words && {
+            ...place.words,
+            // Without its name: the page puts this question's title in as markup, and the name is whatever a teacher typed.
+            startOver: { hint: 'Start this part again', title: '🔄 Start this part again?', message: 'This puts the part back as it came here, or as you last sent it, and clears its video.' },
+        },
+    };
+}
+
 /** What Create is, as the start menu says it under each section's Create door: Notation's is a tune written on the stave. */
 export const CREATE_ABOUT: Readonly<Record<Section, string>> = {
     rhythm: 'Make a board of your own and turn it into a video',

@@ -4,6 +4,152 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble, stage 3, last part: a part is opened where it was made, changed there, and put back when Update is pressed
+
+**Where this comes from:** the owner's brief of 28 December, whose third stage this ends. A part of a piece could be
+moved, repeated, shown and sounded another way, and not one note of it changed: that meant finding its board's file,
+opening it, changing it, saving it, taking the part out and adding the board again.
+
+**Edit, and Update**
+- **Edit** is the first of a part's buttons, under the picture of the section the part was made in: Rhythm, Pitch or
+  Notation. It opens that section's Create page, in the same tab, with the part's music on it: its cards or its notes, its
+  key, its time and tempo, its sound, and what is shown of its notes. There is nothing to undo there.
+- **The page is the part's while it is open.** Its name is over the board, the way back in the bar is to Ensemble, and the
+  one yellow button is **Update**, where Ensemble was. The other kinds of card and the section's activities are put away:
+  they would be steps off this road. All else is the page as it is, its video, its PDF and practice among it. On a phone
+  it opens with Update and the top of its board in the window.
+- **Update puts it back,** in its own place in the piece, as one step that Undo takes back, and goes back there. The line
+  under the bar says so, with what the change did to the piece ("The piece goes on to the end of bar 3: ..."). The part's
+  lane has the focus, Undo is in sight, and no settings lie over the lanes. Until Update is pressed the piece is as it was.
+- **What is the piece's own of the part stays:** its name and its lane, where it comes in, what it does when its music
+  ends, how loud it is. So do the piece's tempo, count-in and steady beat. Where another was chosen on the board, it is
+  said that the piece keeps its own. A sound chosen for the part in the piece stays as well, until another is chosen on
+  the board.
+- **No other part changes, and no other piece.** A copy of the part, and the same board in another place, keep the music
+  they had. The board's saved file is as it was.
+- **Beside what is said of two parts in two keys** there is a third way now, next to Try, which moves a part for this
+  piece, and to leaving it as it is: Edit, with the name of the part whose own page can put it in the other's key.
+
+**Nothing is lost, or changed, without a word**
+
+What is changed in a part and not sent back is in no piece, and goes with the page. So every way out of that page asks.
+
+| Where | What is said or done |
+|---|---|
+| The way back pressed after something was changed | It asks, and says that the piece is as it was. Staying is the answer in Update's colour. Where nothing was changed, it goes |
+| The browser's own Back, or the page loaded again, after something was changed | The browser asks |
+| A project opened over a changed part | It asks first, in the same words. A part that is as its piece has it is let go unasked |
+| The way back pressed on the part's video | The question says where Update is: "stay, press Back, and then Update" |
+| A picture of the teacher's own on the board, or a video made there | They do not go into the piece: Update asks first |
+| Update pressed, and the piece slow to come | "Putting "Bells" back in your piece...", and the page takes no press and no key until it has gone |
+| The part taken out of the piece meanwhile, in another tab | Update says so and adds nothing. The board can go as a new part, under the name the part had |
+| The part changed in the piece meanwhile, in another tab | Update asks, and puts this board in its place only on a yes. Undo in Ensemble brings the other back |
+| The piece could not take the part as it came back | It says so, and that the browser's Back goes to its board. Edit on another part says what that would lose, and goes at a second press. The board's own page asks before it is left |
+| A tune put into a time that the piece cannot have, since another part is written in bars | Update is refused beside the stave, where it can be put right |
+| Nothing changed on the board | "Nothing in "Bells" was changed.", and no step to undo |
+| Update pressed while a card is still being drawn | It says that the board is not ready yet, and sends nothing |
+| A project opened while the part's page is still loading | It is what the page has. The part is let go, and the piece is as it was |
+| The new music has no cards for the way the part was shown, or does not fit where the piece had moved it | It is shown, or sounds, as its board has it, and that is told |
+| A device that could not keep the piece | Edit says so and stays: the piece would not be there to come back to |
+| A part made from stave cards, which no page makes any more, or on a sound this version has not | Edit is off. A press says why, and what to do instead |
+
+- **Start Over** there puts the part back as it came, or as it was last sent, and says so. A project opened there takes the
+  part's place, and the page is an ordinary one again.
+- **A part saved as a file from its page** has its tempo, its sound, its count-in and its key, with no video made there.
+- **The address says only that a part is open** (`#part`). The music waits in the tab's own storage, and goes with the tab.
+- **A Create page with no part open looks and works as it did.** It starts with one script and 3 KB more. What a part's
+  page needs beside (73 KB, most of it what keeps a piece) is fetched only where a part is open. Help says, under
+  Ensemble, where Update is.
+
+**A piece that is open in two tabs**
+- **The tab that is behind is loaded again when it is come back to,** and shows what the other did. It waits while it
+  plays, and while a board is still being read into it.
+- **Changed without that, the two are two pieces from then on.** Neither is written over the other. The page says where
+  the other is: "Another tab has changed this piece too. That one, "...", is put away: press Undo until it is back."
+- **Edit in a tab whose piece another tab has put another in the place of:** the piece is on show on the device again
+  before the page is left, so the part has its piece to come back to.
+- **Use in Ensemble, pressed on a Create page, does not take away a tab in which a part is open.** Ensemble opens in a tab
+  of its own for it, and the part's page stays, with what was changed on it.
+
+**A saved board comes into a piece as it is in its file**
+- **Two faults, both on the live site,** for all five kinds of card. A board's file has music in it only where a video was
+  made of the board, and it is the video's. So a board changed after its video came into a piece by its file with the old
+  music, and nothing said so. One saved before its video was refused as "not a board made from cards", which it was.
+- **The cards on the board are read now,** as its own page reads them when the file is opened there, and what comes in is
+  what that page's Ensemble button would send. It is so for files saved before this too: nothing in a saved file changes.
+- **A file saved with its video on show gives the video's music,** as it did. So does a tune written on the stave, which
+  keeps its music at every change. A file saved on any other view opens on its board, and is read so: one saved while
+  its video was being made is one.
+
+| Where | What is said or done |
+|---|---|
+| A board of bells or hand signs that has had no video: its file does not say its key | It is in the key last chosen on this device, as it would be on its own page, and the page says which: ""Bells" was saved without its key: here it is in C." Several are told of together, by the names of their parts |
+| A key or a sound in the file that this version does not have | The key last chosen here, or the first sound, as on its own page, and that is said: "... was saved in a key this version does not have: here it is in F." |
+| A card whose length cannot be read | It is not in the part. The page says how many there are |
+| The app's letters, which a length is read by, did not come | The board is not added: "How long its cards are held could not be read. Check the connection and add it again." |
+| A picture that is no card | It is no part of the music, which is said as it was of a video |
+| Another page's cards on the board: all of its own taken off since its video, or one of its own before the others | It is the kind that most of its cards are of, as that page's button sends it. The others are pictures that are not played |
+| The cards cannot be fetched, so the pictures cannot be told | The board is not added: "Its cards could not be checked. Check the connection and add it again." A kind that could not be checked ends the looking |
+| The connection has gone quiet, and neither brings them nor fails | They are given up after 15 seconds, once for all that was asked for, the letters among them. It is so on the Create pages too: nothing more is asked for in the five seconds after |
+| It takes more than a moment | "Reading the board...", and the page can be used meanwhile |
+| A JSON file of something else | ""Register.json" is not a See Song project.", and what a part is, once |
+| A project with no music in its file, open at its video: a song's, or a board's saved before 18 December | Refused, as it was. The words are true of both now: "a See Song project with no notes kept in it, so it cannot be a part" |
+
+**While a board is being read, the page can be used, and one rule holds for whatever is pressed**
+- **A board goes into the piece it was given to.** After New piece it is not the first part of the new one: "... was not
+  added: the piece it was for is put away." After New and Undo it is in the piece that is back.
+- **Boards given while others are being read are read with them.** The line that says so stays for as long as it is so.
+  What there is to tell of each is told once, when they are all in, after what was told meanwhile.
+- **Undo lets go of the board that is being read,** says "... is not added.", and takes back nothing else. For the first
+  board of a piece, which has nothing else to take back, Undo and Redo come onto the start page once the reading is
+  told, and go again when it is over.
+- **The page is not left with a board on its way in.** Edit says to wait, and to press it again in a moment. The way back
+  and the browser ask.
+- **The line does not come while a button is held down:** it would move what is under the pointer.
+
+**The Ensemble page starts lighter**
+- It starts with 256,988 bytes of script, where the live site's starts with 275,837. What reads a saved board, with the
+  project's own readers, was fetched before the page could start, for a piece that has no use for it too. It is fetched
+  once the page stands.
+- So it is there by the time a board is chosen, and a page left open still adds a tune, or a board saved with its video on
+  show, after the connection has gone. (A board of cards saved with its board on show needs its cards: below.) Where it
+  could not be fetched, the board is not added. The page says so, and what to do, and the piece is as it was.
+
+**Not as tidy as it could be**
+- An ordinary board on a Create page, loaded again, is lost with nothing asked, as it was. Only a part's page asks.
+- The Ensemble page is loaded again as the part comes back, so Undo has that one step, and not the ones before it.
+- The key of a board of bells is chosen under its video's Audio, as it always was. It goes back with the part.
+- To tell a saved board's pictures, the cards of its kind are fetched: 0.4 to 1.2 MB the first time, with those its lane
+  shows. A board that has had no video does not say of what kind it is, and may fetch two kinds; one that mixes kinds
+  fetches kind after kind until each picture is known. So a board of cards saved with the board on show cannot be added
+  without a connection, where one that had a video could be, with its music.
+- Where Update was pressed and the piece does not come, the page takes no press for ten seconds, and then is one to work
+  on again. Nothing says when that is.
+- Audio changed on a board's video and Back pressed within a quarter of a second: the page's Ensemble button sends the
+  new tempo and key, and its saved file has the old ones. It is older than this, and so it is on the live site.
+- With the keyboard alone a card that came with the part cannot be chosen on the board. With the browser's text at 150%
+  or 200% the words under the Create page's buttons run into each other. In forced colours nothing marks Update as the
+  next step, and the two buttons of a question have no edge. All three are of the Create page as a whole.
+- In a window too narrow for a long name, the end of it is under the pointer only. A finger has no way to it there.
+- With Edit before them, a part's other buttons are one place further to the right. On a phone 390 pixels wide "Move down"
+  now opens right where More was, so a tap on it within 0.4 seconds of the one on More is taken for the second of a double
+  tap, and does nothing. (It was a strip of "Move up" that lay there.)
+- It was tried in one browser, on a computer: no tablet, no phone, no teacher.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts`, a part's buttons, what may be on the page without a picture, and the names a reader is given | seven buttons, five kinds, and no Edit | eight, with Edit first; six; and the names of Edit | Edit is new |
+| `ensemble.spec.ts`, a part opened with the keyboard | the focus on Settings | on Edit | it is the first of them now |
+| `ensemble.spec.ts`, what may be done about two parts in two keys | Try | Try, and Edit beside it, for the part whose page can make the change | as above |
+| `ensemble.spec.ts`, what lies under the second tap of a double tap (three tests), and the first button in line with what is under it (two) | More, Close and Settings where they were | one place further right, and Edit under a finger that taps a lane's head twice: the page is not left | as above. What the page does with a second tap is as it was |
+| `ensemble.spec.ts`, a page brought back by the browser as it was left, where another page has been at work since | loaded again whenever what is kept is another piece | loaded again where the piece on show is still on the device, as it is or put away | a page whose piece is nowhere on the device has the only copy of it |
+| `build.spec.ts`, the Ensemble page's script | under 280,000 bytes | under 260,000, and the reader of boards a script of its own | it is fetched once the page stands |
+| `read-board.test.ts` (unit), a song's project | "… but not a board made from cards or a tune written on the stave, so it has no music to bring in." | "… with no notes kept in it, so it cannot be a part." | a board's video with no music in its file was told the first, and it was not true of it |
+| `read-board.test.ts` (unit), JSON that is not a See Song project | "… could not be opened as a See Song project. Invalid project file. Must be a See Song project. A part is …" | "… is not a See Song project. A part is …" | it said one thing three times |
+| `read-board.test.ts` (unit), what is read of a board | its music, its file, and how many pictures are not played | and how many of its cards could not be read | above |
+
 ## Unreleased — The key is named, and nothing says that do is a pitch; in Pitch's settings do is Movable or Fixed
 
 **Where this comes from:** the owner, 29 December: the app is never to say that do is a pitch. Do is the first note of the
@@ -797,8 +943,8 @@ unless the test says it is coming back. `read-board.test.ts`: a board read gives
 
 ## Unreleased — Resources: an activity opens on its start, with what to do and one button
 
-**Where this comes from:** the owner, 28 December 2026, of "Tap the rhythm" opened at Level 1 on a phone: "it's not
-clean enough of a start point for the user".
+**Where this comes from:** the owner, 28 December 2026, of "Tap the rhythm" opened at Level 1 on a phone: it was not
+a clear enough place to start from.
 
 **What was there.** A level opened on its first round's own screen, with nothing begun: "Round 1 of 4" and
 "Score 0"; four dots that meant nothing yet; the round's cards; a small button with one of four names (Listen, Go,
@@ -1685,7 +1831,7 @@ was seen in the real page before it was mended.
 ## Unreleased — The way back carries its section's own picture
 
 **Where this comes from:** the owner, 23 December 2026, on pictures of a Resources page with a ring round the words
-"Back to Rhythm" in each: "why are these not the rhythm logo?".
+"Back to Rhythm" in each: that they should be Rhythm's own logo.
 
 Each section has a picture of its own, on its card on the start menu: a drum for Rhythm, notes on a stave for
 Notation, three notes rising for Pitch. The way back to a section did not carry it. On a Resources page it was the
@@ -2454,9 +2600,9 @@ marked [visual]); `test/e2e/pitch-make.spec.ts` (the new button in the list of t
 
 ## Unreleased — The lanes: every card's picture has round corners
 
-**Where this comes from:** the owner, 22 December 2026, on a lanes frame with three cards ringed: every one of them
-"would look better everywhere with rounded corners". A card in the lanes was a white card with round corners and,
-inside its white edge, its picture square: the coloured back of a syllable card or a bell came to four hard corners.
+**Where this comes from:** the owner, 22 December 2026, on a lanes frame with three cards ringed: round corners for
+every one of them, everywhere. A card in the lanes was a white card with round corners and, inside its white edge, its
+picture square: the coloured back of a syllable card or a bell came to four hard corners.
 
 - **The picture's corners are round, about the same middle as the card's own.** The card's corner less its white edge:
   6 less 3 pixels of a 360-pixel frame for a card 51 wide, and twice that at 720. So the white edge is as wide round a

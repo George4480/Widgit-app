@@ -27,6 +27,14 @@ export interface SetDoor {
     busy(message: string | null): void;
 }
 
+/** The project being opened here, for as long as its loading lasts (see `openingHere`). */
+let opening: unknown = null;
+/**
+ * The project made on this page that is being opened now, or null: how whoever hears each project that opens tells a
+ * video just made here from another one. (One the person chose meanwhile can open while this one is still loading.)
+ */
+export const openingHere = (): unknown => opening;
+
 /**
  * Hold a made set's two tracks where the Upload view holds a song and load its project. If it cannot be
  * opened, what the Upload view held before is put back, slot by slot and only where the slot still holds this
@@ -40,6 +48,7 @@ export async function openMade(door: SetDoor, project: unknown, tracks: { full: 
     door.hold(tracks.backing);
 
     let failure = '';
+    opening = project;
     try {
         const { outcome, dropped } = await door.load(project);
         // A project the person chose after this one has opened: nothing to say, and nothing of theirs to undo.
@@ -48,6 +57,8 @@ export async function openMade(door: SetDoor, project: unknown, tracks: { full: 
     } catch (err) {
         console.error('Opening a set failed:', err);
         failure = 'The set could not be opened.';
+    } finally {
+        opening = null;
     }
     if (failure) {
         if (door.files.audioVocal === tracks.full) door.files.audioVocal = before.full;

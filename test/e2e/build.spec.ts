@@ -187,7 +187,9 @@ test.describe('production build @build', () => {
         // It reads a saved board and draws lanes: it has no use for the app's own script, a PDF reader or the board maker.
         for (const file of files) expect(file, 'the app\'s code on the Ensemble page').not.toMatch(/resource-creator|pdf|jspdf|jszip|html2canvas|purify|make-board/i);
         const bytes = files.map((f) => fs.statSync(path.join(outDir, f)).size).reduce((a, b) => a + b, 0);
-        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(280_000);
+        // What reads a saved board, with the project's readers, is fetched once the page stands, and is not among them.
+        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(260_000);
+        expect(fs.readdirSync(path.join(outDir, 'assets')).filter((f) => /^read-board-.*\.js$/.test(f)), 'the reader of saved boards, a script of its own').toHaveLength(1);
 
         const { context, external } = await servedContext(browser);
         const page = await context.newPage();

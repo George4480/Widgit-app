@@ -9,10 +9,7 @@
 
 import type { BoardResource } from '../project/resources';
 import { SENT_KEY, writeSent } from '../teach/board-sent';
-
-/** The Ensemble page, and the tab it is opened in: the one tab, however many boards are sent from here. */
-const ENSEMBLE = '/ensemble/';
-const TAB = 'seesong-ensemble';
+import { ENSEMBLE, ENSEMBLE_TAB } from '../teach/place';
 
 /** Whether a board went, and what to tell the teacher: that it has gone, or why it has not. */
 export interface Sent { readonly ok: boolean; readonly says: string }
@@ -27,7 +24,8 @@ export function sendToEnsemble(resource: BoardResource, pictures: number): Sent 
     } catch {
         return { ok: false, says: 'Not sent: this device\'s storage is full or switched off. Save the board, and add it on the Ensemble page.' };
     }
-    const tab = window.open(ENSEMBLE, TAB);
+    // The one tab, however many boards are sent from here: the one that Ensemble is in, if there is one.
+    const tab = window.open(ENSEMBLE, ENSEMBLE_TAB);
     if (tab === null) return { ok: false, says: 'The browser stopped the Ensemble page from opening. Allow this site to open tabs, and press again.' };
     // A tab opened before is loaded again, and takes the board as it loads; some browsers leave it behind this one.
     try { tab.focus(); } catch { /* not ours to bring forward */ }

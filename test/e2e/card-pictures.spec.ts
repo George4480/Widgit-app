@@ -17,6 +17,7 @@ import type { RhythmEvent } from '../../src/music/rhythm';
 import { captureDownload, hook, loadProject, openApp, openFile, saveAll, undoInfo, untilOpened } from './support/app';
 import { holdDecodes, openAudio, setAudio } from './support/audio';
 import { fixtureFile } from './support/fixtures';
+import { byHand, counting, seconds } from './support/seconds';
 import { SENT_KEY } from '../../src/teach/board-sent';
 import { chooseFiles, makePng } from './characterisation/upload-define-helpers';
 import { loadAndWait, saveAnyway } from './migration/helpers';
@@ -1751,16 +1752,6 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
             // The page's seconds, twenty times as fast.
             await page.addInitScript(() => { const every = window.setInterval; window.setInterval = ((what: TimerHandler, ms?: number, ...rest: unknown[]) => every(what, ms === 1000 ? 50 : ms, ...rest)) as typeof window.setInterval; });
         });
-        /** The page's seconds counted out by hand instead: none goes by but where `seconds(n)` lets it. */
-        const byHand = (page: Page) => page.addInitScript(() => {
-            const every = window.setInterval, clear = window.clearInterval, ticks = new Map<number, () => void>();
-            let last = 1e6;
-            window.setInterval = ((what: () => void, ms?: number, ...rest: unknown[]) => { if (ms !== 1000) return every(what, ms, ...rest); ticks.set(++last, what); return last; }) as typeof window.setInterval;
-            window.clearInterval = ((id?: number) => { if (id === undefined || !ticks.delete(id)) clear(id); }) as typeof window.clearInterval;
-            (window as any).seconds = (n: number) => { for (let i = 0; i < n; i++) for (const tick of [...ticks.values()]) tick(); };
-            (window as any).counting = () => ticks.size;
-        });
-        const seconds = (page: Page, n: number) => page.evaluate((n) => (window as any).seconds(n), n);
 
         test('pictures that neither come nor fail are given up, and what waited for them goes on: what could not be checked is said on the board, where it is seen, and the next press makes the video', async ({ page }) => {
             // By hand: on a busy machine they were given up before Video had been pressed, and there was no waiting to see.
@@ -1838,7 +1829,32 @@ test.describe('the pictures of a board\'s cards @card-pictures', () => {
             again.letGo();
             await expect.poll(() => onBoard(page)).toEqual(['beet-bare']);
             await expect(box(page)).not.toBeChecked();
-            await expect.poll(() => page.evaluate(() => (window as any).counting()), 'with nothing asked for, nothing is counted').toBe(0);
+            await expect.poll(() => counting(page), 'with nothing asked for, nothing is counted').toBe(0);
+        });
+
+        test('once given up, nothing more is asked for in the five seconds after, and a press then is told so at once; after them it is asked for again', async ({ page }) => {
+            await byHand(page);
+            const { asked } = await heldBack(page, BARE);   // and never let go
+            await startMaking(page);
+            await put(page, ['Beet']);
+            await label(page).click();
+            await expect.poll(() => asked.length).toBeGreaterThan(0);
+            await seconds(page, 15);
+            await expect(notice(page)).toHaveText(NOT_FETCHED);
+            await page.unroute(BARE);
+            // (By the script, that is. The tray's own pictures are the browser's to fetch.)
+            const again: string[] = [];
+            page.on('request', (request) => { if (BARE.test(request.url()) && request.resourceType() === 'fetch') again.push(request.url()); });
+            await seconds(page, 4);
+            await label(page).click();
+            await expect(notice(page)).toHaveText(NOT_FETCHED);
+            await expect(box(page)).toBeChecked();
+            expect(again, 'nothing is asked for').toEqual([]);
+            await seconds(page, 1);
+            await label(page).click();
+            await expect.poll(() => onBoard(page)).toEqual(['beet-bare']);
+            expect(again.length, 'it is asked for again').toBeGreaterThan(0);
+            await expect.poll(() => counting(page), 'and nothing is counted').toBe(0);
         });
     });
 

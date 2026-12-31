@@ -1063,8 +1063,8 @@ second part, which has to say why a board of bells cannot be shown on the stave.
 
 ## The lanes: every card's picture has round corners: as built (22 December 2026; PR #122, on `main` since 23 December)
 
-**What was asked.** The owner, on a lanes frame with three cards ringed (two syllable cards and a bell): every one of
-these "would look better everywhere with rounded corners".
+**What was asked.** The owner, on a lanes frame with three cards ringed (two syllable cards and a bell): round corners
+for every one of these, everywhere.
 
 **What was there.** A card in the lanes was a white card with round corners. Inside its white edge its picture was
 drawn square, so the coloured back of a syllable card or a bell came to four hard corners inside a round frame.
@@ -1645,20 +1645,18 @@ line, lanes of a height of their own, a ruler, and the names beside it in the pa
 - **Fit, zoom and scroll.** Fitted, the whole piece is as wide as the window and not a pixel wider (a column is
   never narrower than 36 pixels, so a long piece scrolls). The drawing is the window's width however long the piece
   is: what it shows is moved under it as the lanes are scrolled. "To the start" scrolls back to the start.
-- **Each state is drawn as what it is.** Waiting to come in: a muted ground with fine lines across it, every beat
-  of the wait counted, and a mark on the beat the part comes in on. The count goes up, as a bar is counted, and
-  never down: the owner, 28 December, on a picture of a lane counted "4 3 2 1", "never count down, its from the
-  start to the bar duration length". Each beat has its number in its bar, from one on the bar's first beat to the
-  number of beats in the bar: a bar's wait reads "1 2 3 4", two bars read it twice, and a part that comes in on the
-  second beat of the second bar reads "1 2 3 4, 1". The count starts where the bar does: it is not a window of the
-  last few beats, which began part-way through a bar. A piece with no bars is given none: each beat of a wait has its
-  number in the piece (`countOn`).
-  Sounding: its card ringed, or its box lit on the stave. Held: the bar along the card's beats. A rest written in
-  its music: a rest's card, or a rest on the stave. Finished: a dimmed, empty ground, darker than any lane that is
-  playing. A stave is drawn in whole bars, so its paper goes on to the end of the bar its part finished in: that
-  stretch is dimmed as the ground is and is empty, with no rest written, since the part's music has none there.
-  Repeating: a thick line and a thin one where each further time through begins, with which time it is ("2nd",
-  "3rd").
+- **Each state is drawn as what it is.** Waiting to come in: a muted ground with fine lines across it, every beat of the
+  wait counted, and a mark on the beat the part comes in on. The count goes up, as a bar is counted, and never down: the
+  owner, 28 December, on a picture of a lane counted "4 3 2 1". Each beat has its number in its bar, from one on the
+  bar's first beat to the number of beats in the bar: a bar's wait reads "1 2 3 4", two bars read it twice, and a part
+  that comes in on the second beat of the second bar reads "1 2 3 4, 1". The count starts where the bar does: it is not
+  a window of the last few beats, which began part-way through a bar. A piece with no bars is given none: each beat of a
+  wait has its number in the piece (`countOn`). Sounding: its card ringed, or its box lit on the stave. Held: the bar
+  along the card's beats. A rest written in its music: a rest's card, or a rest on the stave. Finished: a dimmed, empty
+  ground, darker than any lane that is playing. A stave is drawn in whole bars, so its paper goes on to the end of the
+  bar its part finished in: that stretch is dimmed as the ground is and is empty, with no rest written, since the part's
+  music has none there. Repeating: a thick line and a thin one where each further time through begins, with which time
+  it is ("2nd", "3rd").
 - **A rest is written only among a part's own beats** (`restsOf`, given the beats that are the part's). The stave
   fills an empty box of a bar with a rest, and groups rests as printed music does. Before a part comes in and after
   it has finished there is nothing to fill, and no rest is grouped across either end: a rest that begins a part
@@ -1960,7 +1958,7 @@ says so as the board is added. On a tune written on the stave there are none to 
 
 **What it is not yet**
 - A part opened where it was made and brought up to date when a teacher asks: the rest of this stage. ("Use in
-  Ensemble" is the next section.)
+  Ensemble" is the next section. The rest is the last part, below.)
 - The videos and printed parts: stage 4.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
@@ -1975,9 +1973,9 @@ would for its video and hands over the music alone (`src/workspace/send-board.ts
 part: where it came from, what it was called, and the digest that tells this copy from the board as it is now are
 what a file gives, less the file's name. The tests hold it to that: a board sent, and the same board saved once its
 video is made and added by hand, are the same music under the same digest, for a rhythm, for bells in a key and for a
-tune. (A tune's file always has the tune that is on the stave. The file of a board of cards has the music of its last
-video, or none where it has had no video. So one that was changed after its video gives another music by its file than by
-its button, and one saved before its video is refused. A reader found that on 29 December. It is the next thing to mend.)
+tune. (That is so of a board with its video made and nothing changed since. One changed after its video gave another music by
+its file than by its button, and one saved before its video was refused. A reader found both on 29 December. They are mended
+in the last part of this stage, below: a saved board is read by the cards on it.)
 
 **Why it waits in the browser's storage.** The brief rules out the address ("never put phrase data, media or
 private asset identifiers in a public URL"). Between two pages of one site that leaves the browser's own storage or
@@ -2134,15 +2132,15 @@ window), and a phone has to scroll.
 
 **What it is not yet**
 - A part opened where it was made, changed, and brought up to date in the piece when a teacher asks: the last part
-  of this stage.
+  of this stage, below.
 - The videos and printed parts: stage 4.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
 
 ## An activity opens on its start (28 December 2026; PR #141, on `main` since 28 December through #143)
 
-**The owner's words**, of "Tap the rhythm" opened at Level 1 on a phone: "it's not clean enough of a start point
-for the user". What changed on the page is listed in `CHANGELOG.md`. This is why it is as it is.
+**What was asked.** The owner, of "Tap the rhythm" opened at Level 1 on a phone: a clearer place to start from. What
+changed on the page is listed in `CHANGELOG.md`. This is why it is as it is.
 
 **What was wrong with it.** A level opened on its first round with nothing begun, so the round's whole furniture
 was on show before any of it meant anything: a round and a score, four dots, cards, a pad. There were two things to
@@ -2578,12 +2576,149 @@ the app opens it. One that has a line is refused there with the reason, and left
 their sounds can be read off one against the other. A single note, and a note of a whole beat or more, stands in the middle
 of its box, as everywhere else in the app; and so does a group that is alone on its beat.
 
-**What it costs.** 9 KB more of script on the Ensemble page (266,551 to 275,837 bytes). The readers of saved boards, about
-55 KB, are fetched with the page and are needed only when a board is brought in. Fetching them then would make the page
-lighter than it is on `main` (254,674). It is the next thing to do for the page's weight.
+**What it costs.** 9 KB more of script on the Ensemble page (266,551 to 275,837 bytes). The next part, below, takes 19 KB off
+it (to 256,988).
 
 **Choices that are the owner's**
 - Whether every beat of every line should begin at one place, single notes too. Then a single note would stand left of the
   middle of its box.
 - Whether a board of fruit characters should begin on the line too.
 - Whether the syllables should stand under the notes as well.
+
+## Ensemble, stage 3, last part: a part opened where it was made (29 December 2026)
+
+What changed is listed in `CHANGELOG.md`. This is why it is as it is.
+
+**The Create page is the editor.** The Ensemble page could have been given cards and a stave of its own. It would then be a
+fourth way to write music, with its own rules for what may follow what, and the first thing in the app like a studio's
+editor. A teacher has made the part once already, on a page they know. So the part goes back to that page, and the page
+is told only three things: what the part is called, where it goes back to, and what leaving would lose.
+
+**One tab, there and back.** A board made for a piece opens the piece beside it, in a tab of its own, since the board is not
+saved anywhere. Here it is the other way about: the piece is kept as it is changed, so its page can be left, and the part
+has one place to go back to. Two tabs would have left the piece on show beside a part being changed, with a second press of
+Edit waiting to be made on it.
+
+**A board again, or not at all.** A part is a board's music read once. `boardOf` reads it back: the same cards, or the same
+tune, in the part's own key and at its own tempo, whatever the piece has moved. What the page has no card, key or sound
+for is refused in words. A part from the stave cards Notation had before its stave is one: opening it on the stave would
+give it a key and bars that it never had.
+
+**What is the board's, and what is the piece's.** `updatePart` holds the line between them, and it is the line that was
+there already: a part is a copy of a board's music, and where it stands in the piece is the piece's. So the notes, the key,
+the sound, and a tune's colours and names come from the board; the name, the lane, the beat it comes in on, what it does
+when it ends, and how loud it is stay. Three things of the piece's own cannot always stay, and each is told where it does
+not: the time, a way of showing it that the new music has no cards for, and the key it was moved to for this piece. A
+sound chosen for the part in the piece is the piece's as well: it stays until another is chosen on the board, as a key
+given for this piece does.
+
+**A key given for this piece stays, until one is chosen on the board.** Moved, the part has two keys: its board's, and
+the one it sounds in here. A teacher who comes back with other notes and the same key has not said anything about the move.
+One who has chosen another key has, and it is the newer choice.
+
+**Known by the piece, the part and the board it was.** An id alone does not tell one part from another. Every example piece
+has the same one, and a part added after another was taken out can be given its id. So what went out says which board the
+part was made from, by its digest, and is taken back only by a part that is still made from it. Each board it has been since
+is remembered with it. Undo on the Ensemble page, then the browser's Back, then Update again is an ordinary thing to do,
+and it finds its part.
+
+**Asked before it goes.** Whether the piece can have the changed part is asked on the Create page, of the piece as the
+device keeps it, by the same rule that will bring it in. The refusal is then told beside the board that can put it right.
+Told on the Ensemble page it would be one page too late.
+
+**Nothing is put in a part's place.** Where the part has gone from the piece, Update adds nothing: a teacher who took it out
+meant to. The board stays where it is, and can go as a new part, by the button that says that.
+
+**It has to be there to come back to.** The piece is what the part goes back into. Edit is refused where the device could
+not keep the piece. Where the device has it only among the ones put away, since another tab has put another piece on
+show, it is put on show again before the page is left; where there is no room for that, Edit is refused.
+
+**What a piece has no use for is not waited for.** The readers of saved projects, with what knows a card by its picture,
+were a sixth of the page's script (51.5 KB), and only a board that is brought in needs them. Fetching them as a board is
+chosen would have been lighter still, and worse: a page left open all day, on a connection that has gone or after the site
+has been brought up to date, would find them missing at the moment they are wanted. So they are fetched once the page
+stands, with nothing pressed. For that, what makes a board's music (`src/teach`) takes what it uses of `src/project` from
+the file that has it. Taken from the folder's index, all the readers came with it.
+
+**A saved board is read by its cards.** A part was the music in a board's file, and that is the music of its last video. For
+a tune on the stave the two are one, since the stave keeps its music at every change. For a board of cards they are not: a
+card put on or taken off since is in the pictures and nowhere else. So a teacher who changed a board, saved it and added it
+to a piece got the board as it had been, and was told nothing. Three ways out were weighed:
+- *Write the board's music into the file at Save.* It would leave every file that exists as it is, and those are what a
+  teacher has. The saved format is See Song's too, and another copy of the music is another thing to be out of step.
+- *Refuse the file, and say why.* It cannot always be told: a card put on since the video looks, in the file, like a photo
+  that was never played.
+- *Read the pictures, as the board's own page does.* It is what is built. One piece of code says which card a tile is and
+  how a board is heard, for both pages, and the tests hold the file and the button to the same music.
+
+**What is on show in the file is what is meant.** A project is opened at the view it was saved at. Saved at its board, it is
+the board that is brought in; at its video, or on the way to one in See Song, the video. Saved on any other view, as in
+the moment its video was being made, it opens on its board, and so it is read. A video's cards can be played in another
+order than they lie in, or more than once, so its cards are never read in place of its music, and one that has no music in
+its file is refused as it was.
+
+**What the file does not say is said.** A board that has had no video says nothing of its key, tempo or sound. Its own page
+gives it the first choices of its Audio panel, and so it is here. The tempo and the sound are in sight in the piece. A key
+is not, and a piece can hold another part in another key, so the page names it. It is not guessed from the cards.
+
+**Without the cards nothing is taken in their place.** Where they cannot be fetched there may be music in the file, and it
+may be another board's worth of it. Whether it is cannot be told, so the board is refused and the reason is the connection.
+A project that is no board of cards is known by its pictures too. A teacher's own are saved in another form than the cards
+are, so nothing is fetched for them. For others of the cards' own form, every kind is looked at before it is refused.
+
+**The kind that most of a board's cards are of.** A file that names no kind is put beside each kind's cards in turn, the
+likeliest first, until every picture is one of a kind's cards. It was the first kind that had any card at all, so one
+card of another kind, lying first, decided for the whole board, and the rest were told as pictures. Now it is the kind
+with the most, as the page that holds the many sends it. A kind that cannot be checked ends the looking. What is still
+unknown may be its cards; and on a line where each request fails after some seconds, every further kind would take as
+long again. A card whose length cannot be read is its kind's card all the same, and no other kind's cards are fetched
+for it.
+
+**What a file says and this version cannot do is said.** A key that the Audio panel does not offer, or a sound that is not
+one of this version's, becomes the page's own choice, as it does on the board's own page. It did so with nothing said. No
+version of the app has written such a file. One from a later version may be one, and the rule is the same as for a key
+that the file does not say: it is named, and not filled in in silence.
+
+**The letters are part of the connection.** How long a card is held is written on it in the app's bold letters, and read
+back by them. Where they do not come, the lengths cannot be read, and a board of bells would come in with only its
+one-beat notes. That is a board spoilt by the line and not by its file, so it is refused whole, with what to do, and the
+same file comes in once the letters are there. They are waited for once, by every board that needs them.
+
+**A board goes into the piece it was given to.** Reading a board's cards can take seconds, and the page is used meanwhile.
+Whatever is pressed then (New piece, Undo, Edit, another board), one rule decides: the board belongs to the piece that was
+on show when it was given. If that piece is put away the board is not added, and that is said. If it is brought back, the
+board goes into it. Undo lets go of the board, as the last thing that was asked for. It is on the page for that even where
+it has nothing else to take back: the start page has no Undo, and shows it while a first board's reading is told. The page
+is not left while one is on its way in: Edit says to wait, and the ways out ask. What there is to tell of the boards is
+told once, when they are all in, so that the next one does not take it away.
+
+**Every way out of a part's page asks.** What is changed there and not sent back is in no piece and in no file. So the
+page's own way back, a project opened over it, the browser's Back and the page loaded again all ask, where something was
+changed and only there. In the page's own question the answer that stays is the main one, in Update's colour: the other
+is the one that loses work. On the part's video, where Update is not in sight, the question says where it is.
+
+**Update shows that it was taken.** The piece's page takes a moment to come, and longer on a slow line. A card put on in
+that moment would be in no piece. So the page says that the part is on its way, and takes no press and no key until it has
+gone. If it is still there after ten seconds, or is come back to as the browser kept it, it is a page to work on again.
+
+**A part that comes back is told under the bar.** What the change did to the piece is in the same line, with Undo in
+sight, and the part's lane has the focus. Its settings are not opened over the lanes: they lay over the very notes that
+say what became of the change, and put Undo out of the window on a phone.
+
+**Edit is offered for the part whose page can make the change.** Of two parts in two keys, one page may not have the
+other's key: bells are made in the keys from B flat to F, and a tune on the stave in five keys of its own. Offering Edit
+for a part that cannot be put in the other's key sent a teacher to a page that could not do what was said.
+
+**Two tabs on one piece: the one that is behind is loaded again.** A piece is kept as it is changed, so a second tab on
+it is a second copy from its first change on. To keep two pages in step as they change is a studio's way, and a great
+deal of machinery for what a teacher does by accident. So a tab that is come back to, after another has gone on, is
+loaded again and shows what is kept. Where it is changed before that, the two are two pieces: the other is put away, the
+page says how to come to it, and neither is written over. A tab at a part's page is not Ensemble's tab any more, so a
+board sent from a Create page opens Ensemble in a tab of its own, and does not take the part's page away.
+
+**What it is not yet**
+- The videos and printed parts: stage 4.
+- What is changed on the Create page is not kept against its being loaded again. No board there is. A part's page asks
+  first now, and an ordinary board's does not. It is worth doing for all of them at once, in the way the piece is kept.
+
+**What was tested** is in `test/README.md` ("The Ensemble page").
