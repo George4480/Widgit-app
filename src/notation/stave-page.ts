@@ -592,13 +592,18 @@ function paintBroken(ctx: Context, broken: SceneBroken): void {
     for (const g of broken.signs) shape(ctx, g.alteration === 0 ? own.natural : g.alteration > 0 ? sh.sharp : sh.flat, g.x, g.y, g.alteration < 0 ? 'evenodd' : 'nonzero', g.size);
 }
 
-/** Draw a scene on `ctx`, whose drawing is in the page's pixels (scale it first for another size), on white. */
-export function paintScene(ctx: Context, scene: Scene): void {
+/**
+ * Draw a scene on `ctx`, whose drawing is in the page's pixels (scale it first for another size): on white, all over the
+ * page; or, where white paper has been `laid` for it already, on that as it is, with whatever shape it has.
+ */
+export function paintScene(ctx: Context, scene: Scene, laid = false): void {
     const P = STAVE_PAGE;
     const sh = shapes();
     ctx.save();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, P.width, P.height);
+    if (!laid) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, P.width, P.height);
+    }
     paintBoxes(ctx, scene.boxes);
 
     ctx.strokeStyle = INK;

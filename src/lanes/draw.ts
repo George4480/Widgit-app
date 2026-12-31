@@ -627,7 +627,7 @@ function drawStave(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace,
     const scene = lane.stage ? stagedScene(whole, look, cutBeats(tune, lane.beats, look)) : whole;
     if (scene.staves.length === 0) return null;
     const right = Math.max(...scene.staves.map((st) => st.right)), lastTop = Math.max(...scene.staves.map((st) => st.top));
-    const paper = drawPaper(ctx, g, area, area.paper, right, lastTop, () => paintScene(ctx, scene));
+    const paper = drawPaper(ctx, g, area, area.paper, right, lastTop, () => paintScene(ctx, scene, true));
     const first = page * g.layout.perPage;
     const last = Math.min(first + g.layout.perPage, lane.beats);
     const stage = lane.stage;

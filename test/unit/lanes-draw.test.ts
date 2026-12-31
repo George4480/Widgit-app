@@ -929,6 +929,8 @@ describe('the stave', () => {
             const sheet = calls.slice(0, st.at).reverse().find((c) => c.name === 'fill' && c.state.fillStyle === '#ffffff')!;
             expect(sheet.path[0].op).toBe('roundRect');
             expectRects([rectOf(sheet.path[0].args)], [paper], `beat ${beat}: the paper`);
+            // On that paper as it is: white ground of the page's own, over it, would fill its round corners.
+            expect(vi.mocked(paintScene).mock.calls[0][2], `beat ${beat}: the paper is laid already`).toBe(true);
             const right = Math.max(...st.scene.staves.map((s) => s.right)), lastTop = Math.max(...st.scene.staves.map((s) => s.top));
             const side = STAVE_PAGE.band.side * STAVE_PAGE.space;
             expect(paper.x).toBeCloseTo(notation.paper!.x, 9);

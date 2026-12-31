@@ -741,8 +741,11 @@ describe('a stave whose part waits, or has finished', () => {
 
     it('waiting: its paper is veiled up to the beat it comes in on, no rest is written there, and no box is lit', () => {
         const d = timeline(LATE, 2);
-        const paper = paperOf(d, TUNE).rect;
+        const { rect: paper, at } = paperOf(d, TUNE);
         expect(fillsOf(d, WAITING, STATES.veil)).toEqual([{ x: paper.x, y: paper.y, width: bound(d, 4) - paper.x, height: paper.height }]);
+        // Inside the paper's own round corners.
+        const veil = d.calls.find((c) => c.name === 'fillRect' && c.state.fillStyle === WAITING && close(c.state.globalAlpha as number, STATES.veil))!;
+        expect((veil.state.clips as unknown[]).at(-1)).toEqual(d.calls[at].path);
         const scene = d.calls.find((c) => c.name === 'paintScene')!.args[0] as Scene;
         expect(scene.rests.filter((r) => r.at < 4)).toEqual([]);
         // Its own rest, on the sixth beat of its music, is the piece's tenth.
