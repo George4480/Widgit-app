@@ -2749,6 +2749,14 @@ other is not loaded again with a name half typed in it, which is there still and
 yes to leaving (there too). A saved piece given to an empty page is read once: read, it is open, and let go of by Undo before
 that, it does not open after all (`ensemble-saved.spec.ts`).
 
+**A fourth was found by the browser stopping.** One run of the browser tests ended with "Page crashed", in the test of a
+part that is open in one tab while another is sent from a Create page. Run again, the test passed 284 times of 285.
+`DEBUG=pw:browser` shows what the browser prints, the addresses it stopped at among it: by the names round them, it was
+letting go of a test tool's hold on a page that was being replaced. The page had been sent for twice, 2 ms apart, and that
+was the app's doing: a tab that is behind asked to be loaded on both of the browser's two signs that it is come back to. A
+test counts what it asks for now (`ensemble-edit.spec.ts`), and failed on the page as it was. The same journey over and
+over, on both builds: 6 stops in 54 before, none in 174 after.
+
 **A beat of several notes.** `test/unit/broken-beats.test.ts` (14) has the rules: what such a tune is, and each thing
 that is refused in one, where it is; that a saved board's music is not one; where its notes fall and how long each
 sounds, and at which pitch, a flat one too; where the piece ends part of the way through one; that it is shown on the
@@ -3200,7 +3208,7 @@ music is not heard here as the file says.
 is not that is refused, and nothing of it taken; and a piece knows its own part by the piece, the part and each board it
 has been since it was opened. A copy beside it is another part, and so is one that has taken the id of a part taken out.
 
-`test/e2e/ensemble-edit.spec.ts` (58 browser tests; the first also runs in Firefox and WebKit) is a teacher's way there
+`test/e2e/ensemble-edit.spec.ts` (59 browser tests; the first also runs in Firefox and WebKit) is a teacher's way there
 and back:
 - each kind of board opens on its own page with its cards or its notes, comes back the same where nothing was changed,
   and with one more where one was added. What is changed there is in the piece once **Update** is pressed, and not before:
@@ -3222,9 +3230,9 @@ and back:
 - a part that comes back is told under the bar, with Undo in sight and the focus on its lane, the last of seven too, on
   a phone held either way; no settings lie over the lanes. With a board that was sent from another page meanwhile, both
   are in the piece, and both are told;
-- a piece open in two tabs: the one that is behind is loaded again when it is come back to, and left as it is where
-  nothing was done elsewhere, while it plays, and with something typed in it that its piece has not been given; changed
-  without that, the two are two pieces, and the page says where
+- a piece open in two tabs: the one that is behind is loaded again, once, when it is come back to, and left as it is
+  where nothing was done elsewhere, while it plays, and with something typed in it that its piece has not been given;
+  changed without that, the two are two pieces, and the page says where
   the other is; Edit in a tab whose piece another has put aside puts it on show again first; a board sent from a Create
   page does not take away the tab in which a part is open; and once the part has come back the tab is Ensemble's again,
   so the next board sent comes to it and no tab more is opened;

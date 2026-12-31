@@ -923,6 +923,19 @@ test.describe('a piece that is open in two tabs @ensemble-edit', () => {
         return other;
     }
 
+    test('come back to, a tab that is behind asks to be loaded again once, though the browser says twice that it was come back to', async ({ page }) => {
+        await ensemble(page);
+        const other = await second(page);
+        await type(tempo(page), '96');
+        await expect.poll(async () => (await kept(page))!.tempo).toBe(96);
+        // Asked twice, the browser drops the first request and sends another.
+        const asked: string[] = [];
+        other.on('request', (request) => { if (request.isNavigationRequest()) asked.push(new URL(request.url()).pathname); });
+        await Promise.all([other.waitForEvent('load'), comeBackTo(other)]);
+        await atEnsemble(other);
+        await expect(tempo(other)).toHaveValue('96');
+        expect(asked).toEqual([ENSEMBLE]);
+    });
     test('the tab that is behind is loaded again when it is come back to, and shows what the other did', async ({ page }) => {
         await ensemble(page);
         const other = await second(page);

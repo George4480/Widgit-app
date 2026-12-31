@@ -2339,7 +2339,9 @@ function catchUp(): void {
 const exportOpen = (): boolean => document.querySelector('dialog.ens-export') !== null;
 /** A moment after the page is come back to: a file chosen in the device's own chooser is given as its window shuts, and is to be taken first. */
 const CAUGHT_UP_AFTER = 400;
-const catchUpSoon = (): void => { setTimeout(catchUp, CAUGHT_UP_AFTER); };
+let soon = 0;
+/** Once, after the last: the browser says twice that a page is come back to (in sight, and with the focus), and one that asks twice to be loaded is sent for twice. */
+const catchUpSoon = (): void => { clearTimeout(soon); soon = window.setTimeout(catchUp, CAUGHT_UP_AFTER); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') catchUpSoon(); });
 window.addEventListener('focus', catchUpSoon);
 // Come back to with the browser's own Back, the page may be just as it was left, and not loaded again. Leaving it is then
