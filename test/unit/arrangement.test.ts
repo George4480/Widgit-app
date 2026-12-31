@@ -63,10 +63,10 @@ describe('an arrangement is checked whole, as a file found on a disk has to be',
         expect(said(null)).toEqual([': An arrangement is an object.']);
         expect(said([])).toEqual([': An arrangement is an object.']);
         expect(() => parseArrangement({})).toThrow(ArrangementError);
-        const all = said({ version: 3, id: 'Not A Name', title: ' ', tempo: 39, countIn: 9, time: 0, beat: 'yes', parts: [], lanes: 3 });
+        const all = said({ version: 4, id: 'Not A Name', title: ' ', tempo: 39, countIn: 9, time: 0, beat: 'yes', parts: [], lanes: 3 });
         expect(all).toEqual([
             'lanes: is not a part of an arrangement.',
-            'version: must be a whole number from 1 to 2.',
+            'version: must be a whole number from 1 to 3.',
             'id: must be lower-case words joined by hyphens, up to 64 characters.',
             'title: must be some words, up to 120 characters.',
             'tempo: must be a whole number of beats a minute from 40 to 160.',
@@ -164,7 +164,7 @@ describe('an arrangement is checked whole, as a file found on a disk has to be',
     it('a rhythm may be on one line, in a piece of the second version: a tune may not, and a piece of the first version has none', () => {
         const onLine = (a: Loose, i = 0) => { a.version = 2; a.parts[i].shown = { as: 'line' }; };
         expect(said(spoiled((a) => onLine(a)))).toEqual([]);
-        for (const version of [0, 3, 1.5, '1', null, undefined]) expect(said(spoiled((a) => { a.version = version; })), String(version)).toEqual(['version: must be a whole number from 1 to 2.']);
+        for (const version of [0, 4, 1.5, '1', null, undefined]) expect(said(spoiled((a) => { a.version = version; })), String(version)).toEqual(['version: must be a whole number from 1 to 3.']);
         expect(said(spoiled((a) => { onLine(a); a.version = 1; }))).toEqual(['parts[0].shown: is one line, which a piece of version 1 has not: it is a piece of version 2.']);
         expect(said(spoiled((a) => onLine(a, 1)))).toEqual(['parts[1].shown: cannot be one line: a tune has pitches, which a line has no places for.']);
         expect(said(spoiled((a) => { onLine(a); a.parts[0].shown.names = true; }))).toEqual(['parts[0].shown.names: is not a part of a line.']);
@@ -173,8 +173,8 @@ describe('an arrangement is checked whole, as a file found on a disk has to be',
     });
 
     it('a piece says the first version that has everything in it', () => {
-        expect([versionOf(BAND), versionOf({ parts: [{ shown: { as: 'cards', set: 'syllables' } }, { shown: { as: 'line' } }] }), versionOf({ parts: [] })]).toEqual([1, 2, 1]);
-        expect(ARRANGEMENT_VERSION).toBe(2);
+        expect([versionOf(BAND), versionOf({ parts: [BAND.parts[1], { ...BAND.parts[0], shown: { as: 'line' } }] }), versionOf({ parts: [] })]).toEqual([1, 2, 1]);
+        expect(ARRANGEMENT_VERSION).toBe(3);
     });
 
     it('where a part was brought from is kept whole, or is null', () => {

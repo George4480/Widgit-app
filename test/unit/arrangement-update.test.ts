@@ -13,6 +13,7 @@ import { tuneOf } from '../../src/notation/stave-board';
 import { resourceProblem, type BoardResource } from '../../src/project/resources';
 import { boardOf, digestOf, laneOf, madeIn, partOf } from '../../src/teach/arrangement';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
+import { songArrangement } from '../../src/teach/arrangement-song';
 import {
     addPart, duplicatePart, partsToAdapt, renamePart, setEnds, setEntry, setLoudness, setShown, setTimes, setTonic, setVoice, setWhenShorter, tonalProposals, updatePart, type Edit,
 } from '../../src/teach/arrangement-edit';
@@ -147,6 +148,14 @@ describe('a part as the board it was made on', () => {
         const unknown = (board: BoardResource) => madeIn({ ...partOf(board, { id: 'part-1', name: 'X' }), from: null });
         expect([DRUM, BELLS, OLD_STAVE, TUNE].map(unknown)).toEqual(['rhythm', 'pitch', 'pitch', 'notation']);
         expect(madeIn({ ...partOf(BELLS, { id: 'part-1', name: 'X' }), from: { ...partOf(BELLS, { id: 'part-1', name: 'X' }).from!, set: 'kazoos' } })).toBe('pitch');
+    });
+
+    it('a tune with beats of several notes is no board: no page writes one, and no saved board holds one', () => {
+        const melody = songArrangement('song').parts[0];
+        expect(noBoard(melody)).toBe('"Melody" has beats of several notes, which no page here can write yet.');
+        // Whichever page it says it came from: it is its music that no page writes.
+        expect(noBoard({ ...melody, from: { set: 'stave', title: 'Melody', digest: '0' } })).toBe('"Melody" has beats of several notes, which no page here can write yet.');
+        expect(madeIn(melody)).toBe('notation');
     });
 
     it('nothing is made up for what a page cannot have: each is said', () => {

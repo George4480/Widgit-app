@@ -35,6 +35,7 @@
 
 import { LINE, lineScene, paintLine, together, type DrawnRhythm, type Together } from '../notation/rhythm-line';
 import { FREE, STAVE_PAGE, boxOf, cutOf, keyOfTune, staveTop, type DrawnTune, type OwnBeats } from '../notation/stave-board';
+import { brokenRhythmOf, topOfFirst, withBrokenBeats } from '../notation/stave-broken';
 import { HOLD, NOTE, paintLitBox, paintScene, sceneUpTo, staveScene, type Scene, type SceneHead } from '../notation/stave-page';
 import { drawContentMask, type ResolvedMaskMode } from '../scaffold';
 import { REST_CARD, type LaneItem, type Lanes } from '../teach/lanes';
@@ -554,8 +555,8 @@ function tie(ctx: CanvasRenderingContext2D, a: Rect | null, b: Rect | null, opac
  * What page `page` of the lanes shows of the tune's stave: its lines as Notation draws them at the lanes' spacing, up to
  * the end of the tune's last bar (a line after it is not drawn, and the last line stops at the bar's end).
  */
-export function laneScene(tune: DrawnTune, g: LanesGrid, page: number, beats: number, own?: OwnBeats): Scene {
-    return sceneUpTo(staveScene(tune, page, {}, g.layout, own), beats);
+export function laneScene(tune: DrawnTune, g: LanesGrid, page: number, beats: number, own?: OwnBeats, alike?: Together): Scene {
+    return sceneUpTo(withBrokenBeats(staveScene(tune, page, {}, g.layout, own), tune, alike), beats);
 }
 
 /**
@@ -563,7 +564,8 @@ export function laneScene(tune: DrawnTune, g: LanesGrid, page: number, beats: nu
  * from cutBeats). A note is drawn up to its first beat whose picture is hidden: no head of it from there on, no tie to
  * one, and the bar along its beats stops before it. What stands in a hidden box is not drawn under its cover, since a
  * stem, a ledger line and a whole bar's rest reach past what a cover hides: so a rest silent through a hidden beat is
- * not drawn. Where a beat's word is hidden, the pitch written under its note is not drawn.
+ * not drawn. Where a beat's word is hidden, the pitch written under its note is not drawn. (A beat of several notes is
+ * whole inside its box, so its cover hides all of it. Only a piece has such a tune, and a piece hides nothing.)
  */
 export function stagedScene(scene: Scene, look: (beat: number) => Hides, cut: readonly number[]): Scene {
     const upTo = (b: number) => cut[b] ?? Infinity;
@@ -617,11 +619,11 @@ function drawPaper(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace,
  * The stave: the page's lines on white paper, what a stage hides covered (a beat's box, and the pitch under it), and
  * the beat now's box lit. It gives back the paper it drew, or null where this page has none.
  */
-function drawStave(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace, tune: DrawnTune, lane: LaneLook, page: number): Rect | null {
+function drawStave(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace, tune: DrawnTune, lane: LaneLook, page: number, alike?: Together): Rect | null {
     if (!area.paper) return null;
     const k = g.k, sc = g.scale;
     const look = (b: number): Hides => lookAt(lane.stage, b);
-    const whole = laneScene(tune, g, page, lane.beats, lane.own);
+    const whole = laneScene(tune, g, page, lane.beats, lane.own, alike);
     const scene = lane.stage ? stagedScene(whole, look, cutBeats(tune, lane.beats, look)) : whole;
     if (scene.staves.length === 0) return null;
     const right = Math.max(...scene.staves.map((st) => st.right)), lastTop = Math.max(...scene.staves.map((st) => st.top));
@@ -695,9 +697,6 @@ function drawPlays(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace,
 }
 
 // ---- One piece, several parts ----
-
-/** How far down a frame the heads of a rhythm on a line begin, in the lane at `area`: what stands on a beat's edge there ends over them. */
-export const lineHeadsTop = (g: LanesGrid, area: LanePlace): number => area.origin.y + (staveTop(0) + (LINE.y - NOTE.head.ry) * S) * g.scale;
 
 /** A lane of a piece of several parts: one part, under its own name. */
 export interface PartsLane {
@@ -844,6 +843,30 @@ export const partsGeometryOf = (w: number, h: number, f: Pick<PartsFrame, 'time'
 const inVideo = (g: PartsGeometry): boolean => g.ruler === 0;
 
 /**
+ * What the rhythms on a line, and the broken beats of the tunes, have in common in a frame. They are drawn alike: their
+ * heads are one size, and a beat that two of them divide begins at one place in both. (A sound that is a beat or more is in
+ * the middle of its box, as a note on the stave is.)
+ */
+const alikeOf = (lanes: readonly PartsLane[]): Together => together(lanes.flatMap((l) => {
+    const rhythm = l.content?.as === 'line' ? l.content.rhythm : l.content?.as === 'stave' ? brokenRhythmOf(l.content.tune) : null;
+    return rhythm ? [rhythm] : [];
+}));
+
+/**
+ * How far down a timeline what a part begins with is written, where that is close to the edge of the beat it comes in on:
+ * what stands on that edge, as the part's handle does, ends over it. A rhythm on a line has all its heads at one height. A
+ * tune on the stave has something there where it begins with a beat of several notes. Null for any other part: a note of a
+ * beat or more is in the middle of its box, and a card has room at its sides.
+ */
+export function topAtEntry(g: PartsGeometry, f: PartsFrame, index: number): number | null {
+    const { content, beats, from } = f.lanes[index];
+    const top = content?.as === 'line' ? staveTop(0) + (LINE.y - NOTE.head.ry) * S
+        : content?.as === 'stave' ? topOfFirst(laneScene(content.tune, g, 0, beats, undefined, alikeOf(f.lanes)), from)
+            : null;
+    return top === null ? null : g.areas[index].origin.y + top * g.scale;
+}
+
+/**
  * Draw a frame `w` by `h` pixels of a piece of several parts: a lane for each part, every beat of the piece a column
  * down them all. Each lane is drawn as a tune's lanes are (the same cards, stave, ties and faded past), or as a rhythm on
  * one line with what plays it under it, and shows its own music; what is not its music is drawn as what it is (STATES): the wait before it comes in, the empty lane after
@@ -866,9 +889,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f
     const now = f.over ? Infinity : f.beat >= 0 ? Math.min(f.beat, f.beats - 1) : -1;
     // The lit box is one look down the frame: the sheet's over colours where any stave among the lanes has them.
     const colours = f.lanes.some((l) => l.content?.as === 'stave' && l.content.tune.colours);
-    // The rhythms on a line are drawn alike: their heads are one size, and a beat that two of them divide begins at one
-    // place in both. (A sound that is a beat or more is in the middle of its box, as a note on the stave is.)
-    const alike = together(f.lanes.flatMap((l) => (l.content?.as === 'line' ? [l.content.rhythm] : [])));
+    const alike = alikeOf(f.lanes);
     ctx.save();
     ctx.fillStyle = f.background;
     ctx.fillRect(0, 0, w, h);
@@ -890,7 +911,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f
             ...(lane.content?.as === 'cards' && lane.content.corner ? { corner: lane.content.corner } : {}),
         };
         let paper: Rect | null = null, heads: readonly SceneHead[] = [];
-        if (lane.content?.as === 'stave') paper = drawStave(ctx, g, area, lane.content.tune, look, page);
+        if (lane.content?.as === 'stave') paper = drawStave(ctx, g, area, lane.content.tune, look, page, alike);
         else if (lane.content?.as === 'line') ({ paper, heads } = drawLine(ctx, g, area, lane.content.rhythm, look, page, alike) ?? { paper, heads });
         else if (lane.content?.as === 'cards') drawCards(ctx, g, area, lane.content.items, look, page, lane.content.lengths);
         drawMarks(ctx, g, area, lane, f.background, view, now, paper, heads);

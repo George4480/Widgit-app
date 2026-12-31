@@ -2671,11 +2671,63 @@ Nothing is made into a video yet, so nothing here tests that. What is worth trus
 change to a piece, as a step; the example piece, beat by beat. The browser tests then check that the page shows it,
 says it, and keeps every lane's beats under the same numbers.
 
-The piece most of these run on is the example an empty page offers (`src/teach/arrangement-demo.ts`), which is the
-fixture the owner set (28 December 2026): eight beats in two bars of four; a drum's four beats repeat exactly once;
-fruit finish after beat four; bells wait until beat five; a tune's note struck on beat four is held over the bar line.
+The piece most of these run on was the example an empty page offered until 31 December 2026
+(`src/teach/arrangement-demo.ts`), and is the fixture the owner set (28 December 2026): eight beats in two bars of four; a
+drum's four beats repeat exactly once; fruit finish after beat four; bells wait until beat five; a tune's note struck on
+beat four is held over the bar line. The tests open it by the Example tile, as before: their `example` helper first calls
+the test hook's `fixture`, which tells the page that the tile opens this piece. A built page has no hook, and `build.spec.ts`
+checks that it has no such piece either.
 
-`test/unit/lanes-parts.test.ts` (168 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
+**The example a teacher is offered is a song** (`src/teach/arrangement-song.ts`): "Mama don't allow", sixteen bars of
+four at 72, for five groups. `test/unit/arrangement-song.test.ts` (20) holds what it is: the model takes it; its melody
+is the one that is sung, beside a second writing-out of it beat by beat; the boards of its other four parts are the
+boards Create makes from the same cards and notes; its tunes are all in C, so nothing is found against it and no key is
+offered; where each part lies (the melody, its long notes and the chords twice, the claps in the first verse, the stamps
+in the second); what each is doing in state, in words and in sound (each note of the melody on its own quarter of the
+beat, one held over a beat struck once; two claps in bars two, four and eight and nowhere else, never in a beat that is
+sung in; the melody louder than all the other parts together in the beats it sounds in, but for the short last note of
+two lines; sixty-eight clicks); what its lanes hold; that its file reads back as it was written; and that the tests'
+piece is as it was. Seventeen browser tests in `ensemble.spec.ts` ("the example is a song") are run on what the tile opens
+with no hook called: the five groups by name, the tempo, the length and what is told; beat by beat to the second verse;
+that it is given whole to be heard, a count-in and sixty-four beats, five sixths of a second apart; that it is drawn no
+smaller than its semiquavers can be told apart at, and smaller once the melody is taken out; that the melody's settings
+offer the stave and no cards, and that heard alone it sounds in the beats it sings in and is silent in the others; on
+phones 390 and 320 wide, no sideways scroll and each lane's name whole on one line; and saved, then opened on an empty
+page, the same piece. Nine of them look under the handle of the part that is chosen, in a picture with three dots to a
+pixel: the melody's, on a computer and on a phone, at four sizes and with a pointer on it, hides no part of its first note
+and is pressed over the whole height of its lane; nor does the handle of a tune that begins, as small as it goes, with a
+low note, a high one, a dotted quaver, a flat, a sharp or a short rest hide any of that, though each has something there
+for one as tall as the lane to hide; and one that begins with a crotchet has a handle as tall as its lane.
+
+**A beat of several notes.** `test/unit/broken-beats.test.ts` (14) has the rules: what such a tune is, and each thing
+that is refused in one, where it is; that a saved board's music is not one; where its notes fall and how long each
+sounds, and at which pitch, a flat one too; where the piece ends part of the way through one; that it is shown on the
+stave and by no cards, and what is said of it; its tonic put somewhere else; and which kind of piece holds one.
+`test/unit/stave-broken.test.ts` (46) has the drawing. Four tunes, the song's melody among them and three made to be
+hard (flats, naturals and sharps on neighbours; silences on every quarter; the highest and the lowest notes together),
+are drawn in boxes 58, 74, 112 and 190 wide, and of every beat it is asked that all of it is inside its box and none of
+it on anything else. Then what each beat is written as; which heads the beams join; stems, flags and dots; ties, over
+the end of a page too; which notes a flat, a natural or a sharp stands before, in three keys; the pitches under the
+notes; and what is painted. Both use `test/unit/broken-tunes.ts`, which writes such a tune as text. That the page's
+lanes have it is `lanes-parts.test.ts`'s.
+
+**Faults put in one at a time.** Forty-two in the rules, the drawing and the song: thirty-eight were caught at first,
+and four got through (a tune's broken beats not counted in how long it runs, a note that needs two flats written with
+one, a beam out of the foot of the box, a flat that lasts for the rest of the tune), each caught by a check added for
+it. Then five in the lanes and the balance: two were caught and three got through, all three the link between this
+drawing and the page's lanes, without which the melody would have gone from the page with every test passing.
+`lanes-parts.test.ts` holds that now (two tests: what is on the melody's lane, counted; and that a tune and a rhythm on
+a line divide a beat at one place). The first form of the second of those passed with two of the faults in, since it
+measured across two pictures with different key signatures; it measures from the middle of the beat's own box. And seven
+in the page (three ways of being drawn smaller than it can be read, Smaller not saying that it has nothing left to do,
+what is told leaving the melody out, the song without its melody, and the melody silent): all seven were caught by the
+song's browser tests. Then twenty in where a handle ends (the height of a flat, a natural, a sharp or a rest left out; the
+last of the beat taken for the first; the piece's first beat for the part's; a handle over the first note, as it was; one
+pressed over half its lane). The twelve run on the unit tests were caught. Of the eight run on the browser's, three got
+through at first: the short rest, the sharp, and a tune that begins with a crotchet. The first two were too thin to be
+seen in a picture with one dot to a pixel, and nothing asked about the third. All eight are caught now.
+
+`test/unit/lanes-parts.test.ts` (173 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
 draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
 lanes' own tests):
 
@@ -2698,6 +2750,7 @@ lanes' own tests):
 | A card's length | On the cards that carry it in a corner (Notation's), at the top right; on the others, where it was |
 | Colours | The four lane colours start again at the fifth lane; the lit box is the sheet's over colours where a stave has its notes in colours |
 | A rhythm on one line | A group of its own (14 tests; the owner, 29 December 2026): its paper and its columns are the stave's; its box is lit as a stave's is; what waits and what has finished is veiled as a stave's is, with nothing written there; what it is played on is written once under it, at the left of what is in sight while any of its paper is, inside that paper and over what lies there, and smaller only where the whole drawing is narrower than the name; the notes of every line in a frame are one size, that of the fullest beat; a beat that two lines both divide begins at one place in both; the mark where it starts again never runs through its first note, at seven widths of column; and where a piece with no bars ends, the double line is drawn on its paper too |
+| A tune with beats of several notes is on its lane whole | The song's melody through `laneScene`, counted: a head for each note and for each it is held on into, 43 pieces of beam, 5 flags and 6 rests to a verse, a tie at each held beat, a flat before each note that needs one. A tune over a rhythm on a line, each with two quavers or four semiquavers in one beat: they begin at one place in it, and every head is one size |
 
 `test/unit/rhythm-line.test.ts` (24) holds what is written on that line (`src/notation/rhythm-line.ts`): which beats can be
 written and as what, every rhythm card the app has among them, and that no other is guessed at; how large the notes are;
@@ -2778,7 +2831,7 @@ music; the file's bytes are as they were; seven kinds of file that are not a boa
 large to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with
 the reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (308 browser tests; six also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (325 browser tests, seventeen of them the song's; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`. The table is of the first 80; the rest are under it:
 
 | What | How it is checked |
@@ -3033,7 +3086,7 @@ browser, the second opened by the press as a teacher's is:
 **A part opened where it was made, and its piece brought up to date (stage 3, third part).** Three files, with no person
 listening, in one tab as a teacher goes there and back.
 
-`test/unit/arrangement-update.test.ts` (34 tests) is the rule, with no page:
+`test/unit/arrangement-update.test.ts` (35 tests) is the rule, with no page:
 - each of the six kinds of board (syllables, fruit characters, bells, hand signs, written note cards, a tune on the
   stave) is had back from its part whole; and laid out and compiled again with nothing touched, it is the same music to
   the last event. It is a copy, in the board's own key and tempo and not the piece's, on the sound the part has now;
@@ -3043,13 +3096,14 @@ listening, in one tab as a teacher goes there and back.
 - the key the piece put it in stays while the board's own is what it was, and goes with a key chosen on the board;
 - a rhythm on its line stays there with its new music, and one its teacher put in cards stays in them;
 - a tune put into another time gives it to the piece, or is refused by the names of both parts while another part is
-  written in the time there is. What cannot be is refused in words, with nothing changed.
+  written in the time there is. What cannot be is refused in words, with nothing changed;
+- a tune with beats of several notes, as the song's melody is, has no board to go back to, and that is said.
 
 What reads a saved board is a script of its own, and three tests in `ensemble.spec.ts` are of how it comes: it is fetched with
 nothing pressed, and a board is added with the connection gone; where it cannot be fetched, that is said once for all the
 boards given, the piece is as it was, and the page loaded again adds them; and where no answer comes, the page waits for it
 once and then does what was asked of it next. `build.spec.ts` holds that it is a script apart, and the page's own under
-265,000 bytes (260,000 before the page had Export).
+280,000 bytes.
 
 **A saved board, read by the cards on it.** `test/e2e/ensemble-saved.spec.ts` (41 browser tests; one also runs in Firefox and
 WebKit) saves boards on their own pages and brings the files into a piece, beside what the same board's own button sends:
@@ -3151,10 +3205,10 @@ checks in, seven more runs (the three, one more for the start page, and the thre
 by what it was put in for.
 
 **A piece's videos (stage 4).** `test/e2e/ensemble-export.spec.ts` (33 browser tests; one also runs in Firefox and
-WebKit). Three files are made, each by a press on its tile, taken as the device is given them, and read back: the whole
-piece, the bells by itself, and the piece without the bells. Each is 1280 by 720 and has 288 pictures for the example's
-9.6 seconds, with a track of sound as long. At turns of the beat (the first beat, beat five where the bells come in, beat
-six, and the end) the last picture before the turn and the first after it are each put beside what the page's own painter
+WebKit). Three files are made of the tests' piece, each by a press on its tile, taken as the device is given them, and
+read back: the whole piece, the bells by itself, and the piece without the bells. Each is 1280 by 720 and has 288
+pictures for that piece's 9.6 seconds, with a track of sound as long. At turns of the beat (the first beat, beat five
+where the bells come in, beat six, and the end) the last picture before the turn and the first after it are each put beside what the page's own painter
 gives for both beats: here a picture is 19 to 25 dB nearer its own beat's, and 10 is asked. The sound is put beside the
 sound it was made from: within 5 ms of it, and like it (0.96 and 0.97 here, 0.8 is asked). The bells' own video has the
 bells' sound, and the one without them has the others': each is ten times nearer its own than the whole band's, in how

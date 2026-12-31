@@ -42,9 +42,11 @@ async function open(page: Page): Promise<void> {
     await page.goto('/ensemble/');
     await ready(page);
 }
+/** The piece the tests are run on, opened by the Example tile (the page is told first that the tile opens it, not the song). */
 async function example(page: Page): Promise<void> {
     await open(page);
-    await page.getByRole('button', { name: 'Example: see a piece of four parts' }).click();
+    await page.evaluate(() => (window as any).__seesongTest.ensemble.fixture());
+    await page.getByRole('button', { name: 'Example: see a song for several groups' }).click();
     await expect(heads(page)).toHaveCount(4);
 }
 async function bring(page: Page, ...boards: readonly SavedBoard[]): Promise<void> {

@@ -33,10 +33,11 @@ import {
     lengthOf, levelsOf, musicAsPlayed, ownBeats, passesOf, placedEvents, placementOf, scheduleOf, stateAt, timedEvents, validateArrangement, versionOf,
     type Arrangement, type Hear, type Part, type PartMusic, type PartState, type Placement, type Representation, type Tonal,
 } from '../music/arrangement';
-import { frequencyOf, isKey, midiOf, type PitchDefinition } from '../music/pitch';
+import { frequencyOf, isBrokenTune, isKey, midiOf, quarters, type PitchDefinition, type Tune } from '../music/pitch';
 import { shapeOf, type RhythmDefinition } from '../music/rhythm';
 import { lineNoteOf, saidOf, type DrawnRhythm, type LineNote } from '../notation/rhythm-line';
-import { FREE, isBeatsPerBar, keyOfTune, pitchNameOf, staveKeyOf, tuneOf, type DrawnTune, type TuneNote } from '../notation/stave-board';
+import { FREE, isBeatsPerBar, keyOfTune, pitchNameOf, staveKeyOf, tuneOf, type DrawnTune, type QuarterNote, type TuneNote } from '../notation/stave-board';
+import { beatsOfBroken, writtenPitch } from '../notation/stave-broken';
 import { resourceProblem, type BoardResource } from '../project/resources';
 import { boardOnStave } from './board-stave';
 import { FRUIT_CARDS } from './cards';
@@ -172,6 +173,9 @@ export function boardOf(part: Part): PartBoard {
     const cannot = (why: string): PartBoard => ({ ok: false, why });
     const { music, from, shown } = part;
     const written = from?.set === 'stave';
+    // Each beat a page writes is one note, one rest or one of its cards; a saved board holds no more than that either.
+    const whole = music.kind === 'pitch' && isBrokenTune(music.definition) ? null : music.definition as RhythmDefinition | PitchDefinition;
+    if (whole === null) return cannot(`"${part.name}" has beats of several notes, which no page here can write yet.`);
     const set = madeWith(part);
     if (!set) return cannot(`It is not known which page "${part.name}" was made on.`);
     // The cards Notation had before its stave: written pitches, with no bars and no key. To open them on the stave
@@ -181,7 +185,7 @@ export function boardOf(part: Part): PartBoard {
     const { voice } = part.sound;
     if (!(music.kind === 'rhythm' ? instrumentFor(voice) : pitchSoundFor(voice))) return cannot(`"${part.name}" is played on a sound this version does not have. Choose another for it first.`);
     const board: BoardResource = {
-        id: 'board', kind: music.kind, set: set.id, definition: clone(music.definition),
+        id: 'board', kind: music.kind, set: set.id, definition: clone(whole),
         sound: { ...(music.kind === 'rhythm' ? { instrument: voice } : { sound: voice }), beat: true },
         ...(written ? { stave: shown.as === 'stave' ? { colours: shown.colours, names: shown.names } : { colours: false, names: true } } : {}),
     };
@@ -258,9 +262,12 @@ function cardsOfMusic(part: Part, set: string): Map<string, string | 'said' | nu
         }
         return out;
     }
+    // A card is a beat with one note, or one note held for a few: no set has cards for the notes inside a tune's beat.
+    const def = m.definition;
+    if (isBrokenTune(def)) return `"${part.name}" has beats of several notes, which no cards here can show. The stave can.`;
     // A tune's rhythm, said in syllables as the lanes of a tune say it: a held note is the longest cards that fit, tied.
     if (set === 'syllables') {
-        for (const e of m.definition.events) out.set(e.id, e.degree === null ? null : 'said');
+        for (const e of def.events) out.set(e.id, e.degree === null ? null : 'said');
         return out;
     }
     if (Object.hasOwn(SCALE_CARDS, set)) {
@@ -268,9 +275,9 @@ function cardsOfMusic(part: Part, set: string): Map<string, string | 'said' | nu
         // A board of bells or hand signs: each note the card it was on the board, do and the high do as they were laid.
         // A tune written on the stave: each note its scale point in the tune's key, as the lanes of a tune show it
         // (bellOf), where the high do is the do an octave above another do the stave shows and every other do is do.
-        const key = m.tonal === 'key' ? staveKeyOf(m.definition.tonic) : undefined;
+        const key = m.tonal === 'key' ? staveKeyOf(def.tonic) : undefined;
         if (m.tonal === 'key' && !key) return `The key "${part.name}" is written in is not one the stave here writes, so its scale points cannot be told.`;
-        for (const e of m.definition.events) {
+        for (const e of def.events) {
             if (e.degree === null) { out.set(e.id, null); continue; }
             const point = key
                 ? (bellOf(key.tonicStep + (e.degree - 1) + 7 * e.octave, key) === BELL_CARDS.cards['1:1'].id ? '1:1' : `${e.degree}:0`)
@@ -284,7 +291,7 @@ function cardsOfMusic(part: Part, set: string): Map<string, string | 'said' | nu
     if (Object.hasOwn(WRITTEN_CARDS, set)) {
         // Written pitches are where the tune sounds in this piece: with its tonic put somewhere else, they are other cards.
         const played = musicAsPlayed(part).definition as PitchDefinition;
-        for (const e of m.definition.events) {
+        for (const e of def.events) {
             if (e.degree === null) { out.set(e.id, null); continue; }
             const card = WRITTEN_CARDS[set].get(midiOf(played, e)!);
             if (card === undefined) return `A note of "${part.name}" has no card among these: they are the pitches from middle C up to the C above, with no sharps or flats.`;
@@ -311,12 +318,16 @@ function writtenIn<N extends TuneNote>(arr: Arrangement, part: Part, once: reado
         for (const n of once) {
             const at = from + n.at;
             if (at >= end) break;
-            notes.push({ ...n, at, beats: Math.min(n.beats, end - at) });
+            const beats = Math.min(n.beats, end - at);
+            notes.push({ ...n, at, beats, ...(n.quarters && beats < n.beats ? { quarters: quartersUpTo(n.quarters, 4 * beats) } : {}) });
         }
     }
     if (part.entry.whenShorter === 'silent') for (let b = part.entry.at + own; b < end; b++) notes.push({ at: b, beats: 1, step: null } as N);
     return notes;
 }
+
+/** The notes of broken beats that the piece ends `upTo` quarters of a beat into, the last held no longer than that. */
+const quartersUpTo = (notes: readonly QuarterNote[], upTo: number): QuarterNote[] => notes.filter((q) => q.at < upTo).map((q) => ({ ...q, lasts: Math.min(q.lasts, upTo - q.at) }));
 
 /** A part's rhythm as it is written on one line, where it falls in the piece: in the piece's bars, or with none where it has none. */
 function lineOf(arr: Arrangement, part: Part): LaneContent {
@@ -352,6 +363,7 @@ function staveOf(arr: Arrangement, part: Part, shown: Extract<Representation, { 
     } else {
         // A board of cards: read as the stave reads a board, with nothing made up. It has no bars of its own, so it is
         // written in the piece's bars where the piece has them, and with none where it has none.
+        if (isBrokenTune(m.definition)) return no(`"${part.name}" cannot be shown on the stave: it has beats of several notes, and no bars to write them in.`);
         const read = boardOnStave(m.definition, { keyed: m.tonal !== 'written', colours: shown.colours });
         if (read.ok === false) return no(`"${part.name}" cannot be shown on the stave. ${read.why}`);
         once = read.tune.notes;
@@ -665,6 +677,11 @@ export function partAt(arr: Arrangement, part: Part, beat: number, line: PieceLi
     }
     const note = lane.tune.notes.find((n) => n.at <= at && at < n.at + n.beats);
     if (!note || note.step === null) return { state, words: 'a rest' };
+    if (note.quarters) {
+        // Each note of the beat in turn, and what is silent in it: "G (held on), G, E".
+        const { pieces } = beatsOfBroken(note)[at - note.at];
+        return { state, words: pieces.map((p) => (p.note ? `${writtenPitch(p.note.step, p.note.alteration)}${p.held ? ' (held on)' : ''}` : 'a rest')).join(', ') };
+    }
     return { state, words: `${pitchNameOf(note.step, keyOfTune(lane.tune))}${held(note.at, note.beats)}` };
 }
 
@@ -704,15 +721,18 @@ function wholeSound(arr: Arrangement): { clicks: Hit[]; parts: Map<string, Hit[]
             const sound = pitchSoundFor(part.sound.voice);
             if (!sound) { parts.set(part.id, null); continue; }
             // Where the tune sounds in this piece: its own music's tonic, unless a teacher has put it somewhere else.
-            const played = musicAsPlayed(part).definition as PitchDefinition;
-            for (const e of timed) {
-                const hz = frequencyOf(played, e);
-                if (hz === null) continue;
-                const held = e.end - e.start;
+            const played = musicAsPlayed(part).definition as Tune, beatSeconds = 60 / arr.tempo;
+            const strike = (at: number, hz: number, held: number) => {
                 const name = `${sound.id} ${hz} ${held}`;
                 let voice = notes.get(name);
                 if (!voice) { voice = sound.voice(hz, held); notes.set(name, voice); }
-                hits.push({ at: e.sounds[0], voice, gain: LEVELS.bellOverBeat });
+                hits.push({ at, voice, gain: LEVELS.bellOverBeat });
+            };
+            for (const e of timed) {
+                // A broken beat is each of its notes, for as long as that one lasts.
+                if (e.notes) { e.notes.forEach((n, i) => strike(e.sounds[i], frequencyOf(played, n)!, (quarters(n.lasts) / 4) * beatSeconds)); continue; }
+                const hz = frequencyOf(played, e);
+                if (hz !== null) strike(e.sounds[0], hz, e.end - e.start);
             }
         }
         for (const h of hits) lastRing = Math.max(lastRing, h.at + h.voice.length + RING_OUT_SECONDS);

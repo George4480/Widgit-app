@@ -32,7 +32,9 @@ describe('a piece is written as a file of its own', () => {
         expect([file.file, file.format, file.saved]).toEqual([PIECE_FILE, PIECE_FILE_FORMAT, '2026-12-28T10:00:00.000Z']);
         expect([PIECE_FILE, PIECE_FILE_FORMAT]).toEqual(['seesong-piece', 1]);
         expect(file.piece).toEqual(FULL);
-        expect(file.piece.version).toBe(ARRANGEMENT_VERSION);
+        // (The first that has everything in it, which the newest here need not be: a rhythm on a line, and no broken beats.)
+        expect(file.piece.version).toBe(2);
+        expect(ARRANGEMENT_VERSION).toBe(3);
         // A text a person can open and read: one thing to a line, and a last line that ends.
         expect(text.endsWith('}\n')).toBe(true);
         expect(text.split('\n').length).toBeGreaterThan(50);
@@ -84,9 +86,9 @@ describe('a file that is not a piece this version can read is told to be what it
         const newerFile = withFile((f) => { f.format = 2; });
         expect(whatOf(newerFile)).toBe('newer');
         expect(whyOf(newerFile)).toBe('It was saved by a newer version of SeeSong (a piece file of kind 2; this version reads kind 1). Nothing of it was opened.');
-        const newerPiece = withFile((f) => { (f.piece as Record<string, unknown>).version = 3; });
+        const newerPiece = withFile((f) => { (f.piece as Record<string, unknown>).version = 4; });
         expect(whatOf(newerPiece)).toBe('newer');
-        expect(whyOf(newerPiece)).toBe('It was saved by a newer version of SeeSong (a piece of kind 3; this version reads kind 2). Nothing of it was opened.');
+        expect(whyOf(newerPiece)).toBe('It was saved by a newer version of SeeSong (a piece of kind 4; this version reads kind 3). Nothing of it was opened.');
     });
 
     it('a piece as every version before this one wrote it, with no rhythm on a line, opens as it was and is written again as it was, for those versions to open', () => {

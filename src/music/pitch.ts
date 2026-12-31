@@ -14,9 +14,15 @@
 // Timing is the rhythm's: a note is one sound at the start of its beats, so a tune is turned into a
 // rhythm (`toRhythm`) and goes through the same `schedule`, and nothing here keeps time of its own.
 //
+// A tune of version 1 is notes of whole beats, all of them the major scale's own. A tune of version 2 (BrokenTune) may
+// have broken beats too: events that are whole beats long, as every event is, with notes of their own inside them, each
+// on a quarter of a beat, and any of those a semitone lower or higher than its degree of the scale. So what counts in
+// beats goes on counting in whole ones, and only what draws or sounds a beat looks inside it. A tune of version 2 is
+// taken only where it is asked for (validateTune): a saved board's music is version 1 (validatePitch).
+//
 // Pure data and pure functions: nothing here touches the page.
 
-import { RHYTHM_LIMITS, RHYTHM_VERSION, type Problem, type RhythmDefinition } from './rhythm';
+import { RHYTHM_LIMITS, RHYTHM_VERSION, reduce, type Fraction, type Problem, type RhythmDefinition } from './rhythm';
 
 export const PITCH_VERSION = 1;
 
@@ -45,7 +51,50 @@ export interface PitchDefinition {
     events: readonly PitchEvent[];
 }
 
+/** How far a note is from its degree of the major scale, in semitones: a lowered mi is -1, a raised fa 1. */
+export type Alter = -1 | 1;
+
+/** A note of a broken beat. */
+export interface BrokenNote {
+    /** Where it starts, from the start of its event, and how long it lasts: parts of a beat, each on a quarter of one. */
+    readonly at: Fraction;
+    readonly lasts: Fraction;
+    readonly degree: number;
+    readonly octave: number;
+    /** Left out for a note of the scale. */
+    readonly alter?: Alter;
+}
+
+/**
+ * An event with notes of its own inside it: a beat of several notes, or a few beats where a note is held from one into
+ * the next. It is silent where none of them sounds. A rest of whole beats is an event of its own (PitchEvent).
+ */
+export interface BrokenEvent {
+    readonly id: string;
+    /** How many whole beats it lasts, as any event. */
+    readonly beats: number;
+    /** In order, none before the one before it has ended. */
+    readonly notes: readonly BrokenNote[];
+}
+
+export const BROKEN_VERSION = 2;
+
+/** A tune that may have broken beats (version 2). */
+export interface BrokenTune extends Omit<PitchDefinition, 'version' | 'events'> {
+    readonly version: typeof BROKEN_VERSION;
+    readonly events: readonly (PitchEvent | BrokenEvent)[];
+}
+/** A tune of either version. */
+export type Tune = PitchDefinition | BrokenTune;
+
+/** Whether an event has notes of its own inside it. */
+export const isBroken = (e: PitchEvent | BrokenEvent): e is BrokenEvent => Object.hasOwn(e, 'notes');
+/** Whether a tune is one that may have such events. */
+export const isBrokenTune = (tune: Tune): tune is BrokenTune => tune.version === BROKEN_VERSION;
+
 export const PITCH_LIMITS = { ...RHYTHM_LIMITS, tonic: { min: 48, max: 72 }, octave: { min: 0, max: 2 } } as const;
+/** The parts of a beat a note of a broken beat may start on or last to: quarters, and what is made of them. */
+const QUARTERS: readonly number[] = [1, 2, 4];
 
 export class PitchError extends Error {
     constructor(readonly problems: readonly Problem[]) {
@@ -59,6 +108,8 @@ const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInt
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DEFINITION_KEYS = ['version', 'id', 'title', 'tempo', 'beatsPerBar', 'countIn', 'tonic', 'events'];
 const EVENT_KEYS = ['id', 'degree', 'octave', 'beats'];
+const BROKEN_KEYS = ['id', 'beats', 'notes'];
+const NOTE_KEYS = ['at', 'lasts', 'degree', 'octave', 'alter'];
 
 /** Semitones above the tonic of each degree of the major scale. */
 const MAJOR = [0, 2, 4, 5, 7, 9, 11] as const;
@@ -74,13 +125,52 @@ export const PENTATONIC: readonly number[] = [1, 2, 3, 5, 6];
 export const inPentatonic = (degree: number): boolean => PENTATONIC.includes(degree);
 const PITCH_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 
-/** Everything wrong with a value that is meant to be a tune, in the order it is found. An empty list means it is one. */
-export function validatePitch(raw: unknown): Problem[] {
+/**
+ * Everything wrong with a value that is meant to be a tune of version 1, whose every note is whole beats of the scale's
+ * own, in the order it is found. An empty list means it is one.
+ */
+export const validatePitch = (raw: unknown): Problem[] => problemsOf(raw, PITCH_VERSION);
+/** The same, of a tune that may have broken beats too: version 1 or 2. */
+export const validateTune = (raw: unknown): Problem[] => problemsOf(raw, BROKEN_VERSION);
+
+/** A part of a beat on a quarter of one, or null. */
+function quarterOf(v: unknown): Fraction | null {
+    return Array.isArray(v) && v.length === 2 && isInt(v[0]) && v[0] >= 0 && QUARTERS.includes(v[1] as number) ? (v as [number, number]) : null;
+}
+
+/** Everything wrong with the notes of a broken beat of `beats` beats (null where that is wrong itself). */
+function brokenProblems(notes: unknown, beats: number | null, at: string, bad: (path: string, message: string) => void): void {
+    const inRange = (v: unknown, r: { min: number; max: number }): v is number => isInt(v) && v >= r.min && v <= r.max;
+    if (!Array.isArray(notes) || notes.length === 0) { bad(`${at}.notes`, 'must list at least one note: a rest is an event with no notes of its own.'); return; }
+    if (notes.length > PITCH_LIMITS.onsets.max) bad(`${at}.notes`, `can hold at most ${PITCH_LIMITS.onsets.max} notes.`);
+    /** Where the note before ends, in quarters of a beat. */
+    let end = 0;
+    for (let i = 0; i < notes.length; i++) {
+        const n: unknown = notes[i];
+        const where = `${at}.notes[${i}]`;
+        if (!isRecord(n)) { bad(where, 'must be an object.'); continue; }
+        for (const key of Object.keys(n)) if (!NOTE_KEYS.includes(key)) bad(`${where}.${key}`, 'is not a part of a note.');
+        const from = quarterOf(n.at), lasts = quarterOf(n.lasts);
+        if (!from) bad(`${where}.at`, 'must be [numerator, denominator], on a quarter of a beat.');
+        if (!lasts || lasts[0] === 0) bad(`${where}.lasts`, 'must be [numerator, denominator], a quarter of a beat or more.');
+        if (from && lasts && lasts[0] > 0) {
+            const start = quarters(from), stop = start + quarters(lasts);
+            if (start < end) bad(`${where}.at`, 'must not come before the note before it has ended.');
+            if (beats !== null && stop > beats * 4) bad(`${where}.lasts`, `must end inside the event's ${beats} beat${beats === 1 ? '' : 's'}.`);
+            end = Math.max(end, stop);
+        }
+        if (!inRange(n.degree, { min: 1, max: 7 })) bad(`${where}.degree`, 'must be a whole number from 1 (do) to 7 (ti).');
+        if (!inRange(n.octave, PITCH_LIMITS.octave)) bad(`${where}.octave`, `must be a whole number from ${PITCH_LIMITS.octave.min} to ${PITCH_LIMITS.octave.max}.`);
+        if (n.alter !== undefined && n.alter !== -1 && n.alter !== 1) bad(`${where}.alter`, 'must be -1 (lowered) or 1 (raised), or left out.');
+    }
+}
+
+function problemsOf(raw: unknown, newest: number): Problem[] {
     const problems: Problem[] = [];
     const bad = (path: string, message: string) => { problems.push({ path, message }); };
     if (!isRecord(raw)) return [{ path: '', message: 'A tune is an object.' }];
     for (const key of Object.keys(raw)) if (!DEFINITION_KEYS.includes(key)) bad(key, 'is not a part of a tune.');
-    if (raw.version !== PITCH_VERSION) bad('version', `must be ${PITCH_VERSION}.`);
+    if (!isInt(raw.version) || raw.version < PITCH_VERSION || raw.version > newest) bad('version', newest === PITCH_VERSION ? `must be ${PITCH_VERSION}.` : `must be a whole number from ${PITCH_VERSION} to ${newest}.`);
     if (typeof raw.id !== 'string' || !NAME.test(raw.id) || raw.id.length > 64) bad('id', 'must be lower-case words joined by hyphens, up to 64 characters.');
     if (typeof raw.title !== 'string' || raw.title.trim() === '' || raw.title.length > 120) bad('title', 'must be some words, up to 120 characters.');
     const inRange = (v: unknown, r: { min: number; max: number }): v is number => isInt(v) && v >= r.min && v <= r.max;
@@ -96,10 +186,18 @@ export function validatePitch(raw: unknown): Problem[] {
         const e: unknown = raw.events[i];
         const at = `events[${i}]`;
         if (!isRecord(e)) { bad(at, 'must be an object.'); continue; }
-        for (const key of Object.keys(e)) if (!EVENT_KEYS.includes(key)) bad(`${at}.${key}`, 'is not a part of an event.');
+        // (In a tune of version 1 it is a key an event has not, as any other is.)
+        const broken = raw.version === BROKEN_VERSION && newest === BROKEN_VERSION && Object.hasOwn(e, 'notes');
+        for (const key of Object.keys(e)) if (!(broken ? BROKEN_KEYS : EVENT_KEYS).includes(key)) bad(`${at}.${key}`, broken ? 'is not a part of a broken beat.' : 'is not a part of an event.');
         if (typeof e.id !== 'string' || !NAME.test(e.id) || e.id.length > 64) bad(`${at}.id`, 'must be lower-case words joined by hyphens, up to 64 characters.');
         else if (seen.has(e.id)) bad(`${at}.id`, `is used by an earlier event (${e.id}).`);
         else seen.add(e.id);
+        if (broken) {
+            brokenProblems(e.notes, inRange(e.beats, PITCH_LIMITS.eventBeats) ? e.beats : null, at, bad);
+            if (!inRange(e.beats, PITCH_LIMITS.eventBeats)) bad(`${at}.beats`, `must be a whole number of beats from ${PITCH_LIMITS.eventBeats.min} to ${PITCH_LIMITS.eventBeats.max}.`);
+            else totalBeats += e.beats;
+            continue;
+        }
         if (e.degree !== null && !inRange(e.degree, { min: 1, max: 7 })) bad(`${at}.degree`, 'must be a whole number from 1 (do) to 7 (ti), or null for a rest.');
         if (!inRange(e.octave, PITCH_LIMITS.octave)) bad(`${at}.octave`, `must be a whole number from ${PITCH_LIMITS.octave.min} to ${PITCH_LIMITS.octave.max}.`);
         if (e.degree === null && isInt(e.octave) && e.octave !== 0) bad(`${at}.octave`, 'is 0 for a rest.');
@@ -119,10 +217,18 @@ export function parsePitch(raw: unknown): PitchDefinition {
     return raw as PitchDefinition;
 }
 
+/** A note as what it sounds at is told from: its degree, its octave, and how far it is from the scale's own note. */
+export type Sung = Pick<PitchEvent, 'degree' | 'octave'> & { readonly alter?: Alter };
+
 /** The MIDI note number of a sung event (a rest has none). */
-export function midiOf(def: Pick<PitchDefinition, 'tonic'>, event: Pick<PitchEvent, 'degree' | 'octave'>): number | null {
-    return event.degree === null ? null : def.tonic + MAJOR[event.degree - 1] + 12 * event.octave;
+export function midiOf(def: Pick<PitchDefinition, 'tonic'>, event: Sung): number | null {
+    return event.degree === null ? null : def.tonic + MAJOR[event.degree - 1] + 12 * event.octave + (event.alter ?? 0);
 }
+
+/** A part of a beat in quarters of one: [3, 4] is 3, and [1, 2] is 2. */
+export const quarters = ([n, d]: Fraction): number => (n * 4) / d;
+/** So many quarters of a beat as a part of it, in lowest terms. */
+export const ofQuarters = (n: number): Fraction => reduce([n, 4]);
 
 /**
  * The scale point a MIDI note is in the major key whose do is `tonic` (the inverse of `midiOf`), or null when the note is
@@ -153,7 +259,7 @@ export const isKey = (v: unknown): v is number => typeof v === 'number' && Numbe
 export const frequencyOfMidi = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
 
 /** The frequency of a sung event, or null for a rest. */
-export function frequencyOf(def: Pick<PitchDefinition, 'tonic'>, event: Pick<PitchEvent, 'degree' | 'octave'>): number | null {
+export function frequencyOf(def: Pick<PitchDefinition, 'tonic'>, event: Sung): number | null {
     const midi = midiOf(def, event);
     return midi === null ? null : frequencyOfMidi(midi);
 }

@@ -4,6 +4,96 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble's example is a song with its melody, "Mama don't allow", for five groups; and a beat of a tune may hold several notes
+
+**Where this comes from:** the owner, 30 and 31 December: a song a class sings, to be the example that shows what
+Ensemble is. The example until now was the piece the tests are run on: eight beats that put four parts in four different
+states at once. It showed what the page can do, and was not music a class plays. A first version of this left the melody
+out, since the page wrote whole beats only and the melody is semiquavers. A song without its melody is an accompaniment,
+so the page learned to hold one.
+
+| Where | Was | Now |
+|---|---|---|
+| Ensemble, the Example tile | "Example piece": Drum, Tune, Bells and Fruit; eight beats at 80 | **"Mama don't allow"**: Melody, Notes, Chords, Claps and Stamps; sixteen bars at 72 |
+| … the tile's name to a reader | Example: see a piece of four parts | Example: see a song for several groups |
+| … what a reader is told as it opens | An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four. | "Mama don't allow" is open, an example of five parts: the melody, its long notes and the chords go through it twice, claps answer in the first verse, and stamps come in for the second. |
+| A tune on the stave, in a piece | one note, or a rest, to a beat; the key's own notes | also quavers, semiquavers and dotted quavers, their rests, a note held over from one beat into the next, and flats, naturals and sharps |
+
+**What each group has** (`src/teach/arrangement-song.ts`)
+- *Melody*, on the stave in C, heard as a xylophone: what is sung, note for note. Semiquavers and quavers, a syncopation
+  whose last note is held over into the next beat, and B flat, E flat and G flat in bars five and six. Eight bars,
+  twice.
+- *Notes*, on the stave, heard quietly as a soft organ that holds them: the same melody made easy, for a group that is
+  not ready for it. Its long notes, where they keep to whole beats and the white notes; rests through bars five and six.
+  Eight bars, twice.
+- *Chords*, as bells: the root of each bar's chord (do, sol, fa). Eight bars, twice.
+- *Claps*, as fruit characters: two claps in each bar where the singing stops (bars two, four and eight), in the first
+  verse; then they have finished.
+- *Stamps*, the same rhythm as notes on one line for a hand drum: they wait eight bars and answer in the second verse.
+- **The melody is over the rest.** With every part as loud as it is, the others together, the held organ most of all,
+  covered it: it was the louder in nine of the twenty-four beats of a verse it sounds in. *Notes* is set to Quiet and
+  *Chords* to Medium, and it is the louder in twenty-two; the other two are the short last note of a line. These are the
+  page's own "How loud", there to be changed.
+
+**A beat of several notes, on the stave** (`src/notation/stave-broken.ts`)
+- **All of it is inside the beat's one box, and the box is as wide as every other.** What is inside is written smaller
+  where it has to be. Its heads, flats, flags, beams and rests are placed so that each is in the box and none is on
+  another. No card and no beat is drawn wider or narrower to show how long a note is.
+- The notes of a beat are beamed together, the beam going on over a short rest between two of them. A note that is alone
+  in its beat has its flags. A note held over from one beat into the next is written in both, and tied.
+- A flat, a natural or a sharp stands before a note once in its bar, as printed music has it. A lowered note is no
+  bell's, so with Bell colours on its head is ink.
+- Beside a rhythm on a line that divides the same beat, the two begin at one place, and what sounds together stands
+  together.
+- A piece with such a tune is drawn no smaller than its semiquavers can be told apart at: a beat's column is 45 pixels
+  at the least, where it may be 36 in any other. So the song opens with about six bars in sight on a laptop, and one on
+  a phone.
+- To a reader each beat is said note by note: "Melody: G (held on), G, E".
+- **The handle of such a tune, once it is chosen, ends over what the tune begins with.** It stands on the beat's edge, as
+  tall as its lane, and the first of several notes is close to that edge. At the size the song opens at, it lay on half
+  of the first note, and on the whole of a flat before one. It ends 3 px over the first head now, or over the flat,
+  natural, sharp or short rest that comes first, as it does for a rhythm on a line. What a finger presses is as tall as
+  the lane still. (Found by eye, with the melody chosen: no test had looked under a handle on a stave.)
+
+**What it does not do yet, and says so**
+- **No page writes such a tune.** The example has one, and so has a piece saved from it. Notation's Create writes whole
+  beats, as before. So Edit (below) opens nothing for it, and says why: `"Melody" has beats of several notes, which no
+  page here can write yet.` The song's four other parts open.
+- **No cards show one.** The bells, the hand signs, the syllables and the note cards have one note to a card. Its part
+  is offered the stave and nothing else, and a piece that asks for cards is told "has beats of several notes, which no
+  cards here can show. The stave can."
+- **Quarters of a beat, and no triplets.** A triplet can be written on a line, and not yet on the stave.
+- **A piece with one is of a new kind** (3, where a rhythm on a line made it 2). A version of the app from before this
+  says that a newer one saved it, and opens nothing of it. Every other piece is saved as it was, for older versions to
+  open.
+- **A saved board cannot hold one.** The music of a board is what it was, and a board that claimed one would be refused.
+
+**What is not in the song:** its words. No lane takes a board of words yet.
+
+**Where the song is from.** It is an old one, sung as a traditional song; a recording of 1929 credits it to its pianist,
+who died in 1955. The notes of the melody and the names of the chords were written out by hand from the music the owner
+gave for it. Nothing else of that music is here, nor any recording, words or symbol set. Whether this writing-out of the
+melody may be published is unverified, as the record of the pictures has it for those.
+
+**The piece the tests are run on is still theirs, and is no longer in the built page.** The test hook puts it under the
+Example tile (`fixture`), so each test of that press is still a test of that press. A built page has no hook, and so no
+such piece.
+
+**What it costs.** 13 KB more of script on the Ensemble page, which is the drawing. With the two parts below it, one of
+which fetches the readers of saved boards once the page stands, the page starts with 276,283 bytes in ten files, where it
+started with 275,837. `build.spec.ts` holds it under 280,000, as it did.
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts` and `rhythm-line.spec.ts`, the `example` helper | pressed the Example tile | calls the hook's `fixture`, then presses the tile by its new name | the tile opens the song |
+| `ensemble.spec.ts`, the double press on Example, and the first screen's names | the tile's old name | its new one | as above |
+| `build.spec.ts`, the Ensemble page | Drum, Tune, Bells, Fruit; "Beat 1 of 8" | Melody, Notes, Chords, Claps, Stamps; "Beat 1 of 64"; the song is in the script, and the tests' piece is not | the built page opens the song |
+| `arrangement.test.ts` and `arrangement-file.test.ts` (unit), the kinds of a piece | up to 2 | up to 3 | a tune with beats of several notes |
+| `ensemble.spec.ts`, a piece from a newer app | kind 3 is refused | kind 4 is | 3 is this one's |
+
+New: `test/unit/stave-broken.test.ts` (46), `test/unit/broken-beats.test.ts` (14), `test/unit/arrangement-song.test.ts`
+(20), five tests in `lanes-parts.test.ts`, and seventeen browser tests in `ensemble.spec.ts` ("the example is a song").
+
 ## Unreleased — Ensemble, stage 4, first part: a piece is made into videos, for the whole class and for each group
 
 **Where this comes from:** the owner's brief of 28 December, whose fourth stage this begins. A piece could be built, heard
@@ -18,8 +108,8 @@ that none of them has to be built a second time. These are the three videos. Pap
   its lane has. All the parts have one file, **Video**. A part has two: **Alone**, the part by itself, and **Without**,
   the whole piece with that part's sound left out, for the group that plays it. A piece of one part has one row and one
   file, since the three would be the same.
-- **A press makes the file** and gives it to the device as a download, named after the piece: `Example piece`, `Example
-  piece - Drum alone`, `Example piece - without Drum`. Where two parts' names would make one file's name, each has the
+- **A press makes the file** and gives it to the device as a download, named after the piece: `Mama don't
+  allow`, `Mama don't allow - Melody alone`, `Mama don't allow - without Melody`. Where two parts' names would make one file's name, each has the
   number of its lane before it.
 - **Several can be pressed.** They are made one at a time, in the order they were pressed. What is being made is named at
   the foot of the sheet, with how far it has got, and **Stop** beside it. One that waits is taken out by a second press.
@@ -34,8 +124,8 @@ that none of them has to be built a second time. These are the three videos. Pap
 - 1280 by 720, thirty pictures a second, with sound: an MP4 where the browser can make one, a WebM where it cannot (what
   plays a WebM is said once, with the first file). See Song's own renderer makes it, in the browser. Nothing is sent
   anywhere.
-- **It is as long as the piece is when it plays:** its count-in, its beats, and the ring of its last sound. The example's
-  is 9.6 seconds. A piece's videos are all as long as one another, so a group's own can be started with the class's.
+- **It is as long as the piece is when it plays:** its count-in, its beats, and the ring of its last sound. The song's
+  is 57.3 seconds. A piece's videos are all as long as one another, so a group's own can be started with the class's.
 - **The whole piece** is the page's lanes, a page of them at a time, each with its picture and name at its head. The beat
   that sounds is lit down every lane, between two dark lines. In the count-in a number on a white disc counts up, as the
   page counts, with a dot for each of its beats. Once the piece is over nothing is lit. A part that is not heard has the
@@ -69,13 +159,12 @@ come back to (stage 3). With its Export sheet open it now waits: the sheet, and 
 piece as that tab has it, and loading the page again would have dropped them, or had the browser ask about leaving. It is
 looked at again as the sheet is shut.
 
-**What it costs.** The page starts with 262,941 bytes of script in ten files, 5,953 more than it did: 2,600 in its own
-(the tile, the fetching of the sheet, and the pictures of a part alone and of the piece without one), 2,660 in the lanes'
-drawing (below), and 693 in what it shares with other pages. `build.spec.ts` held it under 260,000 and holds it under
-265,000 now. The sheet, with what paints a video, is 10,248 bytes and comes when Export is pressed, with See Song's
+**What it costs.** The page starts with 6 KB of script more: 2,600 bytes in its own (the tile, the fetching of the sheet,
+and the pictures of a part alone and of the piece without one), 2,660 in the lanes' drawing (below), and 693 in what it
+shares with other pages. The whole is given above, with the song. The sheet, with what paints a video, is 10,248 bytes and comes when Export is pressed, with See Song's
 renderer (12,890). What writes the file comes when the first file is asked for: 813,271 bytes, the library that See Song's
 own videos are written with. Here, on four processors and no graphics card, a piece of 16 bars at 72 a minute (57 seconds
-of video) took 8 to 10 seconds a file, and each file was 4 to 7 MB.
+of video) took 8 to 10 seconds a file, and each file was 5 to 10 MB.
 
 **Not as tidy as it could be**
 - **Where the browser cannot make a video with sound, there is none.** Nothing is recorded as the piece plays instead:
@@ -99,7 +188,7 @@ of video) took 8 to 10 seconds a file, and each file was 4 to 7 MB.
 |---|---|---|---|
 | `ensemble.spec.ts`, what is on the bar, in the order of the work | Play, Rewind, Back, Next, then Smaller | Export between Next and Smaller | it is what is done with a piece once it plays as it should |
 | `ensemble.spec.ts`, how many pictures the page has (four places), the picture each control has, and the names a reader is given | 17, 17, 24 and 18; no Export | one more in each; Export under the picture a video has on the Create pages; "Export: videos to save" | the new tile |
-| `build.spec.ts`, the Ensemble page's script | under 260,000 bytes | under 265,000, and the Export sheet and the renderer scripts of their own that the page does not start with | above |
+| `build.spec.ts`, the Ensemble page's scripts | nothing of Export's | the Export sheet and the renderer are scripts of their own that the page does not start with | above |
 | `arrangement-parts.test.ts` (unit), what is wrong with a part | the part and what is said | and whether it is its lane or its sound | a file is off for the one where it shows the part, for the other where the part is heard |
 | `ensemble-pictures.test.ts` (unit), the owner's logos on the page | six | seven: a video's is the sheet's first tile | it was drawn for that |
 | `rhythm-line.test.ts`, `lanes-parts.test.ts` (unit), a page of lanes | asked for with or without labels | with or without heads | a head has a picture and a name; the page has them as buttons, a video has them drawn |
@@ -213,9 +302,9 @@ What is changed in a part and not sent back is in no piece, and goes with the pa
 - **The line does not come while a button is held down:** it would move what is under the pointer.
 
 **The Ensemble page starts lighter**
-- It starts with 256,988 bytes of script, where the live site's starts with 275,837. What reads a saved board, with the
-  project's own readers, was fetched before the page could start, for a piece that has no use for it too. It is fetched
-  once the page stands.
+- By 19 KB of script. What reads a saved board, with the project's own readers, was fetched before the page could start,
+  for a piece that has no use for it too. It is fetched once the page stands. (The melody and the videos, above, take as
+  much again.)
 - So it is there by the time a board is chosen, and a page left open still adds a tune, or a board saved with its video on
   show, after the connection has gone. (A board of cards saved with its board on show needs its cards: below.) Where it
   could not be fetched, the board is not added. The page says so, and what to do, and the piece is as it was.
@@ -250,7 +339,7 @@ What is changed in a part and not sent back is in no piece, and goes with the pa
 | `ensemble.spec.ts`, what may be done about two parts in two keys | Try | Try, and Edit beside it, for the part whose page can make the change | as above |
 | `ensemble.spec.ts`, what lies under the second tap of a double tap (three tests), and the first button in line with what is under it (two) | More, Close and Settings where they were | one place further right, and Edit under a finger that taps a lane's head twice: the page is not left | as above. What the page does with a second tap is as it was |
 | `ensemble.spec.ts`, a page brought back by the browser as it was left, where another page has been at work since | loaded again whenever what is kept is another piece | loaded again where the piece on show is still on the device, as it is or put away | a page whose piece is nowhere on the device has the only copy of it |
-| `build.spec.ts`, the Ensemble page's script | under 280,000 bytes | under 260,000, and the reader of boards a script of its own | it is fetched once the page stands |
+| `build.spec.ts`, the Ensemble page's scripts | nothing of the reader of boards | it is a script of its own that the page does not start with | it is fetched once the page stands |
 | `read-board.test.ts` (unit), a song's project | "… but not a board made from cards or a tune written on the stave, so it has no music to bring in." | "… with no notes kept in it, so it cannot be a part." | a board's video with no music in its file was told the first, and it was not true of it |
 | `read-board.test.ts` (unit), JSON that is not a See Song project | "… could not be opened as a See Song project. Invalid project file. Must be a See Song project. A part is …" | "… is not a See Song project. A part is …" | it said one thing three times |
 | `read-board.test.ts` (unit), what is read of a board | its music, its file, and how many pictures are not played | and how many of its cards could not be read | above |

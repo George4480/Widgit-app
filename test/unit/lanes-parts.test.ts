@@ -17,7 +17,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardsOfPiece, frameOf, headPictureOf } from '../../src/ensemble/frame';
 import {
-    INK, PART_HUES, RULER, STATES, countOn, drawHeading, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, washOf, type PartsFrame, type Picture,
+    INK, PART_HUES, RULER, STATES, countOn, drawHeading, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, topAtEntry, washOf, type PartsFrame, type Picture,
 } from '../../src/lanes/draw';
 import {
     BAND, CARD, HEAD, LABEL_COLUMN, LIT_PAD, RING, TIE_ROOM, barLinesIn, beatAt, boundaryOf, boxRectOf, cardRectOf, columnOf, headIn, headLinesMost, headNameRoom,
@@ -25,15 +25,17 @@ import {
 } from '../../src/lanes/layout';
 import { lengthOf, type Arrangement } from '../../src/music/arrangement';
 import { LINE, type LineScene } from '../../src/notation/rhythm-line';
-import { FREE, STAVE_KEYS, STAVE_PAGE, signsRoomOf, staveTop, type StaveKey } from '../../src/notation/stave-board';
+import { FREE, STAVE_KEYS, STAVE_PAGE, boxOf, signsRoomOf, staveTop, type StaveKey } from '../../src/notation/stave-board';
 import { NOTE, paintLitBox, paintScene, type Scene } from '../../src/notation/stave-page';
 import type { BoardResource } from '../../src/project/resources';
 import { lanesOfPiece, partAt } from '../../src/teach/arrangement';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
+import { songArrangement } from '../../src/teach/arrangement-song';
 import { addPart, duplicatePart, removePart, setEntry, setShown, setTime, setVoice, setWhenShorter, type Edit } from '../../src/teach/arrangement-edit';
 import { REST_CARD } from '../../src/teach/lanes';
 import { cardBoard } from '../e2e/support/boards';
 import { contrastRatio, luminance, parseColour } from '../e2e/support/colour';
+import { brokenTune, pieceOf, type Written } from './broken-tunes';
 import { recorder, type Call } from './recording-context';
 
 // The stave's own drawing is Notation's, tested with it (test/unit/stave-page.test.ts), and its shapes are Path2D, which
@@ -1738,5 +1740,100 @@ describe('a lane that is a rhythm on one line', () => {
             expect(scene.closed).toBe(time !== null);
             expect(scene.ties).toHaveLength(time === 3 ? 1 : 0);
         }
+    });
+});
+
+// A tune with beats of several notes in them: what each is drawn as is test/unit/stave-broken.test.ts's. Here, that the
+// lanes have it, and that such a tune and a rhythm on a line are drawn alike.
+describe('a lane that is a tune with beats of several notes', () => {
+    const scenesIn = (d: Drawn) => d.calls.filter((c) => c.name === 'paintScene').map((c) => c.args[0] as Scene);
+    const linesIn = (d: Drawn) => d.calls.filter((c) => c.name === 'paintLine').map((c) => c.args[0] as LineScene);
+    /** Where the second beat's heads are, from the middle of its box, on a rhythm's line and on the tune's stave under it; and how large all of them are. */
+    const second = (arr: Arrangement) => {
+        const d = timeline(arr, 0), scenes = [linesIn(d)[0], scenesIn(d)[0]];
+        const [line, tune] = scenes.map(({ layout, heads }) => { const { x, width } = boxOf(layout, 1).rect; return heads.filter((h) => h.at === 1).map((h) => h.x - (x + width / 2)); });
+        return { line, tune, sizes: new Set(scenes.flatMap((s) => s.heads.map((h) => h.size))) };
+    };
+    /** A rhythm on a line whose second beat is that, over a tune whose second beat is this. */
+    const over = (rhythm: string, notes: Written): Arrangement => {
+        const line = done(setShown(done(addPart(null, cardBoard('line.json', 'syllables', [['ta'], [rhythm], ['ta'], ['ta']], { instrument: 'drum' }).music, { file: 'line.json' })), 'part-1', { as: 'line' }));
+        return { ...line, version: 3, parts: [line.parts[0], { ...pieceOf(brokenTune([1, notes, 1, 1])).parts[0], id: 'part-9' }] };
+    };
+
+    it('the song\'s melody is on its lane with everything in it: a head for each note and each it is held on into, its beams, its short rests and its flats', () => {
+        const d = timeline(songArrangement(), 0, 45), [melody, notes] = scenesIn(d);
+        // In a verse: fifty-six notes, of which one in each of bars one, three and seven is held over into the next beat.
+        expect(melody.ties).toHaveLength(2 * 3);
+        expect(melody.heads).toHaveLength(2 * (56 + 3));
+        const { beams, flags, rests, signs } = melody.broken!;
+        // Ten pieces of beam to the line that is sung three times (four, one, three and two to its beats: along semiquavers the
+        // second beam is a piece from each to the next), eight in bar five and five in bar six; a flag on each of the five
+        // quavers that are alone in their beats; the rests beside those five, and a semiquaver's in bar five.
+        expect([beams.length, flags.length, rests.length]).toEqual([2 * (3 * 10 + 8 + 5), 2 * 5, 2 * (5 + 1)]);
+        // B flat in bar five, E flat and G flat in bar six, each written once in its bar.
+        expect(signs.map((g) => [g.at + 1, g.alteration])).toEqual([[19, -1], [21, -1], [23, -1], [51, -1], [53, -1], [55, -1]]);
+        // The melody's long notes, on the lane under it, are whole beats, as any tune has them.
+        expect(notes.broken).toBeUndefined();
+    });
+
+    it('a beat that it and a rhythm on a line divide begins at one place in both, whichever has more in it, with heads of one size', () => {
+        const quavers = second(over('ta-di', '3:2 3:2')), full = second(over('ta-ka-di-mi', '3:1 3:1 3:1 3:1'));
+        // Alike by themselves: two quavers stand as far to each side of the middle as each other, and four semiquavers further out.
+        for (const { line, tune } of [quavers, full]) { expect(line[0]).toBeCloseTo(tune[0], 9); expect(line.at(-1)).toBeCloseTo(-line[0], 9); expect(tune.at(-1)).toBeCloseTo(-tune[0], 9); }
+        expect(full.line[0]).toBeLessThan(quavers.line[0] - 1);
+        // Two quavers beside four semiquavers, on the line or on the stave: they begin where the four do, and the second is over the third.
+        for (const { two, four, sizes } of [second(over('ta-di', '3:1 3:1 3:1 3:1')), second(over('ta-ka-di-mi', '3:2 3:2'))].map(({ line, tune, sizes: all }) => ({ two: line.length === 2 ? line : tune, four: line.length === 2 ? tune : line, sizes: all }))) {
+            expect([two.length, four.length]).toEqual([2, 4]);
+            expect(four[0]).toBeCloseTo(full.line[0], 9);
+            expect(two[0]).toBeCloseTo(four[0], 9);
+            expect(two[1]).toBeCloseTo(four[2], 9);
+            expect(sizes).toEqual(full.sizes);
+            expect(sizes.size).toBe(1);
+        }
+    });
+});
+
+describe('where a part begins with something close to the edge of its beat', () => {
+    /** How far down its lane each part's first note begins, by the part's name: null where nothing is close to the beat's edge. */
+    const tops = (d: Drawn) => Object.fromEntries(d.frame.lanes.map((lane, i) => [lane.name, topAtEntry(d.g, d.frame, i)]));
+    const firstHead = (d: Drawn, which: 'paintScene' | 'paintLine', at: number) => {
+        const { heads } = d.calls.find((c) => c.name === which)!.args[0] as Scene | LineScene;
+        return heads.filter((h) => h.at === at).reduce((a, b) => (b.x < a.x ? b : a));
+    };
+
+    it('in the song it is the melody and the stamps on their line: not its whole beats on the stave, and no card', () => {
+        const d = timeline(songArrangement(), 0, 45), on = tops(d);
+        expect(Object.entries(on).filter(([, top]) => top !== null).map(([name]) => name)).toEqual(['Melody', 'Stamps']);
+        // The top of the melody's first head as it is drawn, in its own lane: a third of the lane and more is over it.
+        const head = firstHead(d, 'paintScene', 0), area = d.g.areas[0];
+        expect(head.size).toBeLessThan(1);
+        expect(on.Melody).toBeCloseTo(area.origin.y + (head.y - NOTE.head.ry * S * head.size!) * d.g.scale, 6);
+        expect(on.Melody! - area.rect.y).toBeGreaterThan(area.rect.height / 3);
+        // The line's heads are all at one height, whatever it begins with: here a rest.
+        const line = d.g.areas[4];
+        expect(on.Stamps).toBeCloseTo(line.origin.y + (staveTop(0) + (LINE.y - NOTE.head.ry) * S) * d.g.scale, 6);
+    });
+
+    it('it is what the part begins with on the beat it comes in on, as large as the lines beside it leave it', () => {
+        const tune = pieceOf(brokenTune(['5:2 5:2', "1':1 1':1 1':1 1':1", 1, 1]));
+        const alone = timeline(tune, 0, 60), later = timeline(done(setEntry(tune, 'part-1', 4)), 0, 60);
+        for (const [d, at] of [[alone, 0], [later, 4]] as const) {
+            const head = firstHead(d, 'paintScene', at);
+            expect(tops(d).Tune).toBeCloseTo(d.g.areas[0].origin.y + (head.y - NOTE.head.ry * S * head.size!) * d.g.scale, 6);
+        }
+        // Two quavers have room for heads of the stave's own size; under a line of four sounds to a beat they are smaller, and
+        // the top of the first is lower.
+        const two = pieceOf(brokenTune(['3:2 3:2', 3])), rhythm = cardBoard('line.json', 'syllables', [['ta-ka-di-mi'], ['ta'], ['ta'], ['ta']], { instrument: 'drum' }).music;
+        const line = done(setShown(done(addPart(null, rhythm, { file: 'line.json' })), 'part-1', { as: 'line' }));
+        const under = timeline({ ...line, version: 3, parts: [line.parts[0], { ...two.parts[0], id: 'part-9' }] }, 0, 45), itself = timeline(two, 0, 45);
+        const inLane = (d: Drawn, lane: number) => (topAtEntry(d.g, d.frame, lane)! - d.g.areas[lane].rect.y) / d.g.scale;
+        const [small, own] = [firstHead(under, 'paintScene', 0), firstHead(itself, 'paintScene', 0)];
+        expect([own.size, small.size! < 1]).toEqual([1, true]);
+        expect(inLane(under, 1) - inLane(itself, 0)).toBeCloseTo(NOTE.head.ry * S * (1 - small.size!), 6);
+    });
+
+    it('nothing of a lane that has only its name', () => {
+        const d = timeline(songArrangement(), 0, 45), frame = { ...d.frame, lanes: d.frame.lanes.map((lane) => ({ ...lane, content: null })) };
+        expect(frame.lanes.map((_, i) => topAtEntry(d.g, frame, i))).toEqual([null, null, null, null, null]);
     });
 });
