@@ -146,7 +146,10 @@ export function bell(frequency: number): Voice {
             if (t < 0 || t >= BELL_LENGTH) return 0;
             const attack = Math.min(1, t / 0.004);
             let body = 0;
-            for (const [times, level, decay] of BELL_PARTIALS) body += level * Math.exp(-t / decay) * Math.sin(TWO_PI * frequency * times * t);
+            for (let i = 0; i < BELL_PARTIALS.length; i++) {
+                const p = BELL_PARTIALS[i];
+                body += p[1] * Math.exp(-t / p[2]) * Math.sin(TWO_PI * frequency * p[0] * t);
+            }
             return scale * attack * body * taper(t, BELL_LENGTH, 0.05);
         },
     };
@@ -174,8 +177,14 @@ export function mixHits(hits: readonly Hit[], seconds: number, rate: number = SA
  */
 export function samplesOf(voice: Voice, rate: number = SAMPLE_RATE): Float64Array {
     const out = new Float64Array(Math.ceil(voice.length * rate));
-    for (let k = 0; k < out.length; k++) out[k] = voice.at(k / rate);
+    samplesInto(out, voice, 0, out.length, rate);
     return out;
+}
+
+/** Part of a voice's own samples, put in their places in `out`: from `from` up to `to`, or to its end. A long sound can be worked out so in several goes. */
+export function samplesInto(out: Float64Array, voice: Voice, from: number, to: number, rate: number = SAMPLE_RATE): void {
+    const end = Math.min(to, out.length);
+    for (let k = from; k < end; k++) out[k] = voice.at(k / rate);
 }
 
 /**
@@ -294,7 +303,10 @@ export function xylophone(frequency: number): Voice {
             if (t < 0 || t >= XYLOPHONE_LENGTH) return 0;
             const attack = Math.min(1, t / 0.002);
             let body = 0;
-            for (const [times, level, decay] of partials) body += level * Math.exp(-t / decay) * Math.sin(TWO_PI * frequency * times * t);
+            for (let i = 0; i < partials.length; i++) {
+                const p = partials[i];
+                body += p[1] * Math.exp(-t / p[2]) * Math.sin(TWO_PI * frequency * p[0] * t);
+            }
             return scale * attack * body * taper(t, XYLOPHONE_LENGTH, 0.05);
         },
     };
@@ -313,7 +325,7 @@ export function organ(frequency: number, seconds: number): Voice {
             const attack = Math.min(1, t / 0.03);
             const release = t > seconds ? Math.max(0, 1 - (t - seconds) / ORGAN_RELEASE) : 1;
             let body = 0;
-            for (const [times, level] of partials) body += level * Math.sin(TWO_PI * frequency * times * t);
+            for (let i = 0; i < partials.length; i++) body += partials[i][1] * Math.sin(TWO_PI * frequency * partials[i][0] * t);
             return scale * attack * release * body;
         },
     };

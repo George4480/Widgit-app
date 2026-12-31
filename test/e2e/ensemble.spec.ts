@@ -109,7 +109,11 @@ const notHeardOn = (page: Page) => page.locator('.ens-head').evaluateAll((all) =
 }));
 const fromFile = (page: Page) => page.locator('.ens-from');
 const saveButton = (page: Page) => page.getByRole('button', { name: 'Save the piece as a file' });
-const played = (page: Page) => api<Played | null>(page, 'played');
+/** (Pressed before the sound is worked out, Play waits for it: so does this.) */
+const played = async (page: Page): Promise<Played | null> => {
+    await page.waitForFunction(() => !(window as any).__seesongTest.ensemble.sound().coming);
+    return api<Played | null>(page, 'played');
+};
 /** The inspector's second line: the part's name, how it is shown and what plays it. Opened where it is put away. */
 const lookAndSound = (page: Page) => inspector(page).getByRole('button', { name: 'Settings: name, look and sound' });
 async function openMore(page: Page): Promise<void> {
@@ -5787,7 +5791,7 @@ test.describe('Ensemble: by a finger, on a phone', () => {
     // Were the page's height to change as Play is pressed, or the words beside it to go on to another line, Play would move
     // from under the finger, and the second of two taps would open a part's settings with the piece playing on.
     for (const [width, height, what] of [[375, 667, 'the example'], [390, 844, 'a piece of 16 beats']] as const) {
-        test(`Play stays under the finger as it becomes Pause: a second tap in the same place pauses the piece and opens nothing, and so it does when the piece has been come back to (${what}, ${width} x ${height})`, async ({ page }) => {
+        test(`Play stays under the finger as it becomes Pause: a later tap in the same place pauses the piece, a double one plays it, neither opens anything, and so it is when the piece has been come back to (${what}, ${width} x ${height})`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await open(page);
             if (what === 'the example') await example(page);
@@ -5803,10 +5807,18 @@ test.describe('Ensemble: by a finger, on a phone', () => {
                 await page.touchscreen.tap(x, y);
                 await expect(beatLabel(page), `${when}: counted in`).toContainText('Count-in');
                 expect(await playButton(page).boundingBox(), `${when}: Play, which is Pause now, has not moved`).toEqual(box);
+                // (Sooner, it would be the second of a double tap, which is one press.)
+                await page.waitForTimeout(700);
                 await page.touchscreen.tap(x, y);
                 await expect(playButton(page), `${when}: paused`).toHaveText('Play');
                 await expect(inspector(page), `${when}: no part's settings opened`).toBeHidden();
                 expect(await playButton(page).boundingBox(), `${when}: and it is where it was`).toEqual(box);
+                await page.waitForTimeout(700);
+                expect(await pressTwice(page, 'finger', playButton(page), { asItIs: true }), `${when}: both of two quick taps are on it`).toEqual(['Play', 'Pause']);
+                await expect(playButton(page), `${when}: and it plays`).toHaveText('Pause');
+                await expect(inspector(page), `${when}: no part's settings opened by them`).toBeHidden();
+                await page.touchscreen.tap(x, y);
+                await expect(playButton(page), `${when}: paused again`).toHaveText('Play');
             }
         });
     }

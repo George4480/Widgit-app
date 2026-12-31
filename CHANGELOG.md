@@ -4,6 +4,62 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble: Play answers at once, on a slow device too; and three faults of the part below, mended
+
+**Where this comes from:** the part below made the example a song of sixteen bars, and said what that cost. The first
+press of Play worked out the whole of its sound, and the page answered nothing until that was done. The three faults were
+found by the automated reading of that part, which came after it was merged. Each was shown with a failing test on the app
+as it was.
+
+**The sound of a piece is worked out before Play is pressed** (`src/ensemble/ahead.ts`)
+- It is begun as soon as the piece is on show, in steps of a few thousandths of a second, while the page has nothing else
+  to do; and again after every change, for what is new in it. So Play mostly finds it done, and begins in the press.
+- **Pressed sooner, Play says Pause at once, and fills with its own yellow from the left as the sound is made.** Then the
+  count-in begins. The page is drawn and answers all the while. Pressed again, the press is taken back. A tempo changed, a
+  beat stepped to or a part chosen meanwhile is what is heard. After 0.7 seconds a screen reader is told "Getting the sound
+  ready...".
+- **There is a third of the work there was.** A bell is the same sound however long its note is held, and was worked out
+  again for each length: the song's 23 different sounds were worked out as 51.
+- **What is heard has not changed.** Thirty-six mixes were put beside the same ones from the app as it was: the song and the
+  tests' piece, each at six tempos, whole, with one part alone and without that part. Of 43.6 million samples none is
+  another number once it is written with the sixteen bits a file keeps.
+
+| The first Play of the song, from the press to its count-in | Was | Now |
+|---|---|---|
+| Pressed three seconds after the song is opened | 0.81 s | **0.14 s** |
+| … on a processor slowed four times | 3.6 s | **0.36 s** |
+| Pressed as soon as it is opened | 0.85 s | **0.53 s**, and Play says Pause after 0.06 |
+| … on a processor slowed four times | 4.2 s, with nothing drawn | **2.4 s**, and Play says Pause after 0.5 and fills |
+
+(Built copies of the app before and after, in Chromium on one computer; the middle one of three.)
+
+- **Two presses of Play in one place within half a second are one,** as they are on the page's other tiles, on any device.
+  The second was Pause where the first had been answered by then.
+- **What it costs.** 3 KB more of script: the page starts with 279,695 bytes, where it started with 276,331. The limit that
+  `build.spec.ts` holds is 280,000, so whatever is added to it next has to take something out first. And memory: the mix of
+  the piece on show is kept from its opening, where it was made at the first Play. That is 20 MB for the song, and about
+  100 MB for a piece of five minutes, the longest there is.
+
+**Three faults of the part below, mended**
+- **A tab that was behind could be loaded again with something half typed in it.** A piece may be open in two tabs, and the
+  one that is behind is loaded again when it is come back to. A tempo or a name typed there and not yet entered went with
+  it. Such a tab is left as it is now, as one that plays is.
+- **Undo, pressed while a saved piece was being read, said that it "is not added", and then the piece opened.** (A saved
+  piece given to Add on an empty page.) The file was read twice, and could be let go of only before the second time. It is
+  read once.
+- **On a part's own page, a yes to any question let the page be left unasked for a second and a half.** Clear asks one, for
+  instance. The browser's question about a changed part was held back after it, so its Back, pressed just then, took the
+  change away with nothing said. Only a yes to leaving holds it back now (Start Over's, and the page's own ways out).
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts`, the `played` helper | reads at once what was given to be heard | waits first until Play is not waiting for its sound | Play may be pressed before the sound is there |
+| `ensemble.spec.ts`, Play under a finger on a phone (two tests) | a second tap, as soon as may be, pauses the piece | one 0.7 seconds later does; two within half a second play it. Neither opens a part's settings, as before | two presses in one place are one |
+
+New: `test/unit/ensemble-ahead.test.ts` (12), `test/e2e/ensemble-play.spec.ts` (16), six tests in
+`arrangement-song.test.ts` and three in `tune-sounds.test.ts` (unit), two in `ensemble-edit.spec.ts` and one in
+`ensemble-saved.spec.ts`.
+
 ## Unreleased — Ensemble's example is a song with its melody, "Mama don't allow", for five groups; and a beat of a tune may hold several notes
 
 **Where this comes from:** the owner, 30 and 31 December: a song a class sings, to be the example that shows what
@@ -60,7 +116,8 @@ Play is first pressed, and the page answers nothing until it is. The song is eig
 replaces: that takes 0.8 seconds here, and 2.7 on a processor slowed four times, where the other piece takes 0.65. With
 nothing to see for it, Play is pressed again; and the piece was paused as it began, so two presses played nothing. A
 press made before the last one was answered is now for what the button still said. The wait itself is still there: to
-have a long piece answer at once, its sound would have to be made a little at a time before it is asked for.
+have a long piece answer at once, its sound would have to be made a little at a time before it is asked for. (It is now:
+the entry above.)
 
 **What it does not do yet, and says so**
 - **No page writes such a tune.** The example has one, and so has a piece saved from it. Notation's Create writes whole

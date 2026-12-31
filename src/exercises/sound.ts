@@ -265,9 +265,8 @@ export function phraseTrack(def: RhythmDefinition, { beat: withBeat }: { beat: b
     return { schedule: sched, voice, hits, samples: mixed(sounds, sched.endsAt + 0.6), end: sched.endsAt };
 }
 
-/** Samples kept in range for a sound card. */
-export function clamp(samples: Float64Array): Float32Array {
-    const out = new Float32Array(samples.length);
+/** Samples kept in range for a sound card, put in `out` where there is a place for them already. */
+export function clamp(samples: Float64Array, out: Float32Array = new Float32Array(samples.length)): Float32Array {
     for (let i = 0; i < samples.length; i++) out[i] = Math.max(-1, Math.min(1, samples[i]));
     return out;
 }

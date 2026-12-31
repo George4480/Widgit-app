@@ -66,6 +66,10 @@ input[type="text"], input[type="number"], select {
 .ens-play .ens-word { display: grid; }
 .ens-play .ens-word::after { content: 'Pause'; height: 0; visibility: hidden; }
 .ens-tile.go:hover:not(:disabled):not([aria-disabled="true"]) .ens-card { background: var(--pt-go-h); }
+/* Pressed before the piece's sound is ready: its card fills from the left, with its own yellow, as the sound is made. (Over
+   the card's own colour, which the pointer that pressed it changes.) */
+.ens-play.coming .ens-card { position: relative; isolation: isolate; }
+.ens-play.coming .ens-card::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(to right, var(--pt-go) calc(var(--made) * 100%), var(--pt-lav) 0); }
 /* Open, or on: a ring round the card, as everywhere in the app; clear of the card, whose own colour is nearly the ring's. */
 .ens-tile:is([aria-expanded="true"], [aria-pressed="true"]) .ens-card { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--pt-ring); }
 /* A tile that is a control's name, and not a button: it does what its control does, and does not answer the pointer. */

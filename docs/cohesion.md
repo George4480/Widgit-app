@@ -2860,3 +2860,43 @@ shut.
 - Words, and playing along with a track: neither is in a piece yet.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
+
+## Ensemble: the sound worked out before it is asked for (31 December 2026; a draft PR)
+
+What changed is listed in `CHANGELOG.md`. This is why it is as it is.
+
+**Where it comes from.** The example became a song of sixteen bars, eight times as long as the piece before it. The first
+press of Play worked out the whole of its sound, and the page answered nothing until that was done. The part that brought
+the song in said so, and left it open. It is the first thing a teacher presses, and in front of a class.
+
+**Made before it is asked for, and not only faster.** The work was made a third of what it was, and on a slow tablet that
+is still a wait. But there are seconds between a piece coming on show and its being played, and the page did nothing in
+them. So the sound is made then: in steps of a few thousandths of a second, while the page has nothing else to do, and
+again after each change for what is new. Whatever is pressed meanwhile is answered between two steps.
+
+**The mix stays whole.** The other way was to hand the browser each note as its time comes. It would need no mix and no
+wait. It would also be a second way of making the sound, beside the one a video is made with, and what is heard on the page
+would no longer be what is in the file by its nature, but by two pieces of code agreeing. One mix is one sound.
+
+**Pressed sooner, Play is answered at once.** It says Pause from the press, since the press has been taken and the next one
+takes it back. The tile fills with its own yellow from the left, as a glass does. No number, no turning ring, no words: how
+much is left can be seen from across a room. Words are for whoever cannot see it, and only once it has taken long enough to
+be wondered at. What is heard when it is ready is the piece as it is on show then, and not as it was at the press: a tempo
+changed meanwhile is meant for what is about to be heard.
+
+**One sound is one sound.** A bell is struck and dies away, however long its note is held, and the page had made a bell for
+each length. Each kind of sound says now whether it lasts as long as its note (`sustains`), and only the organ does. So a
+new tempo makes only an organ's notes again.
+
+**Asked for in the press.** A browser may let a page sound only in answer to a press, and the sound now begins a moment
+after one. So the device's audio is asked for in the press itself (`Player.wake`), and used when the mix is there. The
+order of things is tested, in the browser the tests run in. Whether it is enough for Safari has not been tried on a device.
+
+**What it is not yet**
+- A change to a piece that is playing is still made there and then, all of it, while the sound plays on. It is less than
+  it was, since the sounds are kept.
+- The mix of the piece on show is kept in memory from its opening. A piece of five minutes, the longest there is, holds
+  about 100 MB so.
+- Nothing is kept of it from one visit to the next: a page opened again makes it again.
+
+**What was tested** is in `test/README.md` ("The Ensemble page").

@@ -2679,7 +2679,7 @@ the test hook's `fixture`, which tells the page that the tile opens this piece. 
 checks that it has no such piece either.
 
 **The example a teacher is offered is a song** (`src/teach/arrangement-song.ts`): "Mama don't allow", sixteen bars of
-four at 72, for five groups. `test/unit/arrangement-song.test.ts` (20) holds what it is: the model takes it; its melody
+four at 72, for five groups. `test/unit/arrangement-song.test.ts` (26, six of them of its sound, below) holds what it is: the model takes it; its melody
 is the one that is sung, beside a second writing-out of it beat by beat; the boards of its other four parts are the
 boards Create makes from the same cards and notes; its tunes are all in C, so nothing is found against it and no key is
 offered; where each part lies (the melody, its long notes and the chords twice, the claps in the first verse, the stamps
@@ -2703,6 +2703,51 @@ Three more, among the rehearsal's, are on what a longer piece brings. Play is pr
 for a second and a half, as a slow device is by the making of the sound. It is pressed again meanwhile, with the mouse,
 a finger or Enter. The piece plays, and the next press pauses it. All three failed on the page as it was: the second press
 was taken for Pause, and nothing played.
+
+**The sound, worked out before Play.** What a piece sounds like is worked out a step at a time from the moment it is on
+show (`src/ensemble/ahead.ts`), and three files hold it.
+- `test/unit/arrangement-song.test.ts`, "the song's sound, made a step at a time" (6 of its 26 tests): the song has 23
+  different sounds, the organ's alone one for each length; made in steps it is, to the last bit, what it is made at once,
+  with how much is done only growing and no step a twentieth of it; after a change only the sounds that are new to it are
+  worked out (none for another name, another loudness or a part taken out, the organ's five for another tempo), and it is
+  what it would be made anew; a change part of the way through has the sounds that were done; and no sound is to be had
+  before the whole of it is, or a quick change would leave a gap in it. `test/unit/tune-sounds.test.ts` holds that each
+  sound says rightly of itself whether it lasts as long as its note.
+- `test/unit/ensemble-ahead.test.ts` (12) is when that is done, with no page. The test gives each turn itself, by a clock of
+  its own. The work is done in turns while the page has nothing else to do, and then no more is asked for. No step is begun
+  once a turn's time is up, which is short while nobody waits and longer once Play does. A change begins it again with what
+  there is, and a turn asked for before it does nothing. Play waits for the rest and is told how much is done, goes once,
+  for the piece as it is by then, and not at all once it is taken back. What cannot wait is finished there and then. A part
+  on a sound that this version has not got holds nothing up, and why is said when it is asked for.
+- `test/e2e/ensemble-play.spec.ts` (16 browser tests; the first also runs in Firefox and WebKit) is the page. Each turn the
+  page asks for is kept until the test lets it go, and is as many steps long on any computer, so nothing here hangs on how
+  long the work takes. With the sound there, the piece begins in the press itself. It is worked out without being asked
+  for, again after a change, and not for what is only looked at. Pressed before it is there, Play says Pause and its card
+  fills: read off a picture of the card at each turn, with the pointer left on it, the yellow only grows from the left, from
+  nothing to more than half (in forced colours too), and it fills for as long as Play waits and no longer. Nothing plays
+  meanwhile. Then the count-in begins and the card is as it was. A reader is told that the sound is on its way where that
+  takes longer than 0.7 seconds, and not before. The browser's audio is asked for in the press itself, and the piece is
+  played on it. Pressed again, the press is taken back: nothing plays when the sound comes, and the next press plays at
+  once. So it is with New, Export, Undo to an empty page and the question on leaving. A double press, by the mouse and by a
+  finger, with the sound there and not, is one press. A tempo, a beat and "This part alone" chosen meanwhile are what is
+  heard, given once.
+
+The `played` helper of `ensemble.spec.ts`, which reads what was last given to be heard, waits first until Play is not
+waiting for its sound.
+
+**Faults put in one at a time.** 51: 28 for the unit tests to catch, and 23 for the browser's (five of those in what the
+three below mended). Three got through at first, each because of a test that did not look where it said it did:
+- a sound that other sounds could share before the whole of it was there: the test looked only once everything was made;
+- Play's card, still filling once the piece played: the test looked at the card only while Play waited;
+- a reader told of the wait at once: the test let one turn go before it looked, and it was a turn that did nothing.
+
+Each test looks there now, and every one of the 51 is caught.
+
+**Three faults an automated reading found**, each with a test that failed on the page as it was. A tab that is behind the
+other is not loaded again with a name half typed in it, which is there still and is taken once it is finished
+(`ensemble-edit.spec.ts`). On a part's own page, the browser asks straight after a yes to Clear's question, and not after a
+yes to leaving (there too). A saved piece given to an empty page is read once: read, it is open, and let go of by Undo before
+that, it does not open after all (`ensemble-saved.spec.ts`).
 
 **A beat of several notes.** `test/unit/broken-beats.test.ts` (14) has the rules: what such a tune is, and each thing
 that is refused in one, where it is; that a saved board's music is not one; where its notes fall and how long each
@@ -3110,7 +3155,7 @@ boards given, the piece is as it was, and the page loaded again adds them; and w
 once and then does what was asked of it next. `build.spec.ts` holds that it is a script apart, and the page's own under
 280,000 bytes.
 
-**A saved board, read by the cards on it.** `test/e2e/ensemble-saved.spec.ts` (41 browser tests; one also runs in Firefox and
+**A saved board, read by the cards on it.** `test/e2e/ensemble-saved.spec.ts` (42 browser tests; one also runs in Firefox and
 WebKit) saves boards on their own pages and brings the files into a piece, beside what the same board's own button sends:
 - each of the five kinds of card, saved before any video, and changed after one: the same music as the button's, the
   first with no music in its file at all, and the second with the video's still there;
@@ -3155,7 +3200,7 @@ music is not heard here as the file says.
 is not that is refused, and nothing of it taken; and a piece knows its own part by the piece, the part and each board it
 has been since it was opened. A copy beside it is another part, and so is one that has taken the id of a part taken out.
 
-`test/e2e/ensemble-edit.spec.ts` (56 browser tests; the first also runs in Firefox and WebKit) is a teacher's way there
+`test/e2e/ensemble-edit.spec.ts` (58 browser tests; the first also runs in Firefox and WebKit) is a teacher's way there
 and back:
 - each kind of board opens on its own page with its cards or its notes, comes back the same where nothing was changed,
   and with one more where one was added. What is changed there is in the piece once **Update** is pressed, and not before:
@@ -3178,12 +3223,14 @@ and back:
   a phone held either way; no settings lie over the lanes. With a board that was sent from another page meanwhile, both
   are in the piece, and both are told;
 - a piece open in two tabs: the one that is behind is loaded again when it is come back to, and left as it is where
-  nothing was done elsewhere, and while it plays; changed without that, the two are two pieces, and the page says where
+  nothing was done elsewhere, while it plays, and with something typed in it that its piece has not been given; changed
+  without that, the two are two pieces, and the page says where
   the other is; Edit in a tab whose piece another has put aside puts it on show again first; a board sent from a Create
   page does not take away the tab in which a part is open; and once the part has come back the tab is Ensemble's again,
   so the next board sent comes to it and no tab more is opened;
 - a changed part is not left behind unasked: the browser asks at its own Back and at a reload, and a yes to the page's own
-  question is not asked about again; a project opened over it asks first; on its video the question says where Update is;
+  question is not asked about again, but a yes to one that leaves nothing, as Clear asks one, is no yes to leaving; a
+  project opened over it asks first; on its video the question says where Update is;
   on a phone the page opens with Update and the top of its board in the window; a part that another tab has changed is
   not called gone, and Update asks; Update that is taken says so, and a card pressed then is not put on, until ten
   seconds are over; one changed in its piece while it was on its way back is left as it is there, and that is told; a

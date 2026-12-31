@@ -9,13 +9,15 @@ export interface PitchSound {
     /** Names it for good, and is what a setting stores. */
     readonly id: 'bell' | 'xylophone' | 'organ';
     readonly name: string;
+    /** Whether a note sounds for as long as it is held. One that does not is the same sound however long its note is. */
+    readonly sustains: boolean;
     voice(hz: number, seconds: number): Voice;
 }
 
 export const PITCH_SOUNDS: readonly PitchSound[] = [
-    { id: 'bell', name: 'Bell', voice: (hz) => bell(hz) },
-    { id: 'xylophone', name: 'Xylophone', voice: (hz) => xylophone(hz) },
-    { id: 'organ', name: 'Soft organ (held)', voice: (hz, seconds) => organ(hz, seconds) },
+    { id: 'bell', name: 'Bell', sustains: false, voice: (hz) => bell(hz) },
+    { id: 'xylophone', name: 'Xylophone', sustains: false, voice: (hz) => xylophone(hz) },
+    { id: 'organ', name: 'Soft organ (held)', sustains: true, voice: (hz, seconds) => organ(hz, seconds) },
 ];
 
 export const DEFAULT_PITCH_SOUND = PITCH_SOUNDS[0].id;

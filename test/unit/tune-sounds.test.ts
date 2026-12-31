@@ -43,6 +43,13 @@ describe('the sounds a tune can be given', () => {
         for (const midi of [60, 67, 72]) expect(Math.abs(against(render(sound.voice(hz(midi), 1), 1), hz(midi)) - 1), `MIDI ${midi}`).toBeLessThan(IN_TUNE);
     });
 
+    // Where it does not, a note is one sound however long it is held, and is worked out once for all of them (src/teach/arrangement.ts).
+    it.each(PITCH_SOUNDS.map((s) => [s.id, s] as const))('%s says of itself whether a note sounds for as long as it is held, and that is so', (_id, sound) => {
+        const short = render(sound.voice(hz(67), 0.5)), long = render(sound.voice(hz(67), 3));
+        expect(long.length === short.length && long.every((v, i) => v === short[i])).toBe(!sound.sustains);
+        if (sound.sustains) expect(long.length - short.length).toBe(2.5 * SAMPLE_RATE);
+    });
+
     it('the wood block sounds the same whatever is asked of it: it has no pitch to give a tune', () => {
         // One voice, near 880 Hz. A tune played on it would be one knock over and over.
         expect(Math.abs(against(render(woodblock()), 880) - 1)).toBeLessThan(0.05);
