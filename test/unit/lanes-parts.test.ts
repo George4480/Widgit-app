@@ -15,25 +15,27 @@
 // that have finished after beat four. Its drum is drawn in its cards but where a rhythm on one line is what is tested (at
 // the end): what a line has that a stave has not is what plays it, written under it and always in sight.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cardsOfPiece, frameOf } from '../../src/ensemble/frame';
+import { cardsOfPiece, frameOf, headPictureOf } from '../../src/ensemble/frame';
 import {
-    INK, PART_HUES, PART_NAME_LEAST, RULER, STATES, countOn, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, washOf, type PartsFrame, type Picture,
+    INK, PART_HUES, RULER, STATES, countOn, drawHeading, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, topAtEntry, washOf, type PartsFrame, type Picture,
 } from '../../src/lanes/draw';
 import {
-    BAND, CARD, LABEL_COLUMN, LIT_PAD, RING, TIE_ROOM, barLinesIn, beatAt, boundaryOf, boxRectOf, cardRectOf, columnOf, lanesGeometry, partsGeometry, partsPageBeats,
-    partsSizeFor, type PartsFit, type PartsGeometry, type PartsShape, type Rect,
+    BAND, CARD, HEAD, LABEL_COLUMN, LIT_PAD, RING, TIE_ROOM, barLinesIn, beatAt, boundaryOf, boxRectOf, cardRectOf, columnOf, headIn, headLinesMost, headNameRoom,
+    lanesGeometry, partsGeometry, partsHalfBeats, partsPageBeats, partsSizeFor, type PartsFit, type PartsGeometry, type PartsShape, type Rect,
 } from '../../src/lanes/layout';
 import { lengthOf, type Arrangement } from '../../src/music/arrangement';
 import { LINE, type LineScene } from '../../src/notation/rhythm-line';
-import { FREE, STAVE_KEYS, STAVE_PAGE, signsRoomOf, staveTop, type StaveKey } from '../../src/notation/stave-board';
+import { FREE, STAVE_KEYS, STAVE_PAGE, boxOf, signsRoomOf, staveTop, type StaveKey } from '../../src/notation/stave-board';
 import { NOTE, paintLitBox, paintScene, type Scene } from '../../src/notation/stave-page';
 import type { BoardResource } from '../../src/project/resources';
 import { lanesOfPiece, partAt } from '../../src/teach/arrangement';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
+import { songArrangement } from '../../src/teach/arrangement-song';
 import { addPart, duplicatePart, removePart, setEntry, setShown, setTime, setVoice, setWhenShorter, type Edit } from '../../src/teach/arrangement-edit';
 import { REST_CARD } from '../../src/teach/lanes';
 import { cardBoard } from '../e2e/support/boards';
 import { contrastRatio, luminance, parseColour } from '../e2e/support/colour';
+import { brokenTune, pieceOf, type Written } from './broken-tunes';
 import { recorder, type Call } from './recording-context';
 
 // The stave's own drawing is Notation's, tested with it (test/unit/stave-page.test.ts), and its shapes are Path2D, which
@@ -89,8 +91,6 @@ describe('a page of a piece: cards over a stave over cards are placed as a tune\
                         for (const side of ['x', 'y', 'width', 'height'] as const) expect(area.rect[side], `lane ${i}'s ${side}`).toBeCloseTo(was.rect[side], 9);
                         expect(area.origin.x).toBeCloseTo(was.origin.x, 9);
                         expect(area.origin.y).toBeCloseTo(was.origin.y, 9);
-                        expect(area.label.rect.y).toBeCloseTo(was.label.rect.y, 9);
-                        expect(area.label.text.x).toBeCloseTo(was.label.text.x, 9);
                         expect(area.cards === undefined).toBe(was.cards === undefined);
                         if (area.cards && was.cards) {
                             expect(area.cards.side).toBeCloseTo(was.cards.side, 9);
@@ -120,7 +120,7 @@ describe('a page of a piece: what differs follows from what the lanes are', () =
         const none = x0({ time: 4, lanes: [cards(true), cards(false), cards(false)] });
         const withStave = x0({ time: 4, lanes: [cards(true), stave('G'), cards(false)] });
         const g = none.g;
-        // The lanes start after the column of labels, a margin from it; the first box half a space after that.
+        // The lanes start after the column of heads, a margin from it; the first box half a space after that.
         const margin = 6 * g.k;
         expect(none.x).toBeCloseTo(margin + LABEL_COLUMN * g.k + margin + P.band.side * S * g.scale, 9);
         // A stave puts its clef, its key's signs and its time before the first box, and nothing else moves.
@@ -191,7 +191,7 @@ describe('a page of a piece: what differs follows from what the lanes are', () =
     it('where a beat\'s column is wider than a lane is high, a card is as large as the lane leaves it: its ring, and a tie under it, stay in the lane', () => {
         for (const band of [96, 112, 150]) {
             // A timeline zoomed right in: columns 160 wide.
-            const fit = { beats: 8, band, labels: false, ruler: 32 } as const;
+            const fit = { beats: 8, band, heads: false, ruler: 32 } as const;
             const shape: PartsShape = { time: 4, lanes: [cards(true), cards(false)] };
             const size = partsSizeFor(shape, fit, 160);
             const g = partsGeometry(size.width, size.height, shape, fit);
@@ -237,7 +237,7 @@ describe('a timeline: the whole piece on one line, each beat a column of the wid
             for (const beats of [1, 5, 8, 12, 33]) {
                 for (const band of BANDS) {
                     for (const column of COLUMNS) {
-                        const fit = { beats, band, labels: false, ruler: 30 } as const;
+                        const fit = { beats, band, heads: false, ruler: 30 } as const;
                         const size = partsSizeFor(shape, fit, column);
                         const g = partsGeometry(size.width, size.height, shape, fit);
                         const what = `${beats} beats, lanes ${band} high, columns ${column}`;
@@ -286,7 +286,7 @@ describe('a timeline: the whole piece on one line, each beat a column of the wid
 
         it(`${name}: a wider column makes a wider frame by a column for each beat, and nothing else`, () => {
             for (const beats of [5, 8, 12]) {
-                const fit = { beats, band: 112, labels: false, ruler: 30 } as const;
+                const fit = { beats, band: 112, heads: false, ruler: 30 } as const;
                 const perLine = wholeBars(beats, shape.time);
                 const a = partsSizeFor(shape, fit, 40), b = partsSizeFor(shape, fit, 140);
                 expect(b.width - a.width).toBeCloseTo(perLine * 100, 6);
@@ -295,10 +295,10 @@ describe('a timeline: the whole piece on one line, each beat a column of the wid
         });
     }
 
-    it('a timeline with no column of labels starts at the frame\'s edge; with one, after it', () => {
+    it('a timeline with no column of heads starts at the frame\'s edge; with one, after it', () => {
         const shape = SHAPES['cards alone, no bars'];
-        const bare = { beats: 8, band: 120, labels: false } as const, labelled = { beats: 8, band: 120 } as const;
-        const a = partsSizeFor(shape, bare, 80), b = partsSizeFor(shape, labelled, 80);
+        const bare = { beats: 8, band: 120, heads: false } as const, headed = { beats: 8, band: 120 } as const;
+        const a = partsSizeFor(shape, bare, 80), b = partsSizeFor(shape, headed, 80);
         expect(b.width - a.width).toBeCloseTo(LABEL_COLUMN + 6, 9);
         const g = partsGeometry(a.width, a.height, shape, bare);
         expect(columnOf(g, g.areas[0], 0).x).toBeCloseTo(6 + P.band.side * S * g.scale, 9);
@@ -311,7 +311,7 @@ describe('a timeline: the whole piece on one line, each beat a column of the wid
 
 describe('where one beat ends and the next begins, and which beat a place across the frame is', () => {
     const cases = Object.entries(SHAPES).map(([name, shape]) => {
-        const fit = { beats: 12, band: 112, labels: false, ruler: 30 } as const;
+        const fit = { beats: 12, band: 112, heads: false, ruler: 30 } as const;
         const size = partsSizeFor(shape, fit, 72);
         return [name, shape, partsGeometry(size.width, size.height, shape, fit)] as const;
     });
@@ -370,7 +370,7 @@ interface Drawn { readonly calls: readonly Call[]; readonly g: PartsGeometry; re
 
 /** The piece's timeline at `beat`, drawn: lanes `band` high, a ruler over them, each beat's column `column` wide, on a line of `beats` beats (the piece's own). */
 function timeline(arr: Arrangement, beat: number, column = 96, band = 112, beats = lengthOf(arr), sight?: number): Drawn {
-    const fit = { beats, band, labels: false, ruler: 32 } as const;
+    const fit = { beats, band, heads: false, ruler: 32 } as const;
     const frame = { ...frameOf(arr, beat, LOOK, fit), ...(sight === undefined ? {} : { sight }) };
     const size = partsSizeFor(partsShapeOf(frame), fit, column);
     const r = recorder();
@@ -392,15 +392,19 @@ const textsOf = (d: Drawn) => d.calls.filter((c) => c.name === 'fillText').map((
 const fontPx = (font: string): number => Number(/([\d.]+)px/.exec(font)![1]);
 /** The lines stroked from the top of the lanes (or the ruler's foot) to their bottom, of a width and strength: where each is across the frame. */
 const linesOf = (d: Drawn, width: number, alpha: number) => d.calls
-    .filter((c) => c.name === 'stroke' && close(c.state.lineWidth as number, width * d.g.k) && close(c.state.globalAlpha as number, alpha) && c.path.length === 2 && c.path[0].op === 'moveTo' && c.path[1].op === 'lineTo' && c.path[0].args[0] === c.path[1].args[0])
+    .filter((c) => c.name === 'stroke' && close(c.state.lineWidth as number, width * d.g.marks) && close(c.state.globalAlpha as number, alpha) && c.path.length === 2 && c.path[0].op === 'moveTo' && c.path[1].op === 'lineTo' && c.path[0].args[0] === c.path[1].args[0])
     .map((c) => ({ x: c.path[0].args[0], top: c.path[0].args[1], bottom: c.path[1].args[1] }));
-/** The cards drawn: which, the lane its middle is in, and the beat whose column its middle is in. */
-const cardsOf = (d: Drawn) => d.calls.filter((c) => c.name === 'drawImage' && nameOf(c.args[0]).startsWith('card:')).map((c) => {
+/** Every picture drawn: which, where its middle is, and in which lane that is. */
+const picturesOf = (d: Drawn) => d.calls.filter((c) => c.name === 'drawImage').map((c) => {
     const [x, y, dw, dh] = c.args.slice(1) as number[];
     const cx = x + dw / 2, cy = y + dh / 2;
-    const lane = d.g.areas.findIndex((a) => cy >= a.rect.y && cy < a.rect.y + a.rect.height);
-    return { card: nameOf(c.args[0]).slice(5), lane, beat: beatAt(d.g, d.g.areas[0], cx), cx, side: dw, alpha: c.state.globalAlpha as number };
+    return { name: nameOf(c.args[0]), lane: d.g.areas.findIndex((a) => cy >= a.rect.y && cy < a.rect.y + a.rect.height), cx, cy, side: dw, alpha: c.state.globalAlpha as number };
 });
+/** The cards drawn in the lanes: which, the lane, and the beat whose column its middle is in. (A picture at a lane's head is not one of them.) */
+const cardsOf = (d: Drawn) => picturesOf(d).filter(({ name, cx }) => name.startsWith('card:') && cx > d.g.heads)
+    .map(({ name, lane, cx, side, alpha }) => ({ card: name.slice(5), lane, beat: beatAt(d.g, d.g.areas[0], cx), cx, side, alpha }));
+/** The pictures at the lanes' heads, from the first lane down. */
+const headsOf = (d: Drawn) => picturesOf(d).filter(({ cx }) => cx < d.g.heads);
 const bound = (d: Drawn, beat: number) => boundaryOf(d.g, d.g.areas[0], beat);
 const mid = (d: Drawn, beat: number) => { const c = columnOf(d.g, d.g.areas[0], beat); return c.x + c.width / 2; };
 const laneRect = (d: Drawn, lane: number) => d.g.areas[lane].rect;
@@ -611,8 +615,8 @@ describe('the example on a timeline: each part\'s states, drawn as what they are
         expect(fillsOf(timeline(soon, 1), washOf(INK, partHue(BELLS), 0.55))[0].x).toBeCloseTo(bound(d, 2) - (STATES.entry.width * d.g.k) / 2, 9);
     });
 
-    // The owner, 28 December 2026, on a picture of this lane counted "4 3 2 1": "never count down, its from the start to
-    // the bar duration length". A wait is counted as its bar is: one on the bar's first beat, up to the bar's last.
+    // The owner, 28 December 2026, on a picture of this lane counted "4 3 2 1": never down. A wait is counted as its bar
+    // is: one on the bar's first beat, up to the bar's last.
     it.each([[-1, null], [0, 1], [1, 2], [2, 3], [3, 4], [4, null], [6, null]] as const)('waiting, at beat %i: the bar before it comes in is counted up from one, each beat under its own number, and the count on the beat now is the strong one', (beat, strong) => {
         const d = timeline(EXAMPLE, beat);
         const lane = laneRect(d, BELLS);
@@ -897,7 +901,7 @@ describe('a piece with no bars on a timeline: nothing is cut where a page of a v
         // the timeline, and two of two beats, tied, on a page of a video. No other note here is four beats long.
         const four = cardBoard('four.json', 'pitch', [['do', 2], ['sol', 2], ['mi', 2], ['do', 4], ['sol', 1]], { title: 'My Pitch board' }).music;
         const piece = done(setShown(done(addPart(null, four, { file: 'four.json' })), 'part-1', { as: 'cards', set: 'syllables' }));
-        const fit = { beats: lengthOf(piece), band: 112, labels: false, ruler: 32 } as const;
+        const fit = { beats: lengthOf(piece), band: 112, heads: false, ruler: 32 } as const;
         const drawn = new Set(cardsOf(timeline(piece, 0)).map((c) => c.card));
         expect(drawn.has('ta-a-a-a')).toBe(true);
         expect(new Set(cardsOfPiece(piece, fit))).toEqual(drawn);
@@ -957,12 +961,21 @@ describe('zoom and size: the same piece, the same beats under the same numbers',
     });
 });
 
-describe('a page of a video of the piece: the same lanes, with their names and no ruler', () => {
-    it('each lane has its part\'s name and its picture; no beat is numbered', () => {
+describe('a page of a video of the piece: the same lanes, each with its head and no ruler', () => {
+    /** What is written at the lanes' heads: the lines of each lane's name, and where. */
+    const namesOf = (d: Drawn) => d.g.areas.map(({ rect }) => textsOf(d).filter((t) => t.x < d.g.heads && t.y >= rect.y && t.y < rect.y + rect.height));
+    /** The piece with `lanes` parts, the example's over again. */
+    const partsOf = (lanes: number, arr = EXAMPLE): Arrangement => ({ ...arr, parts: Array.from({ length: lanes }, (_, i) => ({ ...arr.parts[i % arr.parts.length], id: `part-${i + 1}` })) });
+    const long = 'The very longest name that a teacher could possibly give to a part of a piece';
+
+    it('each lane has at its head its colour, its part\'s name and the picture that its head has on the page; no beat is numbered', () => {
         const d = page(EXAMPLE, 5);
+        // The first card a lane has, or for a stave Notation's own logo.
+        expect(headsOf(d).map(({ name, lane }) => [name, lane])).toEqual([['card:ta', 0], ['icon:notation', 1], ['card:do', 2], ['card:beet', 3]]);
+        expect(headsOf(d).map(({ name }) => name)).toEqual(lanesOfPiece(EXAMPLE).lanes.map(headPictureOf).map((of) => (of === null ? '' : 'card' in of ? `card:${of.card}` : `icon:${of.section}`)));
+        expect(namesOf(d).map((lines) => lines.map((t) => t.text).join(' '))).toEqual(EXAMPLE.parts.map((p) => p.name));
+        d.g.areas.forEach(({ rect }, i) => expect(fillsOf(d, partHue(i)), `lane ${i}`).toEqual([{ x: 0, y: rect.y, width: HEAD.edge * d.g.marks, height: rect.height }]));
         const texts = textsOf(d).map((t) => t.text);
-        for (const part of EXAMPLE.parts) expect(texts).toContain(part.name);
-        expect(d.calls.filter((c) => c.name === 'drawImage' && nameOf(c.args[0]).startsWith('icon:')).map((c) => nameOf(c.args[0]))).toEqual(['icon:rhythm', 'icon:notation', 'icon:pitch', 'icon:rhythm']);
         expect(d.g.ruler).toBe(0);
         expect(texts.filter((t) => /^Bar /.test(t))).toEqual([]);
         expect(fillsOf(d, RULER.ground)).toEqual([]);
@@ -971,24 +984,184 @@ describe('a page of a video of the piece: the same lanes, with their names and n
         expect(linesOf(d, RULER.line, RULER.lineAlpha)).toEqual([{ x: bound(d, 4), top: 0, bottom: d.g.span.bottom }]);
     });
 
-    it('a name too long for its label is written no smaller than a name may be, and cut short with an ellipsis; a short one is whole', () => {
-        const long = 'The very longest name that a teacher could possibly give to a part of a piece';
-        const arr: Arrangement = { ...EXAMPLE, parts: EXAMPLE.parts.map((p, i) => (i === 0 ? { ...p, name: long } : p)) };
-        const d = page(arr, 0);
-        const labels = textsOf(d).filter((t) => t.align === 'left' && (t.text.endsWith('…') || EXAMPLE.parts.some((p) => p.name === t.text)));
-        const cut = labels.find((t) => t.text.endsWith('…'))!;
-        expect(cut, 'the long name\'s label').toBeDefined();
-        expect(long.startsWith(cut.text.slice(0, -1).trimEnd())).toBe(true);
-        expect(cut.text.length).toBeGreaterThan(3);
-        expect(cut.text.length).toBeLessThan(long.length);
-        // The others are whole, at the label's own size; the long one at the least a part's name is written.
-        const whole = labels.filter((t) => !t.text.endsWith('…'));
-        expect(whole.map((t) => t.text)).toEqual(EXAMPLE.parts.slice(1).map((p) => p.name));
-        const size = fontPx(whole[0].font);
-        expect(fontPx(cut.font)).toBeCloseTo(size * PART_NAME_LEAST, 6);
-        // It is inside its label's room: no wider than the room the label keeps for a name.
-        d.r.ctx.font = cut.font;
-        expect(d.r.ctx.measureText(cut.text).width).toBeLessThanOrEqual(d.g.areas[0].label.text.width + 1e-6);
+    it('with one lane to eight, a head\'s picture and name are inside it, one size and at one height in every lane, the name as large in all of them', () => {
+        for (let lanes = 1; lanes <= 8; lanes++) {
+            const d = page(partsOf(lanes), 5), m = d.g.marks;
+            expect(m).toBe(2);
+            const pictures = headsOf(d);
+            expect(pictures, `${lanes} lanes`).toHaveLength(lanes);
+            const lines = namesOf(d);
+            const at = d.g.areas.map(({ rect }) => headIn(rect, d.g.heads, m, 1));
+            at.forEach(({ picture, name, rect }, i) => {
+                // The place its picture has, and the middle of its name under it.
+                expect(picture.y, `${lanes} lanes, ${i}`).toBeGreaterThanOrEqual(rect.y + HEAD.free * m - 1e-9);
+                expect(name.y + (HEAD.line * m) / 2).toBeLessThanOrEqual(rect.y + rect.height - HEAD.free * m + 1e-9);
+                expect(name.y).toBeGreaterThan(picture.y + picture.height);
+                expect(picture.x).toBeGreaterThan(HEAD.edge * m);
+                expect(picture.x + picture.width).toBeLessThan(d.g.heads);
+                expect(pictures[i].cx).toBeCloseTo(picture.x + picture.width / 2, 6);
+                expect(pictures[i].cy).toBeCloseTo(picture.y + picture.height / 2, 6);
+                expect(lines[i]).toHaveLength(1);
+                expect(lines[i][0]).toMatchObject({ x: expect.closeTo(name.x, 6), y: expect.closeTo(name.y, 6), align: 'center' });
+                expect(fontPx(lines[i][0].font)).toBe(HEAD.font * m);
+            });
+            expect(new Set(at.map(({ picture }) => Math.round(picture.width * 1000))).size).toBe(1);
+            // As large as beside three lanes where there is room; beside eight a picture is a little over half as high as its lane.
+            expect(at[0].picture.width / m, `${lanes} lanes`).toBeGreaterThanOrEqual(lanes <= 4 ? HEAD.picture : 24);
+        }
+    });
+
+    it('a long name has two lines, and one where the lanes are low, is cut short with an ellipsis after a whole word, and takes room from every head\'s picture alike', () => {
+        for (const [lanes, most] of [[2, 2], [4, 2], [5, 1], [8, 1]] as const) {
+            const arr = partsOf(lanes), named: Arrangement = { ...arr, parts: arr.parts.map((p, i) => (i === 0 ? { ...p, name: long } : p)) };
+            const d = page(named, 0), [first, ...others] = namesOf(d), m = d.g.marks;
+            expect(headLinesMost(d.g.areas[0].rect.height, m)).toBe(most);
+            expect(first, `${lanes} lanes`).toHaveLength(most);
+            const said = first.map((t) => t.text).join(' ');
+            expect(said.endsWith('…')).toBe(true);
+            expect(long.startsWith(`${said.slice(0, -1)} `), said).toBe(true);
+            for (const t of first) { d.r.ctx.font = t.font; expect(d.r.ctx.measureText(t.text).width).toBeLessThanOrEqual(headNameRoom(d.g.heads, m)); }
+            // A name of one line stands in the middle of the room for two; and no name is written smaller for being long.
+            const one = headIn(d.g.areas[1].rect, d.g.heads, m, most);
+            expect(others[0]).toHaveLength(1);
+            expect(others[0][0].y).toBeCloseTo(one.name.y + ((most - 1) * HEAD.line * m) / 2, 6);
+            expect(new Set([...first, ...others.flat()].map((t) => t.font)).size).toBe(1);
+            const sides = headsOf(d).map(({ name, side }) => [name.startsWith('icon:'), side] as const);
+            expect(new Set(sides.filter(([logo]) => !logo).map(([, side]) => Math.round(side * 1000))).size).toBe(1);
+        }
+    });
+
+    it('a word too long for a head makes every name of the piece a little smaller, so that it is read whole; none is smaller than can be read, and one that is still too long is cut short', () => {
+        for (let letters = 1; letters <= 30; letters++) {
+            const word = 'Boomwhackersandwoodblocksabcde'.slice(0, letters);
+            const arr = partsOf(4), d = page({ ...arr, parts: arr.parts.map((p, i) => (i === 2 ? { ...p, name: word } : p)) }, 0), m = d.g.marks, room = headNameRoom(d.g.heads, m);
+            const all = namesOf(d), px = fontPx(all[2][0].font), said = all[2].map((t) => t.text).join(' ');
+            expect(new Set(all.flat().map((t) => t.font)).size, word).toBe(1);
+            expect(px).toBeGreaterThanOrEqual(HEAD.least * m);
+            expect(px).toBeLessThanOrEqual(HEAD.font * m);
+            d.r.ctx.font = all[2][0].font;
+            expect(d.r.ctx.measureText(said).width, word).toBeLessThanOrEqual(room + 1e-9);
+            // How wide it would be at the size of the others' names, and at the least.
+            const wide = (at: number) => { d.r.ctx.font = `700 ${at * m}px Andika`; return d.r.ctx.measureText(word).width; };
+            if (wide(HEAD.font) <= room) expect([said, px]).toEqual([word, HEAD.font * m]);
+            else if (wide(HEAD.least) <= room) expect([said, px < HEAD.font * m]).toEqual([word, true]);
+            else expect([said.endsWith('…'), px]).toEqual([true, HEAD.least * m]);
+        }
+    });
+
+    it('a part that is not heard has a sign on the corner of its head\'s picture, whole inside its head and clear of its name; the other heads have none', () => {
+        for (let lanes = 1; lanes <= 8; lanes++) {
+            const arr = partsOf(lanes), frame = frameOf(arr, 0, LOOK), last = lanes - 1;
+            const signed = { ...frame, lanes: frame.lanes.map((lane, i) => (i === last ? { ...lane, head: { ...lane.head, sign: pic('sign', 24, 24) } } : lane)) };
+            const r = recorder();
+            drawParts(r.ctx, 1280, 720, signed);
+            const d: Drawn = { calls: r.calls, g: partsGeometryOf(1280, 720, signed), frame: signed, w: 1280, h: 720, r }, { rect } = d.g.areas[last];
+            const its = picturesOf(d).filter(({ name }) => name === 'sign');
+            expect(its.map(({ lane }) => lane), `${lanes} lanes`).toEqual([last]);
+            // The tile it stands on, in the page's own colour for them.
+            const tiles = d.calls.filter((c) => c.name === 'fill' && c.state.fillStyle === HEAD.signGround);
+            expect(tiles).toHaveLength(1);
+            const [x, y, width, height] = tiles[0].path[0].args as number[], names = namesOf(d)[last];
+            expect(width).toBe(height);
+            expect(width).toBeGreaterThanOrEqual(24);
+            expect([x > 0, x + width < d.g.heads, y > rect.y, y + height < names[0].y - fontPx(names[0].font) / 2], `${lanes} lanes`).toEqual([true, true, true, true]);
+            expect([its[0].cx, its[0].cy]).toEqual([expect.closeTo(x + width / 2, 6), expect.closeTo(y + height / 2, 6)]);
+            // The picture under it can still be told: its middle is in sight.
+            const under = headsOf(d).filter(({ name }) => name !== 'sign')[last];
+            expect(x > under.cx || y + height < under.cy, `${lanes} lanes`).toBe(true);
+        }
+    });
+
+    it('over its own lines, a part\'s heading is its picture and its whole name on its lane\'s ground, its colour down the edge to the foot of the frame', () => {
+        const heading = (name: string, lane = 0, height = 80) => {
+            const r = recorder(), its = { ...frameOf(EXAMPLE, 0, LOOK).lanes[lane], name };
+            drawHeading(r.ctx, { x: 0, y: 0, width: 1280, height }, 720, its, BACKGROUND);
+            expect([r.open(), r.unmatched()]).toEqual([0, 0]);
+            const fills = r.calls.filter((c) => c.name === 'fillRect').map((c) => ({ style: c.state.fillStyle, ...rectOf(c) }));
+            const [text] = r.calls.filter((c) => c.name === 'fillText'), image = r.calls.find((c) => c.name === 'drawImage')!;
+            const [x, y, w, h] = image.args.slice(1) as number[];
+            r.ctx.font = String(text.state.font);
+            return { fills, name: { said: String(text.args[0]), x: text.args[1] as number, y: text.args[2] as number, px: fontPx(String(text.state.font)), align: text.state.textAlign, wide: r.ctx.measureText(String(text.args[0])).width }, picture: { of: nameOf(image.args[0]), x, y, w, h } };
+        };
+        const { fills, name, picture } = heading('Drum');
+        expect(fills.slice(0, 2)).toEqual([{ style: washOf(BACKGROUND, partHue(0)), x: 0, y: 0, width: 1280, height: 80 }, { style: partHue(0), x: 0, y: 0, width: 10, height: 720 }]);
+        expect(name).toMatchObject({ said: 'Drum', y: 40, px: 40, align: 'left' });
+        // The picture is whole in it, past the edge's colour; the name after it.
+        expect(picture.of).toBe('card:ta');
+        expect([picture.x > 10, picture.y >= 0, picture.y + picture.h <= 80, name.x > picture.x + picture.w]).toEqual([true, true, true, true]);
+        // A stave's is Notation's own logo. A long name is whole where it fits, and one too long for the frame is cut short in it.
+        expect(heading('Tune', 1).picture.of).toBe('icon:notation');
+        expect(heading('The second group\'s tambourines').name.said).toBe('The second group\'s tambourines');
+        const longer = heading(long).name;
+        expect(longer.said).toMatch(/^The very longest name .*…$/);
+        expect(longer.x + longer.wide).toBeLessThanOrEqual(1280);
+    });
+
+    it('its words and marks are as large however many lanes there are, and its light has a dark line down each side; a timeline has neither', () => {
+        const sizes = (d: Drawn) => {
+            const count = textsOf(d).filter((t) => /^\d$/.test(t.text) && t.y >= laneRect(d, BELLS).y && t.y < laneRect(d, BELLS).y + laneRect(d, BELLS).height);
+            const second = textsOf(d).find((t) => t.text === '2nd')!;
+            return { count: [...new Set(count.map((t) => fontPx(t.font)))], second: fontPx(second.font), sides: fillsOf(d, INK).filter((r) => r.height === d.g.span.bottom - d.g.span.top) };
+        };
+        for (const lanes of [4, 6]) {
+            const d = page(partsOf(lanes), 5), { count, second, sides } = sizes(d), wide = RULER.sides * 2;
+            expect(count, `${lanes} lanes`).toEqual([STATES.count.size * 2]);
+            expect(second).toBe(STATES.repeat.font * 2);
+            expect(sides).toEqual([{ x: bound(d, 5), y: 0, width: wide, height: 720 }, { x: bound(d, 6) - wide, y: 0, width: wide, height: 720 }].map((r) => ({ ...r, x: expect.closeTo(r.x, 9), height: expect.closeTo(r.height, 9) })));
+        }
+        // Beside eight lanes, each 90 pixels high, a count is half its lane.
+        expect(sizes(page(partsOf(8), 5)).count).toEqual([45]);
+        expect(sizes(timeline(EXAMPLE, 5)).sides).toEqual([]);
+        expect(sizes(timeline(EXAMPLE, 5)).second).toBeCloseTo(STATES.repeat.font * (112 / BAND), 9);
+    });
+
+    it('over the paper of a part that waits, the light has its dark sides as well, as tall as that paper; where the part sounds its stave lights its own beat, and a timeline has none', () => {
+        // The tune comes in on beat five. Before that its paper is lit as the lanes are, and the white of it would hide the sides.
+        const later = done(setEntry(EXAMPLE, EXAMPLE.parts[TUNE].id, 4));
+        const onPaper = (d: Drawn) => { const paper = d.g.areas[TUNE].paper!; return fillsOf(d, INK).filter((r) => close(r.y, paper.y) && close(r.height, paper.height)); };
+        const d = page(later, 2), wide = RULER.sides * 2, paper = d.g.areas[TUNE].paper!;
+        expect(onPaper(d)).toEqual([bound(d, 2), bound(d, 3) - wide].map((x) => ({ x: expect.closeTo(x, 9), y: expect.closeTo(paper.y, 9), width: wide, height: expect.closeTo(paper.height, 9) })));
+        expect(onPaper(page(later, 5)), 'while it sounds').toEqual([]);
+        expect(onPaper(timeline(later, 2)), 'on a timeline').toEqual([]);
+    });
+
+    it('which time through it is stands on the line itself, clear of the card after it; on a timeline, beside the line', () => {
+        const wordsOf = (d: Drawn) => {
+            const at = d.calls.findIndex((c) => c.name === 'fillText' && c.args[0] === '2nd');
+            const [x, y, width, height] = d.calls.slice(0, at).reverse().find((c) => c.name === 'fill' && c.path[0]?.op === 'roundRect')!.path[0].args as number[];
+            return { x, y, width, height };
+        };
+        const d = page(EXAMPLE, 5), its = wordsOf(d);
+        expect(its.x + its.width / 2).toBeCloseTo(bound(d, 4), 6);
+        const card = cardsOf(d).find((c) => c.lane === DRUM && c.beat === 4)!;
+        expect(its.y + its.height < laneRect(d, DRUM).y + laneRect(d, DRUM).height / 2 - card.side / 2 || its.x + its.width < card.cx - card.side / 2).toBe(true);
+        const line = timeline(EXAMPLE, 5);
+        expect(wordsOf(line).x).toBeGreaterThan(bound(line, 4));
+    });
+
+    it('with the piece over, nothing is lit and everything on its page is past; a page can be asked for that the beat is not on, and is not lit', () => {
+        const frame = { ...frameOf(EXAMPLE, 7, LOOK), over: true }, r = recorder();
+        drawParts(r.ctx, 1280, 720, frame);
+        const d: Drawn = { calls: r.calls, g: partsGeometryOf(1280, 720, frame), frame, w: 1280, h: 720, r };
+        expect(fillsOf(d, RULER.playhead)).toEqual([]);
+        expect(d.calls.filter((c) => c.name === 'paintLitBox')).toEqual([]);
+        expect(new Set(cardsOf(d).map((c) => c.alpha)).size, 'all as faint as what is past').toBe(1);
+        expect(cardsOf(d)[0].alpha).toBeLessThan(1);
+        expect(new Set(cardsOf(page(EXAMPLE, 7)).map((c) => c.alpha)).size, 'without that, the last beat stays lit').toBe(2);
+        const later = done(setEntry(EXAMPLE, 'part-3', 8));
+        const next = { ...frameOf(later, 7, LOOK), page: 1 }, q = recorder();
+        drawParts(q.ctx, 1280, 720, next);
+        const n: Drawn = { calls: q.calls, g: partsGeometryOf(1280, 720, next), frame: next, w: 1280, h: 720, r: q };
+        expect(fillsOf(n, RULER.playhead)).toEqual([]);
+        expect(cardsOf(n).filter((c) => c.lane === BELLS).map((c) => [c.beat, c.alpha])).toEqual([[0, 1], [2, 1]]);
+        // The page that has been: what was on it is past.
+        const before = { ...frameOf(later, 9, LOOK), page: 0 }, b = recorder();
+        drawParts(b.ctx, 1280, 720, before);
+        expect(new Set(cardsOf({ calls: b.calls, g: partsGeometryOf(1280, 720, before), frame: before, w: 1280, h: 720, r: b }).map((c) => c.alpha)).size).toBe(1);
+    });
+
+    it('a line of one part by itself, where it has two lines, holds half a page, or a whole bar where that is no whole number of bars', () => {
+        expect([null, 2, 3, 4, 5, 6, 8, 9].map(partsHalfBeats)).toEqual([4, 4, 3, 4, 5, 6, 8, 9]);
     });
 
     it('with fewer lanes than fill the frame, the playhead and the bar lines start where the lanes do, as the end line does', () => {
@@ -1018,7 +1191,7 @@ describe('a page of a video of the piece: the same lanes, with their names and n
         const first = page(long, 3), second = page(long, 9);
         expect(first.g.layout.perPage).toBe(8);
         // The first page: the bells wait all of it, and the piece does not end on it.
-        expect(fillsOf(first, WAITING)).toEqual([{ x: 0, y: laneRect(first, BELLS).y, width: first.w, height: laneRect(first, BELLS).height }]);
+        expect(fillsOf(first, WAITING)).toEqual([{ x: first.g.heads, y: laneRect(first, BELLS).y, width: first.w - first.g.heads, height: laneRect(first, BELLS).height }]);
         expect(linesOf(first, RULER.end.thin, RULER.end.alpha)).toEqual([]);
         // The second page shows beats nine to twelve: the bells have come in, the tune has finished, and the piece ends half-way along.
         expect(cardsOf(second).filter((c) => c.lane === BELLS).map((c) => c.beat)).toEqual([0, 2]);
@@ -1035,11 +1208,16 @@ describe('a page of a video of the piece: the same lanes, with their names and n
         const long = done(setEntry(EXAMPLE, 'part-3', 8));
         const first = page(long, 3), second = page(long, 9);
         expect(second.frame.lanes[DRUM].repeats).toEqual([4, 8]);
-        const k = second.g.k, x = bound(second, 0);
+        const { k, marks } = second.g, x = bound(second, 0);
         // The frame's edge is not the place: the mark stands where the lanes' first column does, after the stave's clef.
         expect(x).toBeGreaterThan(second.g.areas[TUNE].paper!.x);
-        const lane = laneRect(second, BELLS);
-        expect(fillsOf(second, washOf(INK, partHue(BELLS), 0.55))).toEqual([{ x: x - (STATES.entry.width * k) / 2, y: lane.y + 4 * k, width: STATES.entry.width * k, height: lane.height - 8 * k }]);
+        const lane = laneRect(second, BELLS), wide = STATES.entry.width * marks, strong = washOf(INK, partHue(BELLS), 0.55);
+        const lineAt = (x: number) => ({ x: x - wide / 2, y: lane.y + 4 * k, width: wide, height: lane.height - 8 * k });
+        /** The flag at the head of that line: the points of it, across the frame. */
+        const flagsOf = (d: Drawn) => d.calls.filter((c) => c.name === 'fill' && c.state.fillStyle === strong && c.path.length === 4).map((c) => c.path.slice(0, 3).map(({ args }) => args[0]));
+        const flag = STATES.entry.flag * marks;
+        expect(fillsOf(second, strong)).toEqual([lineAt(x)]);
+        expect(flagsOf(second)).toEqual([[x, x + flag, x]]);
         const ordinals = (d: Drawn) => textsOf(d).filter((t) => /^\d+(st|nd|rd|th)$/.test(t.text)).map((t) => t.text);
         expect(ordinals(second)).toEqual(['3rd']);
         const R = STATES.repeat, drum = laneRect(second, DRUM);
@@ -1047,13 +1225,18 @@ describe('a page of a video of the piece: the same lanes, with their names and n
             { x: x - (R.thick * k) / 2, y: drum.y + 6 * k, width: R.thick * k, height: drum.height - 12 * k },
             { x: x + (R.thick / 2 + R.gap) * k, y: drum.y + 6 * k, width: R.thin * k, height: drum.height - 12 * k },
         ]);
-        // The page before has neither: its own repeat is the second time through, and the bells wait through all of it,
-        // both its bars counted from one.
+        // On the page before, the bells wait through all of it, both its bars counted from one; and at its end stands the
+        // same mark, its flag turned back into the page, since they come in as it turns. The drum's repeat on it is its own.
         expect(ordinals(first)).toEqual(['2nd']);
-        expect(fillsOf(first, washOf(INK, partHue(BELLS), 0.55))).toEqual([]);
-        expect(textsOf(first).filter((t) => close(fontPx(t.font), STATES.count.size * first.g.k)).sort((a, b) => a.x - b.x).map((t) => t.text)).toEqual(['1', '2', '3', '4', '1', '2', '3', '4']);
+        const end = bound(first, 8);
+        expect(end).toBeLessThanOrEqual(first.w);
+        expect(fillsOf(first, strong)).toEqual([lineAt(end)]);
+        expect(flagsOf(first)).toEqual([[end, end - flag, end]]);
+        expect(textsOf(first).filter((t) => close(fontPx(t.font), STATES.count.size * marks)).sort((a, b) => a.x - b.x).map((t) => t.text)).toEqual(['1', '2', '3', '4', '1', '2', '3', '4']);
         // On the page they come in on they wait for nothing: no count is written there.
-        expect(textsOf(second).filter((t) => close(fontPx(t.font), STATES.count.size * second.g.k))).toEqual([]);
+        expect(textsOf(second).filter((t) => close(fontPx(t.font), STATES.count.size * marks))).toEqual([]);
+        // On a timeline that ends there, nothing turns: no mark stands at its end.
+        expect(fillsOf(timeline(long, 3, 96, 112, 8), strong)).toEqual([]);
         // A part that is there from the piece's first beat is not marked as coming in, on any page.
         for (const d of [first, second]) for (const other of [DRUM, TUNE, FRUIT]) expect(fillsOf(d, washOf(INK, partHue(other), 0.55))).toEqual([]);
     });
@@ -1557,5 +1740,100 @@ describe('a lane that is a rhythm on one line', () => {
             expect(scene.closed).toBe(time !== null);
             expect(scene.ties).toHaveLength(time === 3 ? 1 : 0);
         }
+    });
+});
+
+// A tune with beats of several notes in them: what each is drawn as is test/unit/stave-broken.test.ts's. Here, that the
+// lanes have it, and that such a tune and a rhythm on a line are drawn alike.
+describe('a lane that is a tune with beats of several notes', () => {
+    const scenesIn = (d: Drawn) => d.calls.filter((c) => c.name === 'paintScene').map((c) => c.args[0] as Scene);
+    const linesIn = (d: Drawn) => d.calls.filter((c) => c.name === 'paintLine').map((c) => c.args[0] as LineScene);
+    /** Where the second beat's heads are, from the middle of its box, on a rhythm's line and on the tune's stave under it; and how large all of them are. */
+    const second = (arr: Arrangement) => {
+        const d = timeline(arr, 0), scenes = [linesIn(d)[0], scenesIn(d)[0]];
+        const [line, tune] = scenes.map(({ layout, heads }) => { const { x, width } = boxOf(layout, 1).rect; return heads.filter((h) => h.at === 1).map((h) => h.x - (x + width / 2)); });
+        return { line, tune, sizes: new Set(scenes.flatMap((s) => s.heads.map((h) => h.size))) };
+    };
+    /** A rhythm on a line whose second beat is that, over a tune whose second beat is this. */
+    const over = (rhythm: string, notes: Written): Arrangement => {
+        const line = done(setShown(done(addPart(null, cardBoard('line.json', 'syllables', [['ta'], [rhythm], ['ta'], ['ta']], { instrument: 'drum' }).music, { file: 'line.json' })), 'part-1', { as: 'line' }));
+        return { ...line, version: 3, parts: [line.parts[0], { ...pieceOf(brokenTune([1, notes, 1, 1])).parts[0], id: 'part-9' }] };
+    };
+
+    it('the song\'s melody is on its lane with everything in it: a head for each note and each it is held on into, its beams, its short rests and its flats', () => {
+        const d = timeline(songArrangement(), 0, 45), [melody, notes] = scenesIn(d);
+        // In a verse: fifty-six notes, of which one in each of bars one, three and seven is held over into the next beat.
+        expect(melody.ties).toHaveLength(2 * 3);
+        expect(melody.heads).toHaveLength(2 * (56 + 3));
+        const { beams, flags, rests, signs } = melody.broken!;
+        // Ten pieces of beam to the line that is sung three times (four, one, three and two to its beats: along semiquavers the
+        // second beam is a piece from each to the next), eight in bar five and five in bar six; a flag on each of the five
+        // quavers that are alone in their beats; the rests beside those five, and a semiquaver's in bar five.
+        expect([beams.length, flags.length, rests.length]).toEqual([2 * (3 * 10 + 8 + 5), 2 * 5, 2 * (5 + 1)]);
+        // B flat in bar five, E flat and G flat in bar six, each written once in its bar.
+        expect(signs.map((g) => [g.at + 1, g.alteration])).toEqual([[19, -1], [21, -1], [23, -1], [51, -1], [53, -1], [55, -1]]);
+        // The melody's long notes, on the lane under it, are whole beats, as any tune has them.
+        expect(notes.broken).toBeUndefined();
+    });
+
+    it('a beat that it and a rhythm on a line divide begins at one place in both, whichever has more in it, with heads of one size', () => {
+        const quavers = second(over('ta-di', '3:2 3:2')), full = second(over('ta-ka-di-mi', '3:1 3:1 3:1 3:1'));
+        // Alike by themselves: two quavers stand as far to each side of the middle as each other, and four semiquavers further out.
+        for (const { line, tune } of [quavers, full]) { expect(line[0]).toBeCloseTo(tune[0], 9); expect(line.at(-1)).toBeCloseTo(-line[0], 9); expect(tune.at(-1)).toBeCloseTo(-tune[0], 9); }
+        expect(full.line[0]).toBeLessThan(quavers.line[0] - 1);
+        // Two quavers beside four semiquavers, on the line or on the stave: they begin where the four do, and the second is over the third.
+        for (const { two, four, sizes } of [second(over('ta-di', '3:1 3:1 3:1 3:1')), second(over('ta-ka-di-mi', '3:2 3:2'))].map(({ line, tune, sizes: all }) => ({ two: line.length === 2 ? line : tune, four: line.length === 2 ? tune : line, sizes: all }))) {
+            expect([two.length, four.length]).toEqual([2, 4]);
+            expect(four[0]).toBeCloseTo(full.line[0], 9);
+            expect(two[0]).toBeCloseTo(four[0], 9);
+            expect(two[1]).toBeCloseTo(four[2], 9);
+            expect(sizes).toEqual(full.sizes);
+            expect(sizes.size).toBe(1);
+        }
+    });
+});
+
+describe('where a part begins with something close to the edge of its beat', () => {
+    /** How far down its lane each part's first note begins, by the part's name: null where nothing is close to the beat's edge. */
+    const tops = (d: Drawn) => Object.fromEntries(d.frame.lanes.map((lane, i) => [lane.name, topAtEntry(d.g, d.frame, i)]));
+    const firstHead = (d: Drawn, which: 'paintScene' | 'paintLine', at: number) => {
+        const { heads } = d.calls.find((c) => c.name === which)!.args[0] as Scene | LineScene;
+        return heads.filter((h) => h.at === at).reduce((a, b) => (b.x < a.x ? b : a));
+    };
+
+    it('in the song it is the melody and the stamps on their line: not its whole beats on the stave, and no card', () => {
+        const d = timeline(songArrangement(), 0, 45), on = tops(d);
+        expect(Object.entries(on).filter(([, top]) => top !== null).map(([name]) => name)).toEqual(['Melody', 'Stamps']);
+        // The top of the melody's first head as it is drawn, in its own lane: a third of the lane and more is over it.
+        const head = firstHead(d, 'paintScene', 0), area = d.g.areas[0];
+        expect(head.size).toBeLessThan(1);
+        expect(on.Melody).toBeCloseTo(area.origin.y + (head.y - NOTE.head.ry * S * head.size!) * d.g.scale, 6);
+        expect(on.Melody! - area.rect.y).toBeGreaterThan(area.rect.height / 3);
+        // The line's heads are all at one height, whatever it begins with: here a rest.
+        const line = d.g.areas[4];
+        expect(on.Stamps).toBeCloseTo(line.origin.y + (staveTop(0) + (LINE.y - NOTE.head.ry) * S) * d.g.scale, 6);
+    });
+
+    it('it is what the part begins with on the beat it comes in on, as large as the lines beside it leave it', () => {
+        const tune = pieceOf(brokenTune(['5:2 5:2', "1':1 1':1 1':1 1':1", 1, 1]));
+        const alone = timeline(tune, 0, 60), later = timeline(done(setEntry(tune, 'part-1', 4)), 0, 60);
+        for (const [d, at] of [[alone, 0], [later, 4]] as const) {
+            const head = firstHead(d, 'paintScene', at);
+            expect(tops(d).Tune).toBeCloseTo(d.g.areas[0].origin.y + (head.y - NOTE.head.ry * S * head.size!) * d.g.scale, 6);
+        }
+        // Two quavers have room for heads of the stave's own size; under a line of four sounds to a beat they are smaller, and
+        // the top of the first is lower.
+        const two = pieceOf(brokenTune(['3:2 3:2', 3])), rhythm = cardBoard('line.json', 'syllables', [['ta-ka-di-mi'], ['ta'], ['ta'], ['ta']], { instrument: 'drum' }).music;
+        const line = done(setShown(done(addPart(null, rhythm, { file: 'line.json' })), 'part-1', { as: 'line' }));
+        const under = timeline({ ...line, version: 3, parts: [line.parts[0], { ...two.parts[0], id: 'part-9' }] }, 0, 45), itself = timeline(two, 0, 45);
+        const inLane = (d: Drawn, lane: number) => (topAtEntry(d.g, d.frame, lane)! - d.g.areas[lane].rect.y) / d.g.scale;
+        const [small, own] = [firstHead(under, 'paintScene', 0), firstHead(itself, 'paintScene', 0)];
+        expect([own.size, small.size! < 1]).toEqual([1, true]);
+        expect(inLane(under, 1) - inLane(itself, 0)).toBeCloseTo(NOTE.head.ry * S * (1 - small.size!), 6);
+    });
+
+    it('nothing of a lane that has only its name', () => {
+        const d = timeline(songArrangement(), 0, 45), frame = { ...d.frame, lanes: d.frame.lanes.map((lane) => ({ ...lane, content: null })) };
+        expect(frame.lanes.map((_, i) => topAtEntry(d.g, frame, i))).toEqual([null, null, null, null, null]);
     });
 });

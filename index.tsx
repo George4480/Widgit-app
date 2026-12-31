@@ -32,8 +32,9 @@ import { FIRST_GRID, gridOf, withGrid, type BoardGrid, type BoardKept } from "./
 import { BOARD_GRID, boardCells, firstFreeCell, nextFreeSlots, rowAcross, slotClearOf } from "./src/geometry/grid-slots";
 import { ownPicturesSaid, unreadSaid } from "./src/teach/own-pictures";
 import type { MakeDoor, MakerHistory } from "./src/workspace/make-door";
-import { placeOf, type Place, type PlaceLink } from "./src/teach/place";
-import { SECTION_PICTURES } from "./src/hub/section-pictures";
+import { placeOf, withPart, type Place, type PlaceLink } from "./src/teach/place";
+import { leaveEnsembleTab } from "./src/workspace/ensemble-tab";
+import { ENSEMBLE_PICTURE, SECTION_PICTURES } from "./src/hub/section-pictures";
 import { paintLitBox } from "./src/notation/stave-page";
 import { boxOf as beatBoxOf, keyOfTune, layoutOf, tuneOf, type DrawnTune } from "./src/notation/stave-board";
 import type { PitchDefinition } from "./src/music/pitch";
@@ -766,6 +767,20 @@ function setupEventListeners() {
         leaveFor(a.href, a.dataset.leave || (a.textContent ?? '').trim().replace(/\s+/g, ' '), undefined, a);
     });
 
+    // --- A part of a piece, changed here: opening another project in its place asks first ---
+    // A project opened takes the part's place, and what was changed in the part is gone. Heard before the button's own
+    // listener, which opens the chooser: that follows a yes.
+    dom.global?.btnLoad.addEventListener('click', (e) => {
+        const lost = partOnPage?.losing() ?? null;
+        if (lost === null) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        showConfirm({
+            title: 'Open another project?', message: escapeHtml(lost), confirmText: 'Open a project', cancelText: 'Stay here',
+            danger: false, staying: true, onConfirm: triggerProjectLoad, from: e.currentTarget as HTMLElement, onCancel: nextTabGoesToWork,
+        });
+    }, true);
+
     // --- Global Controls ---
     if (dom.global) {
         dom.global.btnUndo.addEventListener('click', historyUndo);
@@ -1179,7 +1194,7 @@ function setupEventListeners() {
     });
     dom.result.btnReset.addEventListener('click', () => {
         // A Create page has a board or a tune, and no song or recorded timings: it asks in its own words (src/teach/place.ts).
-        const own = placeOf(makeVariant).words?.startOver;
+        const own = placeHere().words?.startOver;
         showConfirm({
             title: own?.title ?? '🔄 Start a completely new project?',
             message: own ? escapeHtml(own.message) : 'This discards your current song — all tiles, ordering and recorded timings — and reloads the app from scratch. Make sure you\'ve exported or saved anything you want to keep first.',
@@ -3669,10 +3684,19 @@ const makerHistoryHere = (): MakerHistory | null => (appState.currentView === 'd
  */
 const makeVariant: string | null = /^\/resource-creator-([a-z]+)\//.exec(location.pathname)?.[1] ?? null;
 
+// Whatever was in this tab before, it is this page's now: a board sent to Ensemble does not come here.
+leaveEnsembleTab();
+
+/** A part of a piece that is open on this Create page, as its maker says (`MakeDoor.partOpen`); null for a board of its own. */
+let partOnPage: Parameters<MakeDoor['partOpen']>[0] = null;
+/** The page's place in the site as it is now: with a part open on it, its way back is to the part's piece. */
+const placeHere = (): Place => (partOnPage === null ? placeOf(makeVariant) : withPart(placeOf(makeVariant), partOnPage.name));
+
 /**
  * The page as the version of the app its address is (src/teach/place.ts): what the tab says, the app bar's way back and
  * its way across to the section's Resources, a Create page's own heading over its board, and the guide Help opens.
- * See Song's are written in the page; a Create page's replace them here, once, as the page starts.
+ * See Song's are written in the page; a Create page's replace them here, as the page starts, and again where a part of a
+ * piece is opened on it.
  */
 function showPlace(place: Place) {
     document.title = place.title;
@@ -3690,11 +3714,12 @@ function showPlace(place: Place) {
     fill(document.querySelector<HTMLAnchorElement>('#place-back'), place.back);
     fill(document.querySelector<HTMLAnchorElement>('#place-across'), place.across);
     // A Create page's way back is to its section, and carries the section's own picture (the start menu's card for
-    // it), as the way across carries Resources'. See Song's own way back, to the menu, keeps the drawing of a way out.
+    // it), as the way across carries Resources'; from a part of a piece it is to Ensemble, and carries Ensemble's. See
+    // Song's own way back, to the menu, keeps the drawing of a way out.
     if (place.section !== null) {
         const picture = document.createElement('img');
         picture.className = 'pi';
-        picture.src = SECTION_PICTURES[place.section];
+        picture.src = partOnPage === null ? SECTION_PICTURES[place.section] : ENSEMBLE_PICTURE;
         picture.alt = '';
         // Not to be dragged by itself: a picture dragged carries its file, and the board takes a file dropped on it.
         picture.draggable = false;
@@ -3806,7 +3831,10 @@ function showMakeLayout() {
         const own = document.getElementById(id);
         if (own) own.hidden = !made;
     }
-    document.body.classList.toggle('make-cards', made && view?.style.display === 'block');
+    const onShow = view?.style.display === 'block';
+    document.body.classList.toggle('make-cards', made && onShow);
+    // A part of a piece is open, on either kind of board: its name is in the bar, over its board and over its video.
+    document.body.classList.toggle('has-part', partOnPage !== null);
     showMakePages();
 }
 // The page shows a view by writing its style, and the maker fills the tray when its cards are ready: the layout follows
@@ -4134,6 +4162,23 @@ const makeDoor: MakeDoor = {
     shownStyle() {
         return appState.currentView === 'result-view' ? appState.styleConfig.presentationMode : undefined;
     },
+    async lay(pages) {
+        const { width, height } = BOARD_GRID;
+        // Every page it needs is made before any is changed, so a page on show is never half laid.
+        const spare = await Promise.all(pages.slice(appState.pages.length).map(() => blankPageImage(width, height)));
+        if (openedEarly) return;   // as startMakeProject: the page is the opened file's
+        for (const image of spare) appState.pages.push({ image, width, height, symbols: [], sequence: [] });
+        pages.forEach((tiles, i) => {
+            appState.pages[i].symbols = tiles.map(({ box, picture }) => ({ ...fitInside(box, pictureShape(picture)), customImage: picture }));
+            invalidatePageBoxes(i);
+        });
+        appState.currentPageIndex = 0;
+        appState.interaction.selectedIndices.clear();
+        beginHistory();
+        updatePageLabels();
+        updateToolbarUI();
+        resizeCanvas(); drawCanvas();
+    },
     repicture(map) {
         saveHistoryState();
         appState.pages.forEach((page, i) => {
@@ -4170,10 +4215,13 @@ const makeDoor: MakeDoor = {
     holdExports: (work) => holdExportsUntil(work),
     onOpened(listener) {
         madeOpened = listener;
-        const early = openedEarly;
-        openedEarly = null;
-        // Told once the maker has finished setting itself up: it does that in one go.
-        if (early) queueMicrotask(() => listener(early));
+        // Told once the maker has finished setting itself up: it does that in one go. Until then the page is that project's,
+        // and nothing the maker starts with is put on it (`lay`, `keepMusic`).
+        if (openedEarly) queueMicrotask(() => {
+            const early = openedEarly!;
+            openedEarly = null;
+            listener(early);
+        });
     },
     ownHistory(history) {
         makerHistory = history;
@@ -4181,10 +4229,31 @@ const makeDoor: MakeDoor = {
         return updateUndoRedoUI;
     },
     keepMusic(music) {
+        if (openedEarly) return;
         // Replaces the board's music, leaving any other resource the project has; a board with none has no list.
         const { resources, ...rest } = appState.origin;
         const kept = [...(resources ?? []).filter((r) => r.id !== 'board'), ...(music ? [music] : [])];
         appState.origin = kept.length > 0 ? { ...rest, resources: kept } : rest;
+    },
+    partOpen(part) {
+        partOnPage = part;
+        // The browser's own ways out ask too (asksToStay), for as long as a part is open.
+        window.removeEventListener('beforeunload', asksToStay);
+        if (part !== null) window.addEventListener('beforeunload', asksToStay);
+        showPlace(placeHere());
+        // The part's name stands in the place of the page's own. (Help's guide is still the page's.) The bar may have room
+        // for less than the whole of it, which is then under the pointer.
+        for (const t of document.querySelectorAll<HTMLElement>('#make-title, #stave-title')) {
+            if (part !== null) t.textContent = part.name;
+            t.title = part?.name ?? '';
+        }
+        showMakeLayout();
+    },
+    ask(question, then) {
+        showConfirm({
+            title: escapeHtml(question.title), message: escapeHtml(question.message), confirmText: question.yes,
+            cancelText: 'Stay here', danger: false, onConfirm: then,
+        });
     },
     keysTaken: () => exportLocked() || dialogOpen(),
 };
@@ -11398,6 +11467,8 @@ function showConfirm(opts: {
     from?: HTMLElement | null;
     /** Called once the question is refused (its safe button, Escape, a click beside it), with the focus back where it was. */
     onCancel?: (asker: HTMLElement | null) => void;
+    /** The safe answer is the main button, and the other the plain one: a question before work is left behind. */
+    staying?: boolean;
 }) {
     const overlay = document.createElement('div');
     overlay.className = 'warning-modal-overlay';
@@ -11442,18 +11513,19 @@ function showConfirm(opts: {
     };
 
     const btnCancel = document.createElement('button');
-    btnCancel.className = 'button secondary';
+    btnCancel.className = opts.staying ? 'button' : 'button secondary';
     btnCancel.style.margin = '0';
     btnCancel.textContent = opts.cancelText || 'Cancel';
     btnCancel.addEventListener('click', cancel);
 
     const btnConfirm = document.createElement('button');
-    btnConfirm.className = 'button';
+    btnConfirm.className = opts.staying ? 'button secondary' : 'button';
     btnConfirm.style.margin = '0';
     if (opts.danger !== false) btnConfirm.style.backgroundColor = '#ea4335';
     btnConfirm.textContent = opts.confirmText || 'Confirm';
     btnConfirm.addEventListener('click', () => {
         close();
+        saidYes = performance.now();
         opts.onConfirm();
     });
 
@@ -12897,9 +12969,25 @@ function askAboutBoard(match: Extract<BoardMatch, { kind: 'provisional' }>, boar
  * first note and has no tiles until its video is made: KD103).
  */
 function workOnPage(): boolean {
+    // A part of a piece is in its piece still: only what has been done to it here since it came, or last went back.
+    if (partOnPage !== null) return partOnPage.losing() !== null;
     const f = appState.files;
     return appState.pages.some(p => p.symbols.length > 0) || boardResourceOf(appState.origin.resources) !== undefined
         || !!(f.pdf || f.images.length > 0 || f.audioVocal || f.audioBacking);
+}
+
+/** When one of the page's own questions was last answered yes, and how long after it the browser asks nothing of what follows. */
+let saidYes = -Infinity;
+const JUST_SAID = 1500;
+/**
+ * A part of a piece that was changed here and not sent back goes with the page. The page's own ways out ask about it in the
+ * page's words (leaveFor); the browser's own (its Back, the page loaded again, the tab shut) are asked about by the browser,
+ * in its words. Not twice: what a yes to the page's own question does is let go.
+ */
+function asksToStay(e: BeforeUnloadEvent) {
+    if (partOnPage === null || partOnPage.losing() === null || performance.now() - saidYes < JUST_SAID) return;
+    e.preventDefault();
+    e.returnValue = '';
 }
 
 /** What leaving the page costs, said before it is left with work on it. */
@@ -12914,10 +13002,11 @@ function leaveFor(href: string, name: string, words?: { title: string; confirm: 
     if (!workOnPage()) { window.location.assign(href); return; }
     showConfirm({
         title: words?.title ?? `Go to ${escapeHtml(name)}?`,
-        message: LEAVE_MESSAGE,
+        message: partOnPage === null ? LEAVE_MESSAGE : escapeHtml(partOnPage.losing() ?? ''),
         confirmText: words?.confirm ?? `Go to ${name}`,
         cancelText: 'Stay here',
         danger: false,   // the neutral dialog, whose title can be read (KD69 is the destructive one's)
+        staying: true,
         onConfirm: () => { window.location.assign(href); },
         from,
         onCancel: nextTabGoesToWork,

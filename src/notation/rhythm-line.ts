@@ -23,7 +23,7 @@ import {
 } from './stave-board';
 import {
     HOLD, NOTE, TIE, TIME_DIGITS, paintBoxes, paintHead, paintHolds, paintRest, paintTie, paintTime,
-    type Context, type SceneBox, type SceneHead, type SceneHold, type SceneRest, type SceneTie, type SceneTime,
+    type Context, type SceneBeam, type SceneBox, type SceneHead, type SceneHold, type SceneRest, type SceneTie, type SceneTime,
 } from './stave-page';
 
 const S = STAVE_PAGE.space;
@@ -117,14 +117,12 @@ export function together(rhythms: readonly DrawnRhythm[]): Together {
 }
 
 /** The width a beat's sounds are spread over in a box, in the page's pixels. */
-const spreadOf = (layout: StaveLayout): number => Math.min(layout.boxWidth, LINE.spread * S);
+export const spreadOf = (layout: StaveLayout): number => Math.min(layout.boxWidth, LINE.spread * S);
 
 /** How large the notes of a line are drawn, as a share of the stave's own, where `densest` of its shortest notes make a beat (densestOf). */
 export const lineSizeOf = (layout: StaveLayout, densest: number): number =>
     (densest <= 1 ? 1 : Math.min(1, (spreadOf(layout) / densest) * LINE.head / (2 * NOTE.head.rx * S)));
 
-/** A beam, or a semiquaver's own short one: `at` is the beat it is in. */
-export interface SceneBeam { readonly at: number; readonly from: number; readonly to: number; readonly y: number; readonly thick: number }
 /** A triplet's 3, in the middle over its beam. */
 export interface SceneThree { readonly at: number; readonly x: number; readonly y: number; readonly size: number }
 

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { routeOf } from '../../src/exercises/route';
 import { TITLES, viewFor } from '../../src/hub/views';
-import { CREATE_ABOUT, SECTION_NAMES, SECTION_OF, SEE_SONG_TITLE, createOf, madeFromOther, placeOf, type Section } from '../../src/teach/place';
+import { CREATE_ABOUT, PART_HASH, SECTION_NAMES, SECTION_OF, SEE_SONG_TITLE, createOf, madeFromOther, placeOf, withPart, type Section } from '../../src/teach/place';
 import { RESOURCE_SETS } from '../../src/teach/resource-sets';
 
 const hashOf = (href: string) => new URL(href, 'https://site.example').hash;
@@ -173,3 +173,26 @@ describe('a Create page\'s own words, where See Song\'s speak of songs, tiles an
     });
 });
 
+describe('withPart: a Create page with a part of a piece open on it', () => {
+    for (const set of RESOURCE_SETS) {
+        it(`${set.id}: the way back is the piece, there is no way across, and the page is the same page otherwise`, () => {
+            const page = placeOf(set.id), p = withPart(page, 'Group two');
+            expect(p.title).toBe(`Group two — ${page.title}`);
+            expect(p.back).toEqual({ href: '/ensemble/', word: 'Ensemble', says: 'Back to Ensemble', goesTo: 'Ensemble' });
+            expect(p.across).toBeNull();
+            expect(p.helper).toBe('Change the part, then press Update.');
+            // Starting over puts the part back; it does not empty the page, as it does a board of its own.
+            expect(p.words!.startOver).toEqual({ hint: 'Start this part again', title: '🔄 Start this part again?', message: 'This puts the part back as it came here, or as you last sent it, and clears its video.' });
+            const rest = ({ title, back, across, helper, words, ...others }: typeof p) => ({ ...others, words: { ...words, startOver: null } });
+            expect(rest(p)).toEqual(rest(page));
+        });
+    }
+
+    it('its name goes into the page\'s title as it is typed, and into no question, which is put in as markup', () => {
+        const p = withPart(placeOf('pitch'), '<b>Bells</b>');
+        expect(p.title).toBe('<b>Bells</b> — Pitch: Create — See Song');
+        expect(JSON.stringify(p.words)).not.toContain('<b>');
+    });
+
+    it('its address says that a part is open and nothing of which', () => { expect(PART_HASH).toBe('#part'); });
+});

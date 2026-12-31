@@ -25,10 +25,11 @@ import { LEVELS, clickLevel } from '../audio/levels';
 import { clap, click, mixHits, SAMPLE_RATE, type Hit, type Voice } from '../audio/synth';
 import { encodeWav } from '../audio/wav.mjs';
 import { parseRhythm, schedule, type RhythmDefinition, type Schedule } from '../music/rhythm';
-import {
-    buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize,
-    type AssetRecord, type ProjectDraft, type SaveFile,
-} from '../project';
+import { defaultGrid, defaultScaffold, defaultStyle } from '../project/defaults';
+import { buildModel, type ProjectDraft } from '../project/draft';
+import type { SaveFile } from '../project/file';
+import type { AssetRecord } from '../project/model';
+import { serialize } from '../project/serialize';
 import { cardFor, NoArtError, type Card, type CardArt, type CardSet } from './cards';
 
 /** The side of every tile on the page, in the page's own pixels. A card is square, so is its tile. */

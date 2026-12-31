@@ -40,11 +40,14 @@ export function writePiece(piece: Arrangement, saved?: string): string {
     return `${JSON.stringify(file, null, 2)}\n`;
 }
 
-/** What a file is called for a piece: its name, with what a file name cannot hold taken out, and what says it is a piece. */
-export function pieceFileName(piece: Pick<Arrangement, 'title'>): string {
-    const base = piece.title.normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80).trim();
-    return `${base === '' ? 'Piece' : base}.seesong-piece.json`;
+/** A name as a file's can be: with what a file name cannot hold taken out, and no longer than one may well be; `or` where nothing is left of it. */
+export function fileTitle(title: string, or = 'Piece'): string {
+    const base = title.normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80).trim();
+    return base === '' ? or : base;
 }
+
+/** What a file is called for a piece: its name, and what says it is a piece. */
+export const pieceFileName = (piece: Pick<Arrangement, 'title'>): string => `${fileTitle(piece.title)}.seesong-piece.json`;
 
 /** What reading a file as a piece gives: the piece, with anything in the file that was left out and why; or why not. */
 export type PieceRead =

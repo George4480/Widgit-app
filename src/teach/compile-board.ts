@@ -13,6 +13,10 @@
 //
 // A video already made is made again another way, from the music it holds (compile-again.ts).
 // Pure: no page, no audio context.
+//
+// What it uses of src/project it takes from the file that has it and not from that folder's index, as compile.ts,
+// compile-stave.ts and board-lanes.ts do: the Ensemble page uses this one, and with the index it would fetch the readers of
+// saved projects before it starts (page.ts there, `boardReader`).
 
 import { sha256Bytes, toHex } from '../assets/sha256';
 import { LEVELS } from '../audio/levels';
@@ -21,7 +25,12 @@ import { encodeWav } from '../audio/wav.mjs';
 import { FIRST_GRID, withGrid, type BoardKept } from '../geometry/board-grid';
 import { parsePitch, scalePointOf, toRhythm, type PitchDefinition } from '../music/pitch';
 import { parseRhythm, RHYTHM_LIMITS, schedule, type RhythmDefinition, type Schedule } from '../music/rhythm';
-import { buildModel, defaultGrid, defaultScaffold, defaultStyle, serialize, type AssetRecord, type BoardResource, type ProjectDraft, type ResourceSound, type SaveFile } from '../project';
+import { defaultGrid, defaultScaffold, defaultStyle } from '../project/defaults';
+import { buildModel, type ProjectDraft } from '../project/draft';
+import type { SaveFile } from '../project/file';
+import type { AssetRecord } from '../project/model';
+import type { BoardResource, ResourceSound } from '../project/resources';
+import { serialize } from '../project/serialize';
 import { boardInLanes, lanesStart } from './board-lanes';
 import { clickHits, GENERATED_AT, tracksSeconds } from './compile';
 import { instrumentFor } from './instruments';
@@ -40,6 +49,8 @@ export interface BoardTile {
     readonly beats?: number;
 }
 export interface BoardPage { readonly width: number; readonly height: number; readonly tiles: readonly BoardTile[] }
+/** A page's tiles as far as their music goes: where each is, and which card. */
+export interface CardsPage { readonly tiles: readonly Pick<BoardTile, 'x' | 'y' | 'width' | 'height' | 'card' | 'beats'>[] }
 
 export interface BoardInput {
     readonly title: string;
@@ -151,6 +162,28 @@ export function musicOfCards(cards: readonly { readonly card: string; readonly b
     return { id: 'board', kind, set: input.set ?? kind, definition: JSON.parse(JSON.stringify(definition)), sound };
 }
 
+/**
+ * The cards of a board in the order they are played, which is the order its pages are read in, and how many of its tiles are
+ * none of its area's. Throws a BoardError for a board with no card on it.
+ */
+function cardsInOrder(pages: readonly CardsPage[], area: Played['area']) {
+    const ordered: { page: number; tile: number; card: string; beats?: number }[] = [];
+    let skipped = 0;
+    const known = area === 'pitch' ? { ...CARD_NOTES, ...CARD_PITCHES } : CARD_BEATS;
+    pages.forEach((page, p) => {
+        for (const t of readingOrder(page.tiles)) {
+            const { card, beats } = page.tiles[t];
+            if (card !== undefined && Object.hasOwn(known, card)) ordered.push({ page: p, tile: t, card, beats });
+            else skipped++;
+        }
+    });
+    if (ordered.length === 0) throw new BoardError(skipped > 0 ? NO_CARD : 'Put at least one card on the board first.');
+    return { ordered, skipped };
+}
+
+/** The music of a board as it lies, with no video made of it: what compileBoard keeps with the video it makes. */
+export const musicOfBoard = (pages: readonly CardsPage[], input: Played): BoardResource => musicOfCards(cardsInOrder(pages, input.area).ordered, input);
+
 /** When each event of a board's music starts and ends, and each of its beats and sounds. */
 export const scheduleOf = ({ kind, definition }: Pick<BoardResource, 'kind' | 'definition'>): Schedule => (
     schedule(kind === 'pitch' ? toRhythm(definition as PitchDefinition) : definition as RhythmDefinition));
@@ -189,17 +222,7 @@ export function fileOf(draft: ProjectDraft, date = GENERATED_AT): SaveFile {
 
 /** The project and tracks for a board. Throws a BoardError saying what is wrong (no cards, too many, a bad tempo or instrument). */
 export function compileBoard(input: BoardInput): CompiledBoard {
-    const ordered: { page: number; tile: number; card: string; beats?: number }[] = [];
-    let skipped = 0;
-    const known = input.area === 'pitch' ? { ...CARD_NOTES, ...CARD_PITCHES } : CARD_BEATS;
-    input.pages.forEach((page, p) => {
-        for (const t of readingOrder(page.tiles)) {
-            const { card, beats } = page.tiles[t];
-            if (card !== undefined && Object.hasOwn(known, card)) ordered.push({ page: p, tile: t, card, beats });
-            else skipped++;
-        }
-    });
-    if (ordered.length === 0) throw new BoardError(skipped > 0 ? NO_CARD : 'Put at least one card on the board first.');
+    const { ordered, skipped } = cardsInOrder(input.pages, input.area);
     const music = musicOfCards(ordered, input), { events } = scheduleOf(music);
     const { full, backing, fileNames, seconds, assets, audio } = tracksOf(music);
 

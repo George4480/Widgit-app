@@ -19,7 +19,9 @@
 
 import type { LanesStyle } from '../lanes/layout';
 import type { PitchDefinition } from '../music/pitch';
-import { boardResourceOf, effectiveOrder, IN_A_KEY, isUntimed, type BoardResource, type DraftStep, type DraftTile, type ModelTiming, type ProjectDraft } from '../project';
+import { effectiveOrder, isUntimed, type DraftStep, type DraftTile, type ProjectDraft } from '../project/draft';
+import type { ModelTiming } from '../project/model';
+import { boardResourceOf, IN_A_KEY, type BoardResource } from '../project/resources';
 import { followCanon, followRound, placesByIdentity, type ClearedMark, type EntryKeys } from '../project/marks';
 import { boardInLanes, styleAgain } from './board-lanes';
 import { BoardError, fileOf, musicOfCards, NO_CARD_OPENED, playable, scheduleOf, soundOf, TRACK_NAMES, tracksOf, type CompiledBoard, type Played } from './compile-board';

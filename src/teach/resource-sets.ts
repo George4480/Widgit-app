@@ -5,8 +5,8 @@
 // The cards are the ones the rhythm sets are drawn with (src/teach/cards.ts), not a second copy of them; the
 // pictures are files, found by card id (src/workspace/card-art.ts). Pure data, no page.
 
-import { inPentatonic, scalePointOf } from '../music/pitch';
-import type { Fraction } from '../music/rhythm';
+import { inPentatonic, scalePointOf, type PitchEvent } from '../music/pitch';
+import { shapeOf, type Fraction, type RhythmEvent } from '../music/rhythm';
 import { FRUIT_CARDS, type Card } from './cards';
 import { BELL_CARDS } from './pitch-cards';
 
@@ -260,6 +260,23 @@ export const CARD_PITCHES: Readonly<Record<string, number>> = {
     'pitch-b4': 71,
     'pitch-c5': 72,
 };
+
+/**
+ * The card of `set` an event of a board's music is: the one that sounds that way. This is what the board's compiler does
+ * (compile-board.ts) read backwards, so a board can be laid out again from its music. A rest is the Shh of the fruit
+ * characters, and no card of any other set. Undefined where the set has no card for it.
+ */
+export function cardOfEvent(set: ResourceSet, event: RhythmEvent | PitchEvent): string | undefined {
+    if (set.timing === 'held') {
+        const e = event as PitchEvent;
+        return set.cards.find((c) => {
+            const point = Object.hasOwn(CARD_PITCHES, c.id) ? scalePointOf(60, CARD_PITCHES[c.id]) : CARD_NOTES[c.id];
+            return !!point && point.degree === e.degree && point.octave === e.octave;
+        })?.id;
+    }
+    const shape = shapeOf(event as RhythmEvent);
+    return set.cards.find((c) => Object.hasOwn(CARD_BEATS, c.id) && shapeOf({ beats: CARD_LENGTH[c.id] ?? 1, onsets: CARD_BEATS[c.id] }) === shape)?.id;
+}
 
 /**
  * The degree of the scale a card is (1 do to 7 ti), or undefined where a card is no note (a rhythm card): a bell's or a

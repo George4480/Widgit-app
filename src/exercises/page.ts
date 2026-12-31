@@ -32,6 +32,7 @@ import { Player, type Cue } from './player';
 import { answerOf, pictureOf, picturesReady } from './pictures';
 import { helpPicture, scalePicture } from './level-pictures';
 import { hashOf, routeOf, type Route } from './route';
+import { leaveEnsembleTab } from '../workspace/ensemble-tab';
 
 const CARDS = new Map(RESOURCE_SETS.flatMap((s) => s.cards.map((c) => [c.id, c] as const)));
 /** A pitch card's name (C … High C): pitch cards are drawn, so no set lists them. */
@@ -144,7 +145,7 @@ function screen(head: HTMLElement, ...body: (Node | null)[]): void {
  * else that looks like the thing to press. Start is pressed and the first round begins at once, as every later round
  * does after Next. (The page used to open on the round itself, waiting: the score at nought, four dots that meant
  * nothing yet, a small button to begin and, in the tapping activities, a far larger one that did not look as if it
- * waited for it. The owner, 28 December 2026: "it's not clean enough of a start point for the user".)
+ * waited for it: no clear place to start from.)
  *
  * `main` is the round's own first button, which is Start until it is pressed. What is given back is what to put on the
  * page with it, and `begun`, to call when the round begins: the start is taken off the page, for good.
@@ -1184,6 +1185,8 @@ if (import.meta.env.MODE === 'test') {
 }
 
 applySettings();
+// An activity being played is not to have Ensemble put in its place by a board that is sent there.
+leaveEnsembleTab();
 injectVercelAnalytics();
 window.addEventListener('hashchange', render);
 // A choice reached by an arrow key is ringed in every browser (keyboard-ring.ts).

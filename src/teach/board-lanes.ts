@@ -11,7 +11,7 @@
 import { beatsPerLine, isLanesStyle, type LanesStyle } from '../lanes/layout';
 import type { PitchDefinition } from '../music/pitch';
 import { FREE } from '../notation/stave-board';
-import { defaultStyle, sheetModeOf } from '../project';
+import { defaultStyle, sheetModeOf } from '../project/defaults';
 import type { StyleConfig } from '../types';
 import { boardOnStave, type BoardOnStave } from './board-stave';
 import { lanesOfBoard, type Lanes } from './lanes';

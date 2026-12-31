@@ -18,6 +18,11 @@
 // was safe. A piece put away that is not on the device, nor as it was last saved as a file, never goes without its name
 // being told; and Undo or Redo has it until the page is left, for it to be saved.
 //
+// The same holds of what another page has put there: a piece may be open in two tabs. Before anything is written, what
+// is there that this page did not put there is taken in (takeIn), and has its place among the pieces put away. Where it is
+// the piece on show here, gone on with there, they are two pieces from then on, and that is told: neither is written over
+// the other. So that it need not come to that, a page that is come back to looks whether it is behind, and is loaded again.
+//
 // Nothing here reaches for a page: the device is two functions, given (test/unit/ensemble-pieces.test.ts gives some
 // that refuse, and some with little room).
 
@@ -56,20 +61,25 @@ interface Life {
     told: 'refused' | 'over' | null;
 }
 
-/** A piece that is not kept, to be told of: once. */
+/** A piece to be told of, once: one that is not kept, or the piece on show as another page has it. */
 export interface NotKept {
     /** Its name: where it is the one that was on show until now, as it was then. */
     readonly title: string;
-    /** The device would not keep it (leaving asks about it), or there was no more room for it among the ones put away. */
-    readonly why: 'refused' | 'over';
+    /**
+     * The device would not keep it (leaving asks about it), or there was no more room for it among the ones put away. Or it
+     * is kept, and is the piece on show here as another page has gone on with it: the two are two pieces now.
+     */
+    readonly why: 'refused' | 'over' | 'elsewhere';
     /** What comes to it, until the page is left. */
     readonly by: 'Undo' | 'Redo';
 }
 
 /** That, in words, with what to do. Empty for nothing. (Two pieces may have one name: the one there is no more room for is said to be the oldest.) */
-export const notKeptWords = (gone: readonly NotKept[]): string => gone.map(({ title, why, by }) => (why === 'refused'
-    ? `This device could not keep "${title}": save it before you leave.`
-    : `There is no more room for the oldest, "${title}": ${by} has it until you leave.`)).join(' ');
+export const notKeptWords = (gone: readonly NotKept[]): string => gone.map(({ title, why, by }) => ({
+    refused: `This device could not keep "${title}": save it before you leave.`,
+    over: `There is no more room for the oldest, "${title}": ${by} has it until you leave.`,
+    elsewhere: `Another tab has changed this piece too. That one, "${title}", is put away: press ${by} until it is back.`,
+})[why]).join(' ');
 
 /** Whether two arrangements are the same piece in everything: the steps build them alike, so their text is the same. */
 export const sameAs = (a: Arrangement | null, b: Arrangement | null): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -78,6 +88,8 @@ const begun = (onFile: Arrangement | null = null): Life => ({
     id: `piece-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`, arr: null, copy: { text: '', same: '' }, onFile, told: null,
 });
 const copyOf = (arr: Arrangement, text = writePiece(arr, new Date().toISOString())): Copy => ({ text, same: JSON.stringify({ ...arr, id: '' }) });
+/** What names the piece that a text is of; null where it is none that can be read. */
+const idIn = (text: string | null): string | null => { const read = text === null ? null : readPiece(text); return read?.ok ? read.piece.id : null; };
 
 /** These, but for one that is the same as a later one: the later stands for both. */
 const once = (lives: readonly Life[]): Life[] => lives.filter((l, i) => !lives.slice(i + 1).some((m) => m.copy.same === l.copy.same));
@@ -122,6 +134,15 @@ export class Pieces {
     get onFile(): boolean { return this.now !== null && sameAs(this.now, this.life.onFile); }
     /** Whether the piece on show is kept on this device, as it is. */
     get kept(): boolean { return this.now === null || this.has(this.life); }
+    /**
+     * Whether a page opened now would show the piece on show: as it is, or as another page has gone on with it since. One that
+     * is kept only as it was put away before is not come back to; nor is one that another page has put another in the place of.
+     */
+    get comesBack(): boolean {
+        const now = this.now, there = this.device.read(KEPT);
+        if (now === null || !this.kept || there === null) return false;
+        return there === this.shown?.copy.text ? this.shown.copy.same === this.life.copy.same : idIn(there) === now.id;
+    }
 
     /**
      * What was on this page when it was last left is on it again: the piece on show, and before it the pieces put away,
@@ -130,18 +151,14 @@ export class Pieces {
      * the piece that was on show is not; null where it is, or there was none.
      */
     find(): string | null {
-        const list = this.device.read(ASIDE), kept = this.device.read(KEPT);
+        const there = this.there;
         const come = (text: string): { readonly life: Life; readonly why: string | null } => {
-            const read = readPiece(text);
-            const why = read.ok === false ? read.why : this.notShown(read.piece);
-            const arr = read.ok === true && why === null ? read.piece : null;
-            const life: Life = { ...begun(), arr, copy: arr === null ? { text, same: text } : copyOf(arr, text) };
-            if (arr !== null) this.lifeOf.set(arr, life);
-            this.lives.push(life);
-            return { life, why };
+            const read = this.read(text);
+            this.lives.push(read.life);
+            return read;
         };
-        this.away = (list === null ? [] : readAside(list)).map((text) => held(come(text).life));
-        const last = kept === null ? null : come(kept);
+        this.away = there.away.map((text) => held(come(text).life));
+        const last = there.shown === null ? null : come(there.shown);
         this.shown = last === null ? null : held(last.life);
         this.steps = [...this.lives.filter((l) => l.arr !== null && l !== last?.life).map((l) => l.arr), last?.life.arr ?? null];
         this.at = this.steps.length - 1;
@@ -179,15 +196,17 @@ export class Pieces {
 
     /**
      * Keep what the page has on this device, where it is not what is kept already. The page calls this each time it is
-     * shown, so no change can be made without it. Gives what there is to tell of pieces that are not kept.
+     * shown, so no change can be made without it. Gives what there is to tell of pieces that are not kept. `again`: though
+     * the page has the piece it had, for that to be the one on show there, whatever another page has put in its place.
      */
-    keep(): readonly NotKept[] {
+    keep(again = false): readonly NotKept[] {
         const now = this.now, was = this.given;
-        if (now === was) return [];
+        if (now === was && !again) return [];
         this.given = now;
         // Whatever is made on the empty page is another piece.
         this.life = now === null ? begun() : this.lifeOf.get(now)!;
         const on = now === null ? null : this.life, from = was === null ? null : this.lifeOf.get(was)!;
+        const taken = this.takeIn(on);
         if (on !== from) this.leave(on);
         if (this.left !== null && (this.left.arr === now || !this.steps.includes(this.left.arr))) this.left = null;
         if (on !== null) {
@@ -218,12 +237,18 @@ export class Pieces {
         const lost = once(this.others).filter((l) => this.lost(l));
         for (const life of this.others) if (!lost.includes(life)) life.told = null;
         if (on !== null) on.told = null;
-        // One that no step has any more could not be brought back to be saved: it is a step again.
-        for (const life of lost) if (!this.steps.includes(life.arr)) this.stepAgain(life.arr!);
-        return lost.filter((l) => l.told === null).map((l) => {
-            l.told = wanted[got]?.some((h) => h.copy.same === l.copy.same) ? 'over' : 'refused';
-            return { title: l === from ? was!.title : l.arr!.title, why: l.told, by: this.steps.indexOf(l.arr) < this.at ? 'Undo' : 'Redo' };
-        });
+        // One that no step has any more could not be brought back to be saved: it is a step again. So is the piece on show as
+        // another page has it, where that is another than this: it is told of, and is to be come to.
+        const elsewhere = taken.filter((l) => l.copy.same !== on!.copy.same);
+        for (const life of [...elsewhere, ...lost]) if (!this.steps.includes(life.arr)) this.stepAgain(life.arr!);
+        const by = (l: Life): 'Undo' | 'Redo' => (this.steps.indexOf(l.arr) < this.at ? 'Undo' : 'Redo');
+        return [
+            ...elsewhere.filter((l) => !lost.includes(l)).map((l): NotKept => ({ title: l.arr!.title, why: 'elsewhere', by: by(l) })),
+            ...lost.filter((l) => l.told === null).map((l): NotKept => {
+                l.told = wanted[got]?.some((h) => h.copy.same === l.copy.same) ? 'over' : 'refused';
+                return { title: l === from ? was!.title : l.arr!.title, why: l.told, by: by(l) };
+            }),
+        ];
     }
 
     /**
@@ -241,6 +266,68 @@ export class Pieces {
     get stale(): boolean {
         return this.device.read(KEPT) !== (this.shown?.copy.text ?? null)
             || this.device.read(ASIDE) !== (this.away.length === 0 ? null : writeAside(this.away.map((h) => h.copy.text)));
+    }
+    /**
+     * Whether another page has gone on from what is here, so that this one loaded again would show what there is now. The
+     * piece on show has to be there still, as it is or as the other has it: where it is gone (what the device kept was
+     * cleared), this page is the only one to have it, and its next change puts it back.
+     */
+    get behind(): boolean {
+        const now = this.now, { shown, away } = this.there;
+        return this.stale && (now === null || [shown, ...away].some((text) => text === this.life.copy.text || idIn(text) === now.id));
+    }
+
+    /** The texts on the device, as they are now. */
+    private get there(): { readonly shown: string | null; readonly away: readonly string[] } {
+        const list = this.device.read(ASIDE);
+        return { shown: this.device.read(KEPT), away: list === null ? [] : readAside(list) };
+    }
+    /** The piece that a text on the device is, or why this page cannot show it: such a one is kept as the text it is. */
+    private read(text: string): { readonly life: Life; readonly why: string | null } {
+        const read = readPiece(text);
+        const why = read.ok === false ? read.why : this.notShown(read.piece);
+        const arr = read.ok === true && why === null ? read.piece : null;
+        const life: Life = { ...begun(), arr, copy: arr === null ? { text, same: text } : copyOf(arr, text) };
+        if (arr !== null) this.lifeOf.set(arr, life);
+        return { life, why };
+    }
+    /**
+     * What another page has put on the device since is taken in, before anything is written there. What this page has as well
+     * is known by what is in it, whichever page wrote it last. A piece that was put away here, and is there no more as it was,
+     * is as the other page has it now: that has gone on with it. Any other is one more that is put away. Gives those of them
+     * that are the piece on show here (`on`), as the other page has it.
+     */
+    private takeIn(on: Life | null): readonly Life[] {
+        if (!this.stale) return [];
+        const { shown, away } = this.there, had = this.held;
+        const lives = new Map([...away, ...(shown === null ? [] : [shown])].map((text) => [text, this.read(text).life]));
+        const there = [...lives.values()].map((l) => l.copy.same);
+        const gone = this.lives.filter((l) => l !== on && l.arr !== null && this.has(l) && !there.includes(l.copy.same));
+        const elsewhere: Life[] = [];
+        const come = new Map([...lives].map(([text, life]): [string, Held] => {
+            const has = this.lives.filter((l) => l.copy.same === life.copy.same);
+            const of = had.find((h) => h.copy.same === life.copy.same)?.of ?? has[0];
+            if (of !== undefined) {
+                for (const l of has) l.copy = life.copy;
+                return [text, { of, copy: life.copy }];
+            }
+            const i = life.arr === null ? -1 : gone.findIndex((l) => l.arr!.id === life.arr!.id);
+            if (i < 0) {
+                this.lives.push(life);
+                if (on !== null && life.arr?.id === this.now!.id) elsewhere.push(life);
+                return [text, held(life)];
+            }
+            const [was] = gone.splice(i, 1), last = this.steps.reduce((n, s, k) => (s !== null && this.lifeOf.get(s) === was ? k : n), -1);
+            // Its newest step is what it is there now. (One that no step has here needs none: it is on the device.)
+            if (last >= 0) { this.steps.splice(last + 1, 0, life.arr); if (last < this.at) this.at += 1; }
+            this.lifeOf.set(life.arr!, was);
+            was.arr = life.arr;
+            was.copy = life.copy;
+            return [text, held(was)];
+        }));
+        this.away = away.map((text) => come.get(text)!);
+        this.shown = shown === null ? null : come.get(shown)!;
+        return elsewhere;
     }
 
     /** Every piece but the one on show; and that one as it was left, where it is to be kept so as well. */

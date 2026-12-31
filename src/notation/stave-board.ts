@@ -21,7 +21,7 @@
 // Pure: the page's geometry, the tune and how it is written, its music and back. Nothing here draws.
 
 import { BOARD_GRID } from '../geometry/grid-slots';
-import { PITCH_LIMITS, scalePointOf, type PitchDefinition } from '../music/pitch';
+import { PITCH_LIMITS, isBroken, quarters, scalePointOf, type Tune } from '../music/pitch';
 
 /** Beats in a bar, each a crotchet: 4/4, 3/4 or 2/4. */
 export type BeatsPerBar = 2 | 3 | 4;
@@ -349,11 +349,26 @@ export function hitOf(layout: StaveLayout, page: number, x: number, y: number): 
 
 // ---- The tune ----
 
+/** A note of a broken beat, on the stave. */
+export interface QuarterNote {
+    /** Where it starts, from the first beat it is written in, and how long it lasts: in quarters of a beat. */
+    readonly at: number;
+    readonly lasts: number;
+    readonly step: number;
+    /** Whether it is a sharp (1), a flat (-1) or neither (0), whatever the key's signature has on its line or space. */
+    readonly alteration: -1 | 0 | 1;
+}
+
 /** A note (or a rest, `step` null) written on the board: its first beat, how many beats it fills, and its line or space. */
 export interface TuneNote {
     readonly at: number;
     readonly beats: number;
     readonly step: number | null;
+    /**
+     * For broken beats: the notes in them, in order, with silence where there is none. `step` is then its first note's: it is
+     * no rest, and it is not one note. Only a part of a piece has these (stave-broken.ts draws them): no board maker writes them.
+     */
+    readonly quarters?: readonly QuarterNote[];
 }
 
 /** What a board holds: the tune, its time and key, and how its notes are shown. */
@@ -503,14 +518,25 @@ export const cueCount = barEndOf;
  * music made at a fast tempo can be. Every rest becomes a rest a box, but for the rests after the last note that only
  * fill its bar: the board puts those in itself (eventsOf), so the tune opens again ending where its last note does, as
  * it was written, and is drawn, heard and saved as it was.
+ *
+ * A tune with broken beats is read too, for a part of a piece; and is null as well where one of its notes would take two
+ * sharps or two flats, which the stave here does not write.
  */
-export function tuneOf(def: Pick<PitchDefinition, 'tonic' | 'beatsPerBar' | 'events'>, look: { colours?: boolean; names?: boolean } = {}): StaveTune | null {
+export function tuneOf(def: Pick<Tune, 'tonic' | 'beatsPerBar' | 'events'>, look: { colours?: boolean; names?: boolean } = {}): StaveTune | null {
     const key = staveKeyOf(def.tonic);
     if (!key || !isBeatsPerBar(def.beatsPerBar)) return null;
     const notes: TuneNote[] = [];
     let at = 0;
     for (const e of def.events) {
-        if (e.degree === null) {
+        if (isBroken(e)) {
+            const own: QuarterNote[] = [];
+            for (const n of e.notes) {
+                const step = key.tonicStep + (n.degree - 1) + 7 * n.octave, alteration = alterationOf(step, key) + (n.alter ?? 0);
+                if (step < LOWEST_STEP || step > HIGHEST_STEP || Math.abs(alteration) > 1) return null;
+                own.push({ at: quarters(n.at), lasts: quarters(n.lasts), step, alteration: alteration as -1 | 0 | 1 });
+            }
+            notes.push({ at, beats: e.beats, step: own[0].step, quarters: own });
+        } else if (e.degree === null) {
             for (let j = 0; j < e.beats; j++) notes.push({ at: at + j, beats: 1, step: null });
         } else {
             const step = key.tonicStep + (e.degree - 1) + 7 * e.octave;

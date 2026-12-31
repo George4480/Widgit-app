@@ -4,6 +4,357 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble's example is a song with its melody, "Mama don't allow", for five groups; and a beat of a tune may hold several notes
+
+**Where this comes from:** the owner, 30 and 31 December: a song a class sings, to be the example that shows what
+Ensemble is. The example until now was the piece the tests are run on: eight beats that put four parts in four different
+states at once. It showed what the page can do, and was not music a class plays. A first version of this left the melody
+out, since the page wrote whole beats only and the melody is semiquavers. A song without its melody is an accompaniment,
+so the page learned to hold one.
+
+| Where | Was | Now |
+|---|---|---|
+| Ensemble, the Example tile | "Example piece": Drum, Tune, Bells and Fruit; eight beats at 80 | **"Mama don't allow"**: Melody, Notes, Chords, Claps and Stamps; sixteen bars at 72 |
+| … the tile's name to a reader | Example: see a piece of four parts | Example: see a song for several groups |
+| … what a reader is told as it opens | An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four. | "Mama don't allow" is open, an example of five parts: the melody, its long notes and the chords go through it twice, claps answer in the first verse, and stamps come in for the second. |
+| A tune on the stave, in a piece | one note, or a rest, to a beat; the key's own notes | also quavers, semiquavers and dotted quavers, their rests, a note held over from one beat into the next, and flats, naturals and sharps |
+
+**What each group has** (`src/teach/arrangement-song.ts`)
+- *Melody*, on the stave in C, heard as a xylophone: what is sung, note for note. Semiquavers and quavers, a syncopation
+  whose last note is held over into the next beat, and B flat, E flat and G flat in bars five and six. Eight bars,
+  twice.
+- *Notes*, on the stave, heard quietly as a soft organ that holds them: the same melody made easy, for a group that is
+  not ready for it. Its long notes, where they keep to whole beats and the white notes; rests through bars five and six.
+  Eight bars, twice.
+- *Chords*, as bells: the root of each bar's chord (do, sol, fa). Eight bars, twice.
+- *Claps*, as fruit characters: two claps in each bar where the singing stops (bars two, four and eight), in the first
+  verse; then they have finished.
+- *Stamps*, the same rhythm as notes on one line for a hand drum: they wait eight bars and answer in the second verse.
+- **The melody is over the rest.** With every part as loud as it is, the others together, the held organ most of all,
+  covered it: it was the louder in nine of the twenty-four beats of a verse it sounds in. *Notes* is set to Quiet and
+  *Chords* to Medium, and it is the louder in twenty-two; the other two are the short last note of a line. These are the
+  page's own "How loud", there to be changed.
+
+**A beat of several notes, on the stave** (`src/notation/stave-broken.ts`)
+- **All of it is inside the beat's one box, and the box is as wide as every other.** What is inside is written smaller
+  where it has to be. Its heads, flats, flags, beams and rests are placed so that each is in the box and none is on
+  another. No card and no beat is drawn wider or narrower to show how long a note is.
+- The notes of a beat are beamed together, the beam going on over a short rest between two of them. A note that is alone
+  in its beat has its flags. A note held over from one beat into the next is written in both, and tied.
+- A flat, a natural or a sharp stands before a note once in its bar, as printed music has it. A lowered note is no
+  bell's, so with Bell colours on its head is ink.
+- Beside a rhythm on a line that divides the same beat, the two begin at one place, and what sounds together stands
+  together.
+- A piece with such a tune is drawn no smaller than its semiquavers can be told apart at: a beat's column is 45 pixels
+  at the least, where it may be 36 in any other. So the song opens with about six bars in sight on a laptop, and one on
+  a phone.
+- To a reader each beat is said note by note: "Melody: G (held on), G, E".
+- **The handle of such a tune, once it is chosen, ends over what the tune begins with.** It stands on the beat's edge, as
+  tall as its lane, and the first of several notes is close to that edge. At the size the song opens at, it lay on half
+  of the first note, and on the whole of a flat before one. It ends 3 px over the first head now, or over the flat,
+  natural, sharp or short rest that comes first, as it does for a rhythm on a line. What a finger presses is as tall as
+  the lane still. (Found by eye, with the melody chosen: no test had looked under a handle on a stave.)
+
+**Play, pressed again while the sound is being made, is not taken for Pause.** A piece's sound is worked out whole as
+Play is first pressed, and the page answers nothing until it is. The song is eight times as long as the piece it
+replaces: that takes 0.8 seconds here, and 2.7 on a processor slowed four times, where the other piece takes 0.65. With
+nothing to see for it, Play is pressed again; and the piece was paused as it began, so two presses played nothing. A
+press made before the last one was answered is now for what the button still said. The wait itself is still there: to
+have a long piece answer at once, its sound would have to be made a little at a time before it is asked for.
+
+**What it does not do yet, and says so**
+- **No page writes such a tune.** The example has one, and so has a piece saved from it. Notation's Create writes whole
+  beats, as before. So Edit (below) opens nothing for it, and says why: `"Melody" has beats of several notes, which no
+  page here can write yet.` The song's four other parts open.
+- **No cards show one.** The bells, the hand signs, the syllables and the note cards have one note to a card. Its part
+  is offered the stave and nothing else, and a piece that asks for cards is told "has beats of several notes, which no
+  cards here can show. The stave can."
+- **Quarters of a beat, and no triplets.** A triplet can be written on a line, and not yet on the stave.
+- **A piece with one is of a new kind** (3, where a rhythm on a line made it 2). A version of the app from before this
+  says that a newer one saved it, and opens nothing of it. Every other piece is saved as it was, for older versions to
+  open.
+- **A saved board cannot hold one.** The music of a board is what it was, and a board that claimed one would be refused.
+
+**What is not in the song:** its words. No lane takes a board of words yet.
+
+**Where the song is from.** It is an old one, sung as a traditional song; a recording of 1929 credits it to its pianist,
+who died in 1955. The notes of the melody and the names of the chords were written out by hand from the music the owner
+gave for it. Nothing else of that music is here, nor any recording, words or symbol set. Whether this writing-out of the
+melody may be published is unverified, as the record of the pictures has it for those.
+
+**The piece the tests are run on is still theirs, and is no longer in the built page.** The test hook puts it under the
+Example tile (`fixture`), so each test of that press is still a test of that press. A built page has no hook, and so no
+such piece.
+
+**What it costs.** 13 KB more of script on the Ensemble page, which is the drawing. With the two parts below it, one of
+which fetches the readers of saved boards once the page stands, the page starts with 276,331 bytes in ten files, where it
+started with 275,837. `build.spec.ts` holds it under 280,000, as it did.
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts` and `rhythm-line.spec.ts`, the `example` helper | pressed the Example tile | calls the hook's `fixture`, then presses the tile by its new name | the tile opens the song |
+| `ensemble.spec.ts`, the double press on Example, and the first screen's names | the tile's old name | its new one | as above |
+| `build.spec.ts`, the Ensemble page | Drum, Tune, Bells, Fruit; "Beat 1 of 8" | Melody, Notes, Chords, Claps, Stamps; "Beat 1 of 64"; the song is in the script, and the tests' piece is not | the built page opens the song |
+| `arrangement.test.ts` and `arrangement-file.test.ts` (unit), the kinds of a piece | up to 2 | up to 3 | a tune with beats of several notes |
+| `ensemble.spec.ts`, a piece from a newer app | kind 3 is refused | kind 4 is | 3 is this one's |
+
+New: `test/unit/stave-broken.test.ts` (46), `test/unit/broken-beats.test.ts` (14), `test/unit/arrangement-song.test.ts`
+(20), five tests in `lanes-parts.test.ts`, and twenty browser tests in `ensemble.spec.ts`: seventeen on the song ("the
+example is a song"), and three on Play pressed again, by the mouse, a finger and Enter.
+
+## Unreleased — Ensemble, stage 4, first part: a piece is made into videos, for the whole class and for each group
+
+**Where this comes from:** the owner's brief of 28 December, whose fourth stage this begins. A piece could be built, heard
+and kept, and nothing could be taken from it to a class. The brief asks for a follow-along video of the whole ensemble,
+for each part's own practice in the ensemble's time, for the ensemble with one part's sound left out, and for paper; and
+that none of them has to be built a second time. These are the three videos. Paper is the next draft.
+
+**Export**
+- **Export** is a new tile in the bar, after Next, under the picture a video has on the Create pages. It opens a sheet
+  over the page. A piece that is playing stops.
+- **The sheet has a row for all the parts, and a row for each part** in its lane's colour, with the picture and the name
+  its lane has. All the parts have one file, **Video**. A part has two: **Alone**, the part by itself, and **Without**,
+  the whole piece with that part's sound left out, for the group that plays it. A piece of one part has one row and one
+  file, since the three would be the same.
+- **A press makes the file** and gives it to the device as a download, named after the piece: `Mama don't
+  allow`, `Mama don't allow - Melody alone`, `Mama don't allow - without Melody`. Where two parts' names would make one file's name, each has the
+  number of its lane before it.
+- **Several can be pressed.** They are made one at a time, in the order they were pressed. What is being made is named at
+  the foot of the sheet, with how far it has got, and **Stop** beside it. One that waits is taken out by a second press.
+  One that is saved has a tick. Stop saves nothing and lets go of what waited.
+- **Nothing is half made unseen.** Close and Escape stop a file that is being made, and shut the sheet at the next press.
+  The browser asks before the page is left with one half made, and not once the sheet is shut. The screen is kept awake,
+  where the device can do that, until the last is done.
+- **Stopped, it is over at once,** whatever the browser is in the middle of. It says so, the page can be left without
+  being asked, and the next file can be begun. (A slow device may take seconds to write a sound, and See Song's renderer
+  waits for that before it sees the stop. The sheet no longer waits with it.)
+- **Each tile is a picture and one word,** as the page's are, and says the whole of what its file is to a screen reader:
+  `Without: a video of the whole piece, without the sound of "Drum"`. A file being made, waiting or saved says so too.
+
+**What a video is**
+- 1280 by 720, thirty pictures a second, with sound: an MP4 where the browser can make one, a WebM where it cannot (what
+  plays a WebM is said once, with the first file). See Song's own renderer makes it, in the browser. Nothing is sent
+  anywhere.
+- **It is as long as the piece is when it plays:** its count-in, its beats, and the ring of its last sound. The song's
+  is 57.3 seconds. A piece's videos are all as long as one another, so a group's own can be started with the class's.
+- **The whole piece** is the page's lanes, a page of them at a time, each with its picture and name at its head. The beat
+  that sounds is lit down every lane, between two dark lines. In the count-in a number on a white disc counts up, as the
+  page counts, with a dot for each of its beats. Once the piece is over nothing is lit. A part that is not heard has the
+  sign for that on its head.
+- **A part alone** has its name over it and two lines of its lane: the line being played keeps still, and the other turns
+  to what comes next. A piece of one line has that line in the middle. The part is where it is in the piece: what it waits
+  is counted, and it greys when it has finished. It is heard here though it is silent in the piece.
+- **Without a part,** the picture is the whole piece's, with a ring in that lane's colour round the part's lane and the
+  not-heard sign on its head; every other part that the piece lets be heard is heard.
+- **What is seen turns with what is heard.** Each picture shows the beat that sounds in the middle of its thirtieth of a
+  second, worked out in whole numbers from the tempo, so no rounding moves a turn. The sound is the one Play gives: the
+  same samples, from the same place in the code.
+
+**Where a file cannot be made, that is said, and nothing is made that is not what it says**
+
+| Where | What is said or done |
+|---|---|
+| The browser makes no video with sound: it has no encoder for the pictures or for the sound, or none that takes pictures of this size | As the sheet opens: "This browser cannot make a video with sound. Press Save, and open the piece in Chrome or Edge on a computer." Every tile is off |
+| A file that would hold nothing it is for: a part alone that makes no sound, or the others where none of them is heard | Its tile is off, and a press on it says why |
+| A part that this version cannot show or play | Every file it would be seen or heard in is off, with what the page says of that part |
+| A card's picture could not be fetched | "A picture could not be fetched, so no video was made. Check the connection and try again." No video is made with a card missing. The same press makes it once the picture can come |
+| What writes the file could not be fetched | "What makes a video could not be fetched. Check the connection. If it still cannot, press Save and load this page again." |
+| The making broke off part of the way | "The video stopped part of the way through, so nothing was saved. Close other tabs and programs, and try again." |
+| Anything else, the device refusing the file among it | "The video could not be made, so nothing was saved. Press Save, load this page again, and try once more." |
+| Export is slow to come, or does not come | "Fetching Export..." after seven tenths of a second; or that it could not be fetched, and what to do |
+
+One file that fails lets go of those that waited behind it: what stopped it would stop them.
+
+**A piece gone on with in another tab, while Export is open.** A tab that is behind another is loaded again when it is
+come back to (stage 3). With its Export sheet open it now waits: the sheet, and the file it may be making, are of the
+piece as that tab has it, and loading the page again would have dropped them, or had the browser ask about leaving. It is
+looked at again as the sheet is shut.
+
+**What it costs.** The page starts with 6 KB of script more: 2,600 bytes in its own (the tile, the fetching of the sheet,
+and the pictures of a part alone and of the piece without one), 2,660 in the lanes' drawing (below), and 693 in what it
+shares with other pages. The whole is given above, with the song. The sheet, with what paints a video, is 10,202 bytes and
+comes when Export is pressed, with See Song's renderer (12,890). What writes the file comes when the first file is asked
+for: 813,271 bytes, the library that See Song's own videos are written with. Here, on four processors and no graphics
+card, a piece of 16 bars at 72 a minute (57 seconds of video) took 8 to 10 seconds a file, and each file was 5 to 10 MB.
+
+**Not as tidy as it could be**
+- **Where the browser cannot make a video with sound, there is none.** Nothing is recorded as the piece plays instead:
+  that would take as long as the piece for each file, and would be another way of making one, with its own faults. The
+  sheet says which browsers can.
+- **A video is made in the tab that asked for it.** With that tab out of sight a browser may give it little time, and the
+  making waits. The sheet does not say so.
+- **A part made silent in the piece is heard in its own "Alone" file.** That is what the file is for. Its tile does not
+  say that it differs from what Play gives.
+- **A script that did not come is not asked for again by every browser.** The Chromium these tests run in (153) keeps the
+  failure for as long as the page is open; a newer one (158) asks again at the next press. The words say what works in
+  both: load the page again. The piece is kept.
+- **The lanes' drawing is one, for the page and for a video.** So what only a video draws (a lane's head with its picture,
+  the not-heard sign, the dark lines beside the light) comes with the page, as 2,660 bytes of its start.
+- **Two pictures stand in** for ones the owner may want to draw: a video of a part alone, and of the piece without a part.
+- **Paper is not here:** a part's page and the score, as PDF, are the next draft.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts`, what is on the bar, in the order of the work | Play, Rewind, Back, Next, then Smaller | Export between Next and Smaller | it is what is done with a piece once it plays as it should |
+| `ensemble.spec.ts`, how many pictures the page has (four places), the picture each control has, and the names a reader is given | 17, 17, 24 and 18; no Export | one more in each; Export under the picture a video has on the Create pages; "Export: videos to save" | the new tile |
+| `build.spec.ts`, the Ensemble page's scripts | nothing of Export's | the Export sheet and the renderer are scripts of their own that the page does not start with | above |
+| `arrangement-parts.test.ts` (unit), what is wrong with a part | the part and what is said | and whether it is its lane or its sound | a file is off for the one where it shows the part, for the other where the part is heard |
+| `ensemble-pictures.test.ts` (unit), the owner's logos on the page | six | seven: a video's is the sheet's first tile | it was drawn for that |
+| `rhythm-line.test.ts`, `lanes-parts.test.ts` (unit), a page of lanes | asked for with or without labels | with or without heads | a head has a picture and a name; the page has them as buttons, a video has them drawn |
+
+**New tests.** `test/e2e/ensemble-export.spec.ts`, 35 (one also runs in Firefox and WebKit): the three kinds of video made
+and read back, and the sheet. `test/unit/film.test.ts`, 26: what a video shows, and its clock.
+`test/unit/arrangement-resources.test.ts`, 11: the files a piece offers. Nine more in `test/unit/lanes-parts.test.ts`, on
+the page of a video. `test/README.md` says what each looks at, and what the deliberate faults showed.
+
+## Unreleased — Ensemble, stage 3, last part: a part is opened where it was made, changed there, and put back when Update is pressed
+
+**Where this comes from:** the owner's brief of 28 December, whose third stage this ends. A part of a piece could be
+moved, repeated, shown and sounded another way, and not one note of it changed: that meant finding its board's file,
+opening it, changing it, saving it, taking the part out and adding the board again.
+
+**Edit, and Update**
+- **Edit** is the first of a part's buttons, under the picture of the section the part was made in: Rhythm, Pitch or
+  Notation. It opens that section's Create page, in the same tab, with the part's music on it: its cards or its notes, its
+  key, its time and tempo, its sound, and what is shown of its notes. There is nothing to undo there.
+- **The page is the part's while it is open.** Its name is over the board, the way back in the bar is to Ensemble, and the
+  one yellow button is **Update**, where Ensemble was. The other kinds of card and the section's activities are put away:
+  they would be steps off this road. All else is the page as it is, its video, its PDF and practice among it. On a phone
+  it opens with Update and the top of its board in the window.
+- **Update puts it back,** in its own place in the piece, as one step that Undo takes back, and goes back there. The line
+  under the bar says so, with what the change did to the piece ("The piece goes on to the end of bar 3: ..."). The part's
+  lane has the focus, Undo is in sight, and no settings lie over the lanes. Until Update is pressed the piece is as it was.
+- **What is the piece's own of the part stays:** its name and its lane, where it comes in, what it does when its music
+  ends, how loud it is. So do the piece's tempo, count-in and steady beat. Where another was chosen on the board, it is
+  said that the piece keeps its own. A sound chosen for the part in the piece stays as well, until another is chosen on
+  the board.
+- **No other part changes, and no other piece.** A copy of the part, and the same board in another place, keep the music
+  they had. The board's saved file is as it was.
+- **Beside what is said of two parts in two keys** there is a third way now, next to Try, which moves a part for this
+  piece, and to leaving it as it is: Edit, with the name of the part whose own page can put it in the other's key.
+
+**Nothing is lost, or changed, without a word**
+
+What is changed in a part and not sent back is in no piece, and goes with the page. So every way out of that page asks.
+
+| Where | What is said or done |
+|---|---|
+| The way back pressed after something was changed | It asks, and says that the piece is as it was. Staying is the answer in Update's colour. Where nothing was changed, it goes |
+| The browser's own Back, or the page loaded again, after something was changed | The browser asks |
+| A project opened over a changed part | It asks first, in the same words. A part that is as its piece has it is let go unasked |
+| The way back pressed on the part's video | The question says where Update is: "stay, press Back, and then Update" |
+| A picture of the teacher's own on the board, or a video made there | They do not go into the piece: Update asks first |
+| Update pressed, and the piece slow to come | "Putting "Bells" back in your piece...", and the page takes no press and no key until it has gone |
+| The part taken out of the piece meanwhile, in another tab | Update says so and adds nothing. The board can go as a new part, under the name the part had |
+| The part changed in the piece meanwhile, in another tab | Update asks, and puts this board in its place only on a yes. Undo in Ensemble brings the other back |
+| The piece could not take the part as it came back | It says so, and that the browser's Back goes to its board. Edit on another part says what that would lose, and goes at a second press. The board's own page asks before it is left |
+| A tune put into a time that the piece cannot have, since another part is written in bars | Update is refused beside the stave, where it can be put right |
+| Nothing changed on the board | "Nothing in "Bells" was changed.", and no step to undo |
+| Update pressed while a card is still being drawn | It says that the board is not ready yet, and sends nothing |
+| A project opened while the part's page is still loading | It is what the page has. The part is let go, and the piece is as it was |
+| The new music has no cards for the way the part was shown, or does not fit where the piece had moved it | It is shown, or sounds, as its board has it, and that is told |
+| A device that could not keep the piece | Edit says so and stays: the piece would not be there to come back to |
+| A part made from stave cards, which no page makes any more, or on a sound this version has not | Edit is off. A press says why, and what to do instead |
+
+- **Start Over** there puts the part back as it came, or as it was last sent, and says so. A project opened there takes the
+  part's place, and the page is an ordinary one again.
+- **A part saved as a file from its page** has its tempo, its sound, its count-in and its key, with no video made there.
+- **The address says only that a part is open** (`#part`). The music waits in the tab's own storage, and goes with the tab.
+- **A Create page with no part open looks and works as it did.** It starts with one script and 3 KB more. What a part's
+  page needs beside (73 KB, most of it what keeps a piece) is fetched only where a part is open. Help says, under
+  Ensemble, where Update is.
+
+**A piece that is open in two tabs**
+- **The tab that is behind is loaded again when it is come back to,** and shows what the other did. It waits while it
+  plays, and while a board is still being read into it.
+- **Changed without that, the two are two pieces from then on.** Neither is written over the other. The page says where
+  the other is: "Another tab has changed this piece too. That one, "...", is put away: press Undo until it is back."
+- **Edit in a tab whose piece another tab has put another in the place of:** the piece is on show on the device again
+  before the page is left, so the part has its piece to come back to.
+- **Use in Ensemble, pressed on a Create page, does not take away a tab in which a part is open.** Ensemble opens in a tab
+  of its own for it, and the part's page stays, with what was changed on it.
+
+**A saved board comes into a piece as it is in its file**
+- **Two faults, both on the live site,** for all five kinds of card. A board's file has music in it only where a video was
+  made of the board, and it is the video's. So a board changed after its video came into a piece by its file with the old
+  music, and nothing said so. One saved before its video was refused as "not a board made from cards", which it was.
+- **The cards on the board are read now,** as its own page reads them when the file is opened there, and what comes in is
+  what that page's Ensemble button would send. It is so for files saved before this too: nothing in a saved file changes.
+- **A file saved with its video on show gives the video's music,** as it did. So does a tune written on the stave, which
+  keeps its music at every change. A file saved on any other view opens on its board, and is read so: one saved while
+  its video was being made is one.
+
+| Where | What is said or done |
+|---|---|
+| A board of bells or hand signs that has had no video: its file does not say its key | It is in the key last chosen on this device, as it would be on its own page, and the page says which: ""Bells" was saved without its key: here it is in C." Several are told of together, by the names of their parts |
+| A key or a sound in the file that this version does not have | The key last chosen here, or the first sound, as on its own page, and that is said: "... was saved in a key this version does not have: here it is in F." |
+| A card whose length cannot be read | It is not in the part. The page says how many there are |
+| The app's letters, which a length is read by, did not come | The board is not added: "How long its cards are held could not be read. Check the connection and add it again." |
+| A picture that is no card | It is no part of the music, which is said as it was of a video |
+| Another page's cards on the board: all of its own taken off since its video, or one of its own before the others | It is the kind that most of its cards are of, as that page's button sends it. The others are pictures that are not played |
+| The cards cannot be fetched, so the pictures cannot be told | The board is not added: "Its cards could not be checked. Check the connection and add it again." A kind that could not be checked ends the looking |
+| The connection has gone quiet, and neither brings them nor fails | They are given up after 15 seconds, once for all that was asked for, the letters among them. It is so on the Create pages too: nothing more is asked for in the five seconds after |
+| It takes more than a moment | "Reading the board...", and the page can be used meanwhile |
+| A JSON file of something else | ""Register.json" is not a See Song project.", and what a part is, once |
+| A project with no music in its file, open at its video: a song's, or a board's saved before 18 December | Refused, as it was. The words are true of both now: "a See Song project with no notes kept in it, so it cannot be a part" |
+
+**While a board is being read, the page can be used, and one rule holds for whatever is pressed**
+- **A board goes into the piece it was given to.** After New piece it is not the first part of the new one: "... was not
+  added: the piece it was for is put away." After New and Undo it is in the piece that is back.
+- **Boards given while others are being read are read with them.** The line that says so stays for as long as it is so.
+  What there is to tell of each is told once, when they are all in, after what was told meanwhile.
+- **Undo lets go of the board that is being read,** says "... is not added.", and takes back nothing else. For the first
+  board of a piece, which has nothing else to take back, Undo and Redo come onto the start page once the reading is
+  told, and go again when it is over.
+- **The page is not left with a board on its way in.** Edit says to wait, and to press it again in a moment. The way back
+  and the browser ask.
+- **The line does not come while a button is held down:** it would move what is under the pointer.
+
+**The Ensemble page starts lighter**
+- By 19 KB of script. What reads a saved board, with the project's own readers, was fetched before the page could start,
+  for a piece that has no use for it too. It is fetched once the page stands. (The melody and the videos, above, take as
+  much again.)
+- So it is there by the time a board is chosen, and a page left open still adds a tune, or a board saved with its video on
+  show, after the connection has gone. (A board of cards saved with its board on show needs its cards: below.) Where it
+  could not be fetched, the board is not added. The page says so, and what to do, and the piece is as it was.
+
+**Not as tidy as it could be**
+- An ordinary board on a Create page, loaded again, is lost with nothing asked, as it was. Only a part's page asks.
+- The Ensemble page is loaded again as the part comes back, so Undo has that one step, and not the ones before it.
+- The key of a board of bells is chosen under its video's Audio, as it always was. It goes back with the part.
+- To tell a saved board's pictures, the cards of its kind are fetched: 0.4 to 1.2 MB the first time, with those its lane
+  shows. A board that has had no video does not say of what kind it is, and may fetch two kinds; one that mixes kinds
+  fetches kind after kind until each picture is known. So a board of cards saved with the board on show cannot be added
+  without a connection, where one that had a video could be, with its music.
+- Where Update was pressed and the piece does not come, the page takes no press for ten seconds, and then is one to work
+  on again. Nothing says when that is.
+- Audio changed on a board's video and Back pressed within a quarter of a second: the page's Ensemble button sends the
+  new tempo and key, and its saved file has the old ones. It is older than this, and so it is on the live site.
+- With the keyboard alone a card that came with the part cannot be chosen on the board. With the browser's text at 150%
+  or 200% the words under the Create page's buttons run into each other. In forced colours nothing marks Update as the
+  next step, and the two buttons of a question have no edge. All three are of the Create page as a whole.
+- In a window too narrow for a long name, the end of it is under the pointer only. A finger has no way to it there.
+- With Edit before them, a part's other buttons are one place further to the right. On a phone 390 pixels wide "Move down"
+  now opens right where More was, so a tap on it within 0.4 seconds of the one on More is taken for the second of a double
+  tap, and does nothing. (It was a strip of "Move up" that lay there.)
+- It was tried in one browser, on a computer: no tablet, no phone, no teacher.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts`, a part's buttons, what may be on the page without a picture, and the names a reader is given | seven buttons, five kinds, and no Edit | eight, with Edit first; six; and the names of Edit | Edit is new |
+| `ensemble.spec.ts`, a part opened with the keyboard | the focus on Settings | on Edit | it is the first of them now |
+| `ensemble.spec.ts`, what may be done about two parts in two keys | Try | Try, and Edit beside it, for the part whose page can make the change | as above |
+| `ensemble.spec.ts`, what lies under the second tap of a double tap (three tests), and the first button in line with what is under it (two) | More, Close and Settings where they were | one place further right, and Edit under a finger that taps a lane's head twice: the page is not left | as above. What the page does with a second tap is as it was |
+| `ensemble.spec.ts`, a page brought back by the browser as it was left, where another page has been at work since | loaded again whenever what is kept is another piece | loaded again where the piece on show is still on the device, as it is or put away | a page whose piece is nowhere on the device has the only copy of it |
+| `build.spec.ts`, the Ensemble page's scripts | nothing of the reader of boards | it is a script of its own that the page does not start with | it is fetched once the page stands |
+| `read-board.test.ts` (unit), a song's project | "… but not a board made from cards or a tune written on the stave, so it has no music to bring in." | "… with no notes kept in it, so it cannot be a part." | a board's video with no music in its file was told the first, and it was not true of it |
+| `read-board.test.ts` (unit), JSON that is not a See Song project | "… could not be opened as a See Song project. Invalid project file. Must be a See Song project. A part is …" | "… is not a See Song project. A part is …" | it said one thing three times |
+| `read-board.test.ts` (unit), what is read of a board | its music, its file, and how many pictures are not played | and how many of its cards could not be read | above |
+
 ## Unreleased — The key is named, and nothing says that do is a pitch; in Pitch's settings do is Movable or Fixed
 
 **Where this comes from:** the owner, 29 December: the app is never to say that do is a pitch. Do is the first note of the
@@ -797,8 +1148,8 @@ unless the test says it is coming back. `read-board.test.ts`: a board read gives
 
 ## Unreleased — Resources: an activity opens on its start, with what to do and one button
 
-**Where this comes from:** the owner, 28 December 2026, of "Tap the rhythm" opened at Level 1 on a phone: "it's not
-clean enough of a start point for the user".
+**Where this comes from:** the owner, 28 December 2026, of "Tap the rhythm" opened at Level 1 on a phone: it was not
+a clear enough place to start from.
 
 **What was there.** A level opened on its first round's own screen, with nothing begun: "Round 1 of 4" and
 "Score 0"; four dots that meant nothing yet; the round's cards; a small button with one of four names (Listen, Go,
@@ -1685,7 +2036,7 @@ was seen in the real page before it was mended.
 ## Unreleased — The way back carries its section's own picture
 
 **Where this comes from:** the owner, 23 December 2026, on pictures of a Resources page with a ring round the words
-"Back to Rhythm" in each: "why are these not the rhythm logo?".
+"Back to Rhythm" in each: that they should be Rhythm's own logo.
 
 Each section has a picture of its own, on its card on the start menu: a drum for Rhythm, notes on a stave for
 Notation, three notes rising for Pitch. The way back to a section did not carry it. On a Resources page it was the
@@ -2454,9 +2805,9 @@ marked [visual]); `test/e2e/pitch-make.spec.ts` (the new button in the list of t
 
 ## Unreleased — The lanes: every card's picture has round corners
 
-**Where this comes from:** the owner, 22 December 2026, on a lanes frame with three cards ringed: every one of them
-"would look better everywhere with rounded corners". A card in the lanes was a white card with round corners and,
-inside its white edge, its picture square: the coloured back of a syllable card or a bell came to four hard corners.
+**Where this comes from:** the owner, 22 December 2026, on a lanes frame with three cards ringed: round corners for
+every one of them, everywhere. A card in the lanes was a white card with round corners and, inside its white edge, its
+picture square: the coloured back of a syllable card or a bell came to four hard corners.
 
 - **The picture's corners are round, about the same middle as the card's own.** The card's corner less its white edge:
   6 less 3 pixels of a 360-pixel frame for a card 51 wide, and twice that at 720. So the white edge is as wide round a

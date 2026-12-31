@@ -1,6 +1,7 @@
-// A piece to look at before making one: four parts over eight beats, each doing something different, so that a teacher
-// sees what an ensemble piece is before learning to build one (the owner, 28 December 2026: an empty Ensemble "should
-// offer a prepared demonstration arrangement"). It is also the piece the Ensemble's tests are run on.
+// The piece the Ensemble's tests are run on: four parts over eight beats, each doing something different, so that one
+// repeats, one waits, one has finished and a held note sounds on, all within two bars. It was what an empty Ensemble
+// page offered to look at until a song took its place (arrangement-song.ts). For the tests the page's hook puts it under
+// the Example tile; a built page does not hold it.
 //
 //   Drum    a pattern of four beats (ta, ta-di, ta-a) on one line, for a hand drum, that repeats: it is played twice
 //   Tune    eight beats on the stave in G: G, A held two beats, F sharp held two beats over the bar line, a rest, G held two
@@ -22,20 +23,20 @@ import { staveMusicOf } from './compile-stave';
 import { CARD_BEATS, CARD_LENGTH, CARD_NOTES } from './resource-sets';
 
 /** A board of rhythm cards as Create keeps its music: each card an event, its sounds its card's. */
-const rhythmBoard = (set: string, title: string, cards: readonly string[], instrument: string): BoardResource => ({
+export const rhythmBoard = (set: string, title: string, cards: readonly string[], instrument: string, tempo = 80): BoardResource => ({
     id: 'board', kind: 'rhythm', set,
     definition: {
-        version: 1, id: 'my-board', title, tempo: 80, beatsPerBar: 4, countIn: 4,
+        version: 1, id: 'my-board', title, tempo, beatsPerBar: 4, countIn: 4,
         events: cards.map((card, i) => ({ id: `card-${i + 1}`, beats: CARD_LENGTH[card] ?? 1, onsets: CARD_BEATS[card] })),
     },
     sound: { instrument, beat: true },
 });
 
 /** A board of bells as Create keeps its music: each card a scale point held for its beats, do on `tonic`. */
-const bellBoard = (title: string, cards: readonly (readonly [string, number])[], tonic: number): BoardResource => ({
+export const bellBoard = (title: string, cards: readonly (readonly [string, number])[], tonic: number, tempo = 80): BoardResource => ({
     id: 'board', kind: 'pitch', set: 'pitch',
     definition: {
-        version: 1, id: 'my-board', title, tempo: 80, beatsPerBar: 4, countIn: 4, tonic,
+        version: 1, id: 'my-board', title, tempo, beatsPerBar: 4, countIn: 4, tonic,
         events: cards.map(([card, beats], i) => ({ id: `card-${i + 1}`, ...CARD_NOTES[card], beats })),
     },
     sound: { sound: 'bell', beat: true },

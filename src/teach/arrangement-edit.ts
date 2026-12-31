@@ -24,6 +24,9 @@
 //     choice and no other way; its own music is not changed, and the choice to put it back is always there.
 //   - A part is named by the name of the file it was brought from, where a teacher gave it one of its own, and
 //     otherwise by what it is ("Rhythm", "Bells", "Tune"); a name already taken is given a number.
+//   - A part whose board has been changed where it was made is given that board's music when a teacher says so, and in no
+//     other way: that part alone. What is the piece's own of it (its name and lane, where it comes in, what it does when
+//     its music ends, how loud it is) stays, and whatever else has to change with its music is said.
 //
 // Pure: no page, no file. The page reads a file and gives its board's music here.
 
@@ -31,9 +34,10 @@ import {
     ARRANGEMENT_LIMITS, endsBy, lengthOf, ownBeats, passesOf, placementOf, tonicOf, validateArrangement, versionOf,
     type Arrangement, type Part, type Representation, type WhenShorter,
 } from '../music/arrangement';
-import { KEY_RANGE, PITCH_LIMITS, keyName } from '../music/pitch';
+import { KEYS, KEY_RANGE, PITCH_LIMITS, keyName } from '../music/pitch';
 import type { BoardResource } from '../project/resources';
-import { PartError, inSolfa, laneOf, partOf } from './arrangement';
+import { PartError, alike, boardOf, inSolfa, laneOf, partOf } from './arrangement';
+import { staveKeyFor } from './board-stave';
 import { INSTRUMENTS } from './instruments';
 import { PITCH_SOUNDS } from './pitch-sounds';
 import { RESOURCE_SETS, resourceSetFor } from './resource-sets';
@@ -276,6 +280,92 @@ export function addPart(arr: Arrangement | null, resource: BoardResource, bringi
 }
 
 /**
+ * The piece with one part's music as its board has it now: the part was opened on the page it was made on, changed there
+ * and sent back (the owner, 28 December 2026: only when a teacher says so, and no other piece with it).
+ *
+ * The part is a copy of the board's music, as every part is (partOf). What the board says of it is the board's: its notes
+ * and rests, its key, what it is played on, and on the stave its colours and names. What the piece says of it stays: its
+ * name, its lane, where it comes in, what it does when its music ends, how loud it is and how it is shown. No other
+ * part is touched: a copy of this one keeps the music it had.
+ *
+ * What it is played on, and its colours and names, can be chosen in the piece as well. `before` is the board as its page had
+ * it until it was changed there: one of them that is as it was then was not chosen there, and is left as the piece has it.
+ *
+ * Three things of the piece's own cannot always stay, and each is said where it does not:
+ *
+ *  - The time. A tune written in another time gives it to the piece, as one brought in does (addPart), and is refused
+ *    where another part is written in the time the piece has. It still comes in on the bar it came in on.
+ *  - How it is shown, where the new music has no cards for that, or does not fit the stave from where it sounds in this
+ *    piece: it is shown as its board shows it.
+ *  - A tonic put somewhere else for this piece. It stays while the board's own key is the one it was moved from; a key
+ *    chosen on the board is the newer choice, so the tune sounds where its board has it.
+ *
+ * Its tempo, count-in and steady beat are the piece's in any case, and one that was changed on the board is said to be.
+ *
+ * `on` is when it was sent. A board whose music is what the part already has changes nothing.
+ */
+export function updatePart(arr: Arrangement, id: string, resource: BoardResource, on?: string, before?: BoardResource): Edit {
+    const was = found(arr, id);
+    if (!was) return refused(NO_PART);
+    let made: Part, first: Part | null;
+    try {
+        made = partOf(resource, { id, name: was.name, ...(on !== undefined ? { on } : {}) });
+        first = before === undefined ? null : partOf(before, { id, name: was.name });
+    } catch (e) {
+        if (e instanceof PartError) return refused(e.message);
+        throw e;
+    }
+    // A part goes back only to the page it was made on (boardOf), so what comes from there is of its own kind.
+    if (made.from?.set !== was.from?.set) return refused(`That board is not of the kind "${was.name}" was made as. Add it as a part of its own instead.`);
+    const notes: string[] = [];
+
+    // Its time, and the bar it comes in on. (A piece with a part written in bars has that part's time.)
+    const its = made.music.bars ? made.music.definition.beatsPerBar : arr.time;
+    let at = was.entry.at;
+    if (its !== arr.time && its !== null && arr.time !== null) {
+        const other = arr.parts.find((p) => p.id !== id && p.music.bars);
+        if (other) return refused(`"${was.name}" is written in ${inABar(its)} now, and "${other.name}" in ${inABar(arr.time)}. The parts of a piece share its time, so the piece has not been changed.`);
+        const bar = at / arr.time;
+        at = bar * its;
+        notes.push(`The piece is now in ${inABar(its)}, as "${was.name}" is written.`);
+        if (bar > 0) notes.push(`It still comes in on bar ${bar + 1}.`);
+    }
+
+    // The first of these that its lane can be drawn as: as it was; as its board shows it; and either of those where its
+    // own music puts it, if it had been moved for this piece.
+    const moved = made.music.kind === 'pitch' && was.music.kind === 'pitch' && made.music.definition.tonic === was.music.definition.tonic ? was.tonic : undefined;
+    /** What was chosen on the board, or else what the piece has. */
+    const chosen = <T>(there: T, atFirst: T | undefined, here: T): T => (there === atFirst ? here : there);
+    const look = first?.shown.as === 'stave' ? first.shown : undefined;
+    const kept: Representation = was.shown.as === 'stave' && made.shown.as === 'stave'
+        ? { as: 'stave', colours: chosen(made.shown.colours, look?.colours, was.shown.colours), names: chosen(made.shown.names, look?.names, was.shown.names) } : was.shown;
+    const voice = chosen(made.sound.voice, first?.sound.voice, was.sound.voice);
+    const as = (tonic: number | undefined, shown: Representation): Part => ({
+        ...made, entry: { ...was.entry, at }, sound: { ...was.sound, voice }, shown, ...(tonic === undefined ? {} : { tonic }),
+    });
+    const withIt = (next: Part): Arrangement => ({ ...arr, time: its, parts: arr.parts.map((p) => (p.id === id ? next : p)) });
+    const ways = [as(moved, kept), as(moved, made.shown), as(undefined, kept), as(undefined, made.shown)];
+    const next = ways.find((way) => laneOf(withIt(way), way).ok) ?? ways[0];
+    if (!sameLane(next.shown, kept)) notes.push(`It cannot be shown ${shownSaid(kept)} now, so it is shown as its board shows it.`);
+    if (was.tonic !== undefined && next.tonic === undefined) {
+        // A key chosen on the board, or a tune that no longer fits from where the piece had put it.
+        const why = moved === undefined ? '' : `It cannot be shown ${shownSaid(next.shown)} from ${keyName(moved)} now, so it`;
+        notes.push(`${why || 'It'} sounds where its board has it: ${tonalSaid(next)}.`);
+    }
+
+    // What was chosen on the board that a part has none of. (Its board was opened with the steady beat heard: boardOf.)
+    const [now, had] = [made.music.definition, was.music.definition];
+    const own = [now.tempo !== had.tempo && 'tempo', now.countIn !== had.countIn && 'count-in', !resource.sound.beat && 'steady beat'].filter(Boolean);
+    if (own.length > 0) notes.push(`The piece keeps its own ${own.length === 1 ? own[0] : `${own.slice(0, -1).join(', ')} and ${own[own.length - 1]}`}.`);
+
+    const note = notes.join(' ') || undefined;
+    if (alike({ ...next, from: null }, { ...was, from: null })) return done(arr, note);
+    // An ending that was said stays said, moved out where the part is longer now. With none said, a part that is shorter
+    // now does not leave one that repeats coming in after the end.
+    return checked(withIt(next), note, arr.ends === undefined ? { before: arr } : undefined);
+}
+
+/**
  * The piece without a part; null when it was the last, for a piece has at least one. Its time stays what it was, and
  * is the teacher's to choose once no part written in bars is left to fix it. One thing else can change, and is told:
  * where every part left repeats, the first of them plays once from now on, since a piece of ostinatos alone has no end.
@@ -417,6 +507,14 @@ const CARDS_OFFERED: readonly { readonly set: string; readonly label: string }[]
     { set: 'pitches', label: 'Written note cards' },
     { set: 'notation', label: 'Stave cards' },
 ];
+
+/** How a part is shown, as it goes on from "shown": "on the stave", "on a line", "as hand signs". */
+const shownSaid = (shown: Representation): string => {
+    if (shown.as === 'stave') return 'on the stave';
+    if (shown.as === 'line') return 'on a line';
+    const label = CARDS_OFFERED.find((c) => c.set === shown.set)?.label;
+    return label === undefined ? 'as it was' : `as ${label.toLowerCase()}`;
+};
 
 /**
  * The ways a part can be shown in this piece, each one that its music has the cards or the notes for: a rhythm on one
@@ -693,6 +791,28 @@ export function tonalProposals(arr: Arrangement): TonalProposal[] {
         if (out.length > 0) return out;
     }
     return [];
+}
+
+/** Whether the page a part was made on can give it the key of `tonic`, which it has not there: the key of that name, whichever octave the page has it in. */
+function pageCanGive(part: Part, tonic: number): boolean {
+    if (part.music.kind !== 'pitch' || part.music.tonal === 'written' || !boardOf(part).ok || pitchClass(part.music.definition.tonic) === pitchClass(tonic)) return false;
+    return part.music.tonal === 'key' ? staveKeyFor(tonic) !== undefined : KEYS.some((k) => pitchClass(k) === pitchClass(tonic));
+}
+
+/**
+ * The parts to open where they were made, for the tunes of a piece to be in one key: the other way, beside trying another
+ * key here (`offers`, as tonalProposals gives them). Each part that a key is offered to, where its own page has that key;
+ * or, where none of their pages has it, the one tune that is in it already, where its page has the key that they are all
+ * in. None where no page could settle it: opened, it would have nothing for the teacher to do about it.
+ */
+export function partsToAdapt(arr: Arrangement, offers: readonly TonalProposal[]): string[] {
+    const offered = offers.map((o) => ({ part: found(arr, o.part)!, tonic: o.tonic }));
+    const theirs = offered.filter((o) => pageCanGive(o.part, o.tonic)).map((o) => o.part.id);
+    if (theirs.length > 0 || offered.length === 0) return theirs;
+    const { part, tonic } = offered[0], now = tonicOf(part)!;
+    const there = arr.parts.filter((p) => tonicOf(p) !== null && pitchClass(tonicOf(p)!) === pitchClass(tonic));
+    const oneKey = arr.parts.every((p) => tonicOf(p) === null || there.includes(p) || pitchClass(tonicOf(p)!) === pitchClass(now));
+    return oneKey && there.length === 1 && pageCanGive(there[0], now) ? [there[0].id] : [];
 }
 
 /** The piece with the steady beat heard under its parts, or not. The count-in is heard either way. */

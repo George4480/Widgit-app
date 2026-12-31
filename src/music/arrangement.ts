@@ -50,7 +50,7 @@
 //
 // Pure data and pure functions: nothing here touches the page, a sound or a file.
 
-import { PITCH_LIMITS, keyName, validatePitch, type PitchDefinition } from './pitch';
+import { BROKEN_VERSION, PITCH_LIMITS, isBroken, isBrokenTune, keyName, ofQuarters, quarters, validateTune, type BrokenNote, type Tune } from './pitch';
 import { RHYTHM_LIMITS, validateRhythm, type Click, type Fraction, type Problem, type RhythmDefinition, type Schedule } from './rhythm';
 
 /**
@@ -60,10 +60,11 @@ import { RHYTHM_LIMITS, validateRhythm, type Click, type Fraction, type Problem,
  *
  *   1  parts shown as cards, or on the stave
  *   2  a rhythm written on one line, as untuned percussion is written
+ *   3  a tune with broken beats: notes inside a beat, and notes lowered or raised (BrokenTune, pitch.ts)
  */
-export type ArrangementVersion = 1 | 2;
+export type ArrangementVersion = 1 | 2 | 3;
 /** The newest of them: every one up to it is read. */
-export const ARRANGEMENT_VERSION: ArrangementVersion = 2;
+export const ARRANGEMENT_VERSION: ArrangementVersion = 3;
 
 /** What a part does where its music ends before the piece does. */
 export type WhenShorter = 'once' | 'ostinato' | 'silent';
@@ -76,7 +77,7 @@ export const TONALS: readonly Tonal[] = ['key', 'do', 'written'];
 /** A part's music: a rhythm (sounds with no pitch) or a tune (notes), as it was brought in, and what its numbers mean. */
 export type PartMusic =
     | { readonly kind: 'rhythm'; readonly definition: RhythmDefinition; readonly bars: boolean }
-    | { readonly kind: 'pitch'; readonly definition: PitchDefinition; readonly bars: boolean; readonly tonal: Tonal };
+    | { readonly kind: 'pitch'; readonly definition: Tune; readonly bars: boolean; readonly tonal: Tonal };
 
 /** How a part is shown in its lane: as cards of a set (a resource set's id); written on the stave; or, a rhythm, written on one line. */
 export type Representation =
@@ -159,8 +160,11 @@ export interface Arrangement {
     readonly parts: readonly Part[];
 }
 
+/** Whether a part's music is a tune with broken beats (BrokenTune). */
+export const hasBrokenBeats = ({ music }: Pick<Part, 'music'>): boolean => music.kind === 'pitch' && isBrokenTune(music.definition);
 /** The version a piece with these parts says it is: the first that has everything in them. */
-export const versionOf = (arr: { readonly parts: readonly Pick<Part, 'shown'>[] }): ArrangementVersion => (arr.parts.some((p) => p.shown.as === 'line') ? 2 : 1);
+export const versionOf = (arr: { readonly parts: readonly Pick<Part, 'shown' | 'music'>[] }): ArrangementVersion =>
+    (arr.parts.some(hasBrokenBeats) ? 3 : arr.parts.some((p) => p.shown.as === 'line') ? 2 : 1);
 
 /** What says how long a piece is and where its parts fall in it. */
 export type Timeline = Pick<Arrangement, 'parts' | 'time' | 'ends'>;
@@ -282,13 +286,17 @@ export function validateArrangement(raw: unknown): Problem[] {
         } else {
             const keys = m.kind === 'pitch' ? ['kind', 'definition', 'bars', 'tonal'] : ['kind', 'definition', 'bars'];
             for (const key of Object.keys(m)) if (!keys.includes(key)) bad(`${at}.music.${key}`, m.kind === 'rhythm' && key === 'tonal' ? 'is not a part of a rhythm: a rhythm has no pitch.' : 'is not a part of a part\'s music.');
-            const inside = m.kind === 'rhythm' ? validateRhythm(m.definition) : validatePitch(m.definition);
+            const inside = m.kind === 'rhythm' ? validateRhythm(m.definition) : validateTune(m.definition);
             for (const q of inside) bad(`${at}.music.definition${q.path ? `.${q.path}` : ''}`, q.message);
             if (typeof m.bars !== 'boolean') bad(`${at}.music.bars`, 'must be true (it is written in bars) or false.');
             else bars = m.bars;
             if (m.kind === 'pitch' && !TONALS.includes(m.tonal as Tonal)) bad(`${at}.music.tonal`, 'must be "key" (the key it is written in), "do" (scale points, in the key they are heard in) or "written" (pitches with no do).');
             if (inside.length === 0 && isRecord(m.definition)) {
                 own = beatsOfEvents(m.definition.events);
+                // Told of broken beats in a piece of an older version, an older build would call the piece damaged, and not newer than it is.
+                if (m.kind === 'pitch' && m.definition.version === BROKEN_VERSION && (raw.version === 1 || raw.version === 2)) {
+                    bad(`${at}.music.definition.version`, `is a tune with broken beats, which a piece of version ${raw.version} has not: it is a piece of version 3.`);
+                }
                 // A part written in bars keeps them: the piece is in its time, or the part's ties would not be its own.
                 const its = m.definition.beatsPerBar;
                 if (bars && time !== undefined && time !== its) {
@@ -457,19 +465,30 @@ export interface PlacedEvent {
     readonly beats: number;
     /** Where its sounds fall, as parts of a beat from its start, earliest first: a rhythm's own; a note's one, at its start; none for a rest. */
     readonly onsets: readonly Fraction[];
-    /** A note's scale point in its part's own music, 1 (do) to 7 (ti); null for a rest and for every event of a rhythm. */
+    /**
+     * A note's scale point in its part's own music, 1 (do) to 7 (ti); null for a rest, for every event of a rhythm, and
+     * for a broken beat, whose notes each have their own (`notes`).
+     */
     readonly degree: number | null;
     readonly octave: number;
+    /** The notes of a tune's broken beat, one for each of `onsets`; left out for every other event. */
+    readonly notes?: readonly BrokenNote[];
 }
 
 const AT_START: readonly Fraction[] = [[0, 1]];
 
-/** A part's events as one shape, whichever music it is: a note sounds once, at its start. */
-function eventsOf(music: PartMusic): { id: string; beats: number; onsets: readonly Fraction[]; degree: number | null; octave: number }[] {
-    return music.kind === 'rhythm'
-        ? music.definition.events.map((e) => ({ id: e.id, beats: e.beats, onsets: e.onsets, degree: null, octave: 0 }))
-        : music.definition.events.map((e) => ({ id: e.id, beats: e.beats, onsets: e.degree === null ? [] : AT_START, degree: e.degree, octave: e.octave }));
+/** A part's events as one shape, whichever music it is: a note sounds once, at its start, and a broken beat on each of its notes. */
+function eventsOf(music: PartMusic): Omit<PlacedEvent, 'pass' | 'at'>[] {
+    if (music.kind === 'rhythm') return music.definition.events.map((e) => ({ id: e.id, beats: e.beats, onsets: e.onsets, degree: null, octave: 0 }));
+    return music.definition.events.map((e) => (isBroken(e)
+        ? { id: e.id, beats: e.beats, onsets: e.notes.map((n) => n.at), degree: null, octave: 0, notes: e.notes }
+        : { id: e.id, beats: e.beats, onsets: e.degree === null ? [] : AT_START, degree: e.degree, octave: e.octave }));
 }
+
+/** The notes of a broken beat that are heard where the piece ends `beats` into it: those that start by then, the last held no longer than the piece goes on. */
+const notesUpTo = (notes: readonly BrokenNote[], beats: number): BrokenNote[] => notes
+    .filter((n) => quarters(n.at) < beats * 4)
+    .map((n) => (quarters(n.at) + quarters(n.lasts) <= beats * 4 ? n : { ...n, lasts: ofQuarters(beats * 4 - quarters(n.at)) }));
 
 /**
  * A part's events where they fall in the piece, in order: its music once from the beat it comes in on, and for an
@@ -490,7 +509,7 @@ export function placedEvents(arr: Timeline, part: Part): PlacedEvent[] {
             if (at >= end) break;
             const beats = Math.min(e.beats, end - at);
             const onsets = beats === e.beats ? e.onsets : e.onsets.filter(([n, d]) => n < beats * d);
-            out.push({ id: e.id, pass, at, beats, onsets, degree: e.degree, octave: e.octave });
+            out.push({ id: e.id, pass, at, beats, onsets, degree: e.degree, octave: e.octave, ...(e.notes ? { notes: beats === e.beats ? e.notes : notesUpTo(e.notes, beats) } : {}) });
             at += e.beats;
         }
     }
@@ -583,6 +602,18 @@ export function timedEvents(arr: Pick<Arrangement, 'tempo' | 'countIn'> & Timeli
             sounds: e.onsets.map(([n, d]) => (startBeat + n / d) * beatSeconds),
         };
     });
+}
+
+/**
+ * The beat that a frame of a video of the piece shows, at `fps` frames a second (0 is the first frame): the one sounding
+ * in the middle of the frame's time, so what is seen changes no more than half a frame from its click. Below 0 is the
+ * count-in, -1 its last beat; the piece's length is its end, for as long as the last sounds ring.
+ *
+ * It is worked out in whole numbers from the tempo, and not from a time in seconds, which would be rounded: a frame whose
+ * middle falls just where one beat gives way to the next shows the beat before, at every tempo.
+ */
+export function beatOfFrame(arr: Pick<Arrangement, 'tempo' | 'countIn'> & Timeline, frame: number, fps: number): number {
+    return Math.min(Math.ceil(((2 * frame + 1) * arr.tempo) / (120 * fps)) - 1 - arr.countIn, lengthOf(arr));
 }
 
 // ---- What is heard ----

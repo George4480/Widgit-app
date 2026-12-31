@@ -8,6 +8,7 @@ import type { ClearedMark } from '../project/marks';
 import type { BoardGrid, BoardKept } from '../geometry/board-grid';
 import type { Box } from '../geometry/keep-shape';
 import type { SetDoor } from './open-made';
+import type { PartHere } from './open-part';
 
 /** What the page lends: the parts of itself a board being made has to go through. */
 export interface MakeDoor {
@@ -33,6 +34,12 @@ export interface MakeDoor {
     onPutBack(listener: () => void): void;
     /** Put a picture on a page in a box (one undo step), and show that page. */
     placeTile(page: number, box: Box, picture: HTMLImageElement): void;
+    /**
+     * Lay a whole board at once, with nothing to undo: each page's pictures in their boxes, in reading order. Pages are
+     * added as it needs them, and the first is shown. (A part of a piece, opened on the page it was made on.) A file that
+     * was opened before the maker came keeps the page, and nothing is laid.
+     */
+    lay(pages: readonly (readonly { readonly box: Box; readonly picture: HTMLImageElement }[])[]): Promise<void>;
     /** Replace the pictures on the board, each by the one the map gives for it (keyed by the picture as `tiles` gives it; a picture not in the map stays), as one undo step. */
     repicture(map: ReadonlyMap<string, HTMLImageElement>): void;
     /** The video on show, all that Save would write of it, to be made again in place; undefined where the board is on show. */
@@ -77,6 +84,14 @@ export interface MakeDoor {
     ownHistory(history: MakerHistory): () => void;
     /** The music of the board being written, kept with the project as it changes (a project saved before its video is made keeps it); null for none yet. */
     keepMusic(music: BoardResource | null): void;
+    /**
+     * A part of a piece is open on the page (src/workspace/open-part.ts), called `name` there: the page says so, and its
+     * way back is to the piece. `losing` says what leaving now would lose, in the words the page asks with, or null where
+     * it would lose nothing. Null for the whole: the page is one for a board of its own again.
+     */
+    partOpen(part: { readonly name: string; losing(): string | null } | null): void;
+    /** Ask before something is done. `then` is called if the answer is yes; after a no, the focus is where it was. */
+    ask(question: { readonly title: string; readonly message: string; readonly yes: string }, then: () => void): void;
     /** Whether the page's keys belong to something else just now: a dialog open over the page, or an export running. */
     keysTaken(): boolean;
 }
@@ -95,11 +110,19 @@ export interface OwnMaker {
     opened(music: BoardResource | null): void;
 }
 
-/** What Notation's stave shares with the other makers: the audio chosen on the Result view, and the Audio panel. */
+/** What Notation's stave shares with the other makers: the audio chosen on the Result view, the Audio panel, and a part of a piece that is open on the page. */
 export interface MakerShared {
     readonly audio: { tempo: number; sound: string; beat: boolean; countIn: number };
     /** Sets up the Audio panel; returns what to call after changing `audio` here, so the panel shows it (and keeps it). */
     wireAudio(own: OwnMaker): () => void;
+    /** `audio` as a board has it. */
+    hearAs(music: BoardResource): void;
+    /** What the tune being written is called. */
+    title(): string;
+    /** The part of a piece that is open here, whose tune the stave starts with; null for a tune of the page's own. */
+    readonly part: PartHere | null;
+    /** What to tell as the page opens (its address says a part is open, and none is); or nothing. */
+    readonly says: string;
 }
 
 export type MakeResult = { ok: true } | { ok: false; message: string };
