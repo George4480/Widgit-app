@@ -960,6 +960,25 @@ test.describe('a piece that is open in two tabs @ensemble-edit', () => {
         await expect(tempo(other)).toHaveValue('96');
     });
 
+    test('a tab that is behind is not loaded again with something typed in it that its piece has not been given: it is there still, and is taken once it is finished, as any change to the two is', async ({ page }) => {
+        await ensemble(page);
+        const other = await second(page);
+        // Part of the way through the piece's name, the teacher goes to the first tab, and changes the tempo there.
+        await title(other).fill('Harvest');
+        await type(tempo(page), '96');
+        await expect.poll(async () => (await kept(page))!.tempo).toBe(96);
+        await other.evaluate(() => { (window as any).same = true; });
+        await comeBackTo(other);
+        await other.waitForTimeout(900);
+        expect(await other.evaluate(() => (window as any).same), 'the same page still').toBe(true);
+        await expect(title(other)).toHaveValue('Harvest');
+        await expect(title(other)).toBeFocused();
+        await title(other).pressSequentially(' song');
+        await title(other).press('Enter');
+        await expect(told(other).filter({ hasText: 'Another tab' })).toContainText('Another tab has changed this piece too. That one, "Example piece", is put away');
+        expect((await kept(other))!.title).toBe('Harvest song');
+    });
+
     test('changed without that, the two are two pieces from then on: neither is written over the other, and that is told', async ({ page }) => {
         await ensemble(page);
         const other = await second(page);
@@ -1110,6 +1129,17 @@ test.describe('a changed part is not left behind unasked @ensemble-edit', () => 
         await update(page);
         expect(asked).toEqual(['beforeunload', 'beforeunload']);
         expect((await partOf(page, 'Bells')).music.definition.events).toHaveLength(3);
+    });
+
+    test('a yes to a question that leaves nothing, as Clear asks one, is no yes to leaving: the browser asks straight after it', async ({ page }) => {
+        await changed(page);
+        const asked = browserAsks(page);
+        await page.locator('#btn-clear-page').click();
+        await confirmDialog(page).confirm.click();
+        await page.evaluate(() => { location.reload(); });
+        await expect.poll(() => asked).toEqual(['beforeunload']);
+        expect(await tiles(page), 'the page stayed, cleared').toBe(0);
+        await expect(updateButton(page)).toBeVisible();
     });
 
     test('opening a project over a changed part asks first, in the same words; staying keeps the board, and going on opens the chooser', async ({ page }) => {

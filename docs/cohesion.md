@@ -2179,7 +2179,7 @@ two, so that is what is asked of it: no length of time in which an honest quick 
 
 **What was tested** is in `test/README.md` (`resources.spec.ts`, "an activity opens on its start").
 
-## Words that had a picture already (28 December 2026; a draft PR)
+## Words that had a picture already (28 December 2026; PR #144, on `main` since 30 December)
 
 **Where this comes from.** The owner asked for a list of the pictures still needed. Making it meant going over every
 word on every page and asking whether the app had a picture for the idea already. For thirteen it had. What changed is
@@ -2209,7 +2209,7 @@ foot as well.
 **What was tested** is in `test/README.md` ("Resources: the ready-made activities", "The start menu", and the two Create
 pages' own parts).
 
-## What a second reading found (28 December 2026; a draft PR)
+## What a second reading found (28 December 2026; PR #144, on `main` since 30 December)
 
 **Where this comes from.** The second part of stage 3 went onto `main` while its last commit was still being read by four
 who had not written it. What they found, and what is so now, is listed in `CHANGELOG.md`. This is what was decided in
@@ -2289,7 +2289,7 @@ is heard, and goes on from where the last sound had come to. The practice view d
 
 **What was tested** is in `test/README.md` ("The Ensemble page", "Notation: Practise the pitch" and "Practise the rhythm").
 
-## The grid of a board of cards is chosen on the page (29 December 2026; a draft PR)
+## The grid of a board of cards is chosen on the page (29 December 2026; PR #147, on `main` since 30 December)
 
 **What was asked.** The owner, on 28 December: the grid should not be settled, columns and rows, before you start; you
 should be able to change it. Every board of cards was four across and six down, written once in the code, and the page,
@@ -2361,7 +2361,7 @@ were looked at with grids of 8 by 2, 5 by 4 and 2 by 2.
 
 **What was tested** is in `test/README.md` ("Rhythm: the board maker").
 
-## Do is a scale point, and the key is what is named (29 December 2026; a draft PR)
+## Do is a scale point, and the key is what is named (29 December 2026; PR #147, on `main` since 30 December)
 
 **What was asked.** The owner, 29 December: the app is never to say that do is a pitch, and where the scale begins either
 moves or is fixed. What the app plays had kept to that: no solfa name has a pitch of its own, and a board's key is the
@@ -2416,7 +2416,7 @@ few ways of saying it at first: two readers wrote 71 between them, and it found 
 other's. It finds all of them now. What a reader is told of a board's notes is read for a solfa name, and what is drawn over
 the bells is read as it is drawn.
 
-## The fruit cards: what a card says, and how a card is known (29 December 2026; a draft PR)
+## The fruit cards: what a card says, and how a card is known (29 December 2026; PR #147, on `main` since 30 December)
 
 **What was asked.** The owner, 29 December: the fruit's word off the tile, since it makes it cluttered, and the rhythm
 syllables as a choice.
@@ -2549,7 +2549,7 @@ was so before this work, and is as it was.
 - The names stay under the cards beside the board. They could go from there as well.
 - A part of fruit cards in Ensemble always has its syllables, and one of hand signs its words, however the board was made.
 
-## A rhythm on one line in Ensemble (29 December 2026; a draft PR)
+## A rhythm on one line in Ensemble (29 December 2026; PR #147, on `main` since 30 December)
 
 **What was asked.** The owner, 29 December: the rhythm on one line, as percussion music is written, and the untuned
 percussion instrument that plays it written under it.
@@ -2587,7 +2587,7 @@ it (to 256,988).
 - Whether a board of fruit characters should begin on the line too.
 - Whether the syllables should stand under the notes as well.
 
-## Ensemble's example is a song, and a beat may hold several notes (31 December 2026; a draft PR)
+## Ensemble's example is a song, and a beat may hold several notes (31 December 2026; PR #150, on `main` since 31 December)
 
 **What was asked.** The owner, 30 December: a song a class sings, to be the example that shows what Ensemble is. Then,
 31 December: that the semiquavers are its melody.
@@ -2656,7 +2656,7 @@ hook's `fixture` puts it there. It is not in a built page.
 - Whether the melody may be published as this music has it. The song is old and sung as a traditional one, and this is
   one person's writing-out of it: unverified here.
 
-## Ensemble, stage 3, last part: a part opened where it was made (29 December 2026)
+## Ensemble, stage 3, last part: a part opened where it was made (29 December 2026; PR #150, on `main` since 31 December)
 
 What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 
@@ -2794,7 +2794,7 @@ board sent from a Create page opens Ensemble in a tab of its own, and does not t
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
 
-## Ensemble, stage 4, first part: a piece made into videos (31 December 2026)
+## Ensemble, stage 4, first part: a piece made into videos (31 December 2026; PR #150, on `main` since 31 December)
 
 What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 

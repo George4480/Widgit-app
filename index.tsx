@@ -1199,7 +1199,7 @@ function setupEventListeners() {
             title: own?.title ?? '🔄 Start a completely new project?',
             message: own ? escapeHtml(own.message) : 'This discards your current song — all tiles, ordering and recorded timings — and reloads the app from scratch. Make sure you\'ve exported or saved anything you want to keep first.',
             confirmText: 'Start over',
-            onConfirm: () => window.location.reload(),
+            onConfirm: () => leaveNow(() => window.location.reload()),
         });
     });
     dom.result.btnPlay.addEventListener('click', playPreview);
@@ -11525,7 +11525,6 @@ function showConfirm(opts: {
     btnConfirm.textContent = opts.confirmText || 'Confirm';
     btnConfirm.addEventListener('click', () => {
         close();
-        saidYes = performance.now();
         opts.onConfirm();
     });
 
@@ -12976,9 +12975,14 @@ function workOnPage(): boolean {
         || !!(f.pdf || f.images.length > 0 || f.audioVocal || f.audioBacking);
 }
 
-/** When one of the page's own questions was last answered yes, and how long after it the browser asks nothing of what follows. */
+/** When a yes to one of the page's own questions last let the page be left, and how long after it the browser asks nothing. */
 let saidYes = -Infinity;
 const JUST_SAID = 1500;
+/** Leave the page, on a yes to its own question. (A yes to any other, as Clear asks one, is no yes to leaving.) */
+function leaveNow(go: () => void) {
+    saidYes = performance.now();
+    go();
+}
 /**
  * A part of a piece that was changed here and not sent back goes with the page. The page's own ways out ask about it in the
  * page's words (leaveFor); the browser's own (its Back, the page loaded again, the tab shut) are asked about by the browser,
@@ -13007,7 +13011,7 @@ function leaveFor(href: string, name: string, words?: { title: string; confirm: 
         cancelText: 'Stay here',
         danger: false,   // the neutral dialog, whose title can be read (KD69 is the destructive one's)
         staying: true,
-        onConfirm: () => { window.location.assign(href); },
+        onConfirm: () => leaveNow(() => window.location.assign(href)),
         from,
         onCancel: nextTabGoesToWork,
     });

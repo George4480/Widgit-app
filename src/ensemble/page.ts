@@ -1971,7 +1971,7 @@ interface Reading {
     readonly files: File[];
     at: number;
     /** The piece they are for, by its id. */
-    into: string;
+    readonly into: string;
     /** What was told as they were given: it is over with once they are read. */
     readonly before: Told | null;
     /** The parts that have been added, by name; what else there is to tell of them; and those whose file did not say its key, with the one they are in here. */
@@ -2048,16 +2048,13 @@ async function readSet(set: Reading): Promise<void> {
         const file = set.files[set.at];
         const full = (): boolean => !away() && (piece()?.parts.length ?? 0) >= PARTS_MOST;
         const noRoom = `"${file.name}" was not added: this page takes up to ${PARTS_MOST} parts in a piece.`;
-        const saved = await isPieceFile(file);
+        const saved = await pieceIn(file);
         if (set.over) return;
         // A saved piece is not a board. With nothing on the page yet, one given on its own is opened, as Open would
         // open it; otherwise it is left alone and what to do with it is said.
-        if (saved) {
+        if (saved !== null) {
             if (set.files.length > 1 || piece() !== null) { set.not.push(`"${file.name}" is a saved piece, not a board. Open it on its own, with Open.`); continue; }
-            await openNow(file);
-            if (set.over) return;
-            // Boards given as it was being opened are for it.
-            set.into = pieces.id;
+            openRead(file.name, saved);
             continue;
         }
         // A piece that is full already takes no board: the file is not read as one.
@@ -2095,41 +2092,47 @@ async function readSet(set: Reading): Promise<void> {
 
 // ---- A piece's own file ----
 
-/** Whether a file is a saved piece: one this page can open, or one that says it is a piece and cannot be opened here. */
-async function isPieceFile(file: File): Promise<boolean> {
-    if (file.size > PIECE_FILE_MOST) return false;
+/** What a file has to say as a saved piece: one this page can open, or one that says it is a piece and cannot be opened here. Null for any other file. */
+async function pieceIn(file: File): Promise<ReturnType<typeof readPiece> | null> {
+    if (file.size > PIECE_FILE_MOST) return null;
     try {
         const read = readPiece(await file.text());
-        return read.ok === true || read.what === 'newer' || read.what === 'damaged';
+        return read.ok === true || read.what === 'newer' || read.what === 'damaged' ? read : null;
     } catch {
-        return false;
+        return null;
     }
 }
 
-/**
- * Open a saved piece in place of the one on show. It is a step like any other: Undo brings back the piece it took the
- * place of. A file that is not a piece this page can show is not opened in part: why is told, and the piece on show is
- * as it was. Anything the file held that was left out is told too.
- */
+/** A file that is not opened, and why. */
+function notOpened(name: string, why: string): void {
+    tell({ where: piece() ? 'file' : 'start', text: `"${name}" was not opened. ${why}`, refused: true });
+    say(told.text);
+    render();
+}
+
+/** Open a file as a saved piece. */
 async function openNow(file: File): Promise<void> {
-    const was = piece();
-    const refuse = (why: string): void => {
-        tell({ where: was ? 'file' : 'start', text: `"${file.name}" was not opened. ${why}`, refused: true });
-        say(told.text);
-        render();
-    };
-    if (file.size > PIECE_FILE_MOST) { refuse('It is too large to be a piece.'); return; }
+    if (file.size > PIECE_FILE_MOST) { notOpened(file.name, 'It is too large to be a piece.'); return; }
     let text: string;
     try {
         text = await file.text();
     } catch {
-        refuse('It could not be read.');
+        notOpened(file.name, 'It could not be read.');
         return;
     }
-    const read = readPiece(text);
-    if (read.ok === false) { refuse(read.what === 'board' ? `${read.why} Add it with "Add".` : read.why); return; }
+    openRead(file.name, readPiece(text));
+}
+
+/**
+ * Open a saved piece, once its file has been read, in place of the one on show. It is a step like any other: Undo brings
+ * back the piece it took the place of. A file that is not a piece this page can show is not opened in part: why is told,
+ * and the piece on show is as it was. Anything the file held that was left out is told too.
+ */
+function openRead(name: string, read: ReturnType<typeof readPiece>): void {
+    const was = piece();
+    if (read.ok === false) { notOpened(name, read.what === 'board' ? `${read.why} Add it with "Add".` : read.why); return; }
     const why = notShown(read.piece);
-    if (why !== null) { refuse(why); return; }
+    if (why !== null) { notOpened(name, why); return; }
     letGoOfPiece();
     // It is another piece from here on, but for the one on show opened again from its own file.
     const again = sameAs(was, read.piece);
@@ -2282,12 +2285,13 @@ window.addEventListener('beforeunload', (e) => {
 /**
  * A piece may be open in two tabs, and be gone on with in one of them. This one, come back to, is loaded again then, to
  * show what is kept now: changed as it is, there would be two pieces of the one (pieces.ts). Not while it plays, nor where
- * something would be lost by it: then it is left as it is, and what becomes of the two is told at the next change. Nor
- * while its Export sheet is open: what that shows, and the file it may be making, are of the piece as this tab has it.
- * It is looked at again as the sheet is shut.
+ * something would be lost by it, what is part-typed in a box among it: then it is left as it is, and what becomes of the
+ * two is told at the next change. Nor while its Export sheet is open: what that shows, and the file it may be making, are
+ * of the piece as this tab has it. It is looked at again as the sheet is shut.
  */
 function catchUp(): void {
-    if (!playing && !exportOpen() && pieces.behind && losing() === null) location.reload();
+    const box = boxOf(document.activeElement);
+    if (!playing && !exportOpen() && pieces.behind && losing() === null && !(box && typedIn(box))) location.reload();
 }
 /** Whether the Export sheet is open over the page. */
 const exportOpen = (): boolean => document.querySelector('dialog.ens-export') !== null;
