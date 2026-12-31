@@ -35,7 +35,7 @@
 
 import { LINE, lineScene, paintLine, together, type DrawnRhythm, type Together } from '../notation/rhythm-line';
 import { FREE, STAVE_PAGE, boxOf, cutOf, keyOfTune, staveTop, type DrawnTune, type OwnBeats } from '../notation/stave-board';
-import { brokenRhythmOf, withBrokenBeats } from '../notation/stave-broken';
+import { brokenRhythmOf, topOfFirst, withBrokenBeats } from '../notation/stave-broken';
 import { HOLD, NOTE, paintLitBox, paintScene, sceneUpTo, staveScene, type Scene, type SceneHead } from '../notation/stave-page';
 import { drawContentMask, type ResolvedMaskMode } from '../scaffold';
 import { REST_CARD, type LaneItem, type Lanes } from '../teach/lanes';
@@ -698,9 +698,6 @@ function drawPlays(ctx: CanvasRenderingContext2D, g: LanesGrid, area: LanePlace,
 
 // ---- One piece, several parts ----
 
-/** How far down a frame the heads of a rhythm on a line begin, in the lane at `area`: what stands on a beat's edge there ends over them. */
-export const lineHeadsTop = (g: LanesGrid, area: LanePlace): number => area.origin.y + (staveTop(0) + (LINE.y - NOTE.head.ry) * S) * g.scale;
-
 /** A lane of a piece of several parts: one part, under its own name. */
 export interface PartsLane {
     /** The part's name, on its label. */
@@ -837,6 +834,30 @@ export const partsShapeOf = (f: Pick<PartsFrame, 'time' | 'lanes'>): PartsShape 
 export const partsGeometryOf = (w: number, h: number, f: Pick<PartsFrame, 'time' | 'lanes' | 'fit'>): PartsGeometry => partsGeometry(w, h, partsShapeOf(f), f.fit);
 
 /**
+ * What the rhythms on a line, and the broken beats of the tunes, have in common in a frame. They are drawn alike: their
+ * heads are one size, and a beat that two of them divide begins at one place in both. (A sound that is a beat or more is in
+ * the middle of its box, as a note on the stave is.)
+ */
+const alikeOf = (lanes: readonly PartsLane[]): Together => together(lanes.flatMap((l) => {
+    const rhythm = l.content?.as === 'line' ? l.content.rhythm : l.content?.as === 'stave' ? brokenRhythmOf(l.content.tune) : null;
+    return rhythm ? [rhythm] : [];
+}));
+
+/**
+ * How far down a timeline what a part begins with is written, where that is close to the edge of the beat it comes in on:
+ * what stands on that edge, as the part's handle does, ends over it. A rhythm on a line has all its heads at one height. A
+ * tune on the stave has something there where it begins with a beat of several notes. Null for any other part: a note of a
+ * beat or more is in the middle of its box, and a card has room at its sides.
+ */
+export function topAtEntry(g: PartsGeometry, f: PartsFrame, index: number): number | null {
+    const { content, beats, from } = f.lanes[index];
+    const top = content?.as === 'line' ? staveTop(0) + (LINE.y - NOTE.head.ry) * S
+        : content?.as === 'stave' ? topOfFirst(laneScene(content.tune, g, 0, beats, undefined, alikeOf(f.lanes)), from)
+            : null;
+    return top === null ? null : g.areas[index].origin.y + top * g.scale;
+}
+
+/**
  * Draw a frame `w` by `h` pixels of a piece of several parts: a lane for each part, every beat of the piece a column
  * down them all. Each lane is drawn as a tune's lanes are (the same cards, stave, ties and faded past), or as a rhythm on
  * one line with what plays it under it, and shows its own music; what is not its music is drawn as what it is (STATES): the wait before it comes in, the empty lane after
@@ -858,13 +879,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, w: number, h: number, f
     const now = f.beat >= 0 ? Math.min(f.beat, f.beats - 1) : -1;
     // The lit box is one look down the frame: the sheet's over colours where any stave among the lanes has them.
     const colours = f.lanes.some((l) => l.content?.as === 'stave' && l.content.tune.colours);
-    // The rhythms on a line, and the broken beats of a tune, are drawn alike: their heads are one size, and a beat that two
-    // of them divide begins at one place in both. (A sound that is a beat or more is in the middle of its box, as a note on
-    // the stave is.)
-    const alike = together(f.lanes.flatMap((l) => {
-        const rhythm = l.content?.as === 'line' ? l.content.rhythm : l.content?.as === 'stave' ? brokenRhythmOf(l.content.tune) : null;
-        return rhythm ? [rhythm] : [];
-    }));
+    const alike = alikeOf(f.lanes);
     ctx.save();
     ctx.fillStyle = f.background;
     ctx.fillRect(0, 0, w, h);

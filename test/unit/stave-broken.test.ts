@@ -4,8 +4,8 @@
 // notes that need one.
 import { describe, expect, it } from 'vitest';
 import { layoutOf, alterationOf, staveKeyOf, boxOf, staveTop, stepY, tuneOf, STAVE_PAGE, type BarLayout, type StaveTune, type TuneNote } from '../../src/notation/stave-board';
-import { BROKEN, beatsOfBroken, brokenRhythmOf, signsOf, withBrokenBeats, writtenPitch } from '../../src/notation/stave-broken';
-import { NOTE, SHORT_REST_REACH, SIGN_REACH, TIE, paintScene, staveScene, type Scene } from '../../src/notation/stave-page';
+import { BROKEN, beatsOfBroken, brokenRhythmOf, signsOf, topOfFirst, withBrokenBeats, writtenPitch } from '../../src/notation/stave-broken';
+import { FLAT_PATH, NATURAL_PARTS, NOTE, SHARP_PARTS, SHORT_REST_REACH, SIGN_REACH, TIE, paintScene, staveScene, type Scene } from '../../src/notation/stave-page';
 import { LINE, together } from '../../src/notation/rhythm-line';
 import { songMelody } from '../../src/teach/arrangement-song';
 import { recorder } from './recording-context';
@@ -233,6 +233,55 @@ describe('flats, naturals and sharps', () => {
         expect(signs(['b7:4', 3], 53)).toEqual(['b0']);
         expect(alterationOf(1, staveKeyOf(55)!)).toBe(1);
         expect([writtenPitch(4, -1), writtenPitch(1, 1), writtenPitch(1, 0), writtenPitch(-2, 0)]).toEqual(['B♭', 'F♯', 'F', 'C']);
+    });
+});
+
+describe('the top of what a beat begins with', () => {
+    /** In spaces of the size it is drawn, over the middle of what the first beat begins with, which stands on step `step`. */
+    const over = (written: Written, step: number, box = 74, tonic = 60) => {
+        const scene = drawn(staveOf([written, 3], tonic), box), top = topOfFirst(scene, 0);
+        return top === null ? null : (stepY(TOP, step) - top) / (S * scene.heads[0].size!);
+    };
+    const head = expect.closeTo(NOTE.head.ry, 9);
+
+    it('a head\'s own top, however its stem goes and whatever follows it', () => {
+        expect(over('5:1 5:1 5:1 5:1', 2)).toEqual(head);
+        expect(over("1:1 1':1 1:1 1':1", -2)).toEqual(head);
+        expect(over("1':1 7:1 1':1 7:1", 5)).toEqual(head);
+        expect(over('5:3 5:1', 2)).toEqual(head);
+        expect(over('5:2 -:2', 2)).toEqual(head);
+        // Of the notes and not of the beam over them, which is as far along the box as their stems are.
+        const scene = drawn(staveOf(['1:1 1:1 1:1 1:1']), 74);
+        expect(topOfFirst(scene, 0)).toBeGreaterThan(scene.broken!.beams[0].y + 2 * S);
+    });
+
+    it('the top of the flat, natural or sharp before its first head, as far up as each is drawn', () => {
+        const highest = (parts: readonly (readonly (readonly [number, number])[])[]) => -Math.min(...parts.flat().map(([, y]) => y));
+        const flat = -Math.min(...[...FLAT_PATH.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[2])));
+        expect(over('b7:1 b7:1 6:1 6:1', 4)).toEqual(expect.closeTo(flat, 9));
+        expect(over('#1:2 1:2', -2)).toEqual(expect.closeTo(highest(SHARP_PARTS), 9));
+        // F with G major's sharp taken off it.
+        expect(over('b7:2 b7:2', 1, 74, 55)).toEqual(expect.closeTo(highest(NATURAL_PARTS), 9));
+        // One before a later note of the beat is not what the beat begins with.
+        expect(over('5:2 b3:2', 2)).toEqual(head);
+    });
+
+    it('the top of the short rest it begins with, wherever the beam puts that', () => {
+        for (const [written, quarters] of [['-:1 5:1 5:2', 1], ['-:2 5:2', 2], ['-:2 5:1 5:1', 2], ["-:1 1':1 1':2", 1]] as const) {
+            const scene = drawn(staveOf([written]), 74), [rest] = scene.broken!.rests;
+            expect(rest.quarters).toBe(quarters);
+            expect(topOfFirst(scene, 0), written).toBeCloseTo(rest.y - SHORT_REST_REACH[quarters].up * S * rest.size, 9);
+        }
+    });
+
+    it('is of the beat asked for, and of no beat that one note or one silence fills: that is in the middle of its box', () => {
+        const scene = drawn(staveOf(['5:4', { degree: 3, beats: 1 }, 1, '-:2 5:8 3:2', '1:2 3:2']), 74);
+        // A note a beat long, an ordinary one, a rest; then half a beat of silence and a note held right through the beat after it.
+        expect([0, 1, 2, 4].map((b) => topOfFirst(scene, b))).toEqual([null, null, null, null]);
+        expect([3, 5, 6].map((b) => typeof topOfFirst(scene, b))).toEqual(['number', 'number', 'number']);
+        const low = scene.heads.find((h) => h.at === 6)!;
+        expect(topOfFirst(scene, 6)).toBeCloseTo(low.y - NOTE.head.ry * S * low.size!, 9);
+        expect(topOfFirst(drawn(staveOf([{ degree: 5, beats: 2 }, 2])), 0)).toBeNull();
     });
 });
 

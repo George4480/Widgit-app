@@ -4,6 +4,7 @@ import { test, expect } from './support/test';
 import { captureDownload, dragOutcome, saveAll } from './support/app';
 import { RELEASE_TUNE, cardBoard, savedName, staveBoard, tuneOfSteps, type SavedBoard } from './support/boards';
 import { contrastRatio, parseColour } from './support/colour';
+import { brokenTune, pieceOf } from '../unit/broken-tunes';
 
 /**
  * The Ensemble page (ensemble/, src/ensemble/page.ts): one piece of several parts, each part a board saved from Rhythm,
@@ -7152,6 +7153,30 @@ async function onTo(page: Page, beat: number): Promise<void> {
     await expect(beatLabel(page)).toHaveText(`Beat ${beat} of 64`);
 }
 
+/**
+ * How much of what a part on a stave begins with lies under the grip of its handle, as tall as `selector` is: dark dots of
+ * the lanes' picture from the beat's edge, which is the grip's middle, to the grip's right side, in px of the page. (At
+ * the left of the edge is the time signature.) The stave's own five lines are not counted: a line is dark all the way across.
+ * But where the dashed side of the beat's box crosses one there can be a dot (CROSSING). It is asked of a picture with
+ * three dots to a pixel: with one, the strokes of a sharp or a rest are too thin to be dark.
+ */
+const CROSSING = 0.7;
+const notesUnder = (page: Page, selector: '.ens-handle-grip' | '.ens-handle') => page.evaluate((what) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas.ens-canvas')!, on = canvas.getBoundingClientRect(), k = canvas.width / on.width;
+    const grip = document.querySelector('.ens-handle-grip')!.getBoundingClientRect(), tall = document.querySelector(what)!.getBoundingClientRect();
+    // (Of the whole handle, what is inside the ring round the chosen lane.)
+    const [top, foot] = what === '.ens-handle' ? [tall.top + 6, tall.bottom - 6] : [tall.top, tall.bottom];
+    const x = Math.round((grip.left + grip.width / 2 - on.left) * k), w = Math.round((grip.width / 2) * k), y = Math.round((top - on.top) * k), h = Math.round((foot - top) * k);
+    const d = canvas.getContext('2d')!.getImageData(x, y, w, h).data;
+    let notes = 0;
+    for (let row = 0; row < h; row++) {
+        let dark = 0;
+        for (let i = 4 * row * w; i < 4 * (row + 1) * w; i += 4) if (d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 110) dark++;
+        if (dark < w) notes += dark;
+    }
+    return notes / k / k;
+}, selector);
+
 test.describe('Ensemble: the example is a song', () => {
     test('the Example tile opens "Mama don\'t allow": five groups by name, the melody first, sixteen bars at 72, each shown its own way, and what each does is told', async ({ page }) => {
         await page.setViewportSize(COMPUTER);
@@ -7248,6 +7273,72 @@ test.describe('Ensemble: the example is a song', () => {
         await page.getByRole('button', { name: 'Undo', exact: true }).click();
         await expect(heads(page)).toHaveCount(5);
         await expect.poll(column).toBe(45);
+    });
+
+    test.describe('what is under the handle of a part that is chosen', () => {
+        test.use({ deviceScaleFactor: 3 });
+
+        for (const [where, size] of [['a computer', COMPUTER], ['a phone', PHONE]] as const) {
+            test(`the melody chosen on ${where}: its handle hides no part of its first note, and is pressed over the whole of its lane`, async ({ page }) => {
+                await page.setViewportSize(size);
+                await open(page);
+                await song(page);
+                await headOf(page, 'Melody').click();
+                const handle = page.locator('.ens-handle'), grip = page.locator('.ens-handle-grip'), larger = page.getByRole('button', { name: 'Larger: less of the piece in the window' });
+                await expect(handle).toBeVisible();
+                expect(await notesUnder(page, '.ens-handle'), 'as tall as the lane it would lie on half of it').toBeGreaterThan(3 * CROSSING);
+                expect(await notesUnder(page, '.ens-handle-grip')).toBeLessThanOrEqual(CROSSING);
+                const lane = await cell(page, 0, 0), pressed = (await handle.boundingBox())!, seen = (await grip.boundingBox())!;
+                expect([pressed.y, pressed.y + pressed.height].map(Math.round), 'what is pressed').toEqual([lane.top, lane.top + lane.height].map(Math.round));
+                expect(seen.height, 'what is seen of it').toBeGreaterThan(lane.height / 3);
+                // Under a pointer the grip is wider.
+                await handle.hover();
+                await expect.poll(async () => (await grip.boundingBox())!.width).toBeGreaterThan(seen.width);
+                expect(await notesUnder(page, '.ens-handle-grip'), 'under a pointer').toBeLessThanOrEqual(CROSSING);
+                for (let i = 0; i < 3; i++) { await larger.click(); expect(await notesUnder(page, '.ens-handle-grip'), `${i + 1} larger`).toBeLessThanOrEqual(CROSSING); }
+                // The lane under it is a tune of whole beats, whose first note is in the middle of its box: its handle is as tall as the lane but for 6 px at each end.
+                await headOf(page, 'Notes').click();
+                await expect.poll(async () => { const long = await cell(page, 1, 0), box = (await grip.boundingBox())!; return [box.y - long.top, long.top + long.height - box.y - box.height].map(Math.round); }).toEqual([6, 6]);
+                expect(await notesUnder(page, '.ens-handle-grip')).toBeLessThanOrEqual(CROSSING);
+            });
+        }
+
+        // As small as a tune in semiquavers is drawn, each of these has something of its own under a handle as tall as its lane.
+        for (const [what, first] of [
+            ['a low note', '1:1 1:1 2:1 1:1'], ['a high one, its stem down', "1':1 7:1 1':1 7:1"], ['a dotted quaver', '5:3 6:1'],
+            ['a flat', 'b7:1 b7:1 6:1 6:1'], ['a sharp', '#4:1 4:1 5:1 5:1'], ['a semiquaver\'s rest', '-:1 5:1 5:1 5:1'],
+        ] as const) {
+            test(`a tune that begins with ${what}, as small as it goes: its handle hides no part of that`, async ({ page }) => {
+                await page.setViewportSize(COMPUTER);
+                await open(page);
+                await song(page);
+                const crotchet = { degree: 3, beats: 1 };
+                await api(page, 'put', pieceOf(brokenTune([first, crotchet, crotchet, crotchet, '5:1 5:1 5:1 5:1', 3])));
+                await expect(heads(page)).toHaveCount(1);
+                const smaller = page.getByRole('button', { name: 'Smaller: more of the piece in the window' }), handle = page.locator('.ens-handle');
+                for (let i = 0; i < 8 && (await smaller.getAttribute('aria-disabled')) !== 'true'; i++) await smaller.click();
+                expect(Math.round((await zoomOf(page)).column)).toBe(45);
+                await headOf(page, 'Tune').click();
+                await expect(handle).toBeVisible();
+                expect(await notesUnder(page, '.ens-handle'), 'as tall as the lane').toBeGreaterThan(3 * CROSSING);
+                expect(await notesUnder(page, '.ens-handle-grip')).toBeLessThanOrEqual(CROSSING);
+                expect((await page.locator('.ens-handle-grip').boundingBox())!.height, 'what is seen of it').toBeGreaterThan(18);
+            });
+        }
+
+        test('a tune that begins with a crotchet, and has its semiquavers later: its handle is as tall as its lane', async ({ page }) => {
+            await page.setViewportSize(COMPUTER);
+            await open(page);
+            await song(page);
+            const crotchet = { degree: 3, beats: 1 };
+            await api(page, 'put', pieceOf(brokenTune([crotchet, '5:1 5:1 5:1 5:1', crotchet, crotchet, crotchet, 3])));
+            await expect(heads(page)).toHaveCount(1);
+            await headOf(page, 'Tune').click();
+            await expect(page.locator('.ens-handle')).toBeVisible();
+            const lane = await cell(page, 0, 0), grip = (await page.locator('.ens-handle-grip').boundingBox())!;
+            expect([grip.y - lane.top, lane.top + lane.height - grip.y - grip.height].map(Math.round)).toEqual([6, 6]);
+            expect(await notesUnder(page, '.ens-handle-grip')).toBeLessThanOrEqual(CROSSING);
+        });
     });
 
     test('the melody is a part like any other: its settings offer the stave and no cards, its sound can be changed, and it is heard alone', async ({ page }) => {

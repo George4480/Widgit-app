@@ -17,7 +17,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardsOfPiece, frameOf } from '../../src/ensemble/frame';
 import {
-    INK, PART_HUES, PART_NAME_LEAST, RULER, STATES, countOn, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, washOf, type PartsFrame, type Picture,
+    INK, PART_HUES, PART_NAME_LEAST, RULER, STATES, countOn, drawParts, ordinal, partHue, partsGeometryOf, partsShapeOf, topAtEntry, washOf, type PartsFrame, type Picture,
 } from '../../src/lanes/draw';
 import {
     BAND, CARD, LABEL_COLUMN, LIT_PAD, RING, TIE_ROOM, barLinesIn, beatAt, boundaryOf, boxRectOf, cardRectOf, columnOf, lanesGeometry, partsGeometry, partsPageBeats,
@@ -1609,5 +1609,50 @@ describe('a lane that is a tune with beats of several notes', () => {
             expect(sizes).toEqual(full.sizes);
             expect(sizes.size).toBe(1);
         }
+    });
+});
+
+describe('where a part begins with something close to the edge of its beat', () => {
+    /** How far down its lane each part's first note begins, by the part's name: null where nothing is close to the beat's edge. */
+    const tops = (d: Drawn) => Object.fromEntries(d.frame.lanes.map((lane, i) => [lane.name, topAtEntry(d.g, d.frame, i)]));
+    const firstHead = (d: Drawn, which: 'paintScene' | 'paintLine', at: number) => {
+        const { heads } = d.calls.find((c) => c.name === which)!.args[0] as Scene | LineScene;
+        return heads.filter((h) => h.at === at).reduce((a, b) => (b.x < a.x ? b : a));
+    };
+
+    it('in the song it is the melody and the stamps on their line: not its whole beats on the stave, and no card', () => {
+        const d = timeline(songArrangement(), 0, 45), on = tops(d);
+        expect(Object.entries(on).filter(([, top]) => top !== null).map(([name]) => name)).toEqual(['Melody', 'Stamps']);
+        // The top of the melody's first head as it is drawn, in its own lane: a third of the lane and more is over it.
+        const head = firstHead(d, 'paintScene', 0), area = d.g.areas[0];
+        expect(head.size).toBeLessThan(1);
+        expect(on.Melody).toBeCloseTo(area.origin.y + (head.y - NOTE.head.ry * S * head.size!) * d.g.scale, 6);
+        expect(on.Melody! - area.rect.y).toBeGreaterThan(area.rect.height / 3);
+        // The line's heads are all at one height, whatever it begins with: here a rest.
+        const line = d.g.areas[4];
+        expect(on.Stamps).toBeCloseTo(line.origin.y + (staveTop(0) + (LINE.y - NOTE.head.ry) * S) * d.g.scale, 6);
+    });
+
+    it('it is what the part begins with on the beat it comes in on, as large as the lines beside it leave it', () => {
+        const tune = pieceOf(brokenTune(['5:2 5:2', "1':1 1':1 1':1 1':1", 1, 1]));
+        const alone = timeline(tune, 0, 60), later = timeline(done(setEntry(tune, 'part-1', 4)), 0, 60);
+        for (const [d, at] of [[alone, 0], [later, 4]] as const) {
+            const head = firstHead(d, 'paintScene', at);
+            expect(tops(d).Tune).toBeCloseTo(d.g.areas[0].origin.y + (head.y - NOTE.head.ry * S * head.size!) * d.g.scale, 6);
+        }
+        // Two quavers have room for heads of the stave's own size; under a line of four sounds to a beat they are smaller, and
+        // the top of the first is lower.
+        const two = pieceOf(brokenTune(['3:2 3:2', 3])), rhythm = cardBoard('line.json', 'syllables', [['ta-ka-di-mi'], ['ta'], ['ta'], ['ta']], { instrument: 'drum' }).music;
+        const line = done(setShown(done(addPart(null, rhythm, { file: 'line.json' })), 'part-1', { as: 'line' }));
+        const under = timeline({ ...line, version: 3, parts: [line.parts[0], { ...two.parts[0], id: 'part-9' }] }, 0, 45), itself = timeline(two, 0, 45);
+        const inLane = (d: Drawn, lane: number) => (topAtEntry(d.g, d.frame, lane)! - d.g.areas[lane].rect.y) / d.g.scale;
+        const [small, own] = [firstHead(under, 'paintScene', 0), firstHead(itself, 'paintScene', 0)];
+        expect([own.size, small.size! < 1]).toEqual([1, true]);
+        expect(inLane(under, 1) - inLane(itself, 0)).toBeCloseTo(NOTE.head.ry * S * (1 - small.size!), 6);
+    });
+
+    it('nothing of a lane that has only its name', () => {
+        const d = timeline(songArrangement(), 0, 45), frame = { ...d.frame, lanes: d.frame.lanes.map((lane) => ({ ...lane, content: null })) };
+        expect(frame.lanes.map((_, i) => topAtEntry(d.g, frame, i))).toEqual([null, null, null, null, null]);
     });
 });

@@ -49,6 +49,11 @@ so the page learned to hold one.
   at the least, where it may be 36 in any other. So the song opens with about six bars in sight on a laptop, and one on
   a phone.
 - To a reader each beat is said note by note: "Melody: G (held on), G, E".
+- **The handle of such a tune, once it is chosen, ends over what the tune begins with.** It stands on the beat's edge, as
+  tall as its lane, and the first of several notes is close to that edge. At the size the song opens at, it lay on half
+  of the first note, and on the whole of a flat before one. It ends 3 px over the first head now, or over the flat,
+  natural, sharp or short rest that comes first, as it does for a rhythm on a line. What a finger presses is as tall as
+  the lane still. (Found by eye, with the melody chosen: no test had looked under a handle on a stave.)
 
 **What it does not do yet, and says so**
 - **No page writes such a tune.** The example has one, and so has a piece saved from it. Notation's Create writes whole
@@ -73,7 +78,7 @@ melody may be published is unverified, as the record of the pictures has it for 
 Example tile (`fixture`), so each test of that press is still a test of that press. A built page has no hook, and so no
 such piece.
 
-**What it costs.** 12 KB more of script on the Ensemble page (275,837 to 288,353 bytes on `main`'s tree), which is the
+**What it costs.** 13 KB more of script on the Ensemble page (275,837 to 288,948 bytes on `main`'s tree), which is the
 drawing. The check that no other page's script has come in with it had its limit raised for that, from 280,000 to
 290,000. (The draft that fetches the readers of saved boards when they are needed takes 19 KB off.)
 
@@ -85,8 +90,8 @@ drawing. The check that no other page's script has come in with it had its limit
 | `arrangement.test.ts` and `arrangement-file.test.ts` (unit), the kinds of a piece | up to 2 | up to 3 | a tune with beats of several notes |
 | `ensemble.spec.ts`, a piece from a newer app | kind 3 is refused | kind 4 is | 3 is this one's |
 
-New: `test/unit/stave-broken.test.ts` (42), `test/unit/broken-beats.test.ts` (14), `test/unit/arrangement-song.test.ts`
-(20) and eight browser tests in `ensemble.spec.ts` ("the example is a song").
+New: `test/unit/stave-broken.test.ts` (46), `test/unit/broken-beats.test.ts` (14), `test/unit/arrangement-song.test.ts`
+(20), five tests in `lanes-parts.test.ts`, and seventeen browser tests in `ensemble.spec.ts` ("the example is a song").
 
 ## Unreleased — The key is named, and nothing says that do is a pitch; in Pitch's settings do is Movable or Fixed
 

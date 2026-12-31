@@ -2685,19 +2685,23 @@ in the second); what each is doing in state, in words and in sound (each note of
 beat, one held over a beat struck once; two claps in bars two, four and eight and nowhere else, never in a beat that is
 sung in; the melody louder than all the other parts together in the beats it sounds in, but for the short last note of
 two lines; sixty-eight clicks); what its lanes hold; that its file reads back as it was written; and that the tests'
-piece is as it was. Eight browser tests in `ensemble.spec.ts` ("the example is a song") are run on what the tile opens
+piece is as it was. Seventeen browser tests in `ensemble.spec.ts` ("the example is a song") are run on what the tile opens
 with no hook called: the five groups by name, the tempo, the length and what is told; beat by beat to the second verse;
 that it is given whole to be heard, a count-in and sixty-four beats, five sixths of a second apart; that it is drawn no
 smaller than its semiquavers can be told apart at, and smaller once the melody is taken out; that the melody's settings
 offer the stave and no cards, and that heard alone it sounds in the beats it sings in and is silent in the others; on
 phones 390 and 320 wide, no sideways scroll and each lane's name whole on one line; and saved, then opened on an empty
-page, the same piece.
+page, the same piece. Nine of them look under the handle of the part that is chosen, in a picture with three dots to a
+pixel: the melody's, on a computer and on a phone, at four sizes and with a pointer on it, hides no part of its first note
+and is pressed over the whole height of its lane; nor does the handle of a tune that begins, as small as it goes, with a
+low note, a high one, a dotted quaver, a flat, a sharp or a short rest hide any of that, though each has something there
+for one as tall as the lane to hide; and one that begins with a crotchet has a handle as tall as its lane.
 
 **A beat of several notes.** `test/unit/broken-beats.test.ts` (14) has the rules: what such a tune is, and each thing
 that is refused in one, where it is; that a saved board's music is not one; where its notes fall and how long each
 sounds, and at which pitch, a flat one too; where the piece ends part of the way through one; that it is shown on the
 stave and by no cards, and what is said of it; its tonic put somewhere else; and which kind of piece holds one.
-`test/unit/stave-broken.test.ts` (42) has the drawing. Four tunes, the song's melody among them and three made to be
+`test/unit/stave-broken.test.ts` (46) has the drawing. Four tunes, the song's melody among them and three made to be
 hard (flats, naturals and sharps on neighbours; silences on every quarter; the highest and the lowest notes together),
 are drawn in boxes 58, 74, 112 and 190 wide, and of every beat it is asked that all of it is inside its box and none of
 it on anything else. Then what each beat is written as; which heads the beams join; stems, flags and dots; ties, over
@@ -2715,9 +2719,13 @@ a line divide a beat at one place). The first form of the second of those passed
 measured across two pictures with different key signatures; it measures from the middle of the beat's own box. And seven
 in the page (three ways of being drawn smaller than it can be read, Smaller not saying that it has nothing left to do,
 what is told leaving the melody out, the song without its melody, and the melody silent): all seven were caught by the
-song's browser tests.
+song's browser tests. Then twenty in where a handle ends (the height of a flat, a natural, a sharp or a rest left out; the
+last of the beat taken for the first; the piece's first beat for the part's; a handle over the first note, as it was; one
+pressed over half its lane). The twelve run on the unit tests were caught. Of the eight run on the browser's, three got
+through at first: the short rest, the sharp, and a tune that begins with a crotchet. The first two were too thin to be
+seen in a picture with one dot to a pixel, and nothing asked about the third. All eight are caught now.
 
-`test/unit/lanes-parts.test.ts` (161 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
+`test/unit/lanes-parts.test.ts` (164 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
 draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
 lanes' own tests):
 
@@ -2821,7 +2829,7 @@ file's bytes are as they were; seven kinds of file that are not a board are each
 to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with the
 reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (313 browser tests, eight of them the song's; six also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (322 browser tests, seventeen of them the song's; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`. The table is of the first 80; the rest are under it:
 
 | What | How it is checked |

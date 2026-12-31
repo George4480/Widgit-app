@@ -2615,7 +2615,9 @@ one note in an event of two beats, struck once, and the stave writes it in both.
 **One box, whatever is in it.** The owner, 30 December: a card is never drawn narrower to show that it is short. So a
 beat's box is one size, and what is inside it gives way. Heads are as large as lets the tune's fullest beat stand in its
 box with its flat, and every head of the tune is that size. The look is the one a rhythm on a line has had since 29
-December, with each head on its own line or space.
+December, with each head on its own line or space. What stands on a beat's edge gives way to it: the handle of the part
+that is chosen ends over the first of several notes, since that is close to the edge where a note of a whole beat is in
+the middle of its box.
 
 **The stave first, and no new card.** No set of cards has a card for a semiquaver, a quaver and a semiquaver, or for a
 flat. Making some would be new pictures for pupils to learn, for one song. The stave writes every one of them in the

@@ -56,7 +56,7 @@
 // Making its videos is the next stage.
 
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
-import { drawParts, lineHeadsTop, partHue, partsGeometryOf, partsShapeOf, type PartsFrame } from '../lanes/draw';
+import { drawParts, partHue, partsGeometryOf, partsShapeOf, topAtEntry, type PartsFrame } from '../lanes/draw';
 import { BAND, beatAt, boundaryOf, cardRectOf, columnOf, partsSizeFor, type PartsFit, type PartsShape } from '../lanes/layout';
 import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../lanes/pictures';
 import { Player, type Cue, type TakeOver } from '../exercises/player';
@@ -542,9 +542,11 @@ function placeHandle(arr: Arrangement): void {
     handleGrip.style.translate = `${x - middle}px`;
     handle.style.top = `${area.rect.y}px`;
     handle.style.height = `${area.rect.height}px`;
-    // A rhythm on a line has its first sound close to the beat's edge, and what plays it written at the foot of its lane:
-    // the grip ends 3 px over the notes' heads, clear of both. What a finger presses is as tall as the lane still.
-    handleGrip.style.marginBottom = part.shown.as === 'line' ? `${area.rect.y + area.rect.height - lineHeadsTop(g, area) + 3}px` : '';
+    // A rhythm on a line has its first sound close to the beat's edge, and what plays it written at the foot of its lane;
+    // and as close is the first of a beat of several notes on the stave. The grip ends 3 px over what the part begins with,
+    // clear of all of it. What a finger presses is as tall as the lane still.
+    const top = topAtEntry(g, drawn.frame, index);
+    handleGrip.style.marginBottom = top === null ? '' : `${area.rect.y + area.rect.height - top + 3}px`;
     handle.setAttribute('aria-label', `When "${part.name}" comes in`);
     handle.setAttribute('aria-valuemin', '1');
     handle.setAttribute('aria-valuemax', String(lengthOf(arr)));

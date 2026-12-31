@@ -123,8 +123,12 @@ export function signsOf(tune: DrawnTune): Map<TuneNote | QuarterNote, -1 | 0 | 1
     return out;
 }
 
-/** How far a flat, a natural and a sharp reach either side of their middles. */
-const SIGN_OF = { '-1': { left: 0.36, right: SIGN_REACH.flat }, 0: { left: SIGN_REACH.natural, right: SIGN_REACH.natural }, 1: { left: SIGN_REACH.sharp, right: SIGN_REACH.sharp } } as const;
+/** How far a flat, a natural and a sharp reach either side of their middles, and over them. */
+const SIGN_OF = {
+    '-1': { left: 0.36, right: SIGN_REACH.flat, up: 2 },
+    0: { left: SIGN_REACH.natural, right: SIGN_REACH.natural, up: 1.45 },
+    1: { left: SIGN_REACH.sharp, right: SIGN_REACH.sharp, up: 1.45 },
+} as const;
 
 /** How far a piece of a beat reaches either side of its middle, in spaces of the size it is drawn. `sign` is what stands before it; `alone`: it is the only note of its beat, and has flags where it is short. */
 function reachOf(p: BeatPiece, sign: -1 | 0 | 1 | undefined, alone: boolean): { readonly left: number; readonly right: number } {
@@ -282,4 +286,22 @@ export function withBrokenBeats(scene: Scene, tune: DrawnTune, alike?: Together)
         names: [...scene.names, ...names],
         broken: { beams, flags, rests, signs: marks },
     };
+}
+
+/**
+ * The top of what beat `at` begins with, where it is a beat of several notes: its first head, the flat, natural or sharp
+ * before that, or the short rest it begins with. It stands at the side of its box, where a note of a whole beat is in the
+ * middle: what is put on the beat's own edge has to end over it. Null for any other beat.
+ */
+export function topOfFirst(scene: Scene, at: number): number | null {
+    if (!scene.broken) return null;
+    const { beams, rests, signs } = scene.broken, here = (x: { readonly at: number }) => x.at === at;
+    // Several notes are beamed, and a short one that is alone in its beat has a rest beside it: with neither, one note fills the beat.
+    if (!beams.some(here) && !rests.some(here)) return null;
+    const over = (thing: { readonly x: number; readonly y: number; readonly size?: number }, reach: number) => ({ x: thing.x, top: thing.y - reach * S * (thing.size ?? 1) });
+    return [
+        ...scene.heads.filter(here).map((h) => over(h, NOTE.head.ry)),
+        ...signs.filter(here).map((s) => over(s, SIGN_OF[s.alteration].up)),
+        ...rests.filter(here).map((r) => over(r, SHORT_REST_REACH[r.quarters].up)),
+    ].reduce((first, next) => (next.x < first.x ? next : first)).top;
 }
