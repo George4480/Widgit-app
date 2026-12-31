@@ -1,5 +1,5 @@
-// The example piece (src/teach/arrangement-demo.ts): four parts over eight beats, each doing something different. It is
-// what an empty Ensemble page offers to look at, and the piece the Ensemble's tests are run on (the owner, 28 December
+// The example piece (src/teach/arrangement-demo.ts): four parts over eight beats, each doing something different. It was
+// what an empty Ensemble page offered to look at (a song is, now), and is the piece the Ensemble's tests are run on (28 December
 // 2026, item 10): the drum's four beats repeat exactly once; the fruit finish after four beats; the bells wait until
 // beat five; on beat five the tune's note tied over the bar line goes on, with no second attack, as the bells come in;
 // on beat six the drum is playing, the tune has a rest, the bell is still sounding and the fruit have finished.

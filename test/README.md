@@ -2669,9 +2669,25 @@ Nothing is made into a video yet, so nothing here tests that. What is worth trus
 change to a piece, as a step; the example piece, beat by beat. The browser tests then check that the page shows it,
 says it, and keeps every lane's beats under the same numbers.
 
-The piece most of these run on is the example an empty page offers (`src/teach/arrangement-demo.ts`), which is the
-fixture the owner set (28 December 2026): eight beats in two bars of four; a drum's four beats repeat exactly once;
-fruit finish after beat four; bells wait until beat five; a tune's note struck on beat four is held over the bar line.
+The piece most of these run on was the example an empty page offered until 31 December 2026
+(`src/teach/arrangement-demo.ts`), and is the fixture the owner set (28 December 2026): eight beats in two bars of four; a
+drum's four beats repeat exactly once; fruit finish after beat four; bells wait until beat five; a tune's note struck on
+beat four is held over the bar line. The tests open it by the Example tile, as before: their `example` helper first calls
+the test hook's `fixture`, which tells the page that the tile opens this piece. A built page has no hook, and `build.spec.ts`
+checks that it has no such piece either.
+
+**The example a teacher is offered is a song** (`src/teach/arrangement-song.ts`): "Mama don't allow", sixteen bars of four at
+72, for four groups. `test/unit/arrangement-song.test.ts` (17) holds what it is: the model takes it; its four boards are the
+boards Create makes from the same cards and notes; each part is a verse of thirty-two beats; both tunes are in C, so nothing
+is found against it and no key is offered; where each part lies (the notes and the chords twice, the claps in the first
+verse, the stamps in the second); what each is doing in state, in words and in sound (two claps in bars two, four and eight
+and nowhere else, never on a beat a note is struck on; sixty-eight clicks); what its lanes hold; that its file reads back as
+it was written; and that the tests' piece is as it was. Six browser tests in `ensemble.spec.ts` ("the example is a song")
+are run on what the tile opens with no hook called: the four groups by name, the tempo, the length and what is told; beat
+by beat to the second verse; that it is given whole to be heard, a count-in and sixty-four beats, five sixths of a second
+apart; on phones 390 and 320 wide, no sideways scroll and each lane's name whole on one line; and saved, then opened on
+an empty page, the same piece. Eighteen faults put into the song and the tests' piece one at a time were each caught by a
+unit test, and eleven by a browser test.
 
 `test/unit/lanes-parts.test.ts` (159 tests) tests the lanes of a piece (`partsGeometry`, `drawParts`). The context it
 draws on records every call with the state it was made in (`test/unit/recording-context.ts`, shared with the three
@@ -2776,7 +2792,7 @@ file's bytes are as they were; seven kinds of file that are not a board are each
 to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with the
 reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (290 browser tests; six also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (311 browser tests, six of them the song's; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`. The table is of the first 80; the rest are under it:
 
 | What | How it is checked |

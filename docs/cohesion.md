@@ -2587,3 +2587,36 @@ lighter than it is on `main` (254,674). It is the next thing to do for the page'
   middle of its box.
 - Whether a board of fruit characters should begin on the line too.
 - Whether the syllables should stand under the notes as well.
+
+## Ensemble's example is a song (31 December 2026; a draft PR)
+
+**What was asked.** The owner, 30 December: a song a class sings, to be the example that shows what Ensemble is. With it
+came its score (a voice and chords, eight bars, repeated) and the owner's own board of its words, in two verses: clapping in
+the first, stamping in the second.
+
+**Why a song.** The example until then was the fixture of the tests: four parts over eight beats, made so that each is in a
+different state on beats five and six. It shows the page's states; nobody plays it. A teacher who opens Ensemble to see what
+it is for learns more from a piece a class could play tomorrow.
+
+**What a group's part is taken from.** Each of the four is one line of that material, set on whole beats:
+- *Notes*: the notes the score names over the voice, where they are long enough to be written here and are white notes.
+- *Chords*: the chords the score names, as their roots.
+- *Claps* and *Stamps*: the two beats the board gives its class to answer with, a verse each.
+
+**What it shows of the page.** Four ways of reading one piece (a stave, bells, fruit, a line); two parts that repeat, their
+second time marked; a part that plays once and has finished; a part that waits, counted bar by bar, and comes in. These are
+the states the tests' piece was made for. They are here because the song has them.
+
+**What it cannot hold, and what that says about the page.** The tune: it moves in quarter beats and takes three flats; the
+page writes whole beats on the white notes. The words: a board of words is not a part. A recording: the page plays its own
+sounds, in the keys it offers, and a recording comes in whatever key it was made in. A song is those three before it is
+anything else, so a piece made here is an accompaniment, and the class has to bring the song. That is the largest thing
+between Ensemble and a lesson.
+
+**The tests' piece** stays as it was (`src/teach/arrangement-demo.ts`) and is opened in tests by the same tile: the test
+hook's `fixture` puts it there. It is not in a built page.
+
+**Choices that are the owner's**
+- Which beats the answers fall on. They are on beats two and three; three and four is as likely.
+- Whether the notes should rest in bars five and six, or play the chords' roots there.
+- Whether a long piece should open at a size a class can read (two bars in sight), and not at its smallest.

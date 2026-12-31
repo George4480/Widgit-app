@@ -66,6 +66,7 @@ import { SECTION_PICTURES } from '../hub/section-pictures';
 import { CARD_FILES } from '../workspace/card-art';
 import { PartError, lanesOfPiece, mixerOf, partAt, playFrom, playOn, type Mix, type PartLane, type Playing } from '../teach/arrangement';
 import { demoArrangement } from '../teach/arrangement-demo';
+import { SONG_TITLE, songArrangement } from '../teach/arrangement-song';
 import { SENT_KEY, readSent } from '../teach/board-sent';
 import { instrumentFor } from '../teach/instruments';
 import {
@@ -1998,7 +1999,11 @@ chooser.addEventListener('change', () => {
     chooser.value = '';
     if (files.length > 0) void bring(files);
 });
-example.addEventListener('click', () => commit(demoArrangement(pieces.id), 'An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four.', null));
+/** What is told when the example opens: which song it is, and what each of its four groups does. */
+const EXAMPLE_TOLD = `"${SONG_TITLE}" is open, an example of four parts: the notes and the chords play it twice, claps answer in the first verse, and stamps come in for the second.`;
+/** What the Example tile opens, and what is told of it. (The tests put the piece they are run on in its place: see the hook.) */
+let exampleOf = (): { readonly opens: Arrangement; readonly says: string } => ({ opens: songArrangement(pieces.id), says: EXAMPLE_TOLD });
+example.addEventListener('click', () => { const { opens, says } = exampleOf(); commit(opens, says, null); });
 
 // A file dragged onto the page is a board to add, wherever on the page it is let go. Left to the browser, it would be
 // opened in this tab, and the piece would be gone with the page. While the page is asking whether to leave, it is not taken.
@@ -2075,6 +2080,14 @@ if (import.meta.env.MODE === 'test') {
             steps: () => ({ undo: pieces.undo, redo: pieces.redo }),
             /** Put an arrangement on the page as it is given: a piece no step here would make, to see what the page does with one. */
             put: (arr: Arrangement) => commit(arr, 'A piece is put on the page.', null),
+            /**
+             * From here on the Example tile opens the piece the tests are run on (arrangement-demo.ts): four parts over
+             * eight beats, each in a different state on beats five and six. It was the page's example until the song
+             * took its place, and is opened by the same press, so what is tested of the press is tested still.
+             */
+            fixture: () => {
+                exampleOf = () => ({ opens: demoArrangement(pieces.id), says: 'An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four.' });
+            },
             /** Whether the piece is playing, and which count of its count-in it is on. */
             playing: () => ({ playing, counting }),
             /** What is heard when the piece plays: every part (null), one alone, or all but one. */

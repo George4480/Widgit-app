@@ -178,7 +178,7 @@ test.describe('production build @build', () => {
         await context.close();
     });
 
-    test('the Ensemble page is a page of its own: none of the app\'s script, no test hook, and it opens its example piece', async ({ browser }) => {
+    test('the Ensemble page is a page of its own: none of the app\'s script, no test hook and no piece of the tests\', and it opens its example, the song', async ({ browser }) => {
         expect(fs.existsSync(path.join(outDir, 'ensemble', 'index.html')), 'the Ensemble page').toBe(true);
         const html = fs.readFileSync(path.join(outDir, 'ensemble', 'index.html'), 'utf8');
         // Every script the page runs: the module it loads and what that module preloads.
@@ -188,6 +188,10 @@ test.describe('production build @build', () => {
         for (const file of files) expect(file, 'the app\'s code on the Ensemble page').not.toMatch(/resource-creator|pdf|jspdf|jszip|html2canvas|purify|make-board/i);
         const bytes = files.map((f) => fs.statSync(path.join(outDir, f)).size).reduce((a, b) => a + b, 0);
         expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(280_000);
+        // The piece the tests are run on is put under the Example tile by the test hook alone: with the hook gone, so is the piece.
+        const script = files.map((f) => fs.readFileSync(path.join(outDir, f), 'utf8')).join('\n');
+        expect(script, 'the song is in the page').toContain('Mama don\'t allow');
+        for (const of of ['a drum that repeats', 'Drum pattern', 'Two bells']) expect(script.includes(of), `the tests\' piece ("${of}") in the built page`).toBe(false);
 
         const { context, external } = await servedContext(browser);
         const page = await context.newPage();
@@ -196,9 +200,10 @@ test.describe('production build @build', () => {
         await page.goto(`${ORIGIN}/ensemble/`);
         await expect(page.getByRole('heading', { level: 1, name: 'Ensemble' })).toBeVisible();
         await page.getByRole('button', { name: 'Example: see a piece of four parts' }).click();
-        await expect(page.locator('.ens-head-name')).toHaveText(['Drum', 'Tune', 'Bells', 'Fruit']);
+        await expect(page.locator('.ens-head-name')).toHaveText(['Notes', 'Chords', 'Claps', 'Stamps']);
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Mama don\'t allow');
         await page.getByRole('button', { name: 'Next beat' }).click();
-        await expect(page.locator('#ens-beat')).toHaveText('Beat 1 of 8');
+        await expect(page.locator('#ens-beat')).toHaveText('Beat 1 of 64');
         expect(await page.evaluate(() => typeof (window as any).__seesongTest)).toBe('undefined');
         expect(errors).toEqual([]);
         expect(external).toEqual([]);

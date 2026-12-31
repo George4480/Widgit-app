@@ -12,8 +12,9 @@ import { contrastRatio, parseColour } from './support/colour';
  * done there: a part is brought in earlier or later, repeated, shown and sounded another way; the piece is played from
  * the beat on show, every part of it, one part alone, or the others without it.
  *
- * Most tests are run on the example piece the empty page offers (src/teach/arrangement-demo.ts), which is the piece
- * the owner set as the page's fixture (28 December 2026): a drum of four beats that repeats once, a tune on the stave
+ * Most tests are run on the piece that was the page's example before a song took its place (src/teach/
+ * arrangement-demo.ts; `example` puts it under the Example tile), which is the piece
+ * set as the page's fixture (28 December 2026): a drum of four beats that repeats once, a tune on the stave
  * with a note held over the bar line, bells that wait until beat five, and fruit that have finished after beat four.
  * What the parts are doing on each beat is tested on the model (test/unit/arrangement-demo.test.ts) and what is drawn
  * for it on a recording canvas (test/unit/lanes-parts.test.ts); here, that the page shows it, says it, and keeps every
@@ -64,7 +65,12 @@ const zoomOf = (page: Page) => api<{ column: number; fitted: boolean }>(page, 'z
 /** Two frames on: a scroll or a change of size is drawn on the next one. */
 const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
+/**
+ * The piece the tests are run on (src/teach/arrangement-demo.ts), opened by the Example tile: the page is told first
+ * that the tile opens it, in place of the song a teacher is offered (which has tests of its own, at the end).
+ */
 async function example(page: Page): Promise<void> {
+    await api(page, 'fixture');
     await page.getByRole('button', { name: 'Example: see a piece of four parts' }).click();
     await expect(page.locator('.ens-head')).toHaveCount(4);
     await api(page, 'ready');
@@ -5024,6 +5030,7 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         const lanes = 'The piece: every part, beat by beat', start = page.getByRole('button', { name: 'Example: see a piece of four parts' });
         await page.setViewportSize({ width: 768, height: 1024 });
         await open(page);
+        await api(page, 'fixture');
         expect(await pressTwice(page, 'mouse', start)).toEqual(['Example: see a piece of four parts', lanes]);
         await expect(heads(page)).toHaveCount(4);
         await expect(beatLabel(page)).toHaveText('Before beat 1 of 8');
@@ -7125,4 +7132,126 @@ test.describe('Ensemble: a piece is kept', () => {
             expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         });
     }
+});
+
+/**
+ * The example a teacher is offered is a song: "Mama don't allow", sixteen bars at 72 for four groups (src/teach/
+ * arrangement-song.ts). The tests above are run on the piece of eight beats that was the example before it (`example`
+ * puts it under the tile); these are run on what the tile opens for a teacher. What the song's parts play, beat by beat
+ * and in sound, is tested on the model (test/unit/arrangement-song.test.ts).
+ */
+const SONG_TOLD = '"Mama don\'t allow" is open, an example of four parts: the notes and the chords play it twice, claps answer in the first verse, and stamps come in for the second.';
+async function song(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Example: see a piece of four parts' }).click();
+    await expect(heads(page)).toHaveCount(4);
+    await api(page, 'ready');
+}
+/** On to a beat of the piece, a press of Next at a time. */
+async function onTo(page: Page, beat: number): Promise<void> {
+    for (let i = 0; i < 80 && (await beatLabel(page).textContent()) !== `Beat ${beat} of 64`; i++) await nextBeat(page).click();
+    await expect(beatLabel(page)).toHaveText(`Beat ${beat} of 64`);
+}
+
+test.describe('Ensemble: the example is a song', () => {
+    test('the Example tile opens "Mama don\'t allow": four groups by name, sixteen bars at 72, each shown its own way, and what each does is told', async ({ page }) => {
+        await page.setViewportSize(COMPUTER);
+        await open(page);
+        await song(page);
+        expect(await names(page)).toEqual(['Notes', 'Chords', 'Claps', 'Stamps']);
+        await expect(page.getByLabel('Name of the piece')).toHaveValue('Mama don\'t allow');
+        await expect(tempoBox(page)).toHaveValue('72');
+        await expect(beatLabel(page)).toHaveText('Before beat 1 of 64');
+        await expect(said(page)).toHaveText(SONG_TOLD);
+        const shown = (await piece(page))!;
+        expect([shown.title, shown.tempo, shown.time, shown.countIn, shown.beat, shown.ends]).toEqual(['Mama don\'t allow', 72, 4, 4, true, undefined]);
+        expect(shown.parts.map((p) => [p.name, p.entry.at, p.entry.whenShorter, p.shown.as, p.shown.set, p.sound.voice])).toEqual([
+            ['Notes', 0, 'ostinato', 'stave', undefined, 'xylophone'], ['Chords', 0, 'ostinato', 'cards', 'pitch', 'bell'],
+            ['Claps', 0, 'once', 'cards', 'rhythm', 'clap'], ['Stamps', 32, 'once', 'line', undefined, 'drum'],
+        ]);
+        // Both tunes are in one key: nothing is said against the piece, and no key is offered to try.
+        await expect(page.locator('.ens-notes li')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /^Try / })).toHaveCount(0);
+        // It is a step like any other: Undo takes it away again, and the tile is there to open it afresh.
+        await page.getByRole('button', { name: 'Undo', exact: true }).click();
+        await expect(heads(page)).toHaveCount(0);
+        await song(page);
+        expect(await names(page)).toEqual(['Notes', 'Chords', 'Claps', 'Stamps']);
+    });
+
+    test('beat by beat: the claps answer where the singing stops, have finished when the second verse starts, and the stamps come in there', async ({ page }) => {
+        await page.setViewportSize(COMPUTER);
+        await open(page);
+        await song(page);
+        const now = page.locator('#ens-now li');
+        await onTo(page, 1);
+        await expect(now).toHaveText(['Notes: G, held 2 beats (beat 1 of 2)', 'Chords: Do, held 4 beats (beat 1 of 4)', 'Claps: a rest', 'Stamps: waits to come in on beat 33']);
+        // Bar two: the note on its first beat, then two claps.
+        await onTo(page, 5);
+        await expect(now).toHaveText(['Notes: C', 'Chords: Do, held 4 beats (beat 1 of 4)', 'Claps: a rest', 'Stamps: waits to come in on beat 33']);
+        await onTo(page, 6);
+        await expect(now).toHaveText(['Notes: a rest', 'Chords: Do, held 4 beats (beat 2 of 4)', 'Claps: Beet', 'Stamps: waits to come in on beat 33']);
+        await onTo(page, 7);
+        await expect(now.nth(2)).toHaveText('Claps: Beet');
+        await onTo(page, 8);
+        await expect(now.nth(2)).toHaveText('Claps: a rest');
+        // The second verse: the notes and the chords from their start again, the claps finished, the stamps in.
+        await onTo(page, 33);
+        await expect(now).toHaveText(['Notes: G, held 2 beats (beat 1 of 2)', 'Chords: Do, held 4 beats (beat 1 of 4)', 'Claps: has finished', 'Stamps: a rest']);
+        await expect(said(page)).toHaveText('Beat 33 of 64. Notes: G, held 2 beats (beat 1 of 2). Chords: Do, held 4 beats (beat 1 of 4). Claps: has finished. Stamps: a rest.');
+        await onTo(page, 38);
+        await expect(now).toHaveText(['Notes: a rest', 'Chords: Do, held 4 beats (beat 2 of 4)', 'Claps: has finished', 'Stamps: a crotchet']);
+    });
+
+    test('it is given whole to be heard: a count-in of four and sixty-four beats, five sixths of a second apart', async ({ page }) => {
+        await page.setViewportSize(COMPUTER);
+        await open(page);
+        await song(page);
+        await playButton(page).click();
+        await expect.poll(async () => (await played(page))?.beats.length ?? 0).toBe(68);
+        const heard = (await played(page))!;
+        expect(heard.hear).toBeNull();
+        expect(heard.beats.map((b) => b.beat)).toEqual(Array.from({ length: 68 }, (_, i) => i - 4));
+        const apart = heard.beats.slice(1).map((b, i) => b.at - heard.beats[i].at);
+        for (const gap of apart) expect(gap).toBeCloseTo(60 / 72, 3);
+        expect(heard.seconds).toBeGreaterThanOrEqual(68 * 60 / 72);
+        await playButton(page).click();
+        await expect.poll(async () => (await api<{ playing: boolean }>(page, 'playing')).playing).toBe(false);
+    });
+
+    for (const size of [PHONE, { width: 320, height: 640 }]) {
+        test(`on a phone ${size.width} wide the song's page does not scroll sideways, each lane is named whole on one line, and Play can be pressed`, async ({ page }) => {
+            await page.setViewportSize(size);
+            await open(page);
+            await song(page);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+            const lines = await page.locator('.ens-head-name').evaluateAll((all) => all.map((name) => {
+                const range = document.createRange();
+                range.selectNodeContents(name);
+                return [name.textContent, new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size, name.scrollWidth <= name.clientWidth];
+            }));
+            expect(lines).toEqual([['Notes', 1, true], ['Chords', 1, true], ['Claps', 1, true], ['Stamps', 1, true]]);
+            const play = (await playButton(page).boundingBox())!;
+            expect(play.width).toBeGreaterThanOrEqual(44);
+            expect(play.height).toBeGreaterThanOrEqual(44);
+            expect(play.x + play.width).toBeLessThanOrEqual(size.width);
+        });
+    }
+
+    test('saved, the song is a file under its own name; opened again on a page that has nothing, it is the same piece', async ({ page }) => {
+        await page.setViewportSize(COMPUTER);
+        await open(page);
+        await song(page);
+        const before = (await piece(page))!;
+        const file = await captureDownload(page, () => saveButton(page).click());
+        expect(file.name).toBe('Mama don\'t allow.seesong-piece.json');
+        const text = file.buffer.toString('utf8');
+        expect(JSON.parse(text).piece).toMatchObject({ title: 'Mama don\'t allow', tempo: 72 });
+        await open(page);
+        await expect(heads(page)).toHaveCount(0);
+        await page.locator('#ens input[type=file]:not([multiple])').setInputFiles([{ name: file.name, mimeType: 'application/json', buffer: Buffer.from(text) }]);
+        await expect(heads(page)).toHaveCount(4);
+        await expect(said(page)).toHaveText('"Mama don\'t allow" is open.');
+        expect(await piece(page)).toEqual(before);
+        await expect(beatLabel(page)).toHaveText('Before beat 1 of 64');
+    });
 });

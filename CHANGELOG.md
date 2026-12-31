@@ -4,6 +4,44 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble's example is a song: "Mama don't allow", for four groups
+
+**Where this comes from:** the owner, 30 December, with a song a class sings: a score of its voice and chords, and their own
+board of its words in two verses. It was to be the example that shows what Ensemble is. The example until now was the piece
+the tests are run on: eight beats that put four parts in four different states at once. It showed what the page can do. It
+was not music a class plays.
+
+| Where | Was | Now |
+|---|---|---|
+| Ensemble, the Example tile | "Example piece": Drum, Tune, Bells and Fruit; eight beats at 80 | **"Mama don't allow"**: Notes, Chords, Claps and Stamps; sixteen bars at 72 |
+| … what a reader is told as it opens | An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four. | "Mama don't allow" is open, an example of four parts: the notes and the chords play it twice, claps answer in the first verse, and stamps come in for the second. |
+
+- **What each group has** (`src/teach/arrangement-song.ts`). *Notes*, on the stave in C: the long notes of the tune where
+  they keep to whole beats and the white notes (G, G, E, then C or D on the next bar's first beat), and rests through bars
+  five and six. *Chords*, as bells: the root of each bar's chord (do, sol, fa). Both play the eight bars twice. *Claps*, as
+  fruit characters: two claps in each bar where the singing stops (bars two, four and eight), in the first verse; then they
+  have finished. *Stamps*, the same rhythm as notes on one line: they wait eight bars and answer in the second verse.
+- **What is not in it, because it cannot be written here yet.** The tune itself: it moves in quarter beats and takes
+  B flat, E flat and G flat. The words: no lane takes a board of words. Both are said, so that the example is not taken for
+  more than it is: an accompaniment, to which a class brings the song.
+- **Only the app's own cards, stave and sounds.** The song is an old one, sung as a traditional song; a recording of 1929
+  credits it to its pianist, who died in 1955. Nothing here is taken from a published edition or from a recording, and no
+  symbol set is used.
+- **The piece the tests are run on is still theirs, and is no longer in the built page.** The test hook puts it under the
+  Example tile (`fixture`), so each test of that press is still a test of that press. A built page has no hook, and so no
+  such piece.
+- **It opens small.** Sixty-four beats do not fit a laptop's window at the smallest size the page draws, so about seven of
+  the sixteen bars are in sight and the rest is scrolled to, as for any long piece. Larger, pressed five times, shows two
+  bars at a size a class can read. The page has always shown a long piece so; this is the first long piece most will meet.
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts` and `rhythm-line.spec.ts`, the `example` helper | pressed the Example tile | calls the hook's `fixture`, then presses the tile | the tile opens the song |
+| `ensemble.spec.ts`, the double press on Example | pressed the tile | the same, after `fixture` | as above |
+| `build.spec.ts`, the Ensemble page | Drum, Tune, Bells, Fruit; "Beat 1 of 8" | Notes, Chords, Claps, Stamps; "Beat 1 of 64"; the song is in the script, and the tests' piece is not | the built page opens the song |
+
+New: `test/unit/arrangement-song.test.ts` (17) and six browser tests in `ensemble.spec.ts` ("the example is a song").
+
 ## Unreleased — The key is named, and nothing says that do is a pitch; in Pitch's settings do is Movable or Fixed
 
 **Where this comes from:** the owner, 29 December: the app is never to say that do is a pitch. Do is the first note of the
