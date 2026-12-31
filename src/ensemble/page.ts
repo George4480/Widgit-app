@@ -1630,9 +1630,14 @@ function carryOn(): void {
     showBeat(arr);
 }
 
-play.addEventListener('click', () => {
+/** When the last press on Play was answered, on the clock of every event's timeStamp. */
+let playAnswered = 0;
+play.addEventListener('click', (e) => {
     const arr = piece();
     if (!arr) return;
+    // Making the sound of a long piece can take a slow device seconds, with nothing to see meanwhile. Pressed again in that
+    // time, it was pressed for what it still said, Play: what has only now begun is not paused.
+    if (e.timeStamp < playAnswered) return;
     menuFor = null;
     // Held down as the piece came to its end, it says Pause still, and is pressed for that: the piece is not begun again.
     if (shownPlaying && !playing) { render('play'); return; }
@@ -1644,6 +1649,7 @@ play.addEventListener('click', () => {
         if (playing) say([hearingWords(arr), beat < 0 && arr.countIn > 0 ? `Counting in: ${arr.countIn}.` : 'Playing.'].filter(Boolean).join(' '));
     }
     render('play');
+    playAnswered = performance.now();
 });
 hearAll.addEventListener('click', () => listen(null, 'play'));
 

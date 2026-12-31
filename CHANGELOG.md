@@ -55,6 +55,13 @@ so the page learned to hold one.
   natural, sharp or short rest that comes first, as it does for a rhythm on a line. What a finger presses is as tall as
   the lane still. (Found by eye, with the melody chosen: no test had looked under a handle on a stave.)
 
+**Play, pressed again while the sound is being made, is not taken for Pause.** A piece's sound is worked out whole as
+Play is first pressed, and the page answers nothing until it is. The song is eight times as long as the piece it
+replaces: that takes 0.8 seconds here, and 2.7 on a processor slowed four times, where the other piece takes 0.65. With
+nothing to see for it, Play is pressed again; and the piece was paused as it began, so two presses played nothing. A
+press made before the last one was answered is now for what the button still said. The wait itself is still there: to
+have a long piece answer at once, its sound would have to be made a little at a time before it is asked for.
+
 **What it does not do yet, and says so**
 - **No page writes such a tune.** The example has one, and so has a piece saved from it. Notation's Create writes whole
   beats, as before. So Edit (below) opens nothing for it, and says why: `"Melody" has beats of several notes, which no
@@ -80,7 +87,7 @@ Example tile (`fixture`), so each test of that press is still a test of that pre
 such piece.
 
 **What it costs.** 13 KB more of script on the Ensemble page, which is the drawing. With the two parts below it, one of
-which fetches the readers of saved boards once the page stands, the page starts with 276,283 bytes in ten files, where it
+which fetches the readers of saved boards once the page stands, the page starts with 276,331 bytes in ten files, where it
 started with 275,837. `build.spec.ts` holds it under 280,000, as it did.
 
 | Test | Was | Now | Why |
@@ -92,7 +99,8 @@ started with 275,837. `build.spec.ts` holds it under 280,000, as it did.
 | `ensemble.spec.ts`, a piece from a newer app | kind 3 is refused | kind 4 is | 3 is this one's |
 
 New: `test/unit/stave-broken.test.ts` (46), `test/unit/broken-beats.test.ts` (14), `test/unit/arrangement-song.test.ts`
-(20), five tests in `lanes-parts.test.ts`, and seventeen browser tests in `ensemble.spec.ts` ("the example is a song").
+(20), five tests in `lanes-parts.test.ts`, and twenty browser tests in `ensemble.spec.ts`: seventeen on the song ("the
+example is a song"), and three on Play pressed again, by the mouse, a finger and Enter.
 
 ## Unreleased — Ensemble, stage 4, first part: a piece is made into videos, for the whole class and for each group
 

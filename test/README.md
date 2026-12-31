@@ -2699,6 +2699,11 @@ and is pressed over the whole height of its lane; nor does the handle of a tune 
 low note, a high one, a dotted quaver, a flat, a sharp or a short rest hide any of that, though each has something there
 for one as tall as the lane to hide; and one that begins with a crotchet has a handle as tall as its lane.
 
+Three more, among the rehearsal's, are on what a longer piece brings. Play is pressed, and the page is kept at that press
+for a second and a half, as a slow device is by the making of the sound. It is pressed again meanwhile, with the mouse,
+a finger or Enter. The piece plays, and the next press pauses it. All three failed on the page as it was: the second press
+was taken for Pause, and nothing played.
+
 **A beat of several notes.** `test/unit/broken-beats.test.ts` (14) has the rules: what such a tune is, and each thing
 that is refused in one, where it is; that a saved board's music is not one; where its notes fall and how long each
 sounds, and at which pitch, a flat one too; where the piece ends part of the way through one; that it is shown on the
@@ -2831,7 +2836,7 @@ music; the file's bytes are as they were; seven kinds of file that are not a boa
 large to be a board is refused by its size, unread; and a board whose music the project reader left out is refused with
 the reader's own reason.
 
-`test/e2e/ensemble.spec.ts` (325 browser tests, seventeen of them the song's; six also run in Firefox and WebKit) and one test in
+`test/e2e/ensemble.spec.ts` (328 browser tests, seventeen of them the song's; six also run in Firefox and WebKit) and one test in
 `build.spec.ts`. The table is of the first 80; the rest are under it:
 
 | What | How it is checked |

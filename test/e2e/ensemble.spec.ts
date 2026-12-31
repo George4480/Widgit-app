@@ -4845,6 +4845,38 @@ test.describe('Ensemble: a rehearsal, as a class plays along', () => {
         await expect(playButton(page)).toBeFocused();
     });
 
+    // How long the sound takes to make is the device's. (Here the page is kept at it: the first press is not answered for a second and a half.)
+    for (const by of ['the mouse', 'a finger', 'Enter'] as const) test(`Play pressed again by ${by} while the page is still making the sound is not taken for Pause: the piece plays, and the next press pauses it`, async ({ browser }) => {
+        const context = await browser.newContext({ viewport: COMPUTER, hasTouch: by === 'a finger' });
+        const page = await context.newPage();
+        await open(page);
+        await example(page);
+        await playButton(page).focus();
+        await playButton(page).evaluate((play) => {
+            const came: number[] = (window as any).__came = [];
+            play.addEventListener('click', () => { came.push(performance.now()); }, true);
+            play.addEventListener('click', () => { const until = performance.now() + 1500; while (performance.now() < until); }, { capture: true, once: true });
+        });
+        const browserItself = await context.newCDPSession(page), box = (await playButton(page).boundingBox())!, place = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        // Down and up at once, and not waited for: the page answers neither until it is done with the press before.
+        const press = (): Promise<unknown> => by === 'Enter' ? Promise.all((['keyDown', 'keyUp'] as const).map((type) => browserItself.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' && { text: '\r' }) })))
+            : by === 'a finger' ? Promise.all([browserItself.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [place] }), browserItself.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })])
+            : Promise.all((['mousePressed', 'mouseReleased'] as const).map((type) => browserItself.send('Input.dispatchMouseEvent', { type, ...place, button: 'left', clickCount: 1 })));
+        const first = press();
+        await page.waitForTimeout(700);
+        await Promise.all([first, press()]);
+        const came = () => page.evaluate(() => (window as any).__came as number[]);
+        await expect.poll(async () => (await came()).length, 'both presses have come to the page').toBe(2);
+        expect((await came())[1] - (await came())[0], 'the second only once the first was answered').toBeGreaterThan(1450);
+        await settled(page);
+        expect(await api(page, 'playing'), 'it plays').toMatchObject({ playing: true });
+        await expect(playButton(page)).toHaveText('Pause');
+        await playButton(page).click();
+        await expect(playButton(page)).toHaveText('Play');
+        expect(await api(page, 'playing'), 'paused by the next').toMatchObject({ playing: false });
+        await context.close();
+    });
+
     test('Enter on Play, and a space typed in a box, are no press that is held: the lanes go on with the beat; and as the space comes up, a press begun meanwhile with the mouse is not over', async ({ page }) => {
         await longOnAPhone(page);
         const outside = await firstOutside(page), start = await scrolledTo(page);
