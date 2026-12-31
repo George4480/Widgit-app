@@ -61,7 +61,8 @@ browser that can make no video.
 
 **The white paper behind a stave has four round corners now,** on the page, in videos and in See Song's three lanes as well
 as in print. The two at its left were square, and those of a rhythm's line beside it round: the stave painted white ground
-of its own over the paper that had been laid for it. It draws on that paper as it is now.
+of its own over the paper that had been laid for it. It draws on that paper as it is now. The start menu's picture of the
+three lanes is a copy of one of their golden frames, and is copied from the new one.
 
 **A name that is too long is cut between two letters.** Some letters are two units long as a computer counts them, a picture
 of a note (🎵) among them, and a long name with such a picture in it could be cut through the middle of one, which leaves a

@@ -429,6 +429,11 @@ them only in a commit marked [visual], or [fix] when the fix shows:
 npm run test:e2e -- golden --update-snapshots=all
 ```
 
+One of them is a picture in the app as well: the start menu's
+`src/hub/lanes-frame.png` is a copy of `golden.spec.ts/lanes/360-lanes-beat1.png`.
+When that frame changes, copy it and update its record in
+`src/art/PROVENANCE.json`; `hub.spec.ts` fails until both files are the same.
+
 ## PDF hardening
 
 Two published flaws let a crafted PDF run script in the app's page when it is
