@@ -61,7 +61,7 @@ import { BAND, beatAt, boundaryOf, cardRectOf, columnOf, partsSizeFor, type Part
 import { cardPicture, lanePicture, lanePictureUrl, loadLanePictures } from '../lanes/pictures';
 import { Player, type Cue, type TakeOver } from '../exercises/player';
 import { PIECE_FILE_MOST, pieceFileName, readPiece, writePiece } from '../music/arrangement-file';
-import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, lengthOf, levelsOf, plural, tonicOf, type Arrangement, type Hear, type Part, type WhenShorter } from '../music/arrangement';
+import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, hasBrokenBeats, lengthOf, levelsOf, plural, tonicOf, type Arrangement, type Hear, type Part, type WhenShorter } from '../music/arrangement';
 import { SECTION_PICTURES } from '../hub/section-pictures';
 import { CARD_FILES } from '../workspace/card-art';
 import { PartError, lanesOfPiece, mixerOf, partAt, playFrom, playOn, type Mix, type PartLane, type Playing } from '../teach/arrangement';
@@ -87,8 +87,11 @@ const LOOK = { background: BACKGROUND, card: cardPicture, icon: (section: Sectio
 
 /** A lane's height on the timeline, in the page's pixels: lower on a narrow window. The ruler is sized with it. */
 const LANE = { wide: 112, narrow: 96, ruler: 34 } as const;
-/** A beat's column on the timeline: the narrowest and the widest it is drawn, and how much a press of the zoom changes it. */
-const COLUMN = { least: 36, most: 160, step: 1.25, start: 96 } as const;
+/**
+ * A beat's column on the timeline: the narrowest and the widest it is drawn, and how much a press of the zoom changes it.
+ * `divided` is the narrowest for a piece with a tune whose beats have several notes in them (narrowest).
+ */
+const COLUMN = { least: 36, divided: 45, most: 160, step: 1.25, start: 96 } as const;
 const narrow = (): boolean => window.matchMedia('(max-width: 700px)').matches;
 
 // ---- What the page holds ----
@@ -324,7 +327,7 @@ const chooser = el('input', { type: 'file', accept: '.json,.seesong,application/
 const addWords = 'Add a board';
 const addFirst = tile('add', 'Add', addWords, { class: 'go' });
 const addMore = tile('add', 'Add', addWords, { 'data-key': 'add' });
-const example = tile('lanes', 'Example', 'Example: see a piece of four parts', { class: 'ens-example' });
+const example = tile('lanes', 'Example', 'Example: see a song for several groups', { class: 'ens-example' });
 // A piece's own file: saved, opened, and put away for a new one. A piece is not a board, and is not chosen with one.
 const opener = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: -1 });
 const openFirst = tile('open', 'Open', 'Open a saved piece', { class: 'ens-open-first' });
@@ -462,13 +465,16 @@ function fitOf(arr: Arrangement): PartsFit & { readonly band: number } {
     return { beats: lengthOf(arr), band, labels: false, ruler: Math.round((LANE.ruler * band) / BAND) };
 }
 
-/** The column at which the whole piece is as wide as the window, within what a column may be. */
-function fittedColumn(shape: PartsShape, lanes: PartsFit & { readonly band: number }, beats: number): number {
+/** The narrowest a beat's column is drawn for a piece: a beat of four semiquavers takes more room than a card, for its notes to be told apart. */
+const narrowest = (arr: Arrangement | null): number => (arr?.parts.some(hasBrokenBeats) ? COLUMN.divided : COLUMN.least);
+
+/** The column at which the whole piece is as wide as the window, within what a column may be: no narrower than `least`. */
+function fittedColumn(shape: PartsShape, lanes: PartsFit & { readonly band: number }, beats: number, least: number): number {
     const room = scroller.clientWidth;
     if (room <= 0) return COLUMN.start;
     // The frame's width is what it has beside its columns, and a column for each beat.
     const beside = partsSizeFor(shape, lanes, COLUMN.most).width - beats * COLUMN.most;
-    return Math.max(COLUMN.least, Math.min(COLUMN.most, (room - beside) / beats));
+    return Math.max(least, Math.min(COLUMN.most, (room - beside) / beats));
 }
 
 /** Draw the timeline: as much of it as is in the window, at the place it is scrolled to. */
@@ -479,7 +485,8 @@ function paint(): void {
     const lanes = fitOf(arr);
     const frame = frameOf(arr, beat, LOOK, lanes);
     const shape = partsShapeOf(frame);
-    if (fitted) column = fittedColumn(shape, lanes, lengthOf(arr));
+    // At the size it was set to, unless the piece needs more to be read by: with a press of Smaller, or a part brought back.
+    column = fitted ? fittedColumn(shape, lanes, lengthOf(arr), narrowest(arr)) : Math.max(column, narrowest(arr));
     const size = partsSizeFor(shape, lanes, column);
     // To the nearest pixel, not the next one up: a drawing fitted to the window is worked out to be as wide as the lanes'
     // room, give or take the last digit, and a pixel more would give the lanes a pixel to scroll.
@@ -1696,7 +1703,7 @@ const nothingToDo = new Map<HTMLButtonElement, () => boolean>([
     [first, () => beat < 0],
     [earlier, () => beat < 0],
     [later, () => { const arr = piece(); return arr === null || beat >= lengthOf(arr) - 1; }],
-    [smaller, () => column <= COLUMN.least],
+    [smaller, () => column <= narrowest(piece())],
     [larger, () => column >= COLUMN.most],
     [addMore, () => (piece()?.parts.length ?? 0) >= PARTS_MOST],
 ]);
@@ -1830,7 +1837,7 @@ press(later, 'This is the last beat of the piece.', () => show(beat + 1));
 /** Make the beats' columns wider or narrower, or as wide as fits the whole piece in the window. */
 function zoom(to: number | 'fit'): void {
     fitted = to === 'fit';
-    if (to !== 'fit') column = Math.max(COLUMN.least, Math.min(COLUMN.most, to));
+    if (to !== 'fit') column = Math.min(COLUMN.most, to);
     render();
     keepInView();
     const arr = piece();
@@ -1999,8 +2006,8 @@ chooser.addEventListener('change', () => {
     chooser.value = '';
     if (files.length > 0) void bring(files);
 });
-/** What is told when the example opens: which song it is, and what each of its four groups does. */
-const EXAMPLE_TOLD = `"${SONG_TITLE}" is open, an example of four parts: the notes and the chords play it twice, claps answer in the first verse, and stamps come in for the second.`;
+/** What is told when the example opens: which song it is, and what each of its five groups does. */
+const EXAMPLE_TOLD = `"${SONG_TITLE}" is open, an example of five parts: the melody, its long notes and the chords go through it twice, claps answer in the first verse, and stamps come in for the second.`;
 /** What the Example tile opens, and what is told of it. (The tests put the piece they are run on in its place: see the hook.) */
 let exampleOf = (): { readonly opens: Arrangement; readonly says: string } => ({ opens: songArrangement(pieces.id), says: EXAMPLE_TOLD });
 example.addEventListener('click', () => { const { opens, says } = exampleOf(); commit(opens, says, null); });

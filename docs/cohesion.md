@@ -134,7 +134,9 @@ now, and every new control is an offer, never a step.
 
 **D carries only what E needs.** The brief allows a saved field only when a real route needs it and the model and its
 editors can handle it (Phases 6 and 7). So lengths inside a beat arrive with F, and words with G, each in its own
-versioned step, rather than ahead of an editor that can write them.
+versioned step, rather than ahead of an editor that can write them. (One exception, 31 December: a piece may hold a
+tune with notes inside its beats, and Ensemble draws, plays and saves it, before any page writes one. It is in the file
+of a piece and not in a saved board. "Ensemble's example is a song", at the end of this file, says why.)
 
 **The order, as the owner set it on 22 December:** stage C, then track alignment, then the named versions. Track
 alignment still comes before G's recording part. Buttons, whole PDF pages (KD55), the lanes' card sizes (KD28) and the
@@ -1916,10 +1918,10 @@ know it refuses it whole and writes nothing. It also keeps the brief's own rule,
 | | |
 |---|---|
 | The file | `<name>.seesong-piece.json`: `{ "file": "seesong-piece", "format": 1, "saved": <when>, "piece": <the arrangement> }` |
-| The piece inside | The arrangement itself (`src/music/arrangement.ts`, version 1; since 29 December version 2 where a rhythm is on a line), written as it is: nothing left out, nothing added |
+| The piece inside | The arrangement itself (`src/music/arrangement.ts`, version 1; since 29 December version 2 where a rhythm is on a line, and since 31 December version 3 where a beat of a tune has several notes), written as it is: nothing left out, nothing added |
 | What that holds | Each part's music as it was brought in, its entry, what it does when its music ends, how it is shown, its sound, where it came from; the tempo, the time, the count-in, the steady beat, the ending |
 | Reading it | `src/music/arrangement-file.ts`, with no page: checked as any arrangement is, opened whole or not at all |
-| A newer file, or a newer piece inside | Refused, and said to be newer. An older piece is read as it is: version 2 only adds a way to show a part, so there is nothing to migrate |
+| A newer file, or a newer piece inside | Refused, and said to be newer. An older piece is read as it is: version 2 only adds a way to show a part, and version 3 a beat with notes of its own, so there is nothing to migrate |
 | What the file holds that is not known | Left out, and said |
 
 **Two ways of keeping, and why both.** A file is the copy that lasts and travels. But a page that loses a morning's
@@ -2588,35 +2590,69 @@ lighter than it is on `main` (254,674). It is the next thing to do for the page'
 - Whether a board of fruit characters should begin on the line too.
 - Whether the syllables should stand under the notes as well.
 
-## Ensemble's example is a song (31 December 2026; a draft PR)
+## Ensemble's example is a song, and a beat may hold several notes (31 December 2026; a draft PR)
 
-**What was asked.** The owner, 30 December: a song a class sings, to be the example that shows what Ensemble is. With it
-came its score (a voice and chords, eight bars, repeated) and the owner's own board of its words, in two verses: clapping in
-the first, stamping in the second.
+**What was asked.** The owner, 30 December: a song a class sings, to be the example that shows what Ensemble is. Then,
+31 December: that the semiquavers are its melody.
 
-**Why a song.** The example until then was the fixture of the tests: four parts over eight beats, made so that each is in a
-different state on beats five and six. It shows the page's states; nobody plays it. A teacher who opens Ensemble to see what
-it is for learns more from a piece a class could play tomorrow.
+**Why a song.** The example until then was the fixture of the tests: four parts over eight beats, made so that each is
+in a different state on beats five and six. It shows the page's states; nobody plays it. A teacher who opens Ensemble to
+see what it is for learns more from a piece a class could play tomorrow.
 
-**What a group's part is taken from.** Each of the four is one line of that material, set on whole beats:
-- *Notes*: the notes the score names over the voice, where they are long enough to be written here and are white notes.
-- *Chords*: the chords the score names, as their roots.
-- *Claps* and *Stamps*: the two beats the board gives its class to answer with, a verse each.
+**Why the melody changed the plan.** The first version of this had four parts on whole beats and no melody, and the
+record of it put notes inside a beat last among the things the page lacked: after words, after a recording. That was the
+wrong way round. A class can sing the words without the page. Without the melody the page has an accompaniment to a song
+it does not show. So the smallest step that puts the melody in came first: hold it, draw it, sound it, save it. Writing
+one by hand comes after.
 
-**What it shows of the page.** Four ways of reading one piece (a stave, bells, fruit, a line); two parts that repeat, their
-second time marked; a part that plays once and has finished; a part that waits, counted bar by bar, and comes in. These are
-the states the tests' piece was made for. They are here because the song has them.
+**A beat is still the unit.** Everything in a piece counts in whole beats: when a part comes in, how long it is, what a
+lane is doing, which column is lit, what a count-in is. A tune with notes shorter than a beat could have made every one
+of those a fraction. Instead an event of a tune is whole beats long, as it always was, and may have notes of its own
+inside it, on quarters of a beat (`BrokenEvent`, `src/music/pitch.ts`). A rhythm has worked so from the start. Only what
+draws or sounds a beat looks inside it; nothing else had to learn anything. A note held from one beat into the next is
+one note in an event of two beats, struck once, and the stave writes it in both.
 
-**What it cannot hold, and what that says about the page.** The tune: it moves in quarter beats and takes three flats; the
-page writes whole beats on the white notes. The words: a board of words is not a part. A recording: the page plays its own
-sounds, in the keys it offers, and a recording comes in whatever key it was made in. A song is those three before it is
-anything else, so a piece made here is an accompaniment, and the class has to bring the song. That is the largest thing
-between Ensemble and a lesson.
+**One box, whatever is in it.** The owner, 30 December: a card is never drawn narrower to show that it is short. So a
+beat's box is one size, and what is inside it gives way. Heads are as large as lets the tune's fullest beat stand in its
+box with its flat, and every head of the tune is that size. The look is the one a rhythm on a line has had since 29
+December, with each head on its own line or space.
+
+**The stave first, and no new card.** No set of cards has a card for a semiquaver, a quaver and a semiquaver, or for a
+flat. Making some would be new pictures for pupils to learn, for one song. The stave writes every one of them in the
+notation the class will meet elsewhere. The cards say that they cannot, and nothing is shown in their place.
+
+**The same melody twice, at two levels.** *Notes* is the melody's long notes, on whole beats and white notes. Beside the
+melody itself it is what a teacher does for a group that is not ready for it: the same line, made easy, in time with the
+hard one. That is what Ensemble is for, and the example now shows it.
+
+**The melody is heard over the rest.** The levels are a choice of this piece's: *Notes* Quiet, *Chords* Medium, the
+others Loud. A held organ on the melody's own pitches covers a xylophone that dies away between them, and an example in
+which the melody is hard to hear would be the first version again by another road. A part heard alone is as loud as it
+is among the others, so *Notes* alone is quiet too.
+
+**What a group's part is taken from.** The melody and the chords' names are written out from the owner's music; *Notes*
+is the melody where it is long enough and on white notes; *Claps* and *Stamps* are the class's answers in the song,
+clapped in the first verse and stamped in the second.
+
+**What it shows of the page.** Four ways of reading one piece (the stave, bells, fruit, a line); three parts that
+repeat, their second time marked; a part that plays once and has finished; a part that waits, counted bar by bar, and
+comes in.
+
+**What it cannot hold.** The words: a board of words is not a part. A recording: the page plays its own sounds, in the
+keys it offers, and a recording comes in whatever key it was made in.
+
+**What comes next of notes inside a beat (stage F).** Notation's Create writes them; Edit opens such a part there; a
+saved board may hold one, which is a step of the saved format and the other session's part of the code as much as this
+one's; triplets on the stave; and the pitches practice and the rhythm practice learn of them. Until then a part with one
+can be moved, repeated, heard and saved, and not changed.
 
 **The tests' piece** stays as it was (`src/teach/arrangement-demo.ts`) and is opened in tests by the same tile: the test
 hook's `fixture` puts it there. It is not in a built page.
 
 **Choices that are the owner's**
 - Which beats the answers fall on. They are on beats two and three; three and four is as likely.
-- Whether the notes should rest in bars five and six, or play the chords' roots there.
-- Whether a long piece should open at a size a class can read (two bars in sight), and not at its smallest.
+- Whether *Notes* should rest in bars five and six, or play the chords' roots there.
+- What plays the melody. It is a xylophone, whose short sound keeps the semiquavers apart; the soft organ is nearer to a
+  voice, and runs them together.
+- Whether the melody may be published as this music has it. The song is old and sung as a traditional one, and this is
+  one person's writing-out of it: unverified here.

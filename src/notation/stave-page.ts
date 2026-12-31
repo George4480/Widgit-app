@@ -181,11 +181,36 @@ export interface SceneHold { readonly at: number; readonly beats: number; readon
  * A tie from `from` to `to` along `y` (the crescent's ends), bulging `depth` below the heads or above them. `joins` is the
  * two heads it ties, each by the box it is in: both for a half of a tie over a line's end too, whichever page holds the other.
  */
-export interface SceneTie { readonly joins: readonly [number, number]; readonly from: number; readonly to: number; readonly y: number; readonly below: boolean; readonly depth: number }
+export interface SceneTie {
+    readonly joins: readonly [number, number];
+    readonly from: number;
+    readonly to: number;
+    readonly y: number;
+    readonly below: boolean;
+    readonly depth: number;
+    /** How deep the inside of the crescent is, as a share of `depth`: TIE.inner where left out. A short tie is a shallow one, and would be too thin to see. */
+    readonly inner?: number;
+}
 /** A rest from box `at`, silent for `beats`, written as `kind`, put on the middle line at (x, y): its shape is drawn about it. `size` is as a head's (SceneHead). */
 export interface SceneRest { readonly at: number; readonly beats: number; readonly kind: RestKind; readonly x: number; readonly y: number; readonly size?: number }
-/** The pitch written under a note; `at` is the box its head is in. */
-export interface SceneName { readonly at: number; readonly x: number; readonly y: number; readonly text: string }
+/** The pitch written under a note; `at` is the box its head is in. `size` is as a head's (SceneHead). */
+export interface SceneName { readonly at: number; readonly x: number; readonly y: number; readonly text: string; readonly size?: number }
+
+/** A beam, or a semiquaver's own short one: `at` is the beat it is in. */
+export interface SceneBeam { readonly at: number; readonly from: number; readonly to: number; readonly y: number; readonly thick: number }
+/** The flags of a short note that no other is beamed to, from the end of its stem at (x, y): one for a quaver, two for a semiquaver. `up`: its stem goes up. */
+export interface SceneFlag { readonly at: number; readonly x: number; readonly y: number; readonly flags: 1 | 2; readonly up: boolean; readonly size: number }
+/** A rest shorter than a beat, put on the middle line at (x, y): a semiquaver's (1 quarter of a beat) or a quaver's (2). */
+export interface SceneShortRest { readonly at: number; readonly x: number; readonly y: number; readonly quarters: 1 | 2; readonly size: number }
+/** A flat (-1), a natural (0) or a sharp (1) before a head, its middle at (x, y). */
+export interface SceneSign { readonly at: number; readonly x: number; readonly y: number; readonly alteration: -1 | 0 | 1; readonly size: number }
+/** What a stave has where its tune has broken beats, besides what every stave has (stave-broken.ts). */
+export interface SceneBroken {
+    readonly beams: readonly SceneBeam[];
+    readonly flags: readonly SceneFlag[];
+    readonly rests: readonly SceneShortRest[];
+    readonly signs: readonly SceneSign[];
+}
 
 export interface Scene {
     readonly layout: StaveLayout;
@@ -197,6 +222,8 @@ export interface Scene {
     readonly ties: readonly SceneTie[];
     readonly rests: readonly SceneRest[];
     readonly names: readonly SceneName[];
+    /** Left out where the tune has no broken beats, and by staveScene, which leaves those notes out: stave-broken.ts puts both in. */
+    readonly broken?: SceneBroken;
 }
 
 export interface SceneMarks {
@@ -285,7 +312,7 @@ export function staveScene(tune: DrawnTune, page: number, marks: SceneMarks = {}
 
     const holds: SceneHold[] = [], heads: SceneHead[] = [], ties: SceneTie[] = [], names: SceneName[] = [];
     for (const note of tune.notes) {
-        if (note.step === null) continue;
+        if (note.step === null || note.quarters) continue;
         const step = note.step;
         const colour = tune.colours ? bellColourOf(step, key) : null;
         const below = step <= 3;
@@ -391,15 +418,54 @@ export const SHARP_PARTS: readonly (readonly (readonly [number, number])[])[] = 
     }),
 ];
 
+/** The natural's strokes, as the sharp's: two uprights, the left one reaching up and the right one down, and two heavy slanted bars between them. */
+export const NATURAL_PARTS: readonly (readonly (readonly [number, number])[])[] = [
+    ...([[-0.26, -1.45, 0.72], [0.26, -0.72, 1.45]] as const).map(([x, from, to]) => {
+        const w = NOTE.bar / 2;
+        return [[x - w, from], [x + w, from], [x + w, to], [x - w, to]] as const;
+    }),
+    ...[-0.5, 0.5].map((middle) => {
+        const y = middle + 0.24;
+        return [[-0.32, y], [-0.32, y - 0.28], [0.32, y - 0.48], [0.32, y - 0.2]] as const;
+    }),
+];
+/** How far each of the three reaches to the right of its middle, in stave spaces: a note's head stands past that. */
+export const SIGN_REACH = { flat: 0.53, natural: 0.32, sharp: 0.55 } as const;
+
+/** A circle as a path of two arcs. */
+const ball = (x: number, y: number, r: number): string => `M${r4(x - r)} ${r4(y)}A${r} ${r} 0 1 1 ${r4(x + r)} ${r4(y)}A${r} ${r} 0 1 1 ${r4(x - r)} ${r4(y)}Z`;
+/** A short rest's hook, its ball at the left: from there under and up to the stem at (x, y). */
+const hook = (x: number, y: number): string => `${ball(x - 0.68, y + 0.22, 0.22)} ${strokeOutline([[x - 0.7, y + 0.38], [x - 0.36, y + 0.48], [x - 0.12, y + 0.32], [x, y]], [0.16, 0.13, 0.12, 0.1], 8)}`;
+/** The quaver's rest and the semiquaver's, in stave spaces about the middle line: a slanting stem with a hook for each time the beat is halved. */
+export const SHORT_REST_PATHS: Readonly<Record<1 | 2, string>> = {
+    2: `${hook(0.42, -0.62)} ${strokeOutline([[0.42, -0.66], [-0.06, 1.0]], [0.13, 0.16], 1)}`,
+    1: `${hook(0.55, -1.1)} ${hook(0.27, -0.12)} ${strokeOutline([[0.55, -1.14], [-0.18, 1.45]], [0.13, 0.16], 1)}`,
+};
+/** How far each of them reaches over the middle line and under it. */
+export const SHORT_REST_REACH: Readonly<Record<1 | 2, { readonly up: number; readonly down: number }>> = { 2: { up: 0.7, down: 1.0 }, 1: { up: 1.18, down: 1.45 } };
+/** A flag, in stave spaces from the end of a stem that goes up: out to the right of it and down. For a stem that goes down it is turned over. */
+export const FLAG_PATH = 'M-0.065 0 L0.065 0 C0.12 0.62 0.92 0.98 0.95 1.92 C0.96 2.3 0.83 2.66 0.66 2.92 C0.8 2.36 0.7 1.9 0.42 1.58 C0.24 1.38 0.05 1.28 -0.065 1.26 Z';
+/** A semiquaver's two flags are each this much of a quaver's, the second as far down the stem from the first. */
+export const FLAGS = { size: 0.82, apart: 0.86 } as const;
+
+const partsPath = (parts: readonly (readonly (readonly [number, number])[])[]): Path2D => {
+    const path = new Path2D();
+    for (const part of parts) {
+        path.moveTo(part[0][0], part[0][1]);
+        for (const [x, y] of part.slice(1)) path.lineTo(x, y);
+        path.closePath();
+    }
+    return path;
+};
+
+let brokenPaths: { natural: Path2D; flag: Path2D; rests: Record<1 | 2, Path2D> } | null = null;
+/** What only a tune with broken beats has, made when the first one is drawn. */
+const brokenShapes = () => (brokenPaths ??= { natural: partsPath(NATURAL_PARTS), flag: new Path2D(FLAG_PATH), rests: { 1: new Path2D(SHORT_REST_PATHS[1]), 2: new Path2D(SHORT_REST_PATHS[2]) } });
+
 let paths: { clef: Path2D; rests: Record<RestKind, Path2D>; flat: Path2D; sharp: Path2D } | null = null;
 function shapes() {
     if (!paths) {
-        const sharp = new Path2D();
-        for (const part of SHARP_PARTS) {
-            sharp.moveTo(part[0][0], part[0][1]);
-            for (const [x, y] of part.slice(1)) sharp.lineTo(x, y);
-            sharp.closePath();
-        }
+        const sharp = partsPath(SHARP_PARTS);
         const rests = { crotchet: new Path2D(REST_SHAPES.crotchet), minim: new Path2D(REST_SHAPES.minim), bar: new Path2D(REST_SHAPES.bar) };
         paths = { clef: new Path2D(CLEF_PATH), rests, flat: new Path2D(FLAT_PATH), sharp };
     }
@@ -461,7 +527,7 @@ export function paintTie(ctx: Context, t: SceneTie): void {
     ctx.beginPath();
     ctx.moveTo(t.from, t.y);
     ctx.quadraticCurveTo(middle, t.y + d * t.depth, t.to, t.y);
-    ctx.quadraticCurveTo(middle, t.y + d * t.depth * TIE.inner, t.from, t.y);
+    ctx.quadraticCurveTo(middle, t.y + d * t.depth * (t.inner ?? TIE.inner), t.from, t.y);
     ctx.closePath();
     ctx.fill();
 }
@@ -508,6 +574,24 @@ export function paintBoxes(ctx: Context, boxes: readonly SceneBox[]): void {
     ctx.setLineDash([]);
 }
 
+/** What a tune's broken beats have besides their heads and their ties. */
+function paintBroken(ctx: Context, broken: SceneBroken): void {
+    const sh = shapes(), own = brokenShapes();
+    for (const b of broken.beams) ctx.fillRect(b.from, b.y, b.to - b.from, b.thick);
+    for (const f of broken.flags) {
+        const each = f.flags === 1 ? 1 : FLAGS.size;
+        for (let i = 0; i < f.flags; i++) {
+            ctx.save();
+            ctx.translate(f.x, f.y + (f.up ? 1 : -1) * i * FLAGS.apart * S * f.size);
+            ctx.scale(S * f.size * each, (f.up ? 1 : -1) * S * f.size * each);
+            ctx.fill(own.flag);
+            ctx.restore();
+        }
+    }
+    for (const r of broken.rests) shape(ctx, own.rests[r.quarters], r.x, r.y, 'nonzero', r.size);
+    for (const g of broken.signs) shape(ctx, g.alteration === 0 ? own.natural : g.alteration > 0 ? sh.sharp : sh.flat, g.x, g.y, g.alteration < 0 ? 'evenodd' : 'nonzero', g.size);
+}
+
 /** Draw a scene on `ctx`, whose drawing is in the page's pixels (scale it first for another size), on white. */
 export function paintScene(ctx: Context, scene: Scene): void {
     const P = STAVE_PAGE;
@@ -539,11 +623,14 @@ export function paintScene(ctx: Context, scene: Scene): void {
     for (const h of scene.heads) paintHead(ctx, h);
     for (const t of scene.ties) paintTie(ctx, t);
     for (const r of scene.rests) paintRest(ctx, r);
+    if (scene.broken) paintBroken(ctx, scene.broken);
 
-    ctx.font = `700 ${P.name.size * S}px Andika, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    for (const n of scene.names) ctx.fillText(n.text, n.x, n.y);
+    for (const n of scene.names) {
+        ctx.font = `700 ${P.name.size * S * (n.size ?? 1)}px Andika, sans-serif`;
+        ctx.fillText(n.text, n.x, n.y);
+    }
     ctx.restore();
 }
 

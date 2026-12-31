@@ -4,43 +4,89 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
-## Unreleased — Ensemble's example is a song: "Mama don't allow", for four groups
+## Unreleased — Ensemble's example is a song with its melody, "Mama don't allow", for five groups; and a beat of a tune may hold several notes
 
-**Where this comes from:** the owner, 30 December, with a song a class sings: a score of its voice and chords, and their own
-board of its words in two verses. It was to be the example that shows what Ensemble is. The example until now was the piece
-the tests are run on: eight beats that put four parts in four different states at once. It showed what the page can do. It
-was not music a class plays.
+**Where this comes from:** the owner, 30 and 31 December: a song a class sings, to be the example that shows what
+Ensemble is. The example until now was the piece the tests are run on: eight beats that put four parts in four different
+states at once. It showed what the page can do, and was not music a class plays. A first version of this left the melody
+out, since the page wrote whole beats only and the melody is semiquavers. A song without its melody is an accompaniment,
+so the page learned to hold one.
 
 | Where | Was | Now |
 |---|---|---|
-| Ensemble, the Example tile | "Example piece": Drum, Tune, Bells and Fruit; eight beats at 80 | **"Mama don't allow"**: Notes, Chords, Claps and Stamps; sixteen bars at 72 |
-| … what a reader is told as it opens | An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four. | "Mama don't allow" is open, an example of four parts: the notes and the chords play it twice, claps answer in the first verse, and stamps come in for the second. |
+| Ensemble, the Example tile | "Example piece": Drum, Tune, Bells and Fruit; eight beats at 80 | **"Mama don't allow"**: Melody, Notes, Chords, Claps and Stamps; sixteen bars at 72 |
+| … the tile's name to a reader | Example: see a piece of four parts | Example: see a song for several groups |
+| … what a reader is told as it opens | An example piece of four parts is open: a drum that repeats, a tune, bells that come in on beat five, and fruit that finish after beat four. | "Mama don't allow" is open, an example of five parts: the melody, its long notes and the chords go through it twice, claps answer in the first verse, and stamps come in for the second. |
+| A tune on the stave, in a piece | one note, or a rest, to a beat; the key's own notes | also quavers, semiquavers and dotted quavers, their rests, a note held over from one beat into the next, and flats, naturals and sharps |
 
-- **What each group has** (`src/teach/arrangement-song.ts`). *Notes*, on the stave in C: the long notes of the tune where
-  they keep to whole beats and the white notes (G, G, E, then C or D on the next bar's first beat), and rests through bars
-  five and six. *Chords*, as bells: the root of each bar's chord (do, sol, fa). Both play the eight bars twice. *Claps*, as
-  fruit characters: two claps in each bar where the singing stops (bars two, four and eight), in the first verse; then they
-  have finished. *Stamps*, the same rhythm as notes on one line: they wait eight bars and answer in the second verse.
-- **What is not in it, because it cannot be written here yet.** The tune itself: it moves in quarter beats and takes
-  B flat, E flat and G flat. The words: no lane takes a board of words. Both are said, so that the example is not taken for
-  more than it is: an accompaniment, to which a class brings the song.
-- **Only the app's own cards, stave and sounds.** The song is an old one, sung as a traditional song; a recording of 1929
-  credits it to its pianist, who died in 1955. Nothing here is taken from a published edition or from a recording, and no
-  symbol set is used.
-- **The piece the tests are run on is still theirs, and is no longer in the built page.** The test hook puts it under the
-  Example tile (`fixture`), so each test of that press is still a test of that press. A built page has no hook, and so no
-  such piece.
-- **It opens small.** Sixty-four beats do not fit a laptop's window at the smallest size the page draws, so about seven of
-  the sixteen bars are in sight and the rest is scrolled to, as for any long piece. Larger, pressed five times, shows two
-  bars at a size a class can read. The page has always shown a long piece so; this is the first long piece most will meet.
+**What each group has** (`src/teach/arrangement-song.ts`)
+- *Melody*, on the stave in C, heard as a xylophone: what is sung, note for note. Semiquavers and quavers, a syncopation
+  whose last note is held over into the next beat, and B flat, E flat and G flat in bars five and six. Eight bars,
+  twice.
+- *Notes*, on the stave, heard quietly as a soft organ that holds them: the same melody made easy, for a group that is
+  not ready for it. Its long notes, where they keep to whole beats and the white notes; rests through bars five and six.
+  Eight bars, twice.
+- *Chords*, as bells: the root of each bar's chord (do, sol, fa). Eight bars, twice.
+- *Claps*, as fruit characters: two claps in each bar where the singing stops (bars two, four and eight), in the first
+  verse; then they have finished.
+- *Stamps*, the same rhythm as notes on one line for a hand drum: they wait eight bars and answer in the second verse.
+- **The melody is over the rest.** With every part as loud as it is, the others together, the held organ most of all,
+  covered it: it was the louder in nine of the twenty-four beats of a verse it sounds in. *Notes* is set to Quiet and
+  *Chords* to Medium, and it is the louder in twenty-two; the other two are the short last note of a line. These are the
+  page's own "How loud", there to be changed.
+
+**A beat of several notes, on the stave** (`src/notation/stave-broken.ts`)
+- **All of it is inside the beat's one box, and the box is as wide as every other.** What is inside is written smaller
+  where it has to be. Its heads, flats, flags, beams and rests are placed so that each is in the box and none is on
+  another. No card and no beat is drawn wider or narrower to show how long a note is.
+- The notes of a beat are beamed together, the beam going on over a short rest between two of them. A note that is alone
+  in its beat has its flags. A note held over from one beat into the next is written in both, and tied.
+- A flat, a natural or a sharp stands before a note once in its bar, as printed music has it. A lowered note is no
+  bell's, so with Bell colours on its head is ink.
+- Beside a rhythm on a line that divides the same beat, the two begin at one place, and what sounds together stands
+  together.
+- A piece with such a tune is drawn no smaller than its semiquavers can be told apart at: a beat's column is 45 pixels
+  at the least, where it may be 36 in any other. So the song opens with about six bars in sight on a laptop, and one on
+  a phone.
+- To a reader each beat is said note by note: "Melody: G (held on), G, E".
+
+**What it does not do yet, and says so**
+- **No page writes such a tune.** The example has one, and so has a piece saved from it. Notation's Create writes whole
+  beats, as before.
+- **No cards show one.** The bells, the hand signs, the syllables and the note cards have one note to a card. Its part
+  is offered the stave and nothing else, and a piece that asks for cards is told "has beats of several notes, which no
+  cards here can show. The stave can."
+- **Quarters of a beat, and no triplets.** A triplet can be written on a line, and not yet on the stave.
+- **A piece with one is of a new kind** (3, where a rhythm on a line made it 2). A version of the app from before this
+  says that a newer one saved it, and opens nothing of it. Every other piece is saved as it was, for older versions to
+  open.
+- **A saved board cannot hold one.** The music of a board is what it was, and a board that claimed one would be refused.
+
+**What is not in the song:** its words. No lane takes a board of words yet.
+
+**Where the song is from.** It is an old one, sung as a traditional song; a recording of 1929 credits it to its pianist,
+who died in 1955. The notes of the melody and the names of the chords were written out by hand from the music the owner
+gave for it. Nothing else of that music is here, nor any recording, words or symbol set. Whether this writing-out of the
+melody may be published is unverified, as the record of the pictures has it for those.
+
+**The piece the tests are run on is still theirs, and is no longer in the built page.** The test hook puts it under the
+Example tile (`fixture`), so each test of that press is still a test of that press. A built page has no hook, and so no
+such piece.
+
+**What it costs.** 12 KB more of script on the Ensemble page (275,837 to 288,353 bytes on `main`'s tree), which is the
+drawing. The check that no other page's script has come in with it had its limit raised for that, from 280,000 to
+290,000. (The draft that fetches the readers of saved boards when they are needed takes 19 KB off.)
 
 | Test | Was | Now | Why |
 |---|---|---|---|
-| `ensemble.spec.ts` and `rhythm-line.spec.ts`, the `example` helper | pressed the Example tile | calls the hook's `fixture`, then presses the tile | the tile opens the song |
-| `ensemble.spec.ts`, the double press on Example | pressed the tile | the same, after `fixture` | as above |
-| `build.spec.ts`, the Ensemble page | Drum, Tune, Bells, Fruit; "Beat 1 of 8" | Notes, Chords, Claps, Stamps; "Beat 1 of 64"; the song is in the script, and the tests' piece is not | the built page opens the song |
+| `ensemble.spec.ts` and `rhythm-line.spec.ts`, the `example` helper | pressed the Example tile | calls the hook's `fixture`, then presses the tile by its new name | the tile opens the song |
+| `ensemble.spec.ts`, the double press on Example, and the first screen's names | the tile's old name | its new one | as above |
+| `build.spec.ts`, the Ensemble page | Drum, Tune, Bells, Fruit; "Beat 1 of 8" | Melody, Notes, Chords, Claps, Stamps; "Beat 1 of 64"; the song is in the script, and the tests' piece is not | the built page opens the song |
+| `arrangement.test.ts` and `arrangement-file.test.ts` (unit), the kinds of a piece | up to 2 | up to 3 | a tune with beats of several notes |
+| `ensemble.spec.ts`, a piece from a newer app | kind 3 is refused | kind 4 is | 3 is this one's |
 
-New: `test/unit/arrangement-song.test.ts` (17) and six browser tests in `ensemble.spec.ts` ("the example is a song").
+New: `test/unit/stave-broken.test.ts` (42), `test/unit/broken-beats.test.ts` (14), `test/unit/arrangement-song.test.ts`
+(20) and eight browser tests in `ensemble.spec.ts` ("the example is a song").
 
 ## Unreleased — The key is named, and nothing says that do is a pitch; in Pitch's settings do is Movable or Fixed
 

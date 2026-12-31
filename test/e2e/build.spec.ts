@@ -187,7 +187,9 @@ test.describe('production build @build', () => {
         // It reads a saved board and draws lanes: it has no use for the app's own script, a PDF reader or the board maker.
         for (const file of files) expect(file, 'the app\'s code on the Ensemble page').not.toMatch(/resource-creator|pdf|jspdf|jszip|html2canvas|purify|make-board/i);
         const bytes = files.map((f) => fs.statSync(path.join(outDir, f)).size).reduce((a, b) => a + b, 0);
-        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(280_000);
+        // The limit is there to catch the app coming in with it, not to hold the page still: it went up from 280,000 with the
+        // drawing of a beat of several notes, which is 12 KB.
+        expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(290_000);
         // The piece the tests are run on is put under the Example tile by the test hook alone: with the hook gone, so is the piece.
         const script = files.map((f) => fs.readFileSync(path.join(outDir, f), 'utf8')).join('\n');
         expect(script, 'the song is in the page').toContain('Mama don\'t allow');
@@ -199,8 +201,8 @@ test.describe('production build @build', () => {
         page.on('pageerror', (e) => errors.push(String(e)));
         await page.goto(`${ORIGIN}/ensemble/`);
         await expect(page.getByRole('heading', { level: 1, name: 'Ensemble' })).toBeVisible();
-        await page.getByRole('button', { name: 'Example: see a piece of four parts' }).click();
-        await expect(page.locator('.ens-head-name')).toHaveText(['Notes', 'Chords', 'Claps', 'Stamps']);
+        await page.getByRole('button', { name: 'Example: see a song for several groups' }).click();
+        await expect(page.locator('.ens-head-name')).toHaveText(['Melody', 'Notes', 'Chords', 'Claps', 'Stamps']);
         await expect(page.getByLabel('Name of the piece')).toHaveValue('Mama don\'t allow');
         await page.getByRole('button', { name: 'Next beat' }).click();
         await expect(page.locator('#ens-beat')).toHaveText('Beat 1 of 64');
