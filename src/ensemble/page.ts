@@ -345,7 +345,7 @@ const first = tile('rewind', 'Rewind', 'Rewind to the start: before the first be
 const earlier = tile('back', 'Back', 'Back a beat');
 const later = tile('next', 'Next', 'Next beat');
 /** The files that can be made of the piece. */
-const exporting = tile('export', 'Export', 'Export: videos to save', { 'aria-haspopup': 'dialog', 'data-key': 'export' });
+const exporting = tile('export', 'Export', 'Export: videos and PDFs to save', { 'aria-haspopup': 'dialog', 'data-key': 'export' });
 const where = el('p', { class: 'ens-beat', id: 'ens-beat' });
 const tempo = el('input', { type: 'number', min: ARRANGEMENT_LIMITS.tempo.min, max: ARRANGEMENT_LIMITS.tempo.max, step: 1, inputmode: 'numeric', 'data-key': 'tempo' });
 const metre = el('div', { class: 'ens-metre' });
@@ -2426,6 +2426,18 @@ if (import.meta.env.MODE === 'test') {
                 let text = '';
                 for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
                 return { pictures, seconds, wav: btoa(text) };
+            },
+            /**
+             * What a PDF of the piece should be, for a file that was made to be put beside: each of its pages as a PNG, drawn
+             * by what draws the file's own. `of` is the part whose pages they are, or null for the whole piece's. Null with
+             * no piece.
+             */
+            paper: async (of: string | null) => {
+                const arr = piece();
+                if (arr === null) return null;
+                const [{ printerOf }, { sheetsOf }] = await Promise.all([import('./make-paper'), import('./paper')]);
+                const sheets = sheetsOf(arr, of), { canvas: paper, print } = await printerOf(arr, sheets, new AbortController().signal);
+                return sheets.map((sheet) => { print(sheet); return paper.toDataURL('image/png'); });
             },
             /** How wide a beat's column is drawn, and whether that is what fits the piece in the window. */
             zoom: () => ({ column, fitted }),

@@ -4,6 +4,115 @@ Intentional changes to what the app looks like or does are listed here, with the
 tests whose expectations changed with them. Anything not listed is meant to be
 unchanged; Release 0's regression suite checks that.
 
+## Unreleased — Ensemble, stage 4, last part: a piece on paper, as a score and as each group's own page
+
+**Where this comes from:** the owner's brief of 28 December, whose fourth stage this ends. A piece could be made into
+videos, for the class and for each group, and nothing of it could be put on a music stand. The brief asks for each group's
+part and a combined score to print, from the same piece as its videos and with nothing built a second time.
+
+**PDF, one tile more in every row of the Export sheet**
+- Beside all the parts it makes **one file: the score first, and then each part's own page.** Beside a part it makes that
+  part's own page. A piece of one part has no score, which would be the same page.
+- It is last in its row, under the picture that See Song's and Notation's PDFs have. Files are named as the videos are:
+  `Mama don't allow.pdf`, `Mama don't allow - Melody.pdf`.
+- It is made as a video is: a file at a time, in the order they were pressed, with how far it has got and Stop beside it.
+  Once it is saved the sheet says what it is: "7 pages of A4: the score first, and then each part." It is made in the
+  browser, and nothing is sent anywhere.
+
+**What is on the paper**
+- **The page's own lanes,** drawn by what draws them on the page and in a video. So a beat has the number it has there, and
+  what a part waits is counted, a part that starts again says which time it is, and one that has finished stops. A tune is
+  on the stave, a rhythm on its one line with its instrument under it, or a part is on cards: whichever its lane shows.
+  Nothing on paper is lit.
+- **Nothing is asked.** A page is A4: the score's the wide way up, a part's the tall way. A line is whole bars. A piece is
+  set out on as few pages as may be, with no lane lower than 22 mm on a part's page or 15 mm in a score, and is then made
+  as large as those pages have room for. (A score of more than ten parts has lower lanes; the page takes eight.)
+- **A line is the same bars for every group.** Every part's own pages have the same beats on the same line, so "from the
+  third line" is one place for the whole class.
+- **A part's page is headed as its video is:** its picture and its name, large, on its colour. The piece's name and its
+  tempo are beside it, and which page it is where there are several. The score has the piece's name, beside the picture that
+  stands for all the parts.
+- **Which time through a part is stands clear of its cards.** `2nd`, `3rd` and the rest are as large as the bars' names. On
+  the line where one is written the cards stand under it; on every other they are in the middle of their lane. They are
+  one size on all of them.
+- **A part that finishes early has no empty lines.** What is left of the piece is named under its last: `Bar 9` to `Bar 16`,
+  up to the double line that ends the piece.
+- **The song is seven pages:** a score of two, with four bars on a line, and one page for each of its five groups, with two.
+
+| | The song's score | A group's page of the song |
+|---|---|---|
+| A lane is high | 15.2 mm | 22.2 mm (Claps, which finishes half way, 28.5) |
+| A beat is wide | 14.4 mm | 21.0 to 22.4 mm |
+| The bars' names, and the beats' numbers | 7.7 and 9.0 point | 8.1 and 9.4 point |
+
+A shorter piece is larger: one of two bars has lanes of 38 mm in its score, and of 57 mm on a group's page.
+
+**Where a PDF cannot be made, that is said**
+
+| Where | What is said or done |
+|---|---|
+| A part that this version cannot show | Its own PDF and the whole piece's are off, with what the page says of that part. The other parts have theirs |
+| A picture that is on it could not be fetched | "A picture could not be fetched, so no PDF was made. Check the connection and try again." No page is made with a card missing |
+| The browser has nothing to pack a picture with (one from before May 2023) | Each page is a JPEG in the file. No difference can be seen; the file is half as large again |
+| Anything else, the device refusing the file among it | "The PDF could not be made, so nothing was saved. Press Save, load this page again, and try once more." |
+
+A part that is silent, or has a sound that this version has not got, is printed as any other; and so is every part in a
+browser that can make no video.
+
+**The white paper behind a stave has four round corners now,** on the page, in videos and in See Song's three lanes as well
+as in print. The two at its left were square, and those of a rhythm's line beside it round: the stave painted white ground
+of its own over the paper that had been laid for it. It draws on that paper as it is now. The start menu's picture of the
+three lanes is a copy of one of their golden frames, and is copied from the new one.
+
+**A name that is too long is cut between two letters.** Some letters are two units long as a computer counts them, a picture
+of a note (🎵) among them, and a long name with such a picture in it could be cut through the middle of one, which leaves a
+mark for a broken letter. It could be so beside a lane, in a video, in the name of a saved file, and in the name a part is
+given from its board's. Each is cut after a whole letter now, with its accents. On a group's printed page the piece's name,
+where it is one long word, goes on to a second line.
+
+**What it costs.** The page starts with 279,632 bytes of script, 105 fewer than before (the limit is 280,000): two
+pictures that only the sheet shows come with the sheet. What is new comes when Export is pressed, which fetches 12.6 KB
+more than it did. In a built copy of the app the song's seven pages took 1.2 to 1.5 seconds from the press to the file,
+which is 4.0 MB, and Melody's one page about a quarter of a second (0.4 MB). On a processor slowed four times they took
+7.5 and 1.2 seconds at the most, and the page was never without a new drawing for longer than 0.56 of a second.
+
+**Not as tidy as it could be**
+- **Each page is one picture.** Its words cannot be selected or searched, and a screen reader is read the file's title and
+  nothing of its music.
+- **A score of several parts is small print:** at the song's five, a card is 10 mm across. It is for whoever leads; a group
+  has its own page.
+- **A4 alone.** On other paper a printer scales it.
+- **In a score with low lanes the thick line that ends the piece** reaches up to 0.8 mm past the stave's own paper. (It is
+  as thick there as on the lanes round it.) And which time through a part is lies over a short piece of the stave's top
+  line there: no clef, no sharp or flat before the first beat and no note of a whole beat is under it, in any key, but a
+  run of semiquavers in the middle of a line can have the end of its beam there. The song's melody is the only music in
+  the app that has them, and it starts again at the head of a line.
+- **A part's own PDF is not made where the picture for all the parts could not be fetched,** though that is not on it. The
+  same press makes it once the picture comes.
+
+**Tests whose expectations changed**
+
+| Test | Was | Now | Why |
+|---|---|---|---|
+| `ensemble.spec.ts`, the names a reader is given | "Export: videos to save" | "Export: videos and PDFs to save" | what the sheet makes |
+| `ensemble-export.spec.ts`, what each row has, a piece of one part, and a silent part | one file, two and one | a PDF more in each; a silent part's PDF is on | above |
+| `ensemble-export.spec.ts`, a browser that can make no video | every tile off | every video's tile off, and every PDF's on | pages need no encoder |
+| `ensemble-export.spec.ts`, small windows; and what is fetched before Export is pressed | the last tile is in the window; nothing of the videos' | every tile of the last row is; nor anything of the pages' | the new tile, and its code |
+| `arrangement-resources.test.ts` (unit), what a piece offers | one file for all the parts and two for each | two, and three | above |
+| `ensemble-pictures.test.ts` (unit), the pictures of a part alone and of the piece without one | among the page's | among the sheet's, which come with it | the page starts lighter |
+| The three lanes' golden frames, all 46 (`golden.spec.ts` 22, `golden-board-lanes.spec.ts` 24) | the stave's paper is square at its left | it is round at all four corners. Nothing else differs: 44 to 388 dots a frame, in the corners and in the paper's outermost two rows and columns | above |
+| `build.spec.ts`, what the Ensemble page does not start with | scripts by their names: "export-sheet" and "render" | scripts by words in them: the sheet, what writes a PDF, what makes a video | two pages share a script, and the bundler now names it "paper" |
+
+What the videos' tests and the pages' both use has moved to `test/e2e/support/export-sheet.ts`; and `made` there looks at
+the name that the page itself gives a file, since a browser puts an ending on a name that has none.
+
+**New tests.** `test/unit/ensemble-paper.test.ts`, 41: how a piece is set out at every length, in every time and with every
+number of parts, and what is on a sheet. `test/unit/pdf-file.test.ts`, 7: the file, opened by another program.
+`test/e2e/ensemble-paper.spec.ts`, 20 (one also runs in Firefox and WebKit): a PDF made as a teacher makes it, and read
+back. Seven more in `lanes-parts.test.ts`, and one each in `lanes-draw.test.ts`, `stave-page.test.ts`,
+`arrangement-edit.test.ts` and `arrangement-resources.test.ts` (unit); and two in `ensemble-export.spec.ts`.
+`test/README.md` says what each looks at, and what the deliberate faults showed.
+
 ## Unreleased — Ensemble: Play answers at once, on a slow device too; and four faults of the part below, mended
 
 **Where this comes from:** the part below made the example a song of sixteen bars, and said what that cost. The first
@@ -170,7 +279,7 @@ example is a song"), and three on Play pressed again, by the mouse, a finger and
 **Where this comes from:** the owner's brief of 28 December, whose fourth stage this begins. A piece could be built, heard
 and kept, and nothing could be taken from it to a class. The brief asks for a follow-along video of the whole ensemble,
 for each part's own practice in the ensemble's time, for the ensemble with one part's sound left out, and for paper; and
-that none of them has to be built a second time. These are the three videos. Paper is the next draft.
+that none of them has to be built a second time. These are the three videos. Paper is the part above.
 
 **Export**
 - **Export** is a new tile in the bar, after Next, under the picture a video has on the Create pages. It opens a sheet
@@ -254,7 +363,7 @@ card, a piece of 16 bars at 72 a minute (57 seconds of video) took 8 to 10 secon
 - **The lanes' drawing is one, for the page and for a video.** So what only a video draws (a lane's head with its picture,
   the not-heard sign, the dark lines beside the light) comes with the page, as 2,660 bytes of its start.
 - **Two pictures stand in** for ones the owner may want to draw: a video of a part alone, and of the piece without a part.
-- **Paper is not here:** a part's page and the score, as PDF, are the next draft.
+- **Paper is not here:** a part's page and the score, as PDF, are the part above.
 
 **Tests whose expectations changed**
 

@@ -289,9 +289,9 @@
     },
     {
       "path": "src/hub/lanes-frame.png",
-      "sha256": "94d88316ecddc6ad88476bbc4c220640505e5814f1b1af9fd6105f0ad22f0749",
+      "sha256": "22c96289e8d96566ad258fd289f3584d615a79a6ad82eae00f09db604c47c535",
       "creator": "made by the tests (Chromium, driven by Playwright) from the app's own drawing code",
-      "date": "2026-12-23",
+      "date": "2026-12-31",
       "method": "a copy, byte for byte, of a golden frame of the lanes, test/e2e/__goldens__/golden.spec.ts/lanes/360-lanes-beat1.png: the brief's tune written in Notation's Create, drawn in the three lanes in the middle of its second beat, 640 x 360 px. It carries no metadata. A test (test/e2e/hub.spec.ts) fails when the two files differ, so the start menu shows the lanes as the app draws them",
       "licence": "owner to state",
       "copyright": "unverified",

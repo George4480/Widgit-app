@@ -1,6 +1,7 @@
-// The files made of a piece, by Export on the Ensemble page (src/ensemble/export-sheet.ts is the sheet;
+// The videos made of a piece, by Export on the Ensemble page (src/ensemble/export-sheet.ts is the sheet;
 // src/teach/arrangement-resources.ts says which files a piece has; src/ensemble/make-video.ts makes one, of the pictures
-// that src/ensemble/film.ts draws and the piece's own sound).
+// that src/ensemble/film.ts draws and the piece's own sound), and the sheet itself. The pages it prints are in
+// ensemble-paper.spec.ts.
 //
 // A file is made here as a teacher makes it, with a press, and then read back: how large its picture is, how many frames
 // it has, which beat each frame shows, and where its sound lies against the sound it was made from. What a frame should
@@ -11,6 +12,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { analyseVideo, containerOf, expectedKind, frameCount, SOURCE_LAG_MAX, SOURCE_MIN_CORR, trackCounts, type VideoAnalysis } from './support/exports';
+import { change, close, downloads, example, exportTile, foot, heads, made, makerHeld, offer, openSheet, partId, PAUSE, row, sheet, stop } from './support/export-sheet';
 import { expect, test } from './support/test';
 
 type Hear = { only: string } | { without: string } | null;
@@ -29,54 +31,19 @@ const beatOf = (frame: number): number => Math.min(Math.ceil((frame + 0.5) / PER
  * in Chromium: 38 to 45 against its own and 18 to 21 against the other, so 19 to 25 between them.
  */
 const NEARER = 10;
-/** Longer than a browser takes two presses in one place for a pair (half a second): the next press is one of its own. */
-const PAUSE = 700;
 /** The last frame that shows the beat before `beat`, and the first that shows `beat`. */
 const turnTo = (beat: number): [number, number] => {
     const first = Math.ceil((beat + COUNT_IN) * PER_BEAT - 0.5 + 1e-9);
     return [first - 1, first];
 };
 
-const heads = (page: Page) => page.locator('.ens-head');
 const told = (page: Page) => page.locator('.ens-told:visible');
-const exportTile = (page: Page) => page.getByRole('button', { name: 'Export: videos to save' });
-const sheet = (page: Page) => page.getByRole('dialog', { name: 'Export' });
-const row = (page: Page, whose: string) => sheet(page).getByRole('group', { name: whose, exact: true });
-const offer = (page: Page, whose: string, word: 'Video' | 'Alone' | 'Without') => row(page, whose).getByRole('button', { name: new RegExp(`^${word}: `) });
 
-/** The Ensemble page with the example piece of four parts on it. */
-async function example(page: Page): Promise<void> {
-    await page.goto('/ensemble/');
-    await page.waitForFunction(() => !!(window as any).__seesongTest?.ensemble);
-    await page.evaluate(() => (window as any).__seesongTest.ensemble.fixture?.());
-    await page.getByRole('button', { name: /^Example/ }).click();
-    await expect(heads(page)).toHaveCount(4);
-}
-async function openSheet(page: Page): Promise<void> {
-    await exportTile(page).click();
-    await expect(sheet(page)).toBeVisible();
-}
-/**
- * What writes a video's file does not come until it is let go, so that what is pressed meanwhile waits behind the first
- * however quick the machine is. (With the sheet open it is the one script still to come.)
- */
-async function makerHeld(page: Page): Promise<() => void> {
-    let letGo!: () => void;
-    const held = new Promise<void>((resolve) => { letGo = resolve; });
-    await page.route('**/assets/*.js', async (route) => { await held; await route.continue(); });
-    return letGo;
-}
-/** Press a file's tile, and take the file the device is given. */
-async function made(page: Page, whose: string, word: 'Video' | 'Alone' | 'Without'): Promise<{ name: string; bytes: Buffer }> {
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), offer(page, whose, word).click()]);
-    return { name: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
-}
 /** What a video of the piece on the page should show at each of `beats`, and the sound it should be made from. */
 async function wanted(page: Page, hear: Hear, beats: readonly number[]): Promise<{ pictures: string[]; seconds: number; wav: Buffer }> {
     const { pictures, seconds, wav } = await page.evaluate(({ hear, beats }) => (window as any).__seesongTest.ensemble.film(hear, beats), { hear, beats });
     return { pictures, seconds, wav: Buffer.from(wav, 'base64') };
 }
-const partId = (page: Page, name: string): Promise<string> => page.evaluate((n) => (window as any).__seesongTest.ensemble.piece().parts.find((p: { name: string }) => p.name === n).id, name);
 
 /** How loud a WAV file of one channel and 16 bits is in each tenth of a second, as the analysis says it of a video's sound. */
 function envelopeOf(wav: Buffer, rate = 44100): number[] {
@@ -232,18 +199,9 @@ test.describe('Export in every browser @ensemble-export', () => {
 test.describe('the Export sheet @ensemble-export', () => {
     test.beforeEach(({ context }) => { context.setDefaultTimeout(30_000); });
 
-    const close = (page: Page) => sheet(page).getByRole('button', { name: 'Close', exact: true });
-    const stop = (page: Page) => sheet(page).getByRole('button', { name: 'Stop: make no more' });
-    const foot = (page: Page) => sheet(page).locator('.ens-told');
     const status = (page: Page) => sheet(page).getByRole('status');
     const tilesOf = (page: Page, whose: string) => row(page, whose).getByRole('button').evaluateAll((all) => all.map((b) => `${b.querySelector('.ens-word')!.textContent} | ${b.getAttribute('aria-label')} | ${(b as HTMLElement).dataset.file}`));
     const playing = (page: Page): Promise<boolean> => page.evaluate(() => (window as any).__seesongTest.ensemble.playing().playing);
-    /** The names of the files the device is given, in the order they come. */
-    function downloads(page: Page): string[] {
-        const names: string[] = [];
-        page.on('download', (d) => names.push(d.suggestedFilename()));
-        return names;
-    }
     /**
      * The browser takes the sound of the next file and gives nothing back until it is let go, as a slow one may for seconds.
      * The renderer waits for it there, and sees nothing of a stop meanwhile. The file after that one is made as ever.
@@ -258,12 +216,6 @@ test.describe('the Export sheet @ensemble-export', () => {
         });
         return { taken: () => page.waitForFunction(() => !!(window as any).__letGo), letGo: () => page.evaluate(() => (window as any).__letGo()) };
     }
-    /** Put the piece on the page changed: a piece that no press here makes in one step. */
-    const change = (page: Page, how: string): Promise<void> => page.evaluate((body) => {
-        const hook = (window as any).__seesongTest.ensemble, arr = hook.piece();
-        // eslint-disable-next-line @typescript-eslint/no-implied-eval
-        hook.put(new Function('arr', body)(arr));
-    }, how);
 
     test('it opens over the page with a row for all the parts and a row for each, and each tile says what its file is', async ({ page }) => {
         await example(page);
@@ -272,11 +224,15 @@ test.describe('the Export sheet @ensemble-export', () => {
         await expect(sheet(page)).toBeVisible();
         await expect(sheet(page).getByRole('heading', { name: 'Export', exact: true })).toBeFocused();
         expect(await sheet(page).getByRole('group').evaluateAll((all) => all.map((g) => g.getAttribute('aria-label')))).toEqual(['All the parts', 'Drum', 'Tune', 'Bells', 'Fruit']);
-        expect(await tilesOf(page, 'All the parts')).toEqual(['Video | Video: the whole piece, with all the parts | Example piece']);
+        expect(await tilesOf(page, 'All the parts')).toEqual([
+            'Video | Video: the whole piece, with all the parts | Example piece',
+            'PDF | PDF: the score and each part, to print | Example piece.pdf',
+        ]);
         for (const name of ['Drum', 'Tune', 'Bells', 'Fruit']) {
             expect(await tilesOf(page, name)).toEqual([
                 `Alone | Alone: a video of "${name}" by itself, in time with the piece | Example piece - ${name} alone`,
                 `Without | Without: a video of the whole piece, without the sound of "${name}" | Example piece - without ${name}`,
+                `PDF | PDF: "${name}", to print | Example piece - ${name}.pdf`,
             ]);
         }
         // Nothing is being made, so nothing is said of that, and no tile is off.
@@ -306,13 +262,13 @@ test.describe('the Export sheet @ensemble-export', () => {
         expect(await playing(page)).toBe(false);
     });
 
-    test('a piece of one part has one row, that part\'s, and one file', async ({ page }) => {
+    test('a piece of one part has one row, that part\'s: a video, and pages to print', async ({ page }) => {
         await example(page);
         await change(page, 'return { ...arr, parts: arr.parts.slice(0, 1) };');
         await expect(heads(page)).toHaveCount(1);
         await openSheet(page);
         expect(await sheet(page).getByRole('group').evaluateAll((all) => all.map((g) => g.getAttribute('aria-label')))).toEqual(['Drum']);
-        expect(await tilesOf(page, 'Drum')).toEqual(['Video | Video: the whole piece | Example piece']);
+        expect(await tilesOf(page, 'Drum')).toEqual(['Video | Video: the whole piece | Example piece', 'PDF | PDF: the whole piece, to print | Example piece.pdf']);
     });
 
     test('a file that would hold nothing it is for is off, and a press on it says why and makes nothing', async ({ page }) => {
@@ -325,6 +281,8 @@ test.describe('the Export sheet @ensemble-export', () => {
         await expect(offer(page, 'Drum', 'Alone')).toHaveAttribute('aria-disabled', 'true');
         await expect(offer(page, 'Tune', 'Without')).toHaveAttribute('aria-disabled', 'true');
         await expect(offer(page, 'Tune', 'Alone')).toHaveAttribute('aria-disabled', 'false');
+        // Pages have no sound to be without.
+        for (const whose of ['All the parts', 'Drum', 'Tune']) await expect(offer(page, whose, 'PDF')).toHaveAttribute('aria-disabled', 'false');
         // A tile that is off is still pressed, as a teacher would press it: the browser does not hold it back.
         await offer(page, 'Drum', 'Alone').click({ force: true });
         await expect(foot(page)).toHaveText('"Drum" makes no sound. Choose how loud it is, in its settings.');
@@ -470,7 +428,9 @@ test.describe('the Export sheet @ensemble-export', () => {
         const NO_WAY = 'This browser cannot make a video with sound. Press Save, and open the piece in Chrome or Edge on a computer.';
         await expect(foot(page)).toHaveText(NO_WAY);
         await expect(foot(page)).toHaveClass(/\brefused\b/);
-        await expect(sheet(page).locator('button[data-file][aria-disabled="true"]')).toHaveCount(9);
+        // Every video's tile, and no others: a PDF can be made in any browser (ensemble-paper.spec.ts).
+        expect(await sheet(page).locator('button[data-file]').evaluateAll((all) => all.map((b) => `${b.querySelector('.ens-word')!.textContent} ${b.getAttribute('aria-disabled')}`).sort()))
+            .toEqual([...Array(4).fill('Alone true'), ...Array(5).fill('PDF false'), 'Video true', ...Array(4).fill('Without true')]);
         await offer(page, 'Bells', 'Alone').click({ force: true });
         await expect(status(page)).toHaveText(new RegExp(`^${NO_WAY.replace(/\./g, '\\.')}`));
         await expect(stop(page)).toBeHidden();
@@ -512,7 +472,7 @@ test.describe('the Export sheet @ensemble-export', () => {
     test('nothing of Export is fetched until it is pressed, and what writes a video not until one is asked for', async ({ page }) => {
         const scripts: string[] = [];
         page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname.split('/').pop()!); });
-        const ofExport = (): string[] => scripts.filter((name) => /^(export-sheet|make-video|film|render|mediabunny)[-.]/.test(name));
+        const ofExport = (): string[] => scripts.filter((name) => /^(export-sheet|make-video|film|render|mediabunny|make-paper|paper|pdf-file)[-.]/.test(name));
         await example(page);
         await page.waitForLoadState('networkidle');
         expect(ofExport(), 'before Export is pressed').toEqual([]);
@@ -830,13 +790,24 @@ test.describe('the Export sheet @ensemble-export', () => {
             // The last row is reached, with Close still in the window; and what is being made is named under the rows, with Stop.
             const last = offer(page, 'Fruit 8', 'Without');
             await last.scrollIntoViewIfNeeded();
-            await expect(last).toBeInViewport({ ratio: 1 });
+            for (const word of ['Alone', 'Without', 'PDF'] as const) await expect(offer(page, 'Fruit 8', word)).toBeInViewport({ ratio: 1 });
             await expect(close(page)).toBeInViewport({ ratio: 1 });
             await last.click();
             await expect(stop(page)).toBeInViewport({ ratio: 1 });
             await expect(sheet(page).locator('.ens-export-name')).toHaveText('Example piece - without Fruit 8');
             await stop(page).click();
             await expect(foot(page)).toHaveText('Stopped: "Example piece - without Fruit 8" was not saved.');
+        });
+    }
+    for (const size of [{ width: 360, height: 640 }, { width: 390, height: 780 }]) {
+        test(`on a phone ${size.width} px wide each row is one line, the part's name with its files beside it, and the four parts' sheet has nothing to scroll to`, async ({ page }) => {
+            await page.setViewportSize(size);
+            await example(page);
+            await openSheet(page);
+            const middles = await sheet(page).getByRole('group').evaluateAll((all) => all.map((g) => [...g.children].map((c) => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; })));
+            expect(middles).toHaveLength(5);
+            for (const [who, files] of middles) expect(Math.abs(files - who), 'the name and the files are on one line').toBeLessThan(3);
+            expect(await sheet(page).locator('.ens-export-rows').evaluate((rows) => rows.scrollHeight - rows.clientHeight)).toBeLessThanOrEqual(0);
         });
     }
 });

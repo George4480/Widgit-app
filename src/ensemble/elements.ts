@@ -32,9 +32,11 @@ export function drawing(markup: string): Element {
 }
 /** Words for a screen reader alone. */
 export const quiet = (text: string): HTMLSpanElement => el('span', { class: 'ens-visually-hidden', text });
+/** What is on a tile's card: one of the page's pictures, by its name; an image, by its address; or a drawing of its own. */
+export type Pictured = Picture | { readonly src: string } | Element;
 /** What a tile shows: a picture on a card, and one word under it. */
-export const face = (picture: Picture | { readonly src: string }, ...word: Kid[]): Kid[] => [
-    el('span', { class: 'ens-card' }, typeof picture === 'string' ? drawing(pictureMarkup(picture)) : el('img', { class: 'ens-pic', src: picture.src, alt: '', draggable: 'false' })), ...word,
+export const face = (picture: Pictured, ...word: Kid[]): Kid[] => [
+    el('span', { class: 'ens-card' }, typeof picture === 'string' ? drawing(pictureMarkup(picture)) : picture instanceof Element ? picture : el('img', { class: 'ens-pic', src: picture.src, alt: '', draggable: 'false' })), ...word,
 ];
 /**
  * A tile's whole name, for a reader and under the pointer, where it is more than the word on it. What is under the pointer
@@ -45,7 +47,7 @@ export const wholeName = (word: string, name: string): Record<string, string> =>
  * A picture tile, as the app's other pages have them: a picture on a card, and one word under it. `name` is what it does
  * in full, and has the word in it, so that a teacher who says the word they see reaches it.
  */
-export function tile(picture: Picture | { readonly src: string }, word: string, name: string, attrs: Readonly<Record<string, string | number | boolean>> = {}): HTMLButtonElement {
+export function tile(picture: Pictured, word: string, name: string, attrs: Readonly<Record<string, string | number | boolean>> = {}): HTMLButtonElement {
     const { class: cls, ...rest } = attrs;
     return el('button', { type: 'button', class: `ens-tile${cls ? ` ${cls}` : ''}`, ...wholeName(word, name), ...rest }, ...face(picture, el('span', { class: 'ens-word', text: word })));
 }

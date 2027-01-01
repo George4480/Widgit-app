@@ -929,6 +929,8 @@ describe('the stave', () => {
             const sheet = calls.slice(0, st.at).reverse().find((c) => c.name === 'fill' && c.state.fillStyle === '#ffffff')!;
             expect(sheet.path[0].op).toBe('roundRect');
             expectRects([rectOf(sheet.path[0].args)], [paper], `beat ${beat}: the paper`);
+            // On that paper as it is: white ground of the page's own, over it, would fill its round corners.
+            expect(vi.mocked(paintScene).mock.calls[0][2], `beat ${beat}: the paper is laid already`).toBe(true);
             const right = Math.max(...st.scene.staves.map((s) => s.right)), lastTop = Math.max(...st.scene.staves.map((s) => s.top));
             const side = STAVE_PAGE.band.side * STAVE_PAGE.space;
             expect(paper.x).toBeCloseTo(notation.paper!.x, 9);
@@ -2084,6 +2086,16 @@ describe('wrap', () => {
     it('cuts a word wider than the line', () => {
         expect(wrap(tenEach, 'Supercalifragilistic', 70, 2)).toEqual(['Superc…']);
         for (const l of wrap(tenEach, 'Supercalifragilistic expialidocious', 70, 2)) expect(l.length * 10).toBeLessThanOrEqual(70);
+    });
+
+    it('cuts between two letters, and never through one: a note that is a picture is two units long, and an accent may stand after its letter', () => {
+        const note = '\u{1F3B5}', accented = 'e\u0301';
+        for (const width of [60, 70]) {
+            expect(wrap(tenEach, note.repeat(9), width, 1)).toEqual([`${note.repeat(width === 60 ? 2 : 3)}…`]);
+            expect(wrap(tenEach, accented.repeat(9), width, 1)).toEqual([`${accented.repeat(width === 60 ? 2 : 3)}…`]);
+        }
+        // Where there is room for nothing, that is said and no more, whatever the word is made of.
+        for (const word of ['abc', note.repeat(3), '\u0301\u0301\u0301']) expect(wrap(tenEach, word, 5, 1)[0].length).toBeLessThanOrEqual(2);
     });
 });
 

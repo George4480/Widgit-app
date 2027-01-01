@@ -381,6 +381,14 @@ describe('a stave board page: painting it', () => {
         expect(lastIndex(calls, (c) => c.name === 'stroke' && c.state.strokeStyle === BOX_LOOK.beat.stroke)).toBeLessThan(firstInk);
     });
 
+    it('on white paper that is laid already it paints no ground of its own, and all the rest as ever', () => {
+        const scene = staveScene(NEW_TUNE, 0, { next: 3 }), own = recorder(), laid = recorder();
+        paintScene(own.ctx, scene);
+        paintScene(laid.ctx, scene, true);
+        const said = (calls: Call[]) => calls.map((c) => [c.name, c.args, /^fill/.test(c.name) ? c.state.fillStyle : null]);
+        const ground = own.calls.findIndex((c) => c.name === 'fillRect' && c.state.fillStyle === '#ffffff');
+        expect(said(laid.calls)).toEqual(said(own.calls.filter((_, i) => i !== ground)));
+    });
     it('paints no line down the stave of a tune with no bars, and no time signature: no bar line between its boxes and none at a line\'s end, where the tune ends too; its five lines stop where the scene says', () => {
         const key = keyOfTune(NEW_TUNE);
         const layout = freeLayoutOf(key, { beats: 4, lines: 2, right: 600 });

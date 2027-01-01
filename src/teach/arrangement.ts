@@ -31,7 +31,7 @@ import { LEVELS } from '../audio/levels';
 import { SAMPLE_RATE, addHits, peakOf, samplesInto, type Hit, type Voice } from '../audio/synth';
 import { beatsPerLine, type LanesStyle } from '../lanes/layout';
 import {
-    lengthOf, levelsOf, musicAsPlayed, ownBeats, passesOf, placedEvents, placementOf, scheduleOf, stateAt, timedEvents, validateArrangement, versionOf,
+    cutTo, lengthOf, levelsOf, musicAsPlayed, ownBeats, passesOf, placedEvents, placementOf, scheduleOf, stateAt, timedEvents, validateArrangement, versionOf,
     type Arrangement, type Hear, type Part, type PartMusic, type PartState, type Placement, type Representation, type Tonal,
 } from '../music/arrangement';
 import { frequencyOf, isBrokenTune, isKey, midiOf, quarters, type PitchDefinition, type Tune } from '../music/pitch';
@@ -124,7 +124,7 @@ export function partOf(resource: BoardResource, as: { readonly id: string; reado
         : { as: 'cards', set: resource.set };
     const part: Part = {
         id: as.id,
-        name: as.name ?? String(resource.definition.title).trim().slice(0, PART_NAME_MOST).trim(),
+        name: as.name ?? cutTo(String(resource.definition.title).trim(), PART_NAME_MOST),
         music,
         from: {
             set: written ? 'stave' : resource.set, title: resource.definition.title, digest: digestOf(resource),

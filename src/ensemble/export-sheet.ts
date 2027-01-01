@@ -7,13 +7,16 @@
 // What it needs of the page it is given.
 
 import { partHue } from '../lanes/draw';
-import type { Arrangement } from '../music/arrangement';
+import { plural, type Arrangement } from '../music/arrangement';
 import { FastRenderCancelled, savedVideoNote } from '../render';
 import type { Mixer } from '../teach/arrangement';
 import { resourcesOf, type Offer, type Row } from '../teach/arrangement-resources';
 import { drawing, el, handOver, tile } from './elements';
-import { FAILED, NO_WAY, NotMade, formatHere, makeVideo } from './make-video';
-import { pictureMarkup, type Picture } from './pictures';
+import { FILE_PICTURES } from './export-pictures';
+import { makePaper } from './make-paper';
+import { NO_WAY, formatHere, makeVideo } from './make-video';
+import { NotMade, failed, type Making } from './making';
+import { pictureMarkup } from './pictures';
 
 /** What the sheet is given by the page. */
 export interface ExportOf {
@@ -31,7 +34,8 @@ export interface ExportOf {
     readonly closed: () => void;
 }
 
-const PICTURES = { Video: 'video', Alone: 'alone', Without: 'without' } as const satisfies Record<Offer['word'], Picture>;
+/** What a file is called, here and on the device: with its ending, where that is known before it is made. (Which kind of video a browser makes is not.) */
+const nameOf = ({ make, file }: Offer): string => (make.kind === 'paper' ? `${file}.pdf` : file);
 /** How long a file that is made is kept for the device to take, in seconds. A tablet may ask first, and whoever pressed may have turned to a class. */
 const KEPT = 600;
 
@@ -42,8 +46,10 @@ export function openExport({ arr, mixer, pictureOf, secondPress, from, closed }:
     const waiting: Offer[] = [];
     let making: { readonly offer: Offer; readonly stop: AbortController } | null = null;
     const saved = new Set<Offer>();
-    /** Why no video can be made here at all, once that is known. */
+    /** Why no video can be made here at all, once that is known. (Pages to print can be, in any browser.) */
     let none: string | null = null;
+    /** Why a file cannot be made: null where it can. */
+    const whyNot = ({ make, why }: Offer): string | null => (make.kind === 'video' ? none ?? why : why);
     /** Whether it has been said what a WebM is, which is said once. */
     let webmSaid = false;
 
@@ -71,17 +77,17 @@ export function openExport({ arr, mixer, pictureOf, secondPress, from, closed }:
         return row;
     }
     function tileOf(offer: Offer): HTMLButtonElement {
-        const button = tile(PICTURES[offer.word], offer.word, offer.name, { 'data-file': offer.file });
+        const button = tile(drawing(FILE_PICTURES[offer.word]), offer.word, offer.name, { 'data-file': nameOf(offer) });
         button.querySelector('.ens-card')!.append(el('span', { class: 'ens-tick' }, drawing(pictureMarkup('saved'))));
         button.addEventListener('click', (e) => {
             if (secondPress(e)) return;
             // What is being made is stopped by Stop, and not by another press on what asked for it.
-            if (making?.offer === offer) { say(`"${offer.file}" is being made.`); return; }
-            const why = none ?? offer.why;
+            if (making?.offer === offer) { say(`"${nameOf(offer)}" is being made.`); return; }
+            const why = whyNot(offer);
             if (why !== null) { tell(why, true); return; }
             const at = waiting.indexOf(offer);
             if (at >= 0) waiting.splice(at, 1); else waiting.push(offer);
-            if (making === null) tell(''); else say(at >= 0 ? `"${offer.file}" is taken out.` : `"${offer.file}" waits its turn.`);
+            if (making === null) tell(''); else say(at >= 0 ? `"${nameOf(offer)}" is taken out.` : `"${nameOf(offer)}" waits its turn.`);
             show();
             void work();
         });
@@ -105,15 +111,15 @@ export function openExport({ arr, mixer, pictureOf, secondPress, from, closed }:
             const now = making?.offer === offer, waits = waiting.includes(offer);
             button.classList.toggle('waiting', now || waits);
             button.classList.toggle('saved', saved.has(offer) && !now && !waits);
-            button.setAttribute('aria-disabled', none !== null || offer.why !== null ? 'true' : 'false');
+            button.setAttribute('aria-disabled', whyNot(offer) !== null ? 'true' : 'false');
             button.setAttribute('aria-description', now ? 'Being made' : waits ? 'Waiting. Pressed again, it is taken out.' : saved.has(offer) ? 'Saved' : '');
         }
         // Stop goes as what it stops does. Had it the focus, that goes to the tile that was pressed for it.
         if (making === null && was && doing.contains(document.activeElement)) tiles.get(was)!.focus();
         doing.hidden = making === null;
         if (making !== null) {
-            name.textContent = making.offer.file;
-            bar.setAttribute('aria-label', `Making "${making.offer.file}"`);
+            name.textContent = nameOf(making.offer);
+            bar.setAttribute('aria-label', `Making "${nameOf(making.offer)}"`);
         }
         foot.hidden = told.hidden && doing.hidden;
     }
@@ -128,27 +134,37 @@ export function openExport({ arr, mixer, pictureOf, secondPress, from, closed }:
             awake.end();
         }
     }
-    /** Make one file, and give it to the device. */
+    /** Make a file, and give it to the device: under what name, and what else there is to be told of it. */
+    async function made({ make, file: as }: Offer, how: Making): Promise<readonly [called: string, note: string]> {
+        if (make.kind === 'paper') {
+            const { file, pages } = await makePaper(arr, make.of, as, how), called = `${as}.pdf`;
+            handOver(file, called, KEPT);
+            return [called, `${plural(pages, 'page')} of A4${make.of === null && arr.parts.length > 1 ? ': the score first, and then each part' : ''}.`];
+        }
+        const { file, kind } = await makeVideo(arr, make.hear, mixer(), how), called = `${as}.${kind}`;
+        handOver(file, called, KEPT);
+        const note = kind === 'webm' && !webmSaid ? savedVideoNote([kind]) : '';
+        webmSaid ||= kind === 'webm';
+        return [called, note];
+    }
+    /** Make one file, and tell what came of it. */
     async function next(offer: Offer): Promise<void> {
-        const stop = new AbortController();
+        const stop = new AbortController(), what = offer.make.kind === 'paper' ? 'PDF' : 'video';
         making = { offer, stop };
         bar.removeAttribute('value');
         show();
-        if (told.hidden) say(`Making "${offer.file}".`);
+        if (told.hidden) say(`Making "${nameOf(offer)}".`);
         try {
-            const { file, kind } = await makeVideo(arr, offer.make.hear, mixer(), { signal: stop.signal, onProgress: (done) => { bar.value = done; } });
-            const called = `${offer.file}.${kind}`;
-            handOver(file, called, KEPT);
+            const [called, note] = await made(offer, { signal: stop.signal, onProgress: (done) => { bar.value = done; } });
             saved.add(offer);
-            tell(`Saved in this device's downloads as "${called}".${kind === 'webm' && !webmSaid ? ` ${savedVideoNote([kind])}` : ''}`);
-            webmSaid ||= kind === 'webm';
+            tell(`Saved in this device's downloads as "${called}". ${note}`.trimEnd());
         } catch (e) {
             // What stopped this one would stop the rest; or whoever stopped it has done with them.
             waiting.length = 0;
-            if (e instanceof FastRenderCancelled) tell(`Stopped: "${offer.file}" was not saved.`);
+            if (e instanceof FastRenderCancelled) tell(`Stopped: "${nameOf(offer)}" was not saved.`);
             else if (e instanceof NotMade) tell(e.message, true);
             // Whatever else went wrong (the device would not take the file, say) is told as well: nothing ends without a word.
-            else { console.warn('[ensemble] a video was not saved:', e); tell(FAILED, true); }
+            else { console.warn(`[ensemble] a ${what} was not saved:`, e); tell(failed(what), true); }
         } finally {
             making = null;
             if (waiting.length === 0) show(offer);
@@ -190,7 +206,8 @@ export function openExport({ arr, mixer, pictureOf, secondPress, from, closed }:
         if (format !== null) return;
         none = NO_WAY;
         show();
-        tell(NO_WAY, true);
+        // What has been told by then (a PDF is saved, say) stays: a video's tile says why it is off when it is pressed.
+        if (told.hidden) tell(NO_WAY, true);
     });
 }
 

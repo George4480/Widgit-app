@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARRANGEMENT_LIMITS, lengthOf, placementOf, validateArrangement, type Arrangement, type Part } from '../../src/music/arrangement';
 import type { BoardResource } from '../../src/project/resources';
-import { laneOf, soundOf } from '../../src/teach/arrangement';
+import { laneOf, partOf, soundOf } from '../../src/teach/arrangement';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
 import {
     NAME_MOST, PIECE_TITLE, TIMES, TITLE_MOST, WHEN_WORDS, addPart, duplicatePart, freeId, freeName, fromWords, kindWords, movePart, nameFor, removePart, renamePart,
@@ -203,6 +203,16 @@ describe('what a part is called', () => {
         expect(nameFor(titled('Year 3 claves'), 'Group B.json')).toBe('Group B');
         // A file whose name says nothing leaves the title to say it.
         expect(nameFor(titled('Year 3 claves'), '.json')).toBe('Year 3 claves');
+    });
+
+    it('a name that is too long is cut between two letters, and never through one: a picture of a note is two units long', () => {
+        const note = '\u{1F3B5}', long = `A${note.repeat(40)}`, cut = `A${note.repeat(29)}`;
+        expect(nameFor(titled(long))).toBe(cut);
+        expect(nameFor(DRUM, `${long}.json`)).toBe(cut);
+        expect(partOf(titled(long), { id: 'p' }).name).toBe(cut);
+        // And where a number has to follow it, the letters make way for that.
+        expect(freeName([{ name: cut }], cut)).toBe(`A${note.repeat(28)} 2`);
+        expect(freeName([{ name: note.repeat(30) }], note.repeat(30))).toBe(`${note.repeat(29)} 2`);
     });
 
     it('the name its file was given, where that is a name of its own', () => {

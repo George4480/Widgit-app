@@ -2853,7 +2853,7 @@ the sheet open: what it shows, and may be making, is the piece as that tab has i
 shut.
 
 **What it is not yet**
-- Paper: each part's page and the score. The next draft.
+- Paper: each part's page and the score. (Made since: "a piece on paper", below.)
 - A video where the browser has no encoder for one. Recording the piece as it plays was weighed and left: as long as the
   piece for each file, and a second way of making a video.
 - A stretch of the piece (rehearsal's loop), a size other than 1280 by 720, or an upright video for a phone.
@@ -2861,7 +2861,7 @@ shut.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
 
-## Ensemble: the sound worked out before it is asked for (31 December 2026; a draft PR)
+## Ensemble: the sound worked out before it is asked for (31 December 2026; PR #151, on `main` since 1 January 2027)
 
 What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 
@@ -2900,3 +2900,59 @@ order of things is tested, in the browser the tests run in. Whether it is enough
 - Nothing is kept of it from one visit to the next: a page opened again makes it again.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
+
+## Ensemble, stage 4, last part: a piece on paper (31 December 2026; PR #152)
+
+What changed is listed in `CHANGELOG.md`. This is why it is as it is.
+
+**The page's own lanes, once more.** A sheet is lines of the page's timeline, one under another: `drawParts` draws them, as
+it draws the page and a video. So paper is the third place where a piece is seen, and not a third way of drawing it. What a
+part does on each beat (waits, plays, rests, starts again, has finished) comes from the piece, as it does on the page. A
+bar moved there is moved on paper, with nothing to bring up to date.
+
+**What a part's page shows is what its lane shows.** A tune on the stave is printed on the stave, a rhythm on its line, and
+a part on cards as cards. A group that has worked from cards all week is not handed a stave because it is on paper. A
+teacher who wants notation for a group sets its lane to it, and has it on the page, on the wall and on the stand at once.
+
+**Nothing is asked.** How many bars to a line, how many lines to a page and which way up are questions about paper, not
+about music, and each has a best answer that can be worked out: the fewest pages on which every lane can still be read, and
+then the largest that those pages have room for. Two sizes say what can be read: 22 mm a lane for a group round one sheet,
+15 mm for whoever follows the score.
+
+**One line, one place.** Each group's page could be set out to suit its own part. They are set out together instead, with
+the same bars on the same line of every page. A teacher who says "from the third line" says one thing to everybody. It
+costs a part that is short or simple nothing but some white paper.
+
+**A finished part stops.** On the page and in a video a lane that is over stays there and dims, since the others go on
+beside it. A page of its own has no others. Lines of nothing would be pages of nothing, so the page says instead which bars
+the piece still has to go, and ends there.
+
+**Not a print of the screen.** A browser can print a page as it stands. It would print the
+part of the lanes that is in the window, in the window's width, with the beat that is lit.
+
+**Pictures of pages.** A sheet is drawn once, at 288 dots to the inch, and put in the file whole. The other way is to write
+letters, lines and notes into the file one by one. That would be sharper on a large print, smaller, and its words could be
+selected. It would also be a second drawing of everything that the lanes draw, kept the same as the first by hand, and the
+first promise above would be gone. The boards' PDFs are pictures of pages for the same reason.
+
+**What a stave stands on.** A group's page may be one stave, large, on white paper with round corners, and two of the four
+were square. The stave had painted white ground of its own since it was drawn by itself, on a page of nothing else. In a
+lane its paper is laid for it first, with the lane's own corners, and the second white covered them. It is told now that
+there is paper there, and draws on it. That is one line of one drawing, so it changed the page, the videos and See Song's
+three lanes with it, and their golden frames were made again.
+
+**A file of its own writing.** The boards' PDFs are made with a library, which is right for them: it cuts and lays out many
+pictures a page. It is 390,982 bytes to fetch first, and it takes a picture apart and packs it again before it puts it in.
+At this size that was a second a page here, and several on a slow tablet. A file that holds nothing but whole pages is a
+short thing to write: `pdf-file.ts` is 58 lines, and the browser does the packing. Its tests open what it writes with
+another program and compare every dot.
+
+**The page goes on answering.** A page of paper is eight million dots. They are packed in strips, and between two strips
+the browser can draw the page and hear Stop.
+
+**What it is not yet**
+- Words that can be selected, or that a screen reader can read. The piece itself, on its page, can be read out; its paper
+  cannot.
+- Other sizes of paper, and a choice of which parts are in the score.
+- Notes for a group to write its own fingering or words in: a line of space under each lane is a thing to ask teachers about
+  before it is built.

@@ -31,7 +31,7 @@
 // Pure: no page, no file. The page reads a file and gives its board's music here.
 
 import {
-    ARRANGEMENT_LIMITS, endsBy, lengthOf, ownBeats, passesOf, placementOf, tonicOf, validateArrangement, versionOf,
+    ARRANGEMENT_LIMITS, cutTo, endsBy, lengthOf, ownBeats, passesOf, placementOf, tonicOf, validateArrangement, versionOf,
     type Arrangement, type Part, type Representation, type WhenShorter,
 } from '../music/arrangement';
 import { KEYS, KEY_RANGE, PITCH_LIMITS, keyName } from '../music/pitch';
@@ -207,8 +207,8 @@ export function nameFor(resource: BoardResource, file?: string): string {
     const title = String(resource.definition.title ?? '').replace(/\s+/g, ' ').trim();
     const given = file === undefined ? '' : fileBase(file);
     const base = plain(given) === NO_TITLE ? '' : given;
-    if (own(base)) return (plain(base) === plain(title) ? title : base).slice(0, NAME_MOST).trim();
-    if (own(title) && plain(base) === '') return title.slice(0, NAME_MOST).trim();
+    if (own(base)) return cutTo(plain(base) === plain(title) ? title : base, NAME_MOST);
+    if (own(title) && plain(base) === '') return cutTo(title, NAME_MOST);
     return kind;
 }
 
@@ -226,7 +226,7 @@ export function freeName(parts: readonly Pick<Part, 'name'>[], name: string): st
     const stem = ours ? numbered[1] : name;
     for (let n = ours ? Number(numbered[2]) + 1 : 2; ; n++) {
         const tail = ` ${n}`;
-        const next = `${stem.slice(0, NAME_MOST - tail.length).trimEnd()}${tail}`;
+        const next = `${cutTo(stem, NAME_MOST - tail.length)}${tail}`;
         if (!taken.has(next.toLowerCase())) return next;
     }
 }

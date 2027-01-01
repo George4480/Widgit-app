@@ -188,11 +188,16 @@ test.describe('production build @build', () => {
         for (const file of files) expect(file, 'the app\'s code on the Ensemble page').not.toMatch(/resource-creator|pdf|jspdf|jszip|html2canvas|purify|make-board/i);
         const bytes = files.map((f) => fs.statSync(path.join(outDir, f)).size).reduce((a, b) => a + b, 0);
         // What reads a saved board, with the project's readers, is fetched once the page stands, and is not among them. Nor is
-        // what makes a video of a piece: the Export sheet, what paints a video's frames one after another and what writes the file.
+        // what makes a file of a piece: the Export sheet, what writes a PDF, and what paints a video's frames one after another
+        // and writes that file.
         expect(bytes, 'bytes of script on the Ensemble page').toBeLessThan(280_000);
-        for (const later of ['export-sheet', 'render']) {
-            expect(files.some((f) => new RegExp(`/${later}-[\\w-]+\\.js$`).test(f)), `"${later}" among what the page starts with`).toBe(false);
-            expect(fs.readdirSync(path.join(outDir, 'assets')).filter((f) => new RegExp(`^${later}-.*\\.js$`).test(f)), `"${later}", a script of its own`).toHaveLength(1);
+        // Each is known by words of its own that the build keeps. A script's name would not do: the bundler gives one that two
+        // pages share the name of any module in it (what paints a video was "render", and with the printed pages is "paper").
+        const scripts = fs.readdirSync(path.join(outDir, 'assets')).filter((f) => f.endsWith('.js'));
+        for (const [what, words] of [['the Export sheet', 'ens-export-who'], ['what writes a PDF of a piece', '%PDF-1.4'], ['what makes a video', 'FastRenderCancelled']]) {
+            const its = scripts.filter((f) => fs.readFileSync(path.join(outDir, 'assets', f), 'utf8').includes(words));
+            expect(its, `${what}, in one script`).toHaveLength(1);
+            expect(files.filter((f) => f.endsWith(`/${its[0]}`)), `${what}, among what the page starts with`).toEqual([]);
         }
         expect(fs.readdirSync(path.join(outDir, 'assets')).filter((f) => /^read-board-.*\.js$/.test(f)), 'the reader of saved boards, a script of its own').toHaveLength(1);
         // The piece the tests are run on is put under the Example tile by the test hook alone: with the hook gone, so is the piece.
