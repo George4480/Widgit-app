@@ -21,13 +21,14 @@
 //   it finished in is filled with rests first, as written music is, and nothing is written after that bar.
 // - `soundOf` and `mixOf` are what is heard: each part on its own sound at its own level, on the piece's one beat. How
 //   long the track runs and how far the piece is brought down to stay under 1 are the whole piece's, whatever is heard
-//   of it: a part is as loud alone, and among all but one, as it is with every part playing.
+//   of it: a part is as loud alone, and among all but one, as it is with every part playing. For a long piece that is a
+//   slow device's work for seconds, so it can be done a step at a time, each different sound worked out once (`mixing`).
 //
 // Pure: no page, no audio context.
 
 import { sha256Bytes, toHex } from '../assets/sha256';
 import { LEVELS } from '../audio/levels';
-import { SAMPLE_RATE, addHits, peakOf, type Hit, type Voice } from '../audio/synth';
+import { SAMPLE_RATE, addHits, peakOf, samplesInto, type Hit, type Voice } from '../audio/synth';
 import { beatsPerLine, type LanesStyle } from '../lanes/layout';
 import {
     lengthOf, levelsOf, musicAsPlayed, ownBeats, passesOf, placedEvents, placementOf, scheduleOf, stateAt, timedEvents, validateArrangement, versionOf,
@@ -443,9 +444,9 @@ export interface Playing {
     /** Where in the piece the sound starts, in beats: 0 is the start of its first beat, and the count-in's beats are below it. Not always a whole beat (playOn). */
     readonly into: number;
     /**
-     * The sound from there to the end of the track: a part of the mix, which is not copied, but where something was
-     * already sounding there and nothing is playing for it to take over from: then a copy, in which that comes in over
-     * a moment (RISE_SECONDS).
+     * The sound from there to the end of the track: a part of the mix itself, to be read and not written on, but where
+     * something was already sounding there and nothing is playing for it to take over from: then a copy, in which that
+     * comes in over a moment (RISE_SECONDS).
      */
     readonly samples: Float64Array;
     /**
@@ -691,6 +692,16 @@ export function partAt(arr: Arrangement, part: Part, beat: number, line: PieceLi
 const RING_OUT_SECONDS = 0.1;
 
 /**
+ * The different sounds a piece is made of: each voice by what it is (an instrument's variants; a pitch on a sound and,
+ * where that sound lasts as long as its note is held, how long that is), and the samples worked out for it. They are kept
+ * for the piece as it is next (mixing): after a change only what is new to it has to be worked out.
+ */
+export interface Sounds {
+    readonly voices: ReadonlyMap<string, readonly Voice[]>;
+    readonly made: ReadonlyMap<Voice, Float64Array>;
+}
+
+/**
  * What a piece is made of in sound, whatever is heard of it: the beat's clicks, each part's own sounds at its full
  * level (null for a part whose sound this version has not got), and how long its track runs.
  *
@@ -698,13 +709,17 @@ const RING_OUT_SECONDS = 0.1;
  * a board. A tune's note sounds at the pitch its own music gives it, in its own key (or from the tonic a teacher has
  * put it on for this piece), for as long as it is held. Every
  * sound is where the piece's one tempo puts it (timedEvents). A sound that is the same sound (an instrument's variant;
- * a pitch held as long, on the same sound) is one voice however many times and in however many parts it is struck, so
- * it is worked out once when the piece is mixed.
+ * a pitch on the same sound, held as long where that is heard) is one voice however many times and in however many parts
+ * it is struck, so it is worked out once when the piece is mixed; and it is the voice `was` has, where that has it.
  */
-function wholeSound(arr: Arrangement): { clicks: Hit[]; parts: Map<string, Hit[] | null>; seconds: number } {
+function wholeSound(arr: Arrangement, was?: Sounds): { clicks: Hit[]; parts: Map<string, Hit[] | null>; seconds: number; voices: Sounds['voices'] } {
     const sched = scheduleOf(arr);
-    const kits = new Map<string, Voice[]>();
-    const notes = new Map<string, Voice>();
+    const voices = new Map<string, readonly Voice[]>();
+    const named = (name: string, make: () => readonly Voice[]): readonly Voice[] => {
+        let own = voices.get(name);
+        if (!own) { own = was?.voices.get(name) ?? make(); voices.set(name, own); }
+        return own;
+    };
     const parts = new Map<string, Hit[] | null>();
     let lastRing = 0;
     for (const part of arr.parts) {
@@ -713,32 +728,32 @@ function wholeSound(arr: Arrangement): { clicks: Hit[]; parts: Map<string, Hit[]
         if (part.music.kind === 'rhythm') {
             const instrument = instrumentFor(part.sound.voice);
             if (!instrument) { parts.set(part.id, null); continue; }
-            let voices = kits.get(instrument.id);
-            if (!voices) { voices = instrument.voices(); kits.set(instrument.id, voices); }
+            const variants = named(instrument.id, () => instrument.voices());
             let n = 0;
-            for (const e of timed) for (const at of e.sounds) hits.push({ at, voice: voices[n++ % voices.length], gain: LEVELS.clap });
+            for (const e of timed) for (const at of e.sounds) hits.push({ at, voice: variants[n++ % variants.length], gain: LEVELS.clap });
         } else {
             const sound = pitchSoundFor(part.sound.voice);
             if (!sound) { parts.set(part.id, null); continue; }
             // Where the tune sounds in this piece: its own music's tonic, unless a teacher has put it somewhere else.
             const played = musicAsPlayed(part).definition as Tune, beatSeconds = 60 / arr.tempo;
-            const strike = (at: number, hz: number, held: number) => {
-                const name = `${sound.id} ${hz} ${held}`;
-                let voice = notes.get(name);
-                if (!voice) { voice = sound.voice(hz, held); notes.set(name, voice); }
+            // How long a note is held is worked out from its beats, and not from when it starts and ends: those are rounded,
+            // and two notes as long as each other would come out apart in the last place, and be two sounds to work out.
+            const strike = (at: number, hz: number, beats: number) => {
+                const held = beats * beatSeconds;
+                const [voice] = named(`${sound.id} ${hz}${sound.sustains ? ` ${held}` : ''}`, () => [sound.voice(hz, held)]);
                 hits.push({ at, voice, gain: LEVELS.bellOverBeat });
             };
             for (const e of timed) {
                 // A broken beat is each of its notes, for as long as that one lasts.
-                if (e.notes) { e.notes.forEach((n, i) => strike(e.sounds[i], frequencyOf(played, n)!, (quarters(n.lasts) / 4) * beatSeconds)); continue; }
+                if (e.notes) { e.notes.forEach((n, i) => strike(e.sounds[i], frequencyOf(played, n)!, quarters(n.lasts) / 4)); continue; }
                 const hz = frequencyOf(played, e);
-                if (hz !== null) strike(e.sounds[0], hz, e.end - e.start);
+                if (hz !== null) strike(e.sounds[0], hz, e.beats);
             }
         }
         for (const h of hits) lastRing = Math.max(lastRing, h.at + h.voice.length + RING_OUT_SECONDS);
         parts.set(part.id, hits);
     }
-    return { clicks: clickHits(sched), parts, seconds: Math.max(tracksSeconds(sched), lastRing) };
+    return { clicks: clickHits(sched), parts, seconds: Math.max(tracksSeconds(sched), lastRing), voices };
 }
 
 const noVoice = (part: Part): PartError => new PartError(`There is no ${part.music.kind === 'rhythm' ? 'instrument' : 'sound'} called "${part.sound.voice.slice(0, 40)}" to play "${part.name}".`);
@@ -812,9 +827,56 @@ export interface Mix {
     readonly carried: (first: number, count: number) => Float64Array;
 }
 
+/** A piece ready to be mixed: for the whole ensemble, for one part alone, for all but one. */
+export interface Mixer {
+    readonly seconds: number;
+    readonly master: number;
+    mix(hear?: Hear): Mix;
+    /** The same mix, a step at a time (mixing). */
+    adding(hear: Hear): Generator<unknown, Mix, void>;
+    /** The sounds it is made of, for the piece as it is next. */
+    readonly sounds: Sounds;
+}
+
+/** How far the making of a mixer has got: the sounds there are so far, and how much of the work is done, from 0 to 1. */
+export interface Mixing {
+    readonly sounds: Sounds;
+    readonly share: number;
+}
+
+/**
+ * How much is done in one step: so many samples of a sound worked out, half a second of it. That takes a computer a few
+ * thousandths of a second, and a slow device a few hundredths.
+ */
+const STEP = 22050;
+/** How many samples are added up in the time that one takes to be worked out. */
+const ADDED_FOR_ONE = 60;
+
+/** Add hits up as `addHits` does, a step at a time. It gives what each step came to, as so many samples worked out. */
+function* addingHits(out: Float64Array, hits: readonly Hit[], made: Map<Voice, Float64Array>): Generator<number, void, void> {
+    let since = 0;
+    for (const hit of hits) {
+        addHits(out, [hit], made);
+        since += made.get(hit.voice)!.length / ADDED_FOR_ONE;
+        if (since >= STEP) { yield since; since = 0; }
+    }
+}
+
+/** What the steps come to, all of them done at once. */
+function atOnce<T>(steps: Generator<unknown, T, void>): T {
+    for (;;) {
+        const step = steps.next();
+        if (step.done) return step.value;
+    }
+}
+
 /**
  * A piece ready to be mixed more than once: for the whole ensemble, for one part alone, for all but one. What does not
  * depend on what is heard is worked out once: every sound of the piece, how long its track runs, and `master`.
+ *
+ * It is made a step at a time. The whole of a long piece takes a slow device seconds, and a page can do the steps one by
+ * one, and answer what is pressed in between (src/ensemble/ahead.ts). What `was`, the sounds of the piece as it was
+ * before a change, has already is not worked out again.
  *
  * A board's levels are chosen so that one tune over the beat stays under 1 (src/audio/levels.ts); several parts at once
  * can pass it. `master` brings the whole piece under the ceiling together, so nothing is clipped and the parts keep
@@ -822,49 +884,65 @@ export interface Mix {
  * or quieter. Where the piece does not pass the ceiling nothing is changed (`master` is 1), and a part heard alone with
  * the beat is its own board's track.
  */
-export function mixerOf(arr: Arrangement): { readonly seconds: number; readonly master: number; mix(hear?: Hear): Mix } {
-    const whole = wholeSound(arr);
+export function* mixing(arr: Arrangement, was?: Sounds): Generator<Mixing, Mixer, void> {
+    const whole = wholeSound(arr, was);
     const frames = Math.round(whole.seconds * SAMPLE_RATE);
+    const every = [...whole.clicks, ...arr.parts.flatMap((part) => whole.parts.get(part.id) ?? [])];
     const made = new Map<Voice, Float64Array>();
+    const sounds: Sounds = { voices: whole.voices, made };
+    const fresh: Voice[] = [];
+    for (const voice of new Set(every.map((hit) => hit.voice))) {
+        const had = was?.made.get(voice);
+        if (had) made.set(voice, had); else fresh.push(voice);
+    }
+    // All there is to do, in samples worked out. What is struck is added up twice: here, and for the mix that is to come.
+    const seconds = (voices: readonly Voice[]): number => voices.reduce((n, voice) => n + voice.length, 0);
+    const all = (seconds(fresh) + (2 * seconds(every.map((hit) => hit.voice))) / ADDED_FOR_ONE) * SAMPLE_RATE;
+    let done = 0;
+    yield { sounds, share: 0 };
+    for (const voice of fresh) {
+        const own = new Float64Array(Math.ceil(voice.length * SAMPLE_RATE));
+        for (let from = 0; from < own.length; from += STEP) {
+            samplesInto(own, voice, from, from + STEP);
+            done += Math.min(STEP, own.length - from);
+            yield { sounds, share: done / all };
+        }
+        made.set(voice, own);
+    }
     // The whole piece as loud as it can be: the beat, and every part this version can play at its full level.
     const full = new Float64Array(frames);
-    addHits(full, whole.clicks, made);
-    for (const part of arr.parts) addHits(full, whole.parts.get(part.id) ?? [], made);
+    for (const more of addingHits(full, every, made)) yield { sounds, share: (done += more) / all };
     const master = roomFor(peakOf(full));
-    return {
-        seconds: whole.seconds,
-        master,
-        mix(hear: Hear = null): Mix {
-            const { clicks, sounds } = heardOf(arr, whole, hear);
-            // Where everything is heard at its full level, that is the piece already added up: the same sounds in the same order.
-            const everything = arr.beat && arr.parts.every((p) => whole.parts.get(p.id)) && [...levelsOf(arr, hear).values()].every((level) => level === 1);
-            const samples = everything ? full.slice() : new Float64Array(frames);
-            if (!everything) {
-                addHits(samples, clicks, made);
-                addHits(samples, sounds, made);
-            }
-            const peak = peakOf(samples) * master;
-            const held = peak > MIX_CEILING * (1 + AT_CEILING) ? MIX_CEILING / peak : 1;
-            const by = master * held;
-            if (by !== 1) for (let i = 0; i < samples.length; i++) samples[i] *= by;
-            const carried = (first: number, count: number): Float64Array => {
-                const out = new Float64Array(count);
-                for (const hits of [clicks, sounds]) {
-                    for (const hit of hits) {
-                        // Each hit is on the sample nearest its time, as it was added (addHits).
-                        const start = Math.round(hit.at * SAMPLE_RATE);
-                        const own = made.get(hit.voice);
-                        if (!own || start >= first || start + own.length <= first) continue;
-                        const gain = hit.gain * by;
-                        for (let i = 0, j = first - start; i < count && j < own.length; i++, j++) out[i] += gain * own[j];
-                    }
+    function* adding(hear: Hear): Generator<unknown, Mix, void> {
+        const { clicks, sounds: heard } = heardOf(arr, whole, hear);
+        const mixed = new Float64Array(frames);
+        yield* addingHits(mixed, [...clicks, ...heard], made);
+        const peak = peakOf(mixed) * master;
+        yield;
+        const held = peak > MIX_CEILING * (1 + AT_CEILING) ? MIX_CEILING / peak : 1;
+        const by = master * held;
+        if (by !== 1) for (let i = 0; i < mixed.length; i++) mixed[i] *= by;
+        const carried = (first: number, count: number): Float64Array => {
+            const out = new Float64Array(count);
+            for (const hits of [clicks, heard]) {
+                for (const hit of hits) {
+                    // Each hit is on the sample nearest its time, as it was added (addHits).
+                    const start = Math.round(hit.at * SAMPLE_RATE);
+                    const own = made.get(hit.voice);
+                    if (!own || start >= first || start + own.length <= first) continue;
+                    const gain = hit.gain * by;
+                    for (let i = 0, j = first - start; i < count && j < own.length; i++, j++) out[i] += gain * own[j];
                 }
-                return out;
-            };
-            return { samples, seconds: whole.seconds, master, held, carried };
-        },
-    };
+            }
+            return out;
+        };
+        return { samples: mixed, seconds: whole.seconds, master, held, carried };
+    }
+    return { seconds: whole.seconds, master, sounds, adding, mix: (hear = null) => atOnce(adding(hear)) };
 }
+
+/** A piece ready to be mixed, all its steps done at once (mixing). */
+export const mixerOf = (arr: Arrangement, was?: Sounds): Mixer => atOnce(mixing(arr, was));
 
 /** The piece as samples, with what is heard chosen (mixerOf, for one mix). */
 export const mixOf = (arr: Arrangement, hear: Hear = null): Mix => mixerOf(arr).mix(hear);

@@ -2179,7 +2179,7 @@ two, so that is what is asked of it: no length of time in which an honest quick 
 
 **What was tested** is in `test/README.md` (`resources.spec.ts`, "an activity opens on its start").
 
-## Words that had a picture already (28 December 2026; a draft PR)
+## Words that had a picture already (28 December 2026; PR #144, on `main` since 30 December)
 
 **Where this comes from.** The owner asked for a list of the pictures still needed. Making it meant going over every
 word on every page and asking whether the app had a picture for the idea already. For thirteen it had. What changed is
@@ -2209,7 +2209,7 @@ foot as well.
 **What was tested** is in `test/README.md` ("Resources: the ready-made activities", "The start menu", and the two Create
 pages' own parts).
 
-## What a second reading found (28 December 2026; a draft PR)
+## What a second reading found (28 December 2026; PR #144, on `main` since 30 December)
 
 **Where this comes from.** The second part of stage 3 went onto `main` while its last commit was still being read by four
 who had not written it. What they found, and what is so now, is listed in `CHANGELOG.md`. This is what was decided in
@@ -2289,7 +2289,7 @@ is heard, and goes on from where the last sound had come to. The practice view d
 
 **What was tested** is in `test/README.md` ("The Ensemble page", "Notation: Practise the pitch" and "Practise the rhythm").
 
-## The grid of a board of cards is chosen on the page (29 December 2026; a draft PR)
+## The grid of a board of cards is chosen on the page (29 December 2026; PR #147, on `main` since 30 December)
 
 **What was asked.** The owner, on 28 December: the grid should not be settled, columns and rows, before you start; you
 should be able to change it. Every board of cards was four across and six down, written once in the code, and the page,
@@ -2361,7 +2361,7 @@ were looked at with grids of 8 by 2, 5 by 4 and 2 by 2.
 
 **What was tested** is in `test/README.md` ("Rhythm: the board maker").
 
-## Do is a scale point, and the key is what is named (29 December 2026; a draft PR)
+## Do is a scale point, and the key is what is named (29 December 2026; PR #147, on `main` since 30 December)
 
 **What was asked.** The owner, 29 December: the app is never to say that do is a pitch, and where the scale begins either
 moves or is fixed. What the app plays had kept to that: no solfa name has a pitch of its own, and a board's key is the
@@ -2416,7 +2416,7 @@ few ways of saying it at first: two readers wrote 71 between them, and it found 
 other's. It finds all of them now. What a reader is told of a board's notes is read for a solfa name, and what is drawn over
 the bells is read as it is drawn.
 
-## The fruit cards: what a card says, and how a card is known (29 December 2026; a draft PR)
+## The fruit cards: what a card says, and how a card is known (29 December 2026; PR #147, on `main` since 30 December)
 
 **What was asked.** The owner, 29 December: the fruit's word off the tile, since it makes it cluttered, and the rhythm
 syllables as a choice.
@@ -2549,7 +2549,7 @@ was so before this work, and is as it was.
 - The names stay under the cards beside the board. They could go from there as well.
 - A part of fruit cards in Ensemble always has its syllables, and one of hand signs its words, however the board was made.
 
-## A rhythm on one line in Ensemble (29 December 2026; a draft PR)
+## A rhythm on one line in Ensemble (29 December 2026; PR #147, on `main` since 30 December)
 
 **What was asked.** The owner, 29 December: the rhythm on one line, as percussion music is written, and the untuned
 percussion instrument that plays it written under it.
@@ -2587,7 +2587,7 @@ it (to 256,988).
 - Whether a board of fruit characters should begin on the line too.
 - Whether the syllables should stand under the notes as well.
 
-## Ensemble's example is a song, and a beat may hold several notes (31 December 2026; a draft PR)
+## Ensemble's example is a song, and a beat may hold several notes (31 December 2026; PR #150, on `main` since 31 December)
 
 **What was asked.** The owner, 30 December: a song a class sings, to be the example that shows what Ensemble is. Then,
 31 December: that the semiquavers are its melody.
@@ -2656,7 +2656,7 @@ hook's `fixture` puts it there. It is not in a built page.
 - Whether the melody may be published as this music has it. The song is old and sung as a traditional one, and this is
   one person's writing-out of it: unverified here.
 
-## Ensemble, stage 3, last part: a part opened where it was made (29 December 2026)
+## Ensemble, stage 3, last part: a part opened where it was made (29 December 2026; PR #150, on `main` since 31 December)
 
 What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 
@@ -2794,7 +2794,7 @@ board sent from a Create page opens Ensemble in a tab of its own, and does not t
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
 
-## Ensemble, stage 4, first part: a piece made into videos (31 December 2026)
+## Ensemble, stage 4, first part: a piece made into videos (31 December 2026; PR #150, on `main` since 31 December)
 
 What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 
@@ -2858,5 +2858,45 @@ shut.
   piece for each file, and a second way of making a video.
 - A stretch of the piece (rehearsal's loop), a size other than 1280 by 720, or an upright video for a phone.
 - Words, and playing along with a track: neither is in a piece yet.
+
+**What was tested** is in `test/README.md` ("The Ensemble page").
+
+## Ensemble: the sound worked out before it is asked for (31 December 2026; a draft PR)
+
+What changed is listed in `CHANGELOG.md`. This is why it is as it is.
+
+**Where it comes from.** The example became a song of sixteen bars, eight times as long as the piece before it. The first
+press of Play worked out the whole of its sound, and the page answered nothing until that was done. The part that brought
+the song in said so, and left it open. It is the first thing a teacher presses, and in front of a class.
+
+**Made before it is asked for, and not only faster.** The work was made a third of what it was, and on a slow tablet that
+is still a wait. But there are seconds between a piece coming on show and its being played, and the page did nothing in
+them. So the sound is made then: in steps of a few thousandths of a second, while the page has nothing else to do, and
+again after each change for what is new. Whatever is pressed meanwhile is answered between two steps.
+
+**The mix stays whole.** The other way was to hand the browser each note as its time comes. It would need no mix and no
+wait. It would also be a second way of making the sound, beside the one a video is made with, and what is heard on the page
+would no longer be what is in the file by its nature, but by two pieces of code agreeing. One mix is one sound.
+
+**Pressed sooner, Play is answered at once.** It says Pause from the press, since the press has been taken and the next one
+takes it back. The tile fills with its own yellow from the left, as a glass does. No number, no turning ring, no words: how
+much is left can be seen from across a room. Words are for whoever cannot see it, and only once it has taken long enough to
+be wondered at. What is heard when it is ready is the piece as it is on show then, and not as it was at the press: a tempo
+changed meanwhile is meant for what is about to be heard.
+
+**One sound is one sound.** A bell is struck and dies away, however long its note is held, and the page had made a bell for
+each length. Each kind of sound says now whether it lasts as long as its note (`sustains`), and only the organ does. So a
+new tempo makes only an organ's notes again.
+
+**Asked for in the press.** A browser may let a page sound only in answer to a press, and the sound now begins a moment
+after one. So the device's audio is asked for in the press itself (`Player.wake`), and used when the mix is there. The
+order of things is tested, in the browser the tests run in. Whether it is enough for Safari has not been tried on a device.
+
+**What it is not yet**
+- A change to a piece that is playing is still made there and then, all of it, while the sound plays on. It is less than
+  it was, since the sounds are kept.
+- The mix of the piece on show is kept in memory from its opening. A piece of five minutes, the longest there is, holds
+  about 100 MB so.
+- Nothing is kept of it from one visit to the next: a page opened again makes it again.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").

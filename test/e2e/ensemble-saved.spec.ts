@@ -683,6 +683,38 @@ test.describe('boards that are still being read @ensemble-saved', () => {
         await expect(heads(page), 'and the board does not come in after all').toHaveCount(0);
     });
 
+    test('a saved piece given to an empty page is read once: read, it is open, with nothing more to wait for; and let go of by Undo before that, it does not open after all', async ({ page }) => {
+        await ensemble(page);
+        await pressExample(page);
+        await expect(heads(page)).toHaveCount(4);
+        const { name, buffer } = await captureDownload(page, () => page.getByRole('button', { name: 'Save the piece as a file' }).click());
+        await fresh(page).click();
+        await expect(heads(page)).toHaveCount(0);
+        // Each time a file is read, that waits here until it is let go.
+        await page.evaluate(() => {
+            const read = File.prototype.text, reads: (() => void)[] = (window as any).reads = [];
+            File.prototype.text = function text() { return new Promise((give) => { reads.push(() => { give(read.call(this)); }); }); };
+        });
+        const reads = () => page.evaluate(() => (window as any).reads.length);
+        const letGo = () => page.evaluate(() => { (window as any).reads.shift()(); });
+        await choose(page, { name, buffer });
+        await expect.poll(reads).toBe(1);
+        await letGo();
+        await expect(heads(page), 'read once, and open').toHaveCount(4);
+        expect(await reads(), 'and not read again').toBe(0);
+
+        await fresh(page).click();
+        await expect(heads(page)).toHaveCount(0);
+        await choose(page, { name, buffer });
+        await expect(told(page)).toContainText(READING);
+        await undo(page).click();
+        await expect(told(page)).toContainText(`"${name}" is not added.`);
+        await letGo();
+        await read(page);
+        await page.waitForTimeout(500);
+        await expect(heads(page), 'and it does not open after all').toHaveCount(0);
+    });
+
     test('Undo, pressed while a board is being read, lets go of that board and takes back nothing else', async ({ page }) => {
         const { notes } = await boards(page);
         const before = await parts(page);

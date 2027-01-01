@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import { findingsOf, lengthOf, placementOf, stateAt, validateArrangement, type Arrangement, type Part } from '../../src/music/arrangement';
 import { pieceFileName, readPiece, writePiece } from '../../src/music/arrangement-file';
-import { lanesOfPiece, mixerOf, partAt, soundOf } from '../../src/teach/arrangement';
-import { SAMPLE_RATE } from '../../src/audio/synth';
+import { lanesOfPiece, mixOf, mixerOf, mixing, partAt, soundOf, type Sounds } from '../../src/teach/arrangement';
+import { SAMPLE_RATE, samplesInto, samplesOf, type Voice } from '../../src/audio/synth';
 import { demoArrangement } from '../../src/teach/arrangement-demo';
 import { LOUDNESS, loudnessOf, placementWords, shownChoices, tonalProposals, tonalSaid } from '../../src/teach/arrangement-edit';
 import { SONG_TEMPO, SONG_TITLE, VERSE_BEATS, songArrangement, songBoards, songMelody, songTune } from '../../src/teach/arrangement-song';
@@ -253,6 +253,85 @@ describe('the song\'s lanes', () => {
         expect(ways(CHORDS)).toEqual(['The stave', 'Syllables', 'Bells', 'Hand signs', 'Written note cards', 'Stave cards']);
         expect(ways(CLAPS)).toEqual(['Notes on a line', 'Syllables', 'Fruit characters']);
         expect(ways(STAMPS)).toEqual(['Notes on a line', 'Syllables', 'Fruit characters']);
+    });
+});
+
+// All of the song's sound worked out at once, in the press of Play, kept a slow device still for seconds. It is worked out a
+// step at a time, before Play (src/ensemble/ahead.ts), and each of its sounds once.
+describe('the song\'s sound, made a step at a time', () => {
+    const WHOLE = mixerOf(SONG);
+    const same = (a: Float64Array, b: Float64Array): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
+    /** What a run of steps gives on the way, and what it comes to. */
+    function through<Y, T>(steps: Generator<Y, T, void>): { way: Y[]; last: T } {
+        const way: Y[] = [];
+        for (;;) {
+            const step = steps.next();
+            if (step.done === true) return { way, last: step.value };
+            way.push(step.value);
+        }
+    }
+
+    it('a sound that is struck again is the same sound, however long its note is; but the organ\'s, which has one for each length', () => {
+        const sounds = (part: Part): number => new Set(soundOf(SONG, { only: part.id }).sounds.map((h) => h.voice)).size;
+        // The melody's eight pitches; sol for two beats and for one, and do, re and mi; three bells; four claps that take turns; the drum.
+        expect([MELODY, NOTES, CHORDS, CLAPS, STAMPS].map(sounds)).toEqual([8, 5, 3, 4, 1]);
+        expect(WHOLE.sounds.made.size, 'with the beat\'s two clicks').toBe(23);
+    });
+
+    it('it is, to the last bit, what it is made at once; how much is done only grows; and no step is a great part of it', () => {
+        const { way, last } = through(mixing(SONG)), mix = through(last.adding(null)), shares = way.map((step) => step.share);
+        expect(same(mix.last.samples, mixOf(SONG).samples)).toBe(true);
+        expect([last.master, last.seconds]).toEqual([WHOLE.master, WHOLE.seconds]);
+        expect(shares[0]).toBe(0);
+        const more = shares.slice(1).map((share, i) => share - shares[i]);
+        expect(Math.min(...more)).toBeGreaterThan(0);
+        expect(Math.max(...more)).toBeLessThan(0.05);
+        // What is left by then is the mix of what is heard.
+        expect(1 - shares.at(-1)!).toBeGreaterThan(0.02);
+        expect(1 - shares.at(-1)!).toBeLessThan(0.2);
+        expect(mix.way.length, 'and that is in steps too').toBeGreaterThan(3);
+    });
+
+    it('after a change only the sounds that are new to it are worked out, and it is what it would be made anew', () => {
+        const changed = (arr: Arrangement): number => {
+            const next = mixerOf(arr, WHOLE.sounds);
+            expect(same(next.mix().samples, mixOf(arr).samples)).toBe(true);
+            expect(next.sounds.made.size, 'and no sound is kept that it has not').toBe(mixerOf(arr).sounds.made.size);
+            return [...next.sounds.made].filter(([voice, own]) => WHOLE.sounds.made.get(voice) !== own).length;
+        };
+        expect(changed({ ...SONG, title: 'The same song' })).toBe(0);
+        expect(changed({ ...SONG, parts: SONG.parts.map((p) => (p === MELODY ? { ...p, sound: { ...p.sound, volume: LOUDNESS[2].volume } } : p)) })).toBe(0);
+        expect(changed({ ...SONG, parts: SONG.parts.filter((p) => p !== MELODY) })).toBe(0);
+        expect(changed({ ...SONG, tempo: 90 }), 'the organ holds its notes for less time').toBe(5);
+    });
+
+    it('a change before all of them are there has those that are', () => {
+        const steps = mixing(SONG);
+        let sounds: Sounds = steps.next().value.sounds;
+        for (let i = 0; i < 12; i++) sounds = steps.next().value.sounds;
+        const had = new Map(sounds.made);
+        expect([had.size > 0, had.size < 23]).toEqual([true, true]);
+        const next = mixerOf({ ...SONG, title: 'The same song' }, sounds);
+        expect([...had].every(([voice, own]) => next.sounds.made.get(voice) === own)).toBe(true);
+        expect(same(next.mix().samples, WHOLE.mix().samples)).toBe(true);
+    });
+
+    it('no sound is there to be had before the whole of it is: a change just then would keep what there was, with silence after it', () => {
+        // (Looked at as each step is done, and copied: what is there once all of them are would always be whole.)
+        const first = new Map<Voice, Float64Array>(), steps = mixing(SONG);
+        for (let step = steps.next(); step.done !== true; step = steps.next()) {
+            for (const [voice, own] of step.value.sounds.made) if (!first.has(voice)) first.set(voice, own.slice());
+        }
+        expect(first.size).toBe(23);
+        for (const [voice, own] of first) expect(same(own, WHOLE.sounds.made.get(voice) ?? samplesOf(voice))).toBe(true);
+    });
+
+    it('a sound worked out in several goes is the sound worked out in one', () => {
+        for (const [voice, own] of WHOLE.sounds.made) {
+            const out = new Float64Array(own.length), most = 10_007;
+            for (let from = 0; from < out.length; from += most) samplesInto(out, voice, from, from + most);
+            expect([same(out, own), same(samplesOf(voice), own)]).toEqual([true, true]);
+        }
     });
 });
 

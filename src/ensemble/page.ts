@@ -31,11 +31,12 @@
 // to be safe, nothing made here remembers the piece: every control knows only which part it is for, by the part's id,
 // and asks for the piece as it is when it is used (live).
 //
-// The piece is heard as it will be in its video: mixed whole (src/teach/arrangement.ts, mixerOf) and played from the
+// The piece is heard as it will be in its video: mixed whole (src/teach/arrangement.ts, mixing) and played from the
 // beat on show, so nothing is struck again as one beat gives way to the next, and the lanes follow the sound beat by
-// beat. What is heard of it is a choice for this sitting and not a part of the piece: every part, one part alone, or
-// the others without it, while every lane goes on showing what its group plays. A change made while the piece plays is
-// heard from the beat it had reached.
+// beat. That takes a slow device seconds, so it is done before Play is pressed, as soon as the piece is on show and again
+// after a change (ahead.ts). What is heard of it is a choice for this sitting and not a part of the piece: every part, one
+// part alone, or the others without it, while every lane goes on showing what its group plays. A change made while the
+// piece plays is heard from the beat it had reached.
 //
 // It is a teacher's page and not a mixing desk (docs/cohesion.md): what a part sounds like is a few words to choose
 // from, what is seldom changed is put away until it is asked for, and what the piece can hold grows underneath, in
@@ -69,7 +70,7 @@ import { ARRANGEMENT_LIMITS, ArrangementError, countedAs, findingsOf, hasBrokenB
 import { keyName } from '../music/pitch';
 import { SECTION_PICTURES } from '../hub/section-pictures';
 import { CARD_FILES } from '../workspace/card-art';
-import { PartError, boardOf, lanesOfPiece, madeIn, mixerOf, partAt, playFrom, playOn, type Mix, type PartLane, type Playing } from '../teach/arrangement';
+import { PartError, boardOf, lanesOfPiece, madeIn, partAt, playFrom, playOn, type Mix, type PartLane, type Playing } from '../teach/arrangement';
 import { demoArrangement } from '../teach/arrangement-demo';
 import { SONG_TITLE, songArrangement } from '../teach/arrangement-song';
 import { SENT_KEY, readSent } from '../teach/board-sent';
@@ -81,6 +82,7 @@ import {
 } from '../teach/arrangement-edit';
 import { OPEN_KEY, bringBack, cameBack, openedPart, partChanged, readOpen, writeOpen, type PartOpen } from '../teach/part-open';
 import { PART_HASH, SECTION_NAMES, createOf, type Section } from '../teach/place';
+import { Ahead } from './ahead';
 import { cardsOfPiece, frameOf, headPictureOf } from './frame';
 import { drawing, el, face, fetched, handOver, LOOK, quiet, tile, wholeName, type Kid } from './elements';
 import { pictureMarkup, type Picture } from './pictures';
@@ -136,10 +138,16 @@ let hear: Hear = null;
 /** Whether the piece is playing; and, while it is being counted in, which count it is on. */
 let playing = false;
 let counting: { readonly count: number; readonly of: number } | null = null;
+/** Whether it is only about to be: Play has been pressed, and its sound is not worked out yet (begin). */
+let coming = false;
 const player = new Player();
-/** The piece's sound, worked out once for the arrangement it is of: for Play, and for the files made of it. */
-let mixer: { readonly of: Arrangement; readonly make: ReturnType<typeof mixerOf> } | null = null;
-const mixerFor = (arr: Arrangement): ReturnType<typeof mixerOf> => (mixer?.of === arr ? mixer : (mixer = { of: arr, make: mixerOf(arr) })).make;
+/** The piece's sound, worked out before it is asked for (ahead.ts): for Play, and for the files made of it. */
+const ahead = new Ahead({
+    // (Not every browser says when a page is idle: in one that does not, a moment is left between one turn and the next.)
+    idle: (run) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1000 }); else setTimeout(run, 20); },
+    soon: (run) => { setTimeout(run); },
+    now: () => performance.now(),
+});
 /**
  * What was last given to be heard, and the tempo it was at: a change made while it plays carries on from where its
  * sound has got to (carryOn). Test builds look at it too.
@@ -1217,8 +1225,12 @@ const beatWords = (arr: Arrangement): string => [`${beatLabel(arr)}.`, ...arr.pa
 
 /** Whether Play was last shown as Pause. */
 let shownPlaying = false;
-/** Play, or Pause while the piece plays: its picture and its word are changed when that changes, and not on every beat. */
+/**
+ * Play, or Pause while the piece plays: its picture and its word are changed when that changes, and not on every beat.
+ * While the sound is on its way it is shown filling (begin).
+ */
 function showPlay(): void {
+    play.classList.toggle('coming', coming);
     if (shownPlaying === playing) return;
     shownPlaying = playing;
     const word = playing ? 'Pause' : 'Play';
@@ -1382,6 +1394,7 @@ function follow(arr: Arrangement | null): void {
         // A part that was being heard alone, or left out, and is no longer in the piece: every part is heard.
         if (hearingWords(arr) === null) hear = null;
     }
+    ahead.want(arr, hear);
     tellNotKept(pieces.keep());
 }
 
@@ -1539,9 +1552,37 @@ function render(focus?: string): void {
 /** Stop the piece where it is: the beat on show stays, and Play carries on from it. */
 function pause(): void {
     if (!playing) return;
-    playing = false;
+    playing = coming = false;
     counting = null;
+    ahead.forget();
     player.stop();
+}
+
+/**
+ * Play, pressed: the piece is heard from the beat on show. Its sound is mostly there by then (ahead.ts). Where it is not,
+ * a long piece just opened on a slow device, the piece counts as playing from the press all the same. Play says Pause, and
+ * fills as the sound is made; pressed again, the press is taken back; and what is heard is the piece, from the beat, as they
+ * are on show when the sound is ready.
+ */
+function begin(): void {
+    const start = (): void => {
+        coming = false;
+        playNow(beat);
+        const arr = piece();
+        if (playing && arr) say([hearingWords(arr), beat < 0 && arr.countIn > 0 ? `Counting in: ${arr.countIn}.` : 'Playing.'].filter(Boolean).join(' '));
+    };
+    if (ahead.ready) { start(); return; }
+    playing = coming = true;
+    // Asked for in the press itself: some browsers let a page sound only in answer to one.
+    player.wake();
+    play.style.setProperty('--made', '0');
+    const since = performance.now();
+    let slow = false;
+    ahead.whenReady(() => { start(); showPlay(); }, (share) => {
+        play.style.setProperty('--made', String(share));
+        // Whoever cannot see it fill is told, once it has taken long enough to be wondered at.
+        if (!slow && performance.now() - since > SLOW) { slow = true; say('Getting the sound ready...'); }
+    });
 }
 
 /**
@@ -1550,7 +1591,8 @@ function pause(): void {
  * again as one beat gives way to the next: a note held over a beat goes on sounding. The lanes follow what is heard,
  * beat by beat, timed from when the sound really starts (the player allows for the device's delay).
  *
- * The mix is made here and now, of the piece on show: there is no mix on its way from an earlier piece to arrive late.
+ * What is left to be worked out of the mix is worked out here and now, of the piece on show: there is no mix on its way
+ * from an earlier piece to arrive late.
  */
 function playNow(from: number): void {
     sound((arr, mix) => playFrom(arr, mix, from), null);
@@ -1566,7 +1608,7 @@ function sound(planOf: (arr: Arrangement, mix: Mix) => Playing, over: TakeOver |
     if (!arr) return;
     let plan: Playing;
     try {
-        plan = planOf(arr, mixerFor(arr).mix(hear));
+        plan = planOf(arr, ahead.mix(arr, hear));
     } catch (e) {
         // A part whose sound this version has not got cannot be played: said, and nothing plays.
         if (!(e instanceof PartError) && !(e instanceof ArrangementError)) throw e;
@@ -1609,7 +1651,8 @@ function ended(arr: Arrangement): void {
  * After anything that changes what is heard while the piece plays: the piece as it now is carries on from where the
  * sound has got to, part of the way through a beat or not. The beat is not begun again and nothing sounding is struck
  * again: the pulse a class is playing to is unbroken, and a held note goes on (playOn). Where it has got to is kept in
- * beats, so a new tempo is taken up from the same place in the music.
+ * beats, so a new tempo is taken up from the same place in the music. (Before there is a sound there is nothing to carry on
+ * from: the piece as it is once there is one is what is played.)
  *
  * Making the new mix takes time (more for a long piece, or on a slow tablet) and the sound plays on through it. The
  * place to go on from is one the player keeps to on the audio's own clock: what the old sound has played by the time
@@ -1620,6 +1663,7 @@ function carryOn(): void {
     if (!playing) return;
     const arr = piece();
     if (!arr) { pause(); return; }
+    if (coming) return;
     const was = lastPlayed;
     const over = was === null ? null : player.takeOver();
     const at = was === null || over === null ? null : was.plan.into + (over.at * was.tempo) / 60;
@@ -1635,19 +1679,17 @@ let playAnswered = 0;
 play.addEventListener('click', (e) => {
     const arr = piece();
     if (!arr) return;
-    // Making the sound of a long piece can take a slow device seconds, with nothing to see meanwhile. Pressed again in that
-    // time, it was pressed for what it still said, Play: what has only now begun is not paused.
-    if (e.timeStamp < playAnswered) return;
+    // Pressed twice, as a file is opened, it has been asked for once: the second press does not undo the first. And pressed
+    // again before the page could answer the press before, it was pressed for what it still said, Play: what has only now
+    // begun is not paused.
+    if (secondPress(e) || e.timeStamp < playAnswered) return;
     menuFor = null;
     // Held down as the piece came to its end, it says Pause still, and is pressed for that: the piece is not begun again.
     if (shownPlaying && !playing) { render('play'); return; }
     if (playing) {
         pause();
         say(`Paused: ${beatLabel(arr).toLowerCase()}.`);
-    } else {
-        playNow(beat);
-        if (playing) say([hearingWords(arr), beat < 0 && arr.countIn > 0 ? `Counting in: ${arr.countIn}.` : 'Playing.'].filter(Boolean).join(' '));
-    }
+    } else begin();
     render('play');
     playAnswered = performance.now();
 });
@@ -1680,7 +1722,7 @@ async function openExportSheet(): Promise<void> {
     }
     if (told?.text === 'Fetching Export...') { tell(null); showTold(); }
     const { lanes } = lanesOfPiece(arr);
-    sheet.openExport({ arr, mixer: () => mixerFor(arr), pictureOf: (id) => iconOf(lanes.find((lane) => lane.id === id)!), secondPress, from: exporting, closed: catchUp });
+    sheet.openExport({ arr, mixer: () => ahead.mixer(arr), pictureOf: (id) => iconOf(lanes.find((lane) => lane.id === id)!), secondPress, from: exporting, closed: catchUp });
 }
 
 // ---- Changing the piece ----
@@ -1920,7 +1962,7 @@ function show(to: number): void {
     beat = Math.max(-1, Math.min(to, lengthOf(arr) - 1));
     menuFor = null;
     // While the piece plays, it plays on from the beat chosen.
-    if (playing) playNow(beat);
+    if (playing && !coming) playNow(beat);
     render();
     keepInView();
     say(beatWords(arr));
@@ -1971,7 +2013,7 @@ interface Reading {
     readonly files: File[];
     at: number;
     /** The piece they are for, by its id. */
-    into: string;
+    readonly into: string;
     /** What was told as they were given: it is over with once they are read. */
     readonly before: Told | null;
     /** The parts that have been added, by name; what else there is to tell of them; and those whose file did not say its key, with the one they are in here. */
@@ -2048,16 +2090,13 @@ async function readSet(set: Reading): Promise<void> {
         const file = set.files[set.at];
         const full = (): boolean => !away() && (piece()?.parts.length ?? 0) >= PARTS_MOST;
         const noRoom = `"${file.name}" was not added: this page takes up to ${PARTS_MOST} parts in a piece.`;
-        const saved = await isPieceFile(file);
+        const saved = await pieceIn(file);
         if (set.over) return;
         // A saved piece is not a board. With nothing on the page yet, one given on its own is opened, as Open would
         // open it; otherwise it is left alone and what to do with it is said.
-        if (saved) {
+        if (saved !== null) {
             if (set.files.length > 1 || piece() !== null) { set.not.push(`"${file.name}" is a saved piece, not a board. Open it on its own, with Open.`); continue; }
-            await openNow(file);
-            if (set.over) return;
-            // Boards given as it was being opened are for it.
-            set.into = pieces.id;
+            openRead(file.name, saved);
             continue;
         }
         // A piece that is full already takes no board: the file is not read as one.
@@ -2095,41 +2134,47 @@ async function readSet(set: Reading): Promise<void> {
 
 // ---- A piece's own file ----
 
-/** Whether a file is a saved piece: one this page can open, or one that says it is a piece and cannot be opened here. */
-async function isPieceFile(file: File): Promise<boolean> {
-    if (file.size > PIECE_FILE_MOST) return false;
+/** What a file has to say as a saved piece: one this page can open, or one that says it is a piece and cannot be opened here. Null for any other file. */
+async function pieceIn(file: File): Promise<ReturnType<typeof readPiece> | null> {
+    if (file.size > PIECE_FILE_MOST) return null;
     try {
         const read = readPiece(await file.text());
-        return read.ok === true || read.what === 'newer' || read.what === 'damaged';
+        return read.ok === true || read.what === 'newer' || read.what === 'damaged' ? read : null;
     } catch {
-        return false;
+        return null;
     }
 }
 
-/**
- * Open a saved piece in place of the one on show. It is a step like any other: Undo brings back the piece it took the
- * place of. A file that is not a piece this page can show is not opened in part: why is told, and the piece on show is
- * as it was. Anything the file held that was left out is told too.
- */
+/** A file that is not opened, and why. */
+function notOpened(name: string, why: string): void {
+    tell({ where: piece() ? 'file' : 'start', text: `"${name}" was not opened. ${why}`, refused: true });
+    say(told.text);
+    render();
+}
+
+/** Open a file as a saved piece. */
 async function openNow(file: File): Promise<void> {
-    const was = piece();
-    const refuse = (why: string): void => {
-        tell({ where: was ? 'file' : 'start', text: `"${file.name}" was not opened. ${why}`, refused: true });
-        say(told.text);
-        render();
-    };
-    if (file.size > PIECE_FILE_MOST) { refuse('It is too large to be a piece.'); return; }
+    if (file.size > PIECE_FILE_MOST) { notOpened(file.name, 'It is too large to be a piece.'); return; }
     let text: string;
     try {
         text = await file.text();
     } catch {
-        refuse('It could not be read.');
+        notOpened(file.name, 'It could not be read.');
         return;
     }
-    const read = readPiece(text);
-    if (read.ok === false) { refuse(read.what === 'board' ? `${read.why} Add it with "Add".` : read.why); return; }
+    openRead(file.name, readPiece(text));
+}
+
+/**
+ * Open a saved piece, once its file has been read, in place of the one on show. It is a step like any other: Undo brings
+ * back the piece it took the place of. A file that is not a piece this page can show is not opened in part: why is told,
+ * and the piece on show is as it was. Anything the file held that was left out is told too.
+ */
+function openRead(name: string, read: ReturnType<typeof readPiece>): void {
+    const was = piece();
+    if (read.ok === false) { notOpened(name, read.what === 'board' ? `${read.why} Add it with "Add".` : read.why); return; }
     const why = notShown(read.piece);
-    if (why !== null) { refuse(why); return; }
+    if (why !== null) { notOpened(name, why); return; }
     letGoOfPiece();
     // It is another piece from here on, but for the one on show opened again from its own file.
     const again = sameAs(was, read.piece);
@@ -2282,18 +2327,21 @@ window.addEventListener('beforeunload', (e) => {
 /**
  * A piece may be open in two tabs, and be gone on with in one of them. This one, come back to, is loaded again then, to
  * show what is kept now: changed as it is, there would be two pieces of the one (pieces.ts). Not while it plays, nor where
- * something would be lost by it: then it is left as it is, and what becomes of the two is told at the next change. Nor
- * while its Export sheet is open: what that shows, and the file it may be making, are of the piece as this tab has it.
- * It is looked at again as the sheet is shut.
+ * something would be lost by it, what is part-typed in a box among it: then it is left as it is, and what becomes of the
+ * two is told at the next change. Nor while its Export sheet is open: what that shows, and the file it may be making, are
+ * of the piece as this tab has it. It is looked at again as the sheet is shut.
  */
 function catchUp(): void {
-    if (!playing && !exportOpen() && pieces.behind && losing() === null) location.reload();
+    const box = boxOf(document.activeElement);
+    if (!playing && !exportOpen() && pieces.behind && losing() === null && !(box && typedIn(box))) location.reload();
 }
 /** Whether the Export sheet is open over the page. */
 const exportOpen = (): boolean => document.querySelector('dialog.ens-export') !== null;
 /** A moment after the page is come back to: a file chosen in the device's own chooser is given as its window shuts, and is to be taken first. */
 const CAUGHT_UP_AFTER = 400;
-const catchUpSoon = (): void => { setTimeout(catchUp, CAUGHT_UP_AFTER); };
+let soon = 0;
+/** Once, after the last: the browser says twice that a page is come back to (in sight, and with the focus), and one that asks twice to be loaded is sent for twice. */
+const catchUpSoon = (): void => { clearTimeout(soon); soon = window.setTimeout(catchUp, CAUGHT_UP_AFTER); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') catchUpSoon(); });
 window.addEventListener('focus', catchUpSoon);
 // Come back to with the browser's own Back, the page may be just as it was left, and not loaded again. Leaving it is then
@@ -2327,6 +2375,8 @@ if (import.meta.env.MODE === 'test') {
             },
             /** Whether the piece is playing, and which count of its count-in it is on. */
             playing: () => ({ playing, counting }),
+            /** Whether the sound of the piece on show is worked out, so that Play has it at once; and whether Play is waiting for it. */
+            sound: () => ({ ready: ahead.ready, coming }),
             /** What is heard when the piece plays: every part (null), one alone, or all but one. */
             hear: () => hear,
             /**
@@ -2371,7 +2421,7 @@ if (import.meta.env.MODE === 'test') {
                 const [{ painterOf }, { encodeWav }, { SAMPLE_RATE, clamp }] = await Promise.all([import('./make-video'), import('../audio/wav.mjs'), import('../exercises/sound')]);
                 const { canvas: film, paint } = await painterOf(arr, heard, new AbortController().signal);
                 const pictures = beats.map((b) => { paint(b); return film.toDataURL('image/png'); });
-                const { samples, seconds } = mixerFor(arr).mix(heard);
+                const { samples, seconds } = ahead.mixer(arr).mix(heard);
                 const bytes = encodeWav(clamp(samples), SAMPLE_RATE);
                 let text = '';
                 for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

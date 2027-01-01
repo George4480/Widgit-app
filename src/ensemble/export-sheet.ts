@@ -9,7 +9,7 @@
 import { partHue } from '../lanes/draw';
 import type { Arrangement } from '../music/arrangement';
 import { FastRenderCancelled, savedVideoNote } from '../render';
-import type { mixerOf } from '../teach/arrangement';
+import type { Mixer } from '../teach/arrangement';
 import { resourcesOf, type Offer, type Row } from '../teach/arrangement-resources';
 import { drawing, el, handOver, tile } from './elements';
 import { FAILED, NO_WAY, NotMade, formatHere, makeVideo } from './make-video';
@@ -20,7 +20,7 @@ export interface ExportOf {
     /** The piece, as it stood when Export was pressed. */
     readonly arr: Arrangement;
     /** Its sound: the one Play has, so that it is worked out once. */
-    readonly mixer: () => ReturnType<typeof mixerOf>;
+    readonly mixer: () => Mixer;
     /** A part's picture, as it is at the head of its lane. */
     readonly pictureOf: (part: string) => Element;
     /** Whether a press is the second of a double one, which was meant as one. */

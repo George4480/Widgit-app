@@ -10,7 +10,7 @@ import { cardPicture, lanePicture, loadLanePictures } from '../lanes/pictures';
 import type { Picture } from '../lanes/draw';
 import { beatOfFrame, type Arrangement, type Hear } from '../music/arrangement';
 import { FastRenderCancelled, hasWebCodecs, pickExportFormat, renderFast, type ExportFormat, type VideoFileKind } from '../render';
-import type { mixerOf } from '../teach/arrangement';
+import type { Mixer } from '../teach/arrangement';
 import { LOOK, fetched } from './elements';
 import { FILM, cardsOfFilm, drawFilm } from './film';
 import { drawingAsImage } from './pictures';
@@ -86,7 +86,7 @@ export interface Making {
  * NotMade where it cannot be made, and FastRenderCancelled where it was stopped: it ends in no other way, so whoever asked
  * is always told something.
  */
-export async function makeVideo(arr: Arrangement, hear: Hear, mixer: ReturnType<typeof mixerOf>, making: Making): Promise<{ readonly file: Blob; readonly kind: VideoFileKind }> {
+export async function makeVideo(arr: Arrangement, hear: Hear, mixer: Mixer, making: Making): Promise<{ readonly file: Blob; readonly kind: VideoFileKind }> {
     try {
         return await videoOf(arr, hear, mixer, making);
     } catch (e) {
@@ -97,7 +97,7 @@ export async function makeVideo(arr: Arrangement, hear: Hear, mixer: ReturnType<
     }
 }
 
-async function videoOf(arr: Arrangement, hear: Hear, mixer: ReturnType<typeof mixerOf>, { signal, onProgress }: Making): Promise<{ readonly file: Blob; readonly kind: VideoFileKind }> {
+async function videoOf(arr: Arrangement, hear: Hear, mixer: Mixer, { signal, onProgress }: Making): Promise<{ readonly file: Blob; readonly kind: VideoFileKind }> {
     const as = await unlessStopped(signal, formatHere());
     if (!as) throw new NotMade(NO_WAY);
     // The renderer fetches what writes the file when it first makes one. It is fetched here before it, so that a connection

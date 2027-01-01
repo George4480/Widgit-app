@@ -48,6 +48,18 @@ export class Player {
     heardFrom: number | null = null;
 
     /**
+     * Ask the device for its audio now, for a sound that is still being made: a browser that gives it only in answer to a
+     * press gives it to what the press does at once, and not to a sound played a moment after it. Where there is none, play
+     * runs its cues without.
+     */
+    wake(): void {
+        try {
+            this.context ??= new AudioContext();
+            if (this.context.state !== 'running') void this.context.resume().catch(() => {});
+        } catch { /* no audio here */ }
+    }
+
+    /**
      * The place in the sound playing now that a sound asked for at once would start at: where a sound that takes over
      * from it (play, with this) has to begin for nothing to be heard twice or left out. Null with nothing playing.
      *
@@ -116,7 +128,7 @@ export class Player {
             if (turn !== this.turn) { endOld(); return; }
             if (context.state === 'running') {
                 const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
-                buffer.getChannelData(0).set(clamp(samples));
+                clamp(samples, buffer.getChannelData(0));
                 const source = context.createBufferSource();
                 const level = context.createGain();
                 source.buffer = buffer;
@@ -171,7 +183,7 @@ export class Player {
         if (!context || context.state !== 'running') return;
         if (!this.blipBuffer) {
             this.blipBuffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
-            this.blipBuffer.getChannelData(0).set(clamp(samples));
+            clamp(samples, this.blipBuffer.getChannelData(0));
         }
         const source = context.createBufferSource();
         source.buffer = this.blipBuffer;
