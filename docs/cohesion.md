@@ -2861,7 +2861,7 @@ shut.
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
 
-## Ensemble: the sound worked out before it is asked for (31 December 2026; a draft PR)
+## Ensemble: the sound worked out before it is asked for (31 December 2026; PR #151, on `main` since 1 January 2027)
 
 What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 
@@ -2901,7 +2901,7 @@ order of things is tested, in the browser the tests run in. Whether it is enough
 
 **What was tested** is in `test/README.md` ("The Ensemble page").
 
-## Ensemble, stage 4, last part: a piece on paper (31 December 2026; a draft PR)
+## Ensemble, stage 4, last part: a piece on paper (31 December 2026; PR #152)
 
 What changed is listed in `CHANGELOG.md`. This is why it is as it is.
 
