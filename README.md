@@ -42,7 +42,7 @@ Teachers can combine saved rhythm, pitch and notation boards within a shared mus
 
 Rehearsal controls enable a teacher to hear the complete arrangement, an individual part, or the remaining parts while retaining visual cues for the selected part.
 
-Ensemble is under active development. Arrangement editing and browser playback are available; portable arrangement saving, direct transfer from creation environments and differentiated video exports remain further development milestones.
+Ensemble is under active development. A piece can be arranged, played, saved as a file, built from boards sent straight from the creation environments, and edited part by part. It can be made into videos for the class and for each group, and printed as a score and as each group's own part.
 
 Audiovisual resource preparation
 
